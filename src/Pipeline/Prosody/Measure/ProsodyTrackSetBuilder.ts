@@ -24,23 +24,23 @@ export class ProsodyTrackSetBuilder {
         articulationSelection: ArticulationSelection,
     ): ProsodyTrackSet {
         return new ProsodyTrackSet(
-            this.getPitchTrackOf(durationMs, pitchTurns),
-            this.getArticulationTrackOf(durationMs, articulationSelection.samples),
-            this.getIntensityTrackOf(durationMs, prosodyTurns),
+            this.getPitchTrack(durationMs, pitchTurns),
+            this.getArticulationTrack(durationMs, articulationSelection.samples),
+            this.getIntensityTrack(durationMs, prosodyTurns),
         );
     }
 
-    private getArticulationTrackOf(durationMs: number, samples: readonly ArticulationSample[]): ProsodyTrack {
-        const nbBins = this.getNbBinsOf(durationMs, this.policy.articulationBinMs);
-        const buckets = this.getSampleBucketsOf(samples, this.policy.articulationBinMs, nbBins);
+    private getArticulationTrack(durationMs: number, samples: readonly ArticulationSample[]): ProsodyTrack {
+        const nbBins = this.getNbBins(durationMs, this.policy.articulationBinMs);
+        const buckets = this.getSampleBuckets(samples, this.policy.articulationBinMs, nbBins);
         const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
                 if (bucket.length === 0) {
                     return null;
                 }
-                const totalSyllables = Statistics.getSumOf(bucket.map((sample) => sample.nbSyllables));
-                const totalPhonationMs = Statistics.getSumOf(bucket.map((sample) => sample.phonationMs));
+                const totalSyllables = Statistics.getSum(bucket.map((sample) => sample.nbSyllables));
+                const totalPhonationMs = Statistics.getSum(bucket.map((sample) => sample.phonationMs));
                 if (totalPhonationMs <= 0) {
                     return null;
                 }
@@ -57,7 +57,7 @@ export class ProsodyTrackSetBuilder {
         return new ProsodyTrack(values, scale.min, scale.max);
     }
 
-    private getBucketsOf(turns: readonly ProsodyTurn[], binMs: number, nbBins: number): Map<number, ProsodyTurn[]> {
+    private getBuckets(turns: readonly ProsodyTurn[], binMs: number, nbBins: number): Map<number, ProsodyTurn[]> {
         const buckets = new Map<number, ProsodyTurn[]>();
         for (const turn of turns) {
             const index = Math.min(nbBins - 1, Math.max(0, Math.floor(turn.turn.startTime / binMs)));
@@ -69,10 +69,10 @@ export class ProsodyTrackSetBuilder {
         return buckets;
     }
 
-    private getIntensityTrackOf(durationMs: number, prosodyTurns: readonly ProsodyTurn[]): ProsodyTrack {
+    private getIntensityTrack(durationMs: number, prosodyTurns: readonly ProsodyTurn[]): ProsodyTrack {
         const measuredTurns = prosodyTurns.filter((turn) => turn.isMeasured());
-        const nbBins = this.getNbBinsOf(durationMs, this.policy.pitchBinMs);
-        const buckets = this.getBucketsOf(measuredTurns, this.policy.pitchBinMs, nbBins);
+        const nbBins = this.getNbBins(durationMs, this.policy.pitchBinMs);
+        const buckets = this.getBuckets(measuredTurns, this.policy.pitchBinMs, nbBins);
         const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
@@ -80,7 +80,7 @@ export class ProsodyTrackSetBuilder {
                     return null;
                 }
 
-                return Statistics.getAverageOf(bucket.map((turn) => turn.row.getAverageIntensityDbfs()));
+                return Statistics.getAverage(bucket.map((turn) => turn.row.getAverageIntensityDbfs()));
             }),
         );
         const scale = MeasureScale.fromIntensityValues(values, this.policy.trackPadding);
@@ -88,13 +88,13 @@ export class ProsodyTrackSetBuilder {
         return new ProsodyTrack(values, scale.min, scale.max);
     }
 
-    private getNbBinsOf(durationMs: number, binMs: number): number {
+    private getNbBins(durationMs: number, binMs: number): number {
         return Math.max(1, Math.ceil(durationMs / binMs));
     }
 
-    private getPitchTrackOf(durationMs: number, pitchTurns: readonly ProsodyTurn[]): ProsodyTrack {
-        const nbBins = this.getNbBinsOf(durationMs, this.policy.pitchBinMs);
-        const buckets = this.getBucketsOf(pitchTurns, this.policy.pitchBinMs, nbBins);
+    private getPitchTrack(durationMs: number, pitchTurns: readonly ProsodyTurn[]): ProsodyTrack {
+        const nbBins = this.getNbBins(durationMs, this.policy.pitchBinMs);
+        const buckets = this.getBuckets(pitchTurns, this.policy.pitchBinMs, nbBins);
         const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
@@ -102,7 +102,7 @@ export class ProsodyTrackSetBuilder {
                     return null;
                 }
 
-                return Statistics.getMedianOf(bucket.map((turn) => turn.row.getMedianPitchHz()));
+                return Statistics.getMedian(bucket.map((turn) => turn.row.getMedianPitchHz()));
             }),
         );
         const scale = MeasureScale.fromPitchValues(values, this.policy.trackPadding);
@@ -110,7 +110,7 @@ export class ProsodyTrackSetBuilder {
         return new ProsodyTrack(values, scale.min, scale.max);
     }
 
-    private getSampleBucketsOf(
+    private getSampleBuckets(
         samples: readonly ArticulationSample[],
         binMs: number,
         nbBins: number,

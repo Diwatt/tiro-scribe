@@ -33,7 +33,7 @@ const makePatientRepository = (options: {
 } = {}): PatientRepository =>
     ({
         findCandidatesByBiocode: jest.fn().mockResolvedValue(options.candidates ?? []),
-        getNextDisplayRankOf: jest.fn().mockResolvedValue(options.nextDisplayRank ?? 1),
+        getNextDisplayRank: jest.fn().mockResolvedValue(options.nextDisplayRank ?? 1),
         hasConfirmedCompatiblePatient: jest.fn().mockResolvedValue(options.hasConfirmed ?? false),
         mergeConfirmedBiocode: jest.fn(async (): Promise<void> => {}),
         persist: jest.fn(async (patient: Patient): Promise<Patient> => patient),

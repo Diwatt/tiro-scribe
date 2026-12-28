@@ -11,7 +11,7 @@ const fr = localization.getTranslationFunctions('fr');
 
 describe('VoiceLevelFormatter', () => {
     it('words the listening state and gives it the gray color', () => {
-        const reading = formatter.getReadingOf(VoiceLevel.Silence);
+        const reading = formatter.getReading(VoiceLevel.Silence);
 
         expect(reading.title).toBe(ll.recording.listeningTitle());
         expect(reading.text).toBe(ll.recording.listeningText());
@@ -21,7 +21,7 @@ describe('VoiceLevelFormatter', () => {
     });
 
     it('words a weak voice and gives it the muted ochre color', () => {
-        const reading = formatter.getReadingOf(VoiceLevel.Weak);
+        const reading = formatter.getReading(VoiceLevel.Weak);
 
         expect(reading.title).toBe(ll.recording.weakTitle());
         expect(reading.text).toBe(ll.recording.weakText());
@@ -30,7 +30,7 @@ describe('VoiceLevelFormatter', () => {
     });
 
     it('keeps the current hint for the ideal level with the muted green color', () => {
-        const reading = formatter.getReadingOf(VoiceLevel.Ideal);
+        const reading = formatter.getReading(VoiceLevel.Ideal);
 
         expect(reading.title).toBe(ll.recording.idealTitle());
         expect(reading.text).toBe(ll.recording.hint());
@@ -39,7 +39,7 @@ describe('VoiceLevelFormatter', () => {
     });
 
     it('words a strong voice and gives it the muted coral color', () => {
-        const reading = formatter.getReadingOf(VoiceLevel.Strong);
+        const reading = formatter.getReading(VoiceLevel.Strong);
 
         expect(reading.title).toBe(ll.recording.strongTitle());
         expect(reading.text).toBe(ll.recording.strongText());
@@ -48,7 +48,7 @@ describe('VoiceLevelFormatter', () => {
     });
 
     it('shows the pause wording with no active circle', () => {
-        const reading = formatter.getReadingOf(VoiceLevel.Paused);
+        const reading = formatter.getReading(VoiceLevel.Paused);
 
         expect(reading.title).toBe(ll.recording.pausedTitle());
         expect(reading.text).toBe(ll.recording.pausedText());
@@ -57,7 +57,7 @@ describe('VoiceLevelFormatter', () => {
     });
 
     it('keeps the default hint with no title and no circle when the level is unavailable', () => {
-        const reading = formatter.getReadingOf(VoiceLevel.Unavailable);
+        const reading = formatter.getReading(VoiceLevel.Unavailable);
 
         expect(reading.title).toBe('');
         expect(reading.text).toBe(ll.recording.hint());
@@ -87,11 +87,11 @@ describe('VoiceLevelFormatter', () => {
 
 describe('VoiceLevelPalette', () => {
     it('gives every level and special state its pastel color', () => {
-        expect(VoiceLevelPalette.getColorOf(VoiceLevel.Silence)).toBe(PaperInk.VOICE_SILENCE);
-        expect(VoiceLevelPalette.getColorOf(VoiceLevel.Weak)).toBe(PaperInk.VOICE_WEAK);
-        expect(VoiceLevelPalette.getColorOf(VoiceLevel.Ideal)).toBe(PaperInk.VOICE_IDEAL);
-        expect(VoiceLevelPalette.getColorOf(VoiceLevel.Strong)).toBe(PaperInk.VOICE_STRONG);
-        expect(VoiceLevelPalette.getColorOf(VoiceLevel.Paused)).toBe(PaperInk.VOICE_SILENCE);
-        expect(VoiceLevelPalette.getColorOf(VoiceLevel.Unavailable)).toBe(PaperInk.VOICE_SILENCE);
+        expect(VoiceLevelPalette.getColor(VoiceLevel.Silence)).toBe(PaperInk.VOICE_SILENCE);
+        expect(VoiceLevelPalette.getColor(VoiceLevel.Weak)).toBe(PaperInk.VOICE_WEAK);
+        expect(VoiceLevelPalette.getColor(VoiceLevel.Ideal)).toBe(PaperInk.VOICE_IDEAL);
+        expect(VoiceLevelPalette.getColor(VoiceLevel.Strong)).toBe(PaperInk.VOICE_STRONG);
+        expect(VoiceLevelPalette.getColor(VoiceLevel.Paused)).toBe(PaperInk.VOICE_SILENCE);
+        expect(VoiceLevelPalette.getColor(VoiceLevel.Unavailable)).toBe(PaperInk.VOICE_SILENCE);
     });
 });

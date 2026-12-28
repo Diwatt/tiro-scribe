@@ -55,8 +55,8 @@ describe(PatientChunkVectorLoader, () => {
         const { cache, chunksByPatient, repository } = makeCache();
         chunksByPatient.set('patient-1', [makeChunk('chunk-1', Float32Array.of(1, 0))]);
 
-        const first = await cache.getVectorsOf('patient-1');
-        const second = await cache.getVectorsOf('patient-1');
+        const first = await cache.getVectors('patient-1');
+        const second = await cache.getVectors('patient-1');
 
         expect(repository.findByPatient).toHaveBeenCalledTimes(1);
         expect(first).toBe(second);
@@ -69,8 +69,8 @@ describe(PatientChunkVectorLoader, () => {
         chunksByPatient.set('patient-1', [makeChunk('chunk-1', Float32Array.of(1, 0))]);
         chunksByPatient.set('patient-2', [makeChunk('chunk-2', Float32Array.of(0, 1))]);
 
-        const firstPatient = await cache.getVectorsOf('patient-1');
-        const secondPatient = await cache.getVectorsOf('patient-2');
+        const firstPatient = await cache.getVectors('patient-1');
+        const secondPatient = await cache.getVectors('patient-2');
 
         expect(repository.findByPatient).toHaveBeenCalledTimes(2);
         expect(firstPatient[0]?.chunk.getUuid()).toBe('chunk-1');
@@ -86,14 +86,14 @@ describe(PatientChunkVectorLoader, () => {
     it('drops its entries when the repository announces a chunk change', async () => {
         const { cache, chunksByPatient, listeners, repository } = makeCache();
         chunksByPatient.set('patient-1', [makeChunk('chunk-1', Float32Array.of(1, 0))]);
-        await cache.getVectorsOf('patient-1');
+        await cache.getVectors('patient-1');
 
         chunksByPatient.set('patient-1', [
             makeChunk('chunk-1', Float32Array.of(1, 0)),
             makeChunk('chunk-2', Float32Array.of(0, 1)),
         ]);
         listeners.forEach((listener) => listener());
-        const reloaded = await cache.getVectorsOf('patient-1');
+        const reloaded = await cache.getVectors('patient-1');
 
         expect(repository.findByPatient).toHaveBeenCalledTimes(2);
         expect(reloaded).toHaveLength(2);
@@ -102,10 +102,10 @@ describe(PatientChunkVectorLoader, () => {
     it('drops its entries when the database closes', async () => {
         const { cache, chunksByPatient, repository } = makeCache();
         chunksByPatient.set('patient-1', [makeChunk('chunk-1', Float32Array.of(1, 0))]);
-        await cache.getVectorsOf('patient-1');
+        await cache.getVectors('patient-1');
 
         await Database.close();
-        await cache.getVectorsOf('patient-1');
+        await cache.getVectors('patient-1');
 
         expect(repository.findByPatient).toHaveBeenCalledTimes(2);
     });
@@ -113,10 +113,10 @@ describe(PatientChunkVectorLoader, () => {
     it('drops every cached patient on clear', async () => {
         const { cache, chunksByPatient, repository } = makeCache();
         chunksByPatient.set('patient-1', [makeChunk('chunk-1', Float32Array.of(1, 0))]);
-        await cache.getVectorsOf('patient-1');
+        await cache.getVectors('patient-1');
 
         cache.clear();
-        await cache.getVectorsOf('patient-1');
+        await cache.getVectors('patient-1');
 
         expect(repository.findByPatient).toHaveBeenCalledTimes(2);
     });
@@ -124,7 +124,7 @@ describe(PatientChunkVectorLoader, () => {
     it('answers an empty list for a patient without chunks', async () => {
         const { cache } = makeCache();
 
-        expect(await cache.getVectorsOf('unknown-patient')).toEqual([]);
+        expect(await cache.getVectors('unknown-patient')).toEqual([]);
     });
 });
 

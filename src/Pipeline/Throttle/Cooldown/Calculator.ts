@@ -19,29 +19,29 @@ export class Calculator {
         if (state.thermalStatus === ThermalStatus.Unknown) {
             return this.computeFull(pace, lastJobDurationMs);
         }
-        const factor = this.getFactorByPaceOf(
+        const factor = this.getFactorByPace(
             pace,
-            this.getGentleFactorOf(learnedRatio),
-            this.getNormalFactorOf(state, learnedRatio),
+            this.getGentleFactor(learnedRatio),
+            this.getNormalFactor(state, learnedRatio),
         );
 
-        return new Cooldown(factor, this.getCappedDurationOf(lastJobDurationMs, factor));
+        return new Cooldown(factor, this.getCappedDuration(lastJobDurationMs, factor));
     }
 
     /** The full cooldown of the pace, whatever the reading: the unreadable-state fallback. */
     public computeFull(pace: Pace, lastJobDurationMs: number): Cooldown {
-        const factor = this.getFactorByPaceOf(pace, Calculator.GENTLE_FACTOR, Calculator.NORMAL_FACTOR);
+        const factor = this.getFactorByPace(pace, Calculator.GENTLE_FACTOR, Calculator.NORMAL_FACTOR);
 
-        return new Cooldown(factor, this.getCappedDurationOf(lastJobDurationMs, factor));
+        return new Cooldown(factor, this.getCappedDuration(lastJobDurationMs, factor));
     }
 
-    private getCappedDurationOf(lastJobDurationMs: number, factor: number): number {
+    private getCappedDuration(lastJobDurationMs: number, factor: number): number {
         return Math.min(Math.round(lastJobDurationMs * factor), Calculator.MAX_DURATION_MS);
     }
 
     /** The single pace dispatch: Full/Paused owe nothing, Gentle takes its
      * factor, everything else rides the normal factor. */
-    private getFactorByPaceOf(pace: Pace, gentleFactor: number, normalFactor: number): number {
+    private getFactorByPace(pace: Pace, gentleFactor: number, normalFactor: number): number {
         if (pace === Pace.Full || pace === Pace.Paused) {
             return 0;
         }
@@ -53,12 +53,12 @@ export class Calculator {
     }
 
     /** Gentle never drops under its factor, whatever the learned ratio. */
-    private getGentleFactorOf(learnedRatio: number): number {
+    private getGentleFactor(learnedRatio: number): number {
         return Math.max(Calculator.GENTLE_FACTOR, learnedRatio);
     }
 
     /** Normal rides the learned ratio - except a cold device, which owes nothing. */
-    private getNormalFactorOf(state: DeviceState, learnedRatio: number): number {
+    private getNormalFactor(state: DeviceState, learnedRatio: number): number {
         if (state.isCold()) {
             return 0;
         }

@@ -201,10 +201,10 @@ describe('VoiceIdentificationState', () => {
             await state.load('enc-1');
 
             const snapshot = state.snapshot$.get();
-            expect(snapshot.encounterTitle).toBe(screenFormatter.getTitleOf(encounter.getCreatedAt()));
-            expect(snapshot.durationLabel).toBe(screenFormatter.getDurationOf(1_800_000));
+            expect(snapshot.encounterTitle).toBe(screenFormatter.getTitle(encounter.getCreatedAt()));
+            expect(snapshot.durationLabel).toBe(screenFormatter.getDuration(1_800_000));
             expect(snapshot.summaryParagraphs).toEqual(['First paragraph.', 'Second paragraph.']);
-            expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonymOf(2));
+            expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonym(2));
             expect(snapshot.closestPatientId).toBe(CONFIRMED.uuid);
             expect(snapshot.closestPatientName).toBe('The wolf man');
             expect(snapshot.isProvisional).toBe(true);
@@ -501,7 +501,7 @@ describe('VoiceIdentificationState', () => {
             state.selectProposal('The open door');
 
             expect(state.selectedProposal.get()).toBe('The open door');
-            expect(state.getChosenNameOf()).toBe('The open door');
+            expect(state.getChosenName()).toBe('The open door');
             expect(patientRepository.setMemorableLabel).not.toHaveBeenCalled();
         });
 
@@ -513,7 +513,7 @@ describe('VoiceIdentificationState', () => {
             state.setFreeName('  The quiet shore  ');
 
             expect(state.selectedProposal.get()).toBeNull();
-            expect(state.getChosenNameOf()).toBe('The quiet shore');
+            expect(state.getChosenName()).toBe('The quiet shore');
         });
 
         it('refuses a chosen name longer than the limit', async () => {
@@ -522,14 +522,14 @@ describe('VoiceIdentificationState', () => {
 
             state.setFreeName('a'.repeat(Patient.MEMORABLE_LABEL_MAX_LENGTH + 1));
 
-            expect(state.getChosenNameOf()).toBeNull();
+            expect(state.getChosenName()).toBeNull();
         });
 
         it('has no chosen name while nothing is selected or typed', async () => {
             const { state } = makeState();
             await state.load('enc-1');
 
-            expect(state.getChosenNameOf()).toBeNull();
+            expect(state.getChosenName()).toBeNull();
         });
 
         it('persists the chosen name on explicit use, then goes back', async () => {

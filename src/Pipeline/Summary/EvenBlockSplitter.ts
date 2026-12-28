@@ -64,7 +64,7 @@ export class EvenBlockSplitter {
         if (!Number.isFinite(previousPenalty)) {
             return;
         }
-        const gap = this.budget.getRangeCostOf(this.prefixCosts, start, end) - this.meanBlockCost;
+        const gap = this.budget.getRangeCost(this.prefixCosts, start, end) - this.meanBlockCost;
         const penalty = previousPenalty + gap * gap;
         if (penalty < this.bestPenalty[block][end]) {
             this.bestPenalty[block][end] = penalty;

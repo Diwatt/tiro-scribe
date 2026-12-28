@@ -22,12 +22,12 @@ function QueueRoute(): React.JSX.Element {
 
     return (
         <QueueScreen
-            status={display.getStatusOf(snapshot, Container.get(HomeState).isCharging.get())}
+            status={display.getStatus(snapshot, Container.get(HomeState).isCharging.get())}
             isWaitingForRetry={snapshot.isWaitingForRetry()}
             nbQueuedEncounters={snapshot.getNbQueuedEncounters()}
             overallProgress={snapshot.getOverallRatio()}
-            current={snapshot.running === null ? undefined : display.getRunningEncounterOf(snapshot.running)}
-            next={display.getWaitingEncountersOf(snapshot.waiting)}
+            current={snapshot.running === null ? undefined : display.getRunningEncounter(snapshot.running)}
+            next={display.getWaitingEncounters(snapshot.waiting)}
             onBack={() => appRouter.back()}
             onOpenCurrent={runningUuid === null ? undefined : () => openAnalysis(runningUuid)}
             onOpenEncounter={openAnalysis}

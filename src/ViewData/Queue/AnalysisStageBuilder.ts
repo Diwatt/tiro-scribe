@@ -24,21 +24,21 @@ export class AnalysisStageBuilder {
     public constructor(private readonly localization: Localization) {}
 
     /** One stage for a step group, whatever its queue state: Todo until the item completes. */
-    public getStageOf(
+    public getStage(
         steps: readonly StepKey[],
         progress: EncounterProgress,
         runningStep: StepKey | null,
         detail: string,
     ): AnalysisStage {
         return new AnalysisStage(
-            this.getStageTitleOf(steps[0]),
+            this.getStageTitle(steps[0]),
             detail,
             this.getStageStateOfSteps(steps, progress, runningStep),
         );
     }
 
     /** The mean ratio of the stage's queued steps, null when none is queued. */
-    public getStageRatioOf(progress: EncounterProgress, steps: readonly StepKey[]): number | null {
+    public getStageRatio(progress: EncounterProgress, steps: readonly StepKey[]): number | null {
         const ratios = steps
             .map((step) => progress.getStepRatio(step))
             .filter((ratio): ratio is number => ratio !== null);
@@ -58,7 +58,7 @@ export class AnalysisStageBuilder {
         if (runningStep !== null && steps.includes(runningStep)) {
             return StageState.Running;
         }
-        const ratio = this.getStageRatioOf(progress, steps);
+        const ratio = this.getStageRatio(progress, steps);
         if (ratio !== null && ratio >= 1) {
             return StageState.Done;
         }
@@ -67,19 +67,19 @@ export class AnalysisStageBuilder {
     }
 
     /** The stages the encounter queued, in pipeline order; stages without an item are skipped. */
-    public getStagesOf(progress: EncounterProgress, runningStep: StepKey | null): AnalysisStage[] {
+    public getStages(progress: EncounterProgress, runningStep: StepKey | null): AnalysisStage[] {
         const stages: AnalysisStage[] = [];
         for (const steps of AnalysisStageBuilder.STAGE_STEPS) {
-            if (this.getStageRatioOf(progress, steps) === null) {
+            if (this.getStageRatio(progress, steps) === null) {
                 continue;
             }
-            stages.push(this.getStageOf(steps, progress, runningStep, ''));
+            stages.push(this.getStage(steps, progress, runningStep, ''));
         }
 
         return stages;
     }
 
-    public getStageTitleOf(step: StepKey): string {
+    public getStageTitle(step: StepKey): string {
         const queue = this.translationFunctions().queue;
         if (step === StepKey.Asr) {
             return queue.text();

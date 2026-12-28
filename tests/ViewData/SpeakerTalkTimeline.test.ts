@@ -15,15 +15,15 @@ describe('SpeakerTalkTimeline', () => {
     it('answers span layout percents on the encounter time base', () => {
         const timeline = SpeakerTalkTimeline.of([makeTurn('patient', 1000, 3000)], 5000);
 
-        expect(timeline.getLeftPercentOf(timeline.spans[0])).toBe(20);
-        expect(timeline.getWidthPercentOf(timeline.spans[0])).toBe(40);
+        expect(timeline.getLeftPercent(timeline.spans[0])).toBe(20);
+        expect(timeline.getWidthPercent(timeline.spans[0])).toBe(40);
     });
 
     it('answers zero layout percents on an empty time base', () => {
         const timeline = SpeakerTalkTimeline.of([makeTurn('patient', 1000, 3000)], 0);
 
-        expect(timeline.getLeftPercentOf(timeline.spans[0])).toBe(0);
-        expect(timeline.getWidthPercentOf(timeline.spans[0])).toBe(0);
+        expect(timeline.getLeftPercent(timeline.spans[0])).toBe(0);
+        expect(timeline.getWidthPercent(timeline.spans[0])).toBe(0);
     });
 
     it('sums spoken time and turn counts per speaker over a balanced dialogue', () => {

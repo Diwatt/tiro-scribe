@@ -62,7 +62,7 @@ export class EncounterProsodyReader {
         const pitchSelection = this.pitchSelector.select(prosodyTurns);
         const articulationSelection = this.articulationAnalyzer.analyze(mergedTurns, rows, trace);
         const responseDelay = this.responseDelayAnalyzer.analyze(mergedTurns, trace);
-        const pauses = this.getPatientPausesOf(mergedTurns, trace);
+        const pauses = this.getPatientPauses(mergedTurns, trace);
         const timeline = this.timelineMeasurer.measure(encounter, turns, patientTurns);
         const coverage = this.coverageMeasurer.measure(patientTurns, prosodyTurns);
         const tracks = this.trackBuilder.build(
@@ -86,7 +86,7 @@ export class EncounterProsodyReader {
             ),
         );
 
-        const voiceRegistries = this.getVoiceRegistriesOf(
+        const voiceRegistries = this.getVoiceRegistries(
             mergedTurns,
             articulationSelection.samples,
             prosodyTurns,
@@ -102,8 +102,8 @@ export class EncounterProsodyReader {
             selection.nbExcludedTurns,
             aggregate.responseDelay,
             coverage.hasSufficientCoverage,
-            EncounterProsodyReader.getDspVersionOf(rows),
-            EncounterProsodyReader.getModelVersionOf(rows),
+            EncounterProsodyReader.getDspVersion(rows),
+            EncounterProsodyReader.getModelVersion(rows),
             tracks.pitch,
             tracks.articulation,
             tracks.intensity,
@@ -115,7 +115,7 @@ export class EncounterProsodyReader {
     }
 
     /** One registry unit per retained patient merged turn, from its articulation sample, trace pauses and rows. */
-    private getVoiceRegistriesOf(
+    private getVoiceRegistries(
         mergedTurns: readonly MergedTurn[],
         samples: readonly ArticulationSample[],
         prosodyTurns: readonly ProsodyTurn[],
@@ -137,11 +137,11 @@ export class EncounterProsodyReader {
                     sample?.phonationMs ?? trace.getVoicedMsIn(mergedTurn.startTime, mergedTurn.endTime),
                     sample?.nbSyllables ?? null,
                     trace.getPausesIn(mergedTurn.startTime, mergedTurn.endTime).map((pause) => pause.getDurationMs()),
-                    EncounterProsodyReader.getWeightedAverageOf(
+                    EncounterProsodyReader.getWeightedAverage(
                         constituents.map((prosodyTurn) => prosodyTurn.row.getPitchDispersionSemitones()),
                         constituents.map((prosodyTurn) => prosodyTurn.getVoicedFrameWeight()),
                     ),
-                    EncounterProsodyReader.getWeightedAverageOf(
+                    EncounterProsodyReader.getWeightedAverage(
                         constituents.map((prosodyTurn) => prosodyTurn.row.getVoicePeriodicityDb() ?? Number.NaN),
                         constituents.map((prosodyTurn) => prosodyTurn.getVoicedFrameWeight()),
                     ),
@@ -152,15 +152,15 @@ export class EncounterProsodyReader {
         return this.voiceRegistryClassifier.classify(inputs);
     }
 
-    private static getDspVersionOf(rows: readonly TurnProsodyMetrics[]): string {
+    private static getDspVersion(rows: readonly TurnProsodyMetrics[]): string {
         return rows.find((row) => row.getDspVersion() !== '')?.getDspVersion() ?? '';
     }
 
-    private static getModelVersionOf(rows: readonly TurnProsodyMetrics[]): string {
+    private static getModelVersion(rows: readonly TurnProsodyMetrics[]): string {
         return rows.find((row) => row.getModelVersion() !== '')?.getModelVersion() ?? '';
     }
 
-    private static getWeightedAverageOf(values: readonly number[], weights: readonly number[]): number | null {
+    private static getWeightedAverage(values: readonly number[], weights: readonly number[]): number | null {
         let weightedSum = 0;
         let totalWeight = 0;
         for (let index = 0; index < values.length; index++) {
@@ -176,7 +176,7 @@ export class EncounterProsodyReader {
         return totalWeight > 0 ? weightedSum / totalWeight : null;
     }
 
-    private getPatientPausesOf(mergedTurns: readonly MergedTurn[], trace: VoiceActivityTrace): PauseInterval[] {
+    private getPatientPauses(mergedTurns: readonly MergedTurn[], trace: VoiceActivityTrace): PauseInterval[] {
         const pauses: PauseInterval[] = [];
         for (const mergedTurn of mergedTurns) {
             if (!mergedTurn.isRetainedPatient()) {

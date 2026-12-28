@@ -41,7 +41,7 @@ export class EncounterProsodyComparator {
         return new EncounterProsodyComparison(
             status,
             measures,
-            this.getBandedPitchTrackOf(current, measures),
+            this.getBandedPitchTrack(current, measures),
             current.articulation,
             current.intensity,
             Math.round(current.durationMs / EncounterProsodyMeasurement.MILLISECONDS_PER_MINUTE),
@@ -49,16 +49,16 @@ export class EncounterProsodyComparator {
             current.signalToNoiseDb,
             current.deviceModel,
             habitDeviceModel,
-            this.getTalkTimePercentOf(current),
+            this.getTalkTimePercent(current),
             current.voiceRegistries,
-            this.comparability.getIssuesOf(current, habitDeviceModel),
+            this.comparability.getIssues(current, habitDeviceModel),
         );
     }
 
     /** The talk-time share read as session context (never habit-compared), via the context measures list. */
-    private getTalkTimePercentOf(current: EncounterProsodyMeasurement): number | null {
+    private getTalkTimePercent(current: EncounterProsodyMeasurement): number | null {
         for (const kind of ProsodyMeasure.CONTEXT_MEASURES) {
-            const value = current.getValueOf(kind);
+            const value = current.getValue(kind);
             if (value !== null) {
                 return value;
             }
@@ -74,7 +74,7 @@ export class EncounterProsodyComparator {
     ): ProsodyMeasure[] {
         const measures: ProsodyMeasure[] = [];
         for (const kind of ProsodyMeasure.HABIT_MONITORED_MEASURES) {
-            const value = current.getValueOf(kind);
+            const value = current.getValue(kind);
             if (value === null) {
                 continue;
             }
@@ -84,7 +84,7 @@ export class EncounterProsodyComparator {
         return measures;
     }
 
-    private getBandedPitchTrackOf(current: EncounterProsodyMeasurement, measures: readonly ProsodyMeasure[]): ProsodyTrack {
+    private getBandedPitchTrack(current: EncounterProsodyMeasurement, measures: readonly ProsodyMeasure[]): ProsodyTrack {
         const pitchMeasure = measures.find((measure) => measure.kind === ProsodyMeasureKind.MedianPitch);
         const habit = pitchMeasure?.habit ?? null;
         if (habit === null) {

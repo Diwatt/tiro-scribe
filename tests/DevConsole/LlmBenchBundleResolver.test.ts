@@ -48,7 +48,7 @@ function createResolver(options: { downloaderRejects?: boolean; files?: Array<{ 
     return { artifactStorage, downloader, resolver: new LlmBenchBundleResolver(downloader, artifactStorage) };
 }
 
-function getLocalFilePathOf(fileName: string): string {
+function getLocalFilePath(fileName: string): string {
     return `${Paths.document.uri}${LlmBenchBundleResolver.LOCAL_DIRECTORY}/${fileName}`;
 }
 
@@ -60,7 +60,7 @@ const LOCAL_BUNDLE_FILE_NAMES = [
 
 function removeLocalBundle(): void {
     for (const fileName of LOCAL_BUNDLE_FILE_NAMES) {
-        const file = new File(getLocalFilePathOf(fileName));
+        const file = new File(getLocalFilePath(fileName));
         if (file.exists) {
             file.delete();
         }
@@ -69,7 +69,7 @@ function removeLocalBundle(): void {
 
 function seedLocalBundle(): void {
     for (const fileName of LOCAL_BUNDLE_FILE_NAMES) {
-        const file = new File(getLocalFilePathOf(fileName));
+        const file = new File(getLocalFilePath(fileName));
         file.parentDirectory.create({ intermediates: true, idempotent: true });
         file.write('');
     }
@@ -85,7 +85,7 @@ describe(LlmBenchBundleResolver, () => {
     });
 
     it('finds no local bundle while a pushed file is missing', () => {
-        const model = new File(getLocalFilePathOf(LlmBenchBundleResolver.MODEL_FILE_NAME));
+        const model = new File(getLocalFilePath(LlmBenchBundleResolver.MODEL_FILE_NAME));
         model.parentDirectory.create({ intermediates: true, idempotent: true });
         model.write('');
         const { resolver } = createResolver();
@@ -101,13 +101,13 @@ describe(LlmBenchBundleResolver, () => {
 
         expect(bundle?.source).toBe(LlmBenchBundleSource.Local);
         expect(bundle?.modelPath).toBe(
-            new File(getLocalFilePathOf(LlmBenchBundleResolver.MODEL_FILE_NAME)).uri.replace('file://', ''),
+            new File(getLocalFilePath(LlmBenchBundleResolver.MODEL_FILE_NAME)).uri.replace('file://', ''),
         );
         expect(bundle?.tokenizerPath).toBe(
-            new File(getLocalFilePathOf(LlmBenchBundleResolver.TOKENIZER_FILE_NAME)).uri.replace('file://', ''),
+            new File(getLocalFilePath(LlmBenchBundleResolver.TOKENIZER_FILE_NAME)).uri.replace('file://', ''),
         );
         expect(bundle?.tokenizerConfigPath).toBe(
-            new File(getLocalFilePathOf(LlmBenchBundleResolver.TOKENIZER_CONFIG_FILE_NAME)).uri.replace('file://', ''),
+            new File(getLocalFilePath(LlmBenchBundleResolver.TOKENIZER_CONFIG_FILE_NAME)).uri.replace('file://', ''),
         );
     });
 

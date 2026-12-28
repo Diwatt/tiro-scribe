@@ -52,7 +52,7 @@ export interface Step {
      * during the capture). Zero when nothing is persisted yet. Re-read at
      * every admission - the live pass advances it while the queue item
      * already exists. */
-    getPersistedCursorOf(encounter: Encounter): Promise<number>;
+    getPersistedCursor(encounter: Encounter): Promise<number>;
     /** Whether one job exists beyond the cursor, judged from the upstream
      * persisted state (per-job dependency: asr runs as soon as its segment row
      * exists, even while the upstream step item is still pending). */

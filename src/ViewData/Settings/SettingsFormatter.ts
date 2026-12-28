@@ -22,7 +22,7 @@ export class SettingsFormatter {
 
     public constructor(private readonly localization: Localization) {}
 
-    public getInitialsOf(name: string | null): string {
+    public getInitials(name: string | null): string {
         const words = (name ?? '').trim().split(/\s+/).filter((word) => word.length > 0);
 
         return words
@@ -32,7 +32,7 @@ export class SettingsFormatter {
     }
 
     /** The language's name in the app locale; an undeclared tag reads as itself. */
-    public getLanguageLabelOf(languageTag: string): string {
+    public getLanguageLabel(languageTag: string): string {
         if (!SettingsFormatter.isPracticeLanguage(languageTag)) {
             return languageTag;
         }
@@ -41,7 +41,7 @@ export class SettingsFormatter {
     }
 
     /** The selected transcription timing as the settings row displays it. */
-    public getProcessingLabelOf(timing: TranscriptionTiming): string {
+    public getProcessingLabel(timing: TranscriptionTiming): string {
         const processingPage = this.translationFunctions().processingPage;
         switch (timing) {
             case TranscriptionTiming.Charging:
@@ -54,24 +54,24 @@ export class SettingsFormatter {
     }
 
     /** The 0-1 ratio the progress bar expects from a 0-100 percentage. */
-    public getProgressRatioOf(percent: number): number {
+    public getProgressRatio(percent: number): number {
         return percent / SettingsFormatter.PERCENT_MAX;
     }
 
-    public getProfileDetailOf(email: string, languageTag: string): string {
-        return [email, this.getLanguageLabelOf(languageTag)]
+    public getProfileDetail(email: string, languageTag: string): string {
+        return [email, this.getLanguageLabel(languageTag)]
             .filter((part) => part.length > 0)
             .join(SettingsFormatter.PROFILE_DETAIL_SEPARATOR);
     }
 
-    public getSecurityLabelOf(hasBiometry: boolean): string {
+    public getSecurityLabel(hasBiometry: boolean): string {
         const settingsHome = this.translationFunctions().settingsHome;
 
         return hasBiometry ? settingsHome.securityPasswordAndBiometry() : settingsHome.securityPassword();
     }
 
     /** The usage bar's slices: models, encrypted audio awaiting its final pass, then the database. */
-    public getSharesOf(storageFootprint: StorageFootprint): StorageShare[] {
+    public getShares(storageFootprint: StorageFootprint): StorageShare[] {
         const storagePage = this.translationFunctions().storagePage;
 
         return [
@@ -82,7 +82,7 @@ export class SettingsFormatter {
     }
 
     /** Megabytes below one gigabyte, gigabytes with one decimal above. */
-    public getSizeLabelOf(bytes: number): string {
+    public getSizeLabel(bytes: number): string {
         const settingsHome = this.translationFunctions().settingsHome;
         const locale = this.localization.getLocale();
         const megabytes = bytes / SettingsFormatter.BYTES_PER_MEGABYTE;
@@ -100,7 +100,7 @@ export class SettingsFormatter {
     }
 
     private toShare(label: string, bytes: number, color: string): StorageShare {
-        return new StorageShare(label, this.getSizeLabelOf(bytes), bytes / SettingsFormatter.BYTES_PER_MEGABYTE, color);
+        return new StorageShare(label, this.getSizeLabel(bytes), bytes / SettingsFormatter.BYTES_PER_MEGABYTE, color);
     }
 
     private translationFunctions(): TranslationFunctions {

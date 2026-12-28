@@ -34,7 +34,7 @@ export class HttpFileTransfer {
         this.ensureParentDirectory();
 
         for (let attempt = 1; attempt <= HttpFileTransfer.MAX_ATTEMPTS; attempt += 1) {
-            const resumeOffset = this.getResumeOffsetOf(totalBytes);
+            const resumeOffset = this.getResumeOffset(totalBytes);
             const chunkFile = this.chunkFile();
             FileEraser.eraseIfPresent(chunkFile);
             try {
@@ -95,7 +95,7 @@ export class HttpFileTransfer {
             headers,
             idempotent: true,
             onProgress: ({ bytesWritten, totalBytes: downloadedTotal }) => {
-                onProgress?.(HttpFileTransfer.getProgressOf(resumeOffset, bytesWritten, downloadedTotal, totalBytes));
+                onProgress?.(HttpFileTransfer.getProgress(resumeOffset, bytesWritten, downloadedTotal, totalBytes));
             },
         });
 
@@ -140,7 +140,7 @@ export class HttpFileTransfer {
 
     /** The byte offset a resume may start from: an empty, oversized or
      * complete-but-unverified part can never be trusted, so it is erased. */
-    private getResumeOffsetOf(totalBytes: number): number {
+    private getResumeOffset(totalBytes: number): number {
         if (!this.partFile.exists) {
             return 0;
         }
@@ -163,7 +163,7 @@ export class HttpFileTransfer {
         return ErrorMessage.describe(error).includes(HttpFileTransfer.RANGE_NOT_SATISFIABLE);
     }
 
-    private static getProgressOf(
+    private static getProgress(
         resumeOffset: number,
         bytesWritten: number,
         downloadedTotal: number,

@@ -35,14 +35,14 @@ export class StepQueue {
     public async ensureQueueForEncounter(encounter: Encounter): Promise<void> {
         const existingTranscription = await this.encounterRepository.findTranscription(encounter);
         const transcriptionStamp =
-            existingTranscription == null ? null : StepQueue.getModelStampOf(existingTranscription);
+            existingTranscription == null ? null : StepQueue.getModelStamp(existingTranscription);
 
         for (const step of this.graph.getSteps()) {
             const existing = await this.queueItemRepository.findByEncounterAndStep(encounter.getUuid(), step.key);
             if (existing != null) {
                 continue;
             }
-            const mode = await this.getModeOf(step);
+            const mode = await this.getMode(step);
             if (mode == null) {
                 continue;
             }
@@ -55,7 +55,7 @@ export class StepQueue {
             );
             // What this step already persisted for the encounter: the item is
             // born on that cursor and the step replays only the rest of the stream.
-            const persistedCursor = await step.getPersistedCursorOf(encounter);
+            const persistedCursor = await step.getPersistedCursor(encounter);
             if (persistedCursor > 0) {
                 item.setProcessingOffset(persistedCursor);
                 item.setModelVersion(step.modelVersion);
@@ -85,10 +85,10 @@ export class StepQueue {
      * the therapist disabled - no item means no run, and the backfill recreates
      * it once re-enabled. A missing therapist row (pre-onboarding boot) keeps
      * the profile default. */
-    private async getModeOf(step: Step): Promise<ExecutionMode | null> {
+    private async getMode(step: Step): Promise<ExecutionMode | null> {
         const therapist = await this.therapistRepository.findCurrent();
         if (therapist == null) {
-            return this.profile.getModeOf(step.key);
+            return this.profile.getMode(step.key);
         }
         if (!step.isEnabledFor(therapist)) {
             return null;
@@ -98,12 +98,12 @@ export class StepQueue {
             return ExecutionMode.OnCharge;
         }
 
-        return this.profile.getModeOf(step.key);
+        return this.profile.getMode(step.key);
     }
 
     /** The artifact stamp of a completed transcription (or a placeholder when
      * the row carries no identity). */
-    private static getModelStampOf(transcription: Transcription): string {
+    private static getModelStamp(transcription: Transcription): string {
         const modelName = transcription.getModelName();
         const modelVersion = transcription.getModelVersion();
 

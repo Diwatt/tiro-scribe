@@ -68,7 +68,7 @@ export class TherapistVoiceReferenceLoader {
         const patientRotation = this.projectionMatrixFactory.create(projectionKey, embeddingDimensions);
         // A far capture carried over from another embedding dimension (or an
         // empty one) degrades the reference to close-only: naming stays alive.
-        const farVector = this.getCompatibleFarVectorOf(therapist.getFarVector(), embeddingDimensions);
+        const farVector = this.getCompatibleFarVector(therapist.getFarVector(), embeddingDimensions);
         const reference = new TherapistVoiceReference(
             therapist.uuid,
             therapist.getBiocode(),
@@ -88,7 +88,7 @@ export class TherapistVoiceReferenceLoader {
     /** The stored far capture when it matches the active embedding dimension,
      * an empty vector otherwise (the naming then runs on the close reference
      * alone). */
-    private getCompatibleFarVectorOf(farVector: number[], embeddingDimensions: number): number[] {
+    private getCompatibleFarVector(farVector: number[], embeddingDimensions: number): number[] {
         if (farVector.length === 0) {
             return farVector;
         }

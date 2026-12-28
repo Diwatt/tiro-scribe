@@ -37,7 +37,7 @@ export class VoiceHistoryState {
     public async load(patientUuid: string, referenceEncounterUuid?: string): Promise<void> {
         this.snapshot$.set(VoiceHistorySnapshot.createLoading());
         try {
-            const view = await this.getViewOf(patientUuid, referenceEncounterUuid);
+            const view = await this.getView(patientUuid, referenceEncounterUuid);
             this.snapshot$.set(new VoiceHistorySnapshot(view, false, null));
         } catch (error: unknown) {
             this.publishFailure(patientUuid, error);
@@ -48,16 +48,16 @@ export class VoiceHistoryState {
         this.selectedKind$.set(kind);
     }
 
-    private async getViewOf(patientUuid: string, referenceEncounterUuid?: string): Promise<VoiceHistoryView> {
-        const patientName = await this.getPatientNameOf(patientUuid);
-        const history = await this.getHistoryOf(patientUuid, referenceEncounterUuid);
+    private async getView(patientUuid: string, referenceEncounterUuid?: string): Promise<VoiceHistoryView> {
+        const patientName = await this.getPatientName(patientUuid);
+        const history = await this.getHistory(patientUuid, referenceEncounterUuid);
 
-        return this.voiceHistoryFormatter.getViewOf(patientName, history);
+        return this.voiceHistoryFormatter.getView(patientName, history);
     }
 
-    private async getHistoryOf(patientUuid: string, referenceEncounterUuid?: string): Promise<VoiceHistory> {
+    private async getHistory(patientUuid: string, referenceEncounterUuid?: string): Promise<VoiceHistory> {
         const encounters = await this.encounterRepository.findByPatient(patientUuid);
-        const reference = VoiceHistoryState.getReferenceOf(encounters, referenceEncounterUuid);
+        const reference = VoiceHistoryState.getReference(encounters, referenceEncounterUuid);
         if (reference === null) {
             return new VoiceHistory(new Map(), new HabitStatus(0, 0, false), '');
         }
@@ -65,18 +65,18 @@ export class VoiceHistoryState {
         return this.voiceHistoryLoader.load(reference, ProsodyMeasure.HABIT_MONITORED_MEASURES);
     }
 
-    private async getPatientNameOf(patientUuid: string): Promise<string> {
+    private async getPatientName(patientUuid: string): Promise<string> {
         const patients = await this.patientRepository.findAllInCreationOrder();
         const patient = patients.find((candidate) => candidate.getUuid() === patientUuid);
         if (patient === undefined) {
             throw new PatientNotFoundException(patientUuid);
         }
-        const rank = PatientRepository.getCreationRanksOf(patients).get(patientUuid) ?? 1;
+        const rank = PatientRepository.getCreationRanks(patients).get(patientUuid) ?? 1;
 
-        return this.patientFormatter.getDisplayNameOf(rank, patient.getMemorableLabel());
+        return this.patientFormatter.getDisplayName(rank, patient.getMemorableLabel());
     }
 
-    private static getReferenceOf(encounters: readonly Encounter[], encounterUuid?: string): Encounter | null {
+    private static getReference(encounters: readonly Encounter[], encounterUuid?: string): Encounter | null {
         if (encounters.length === 0) {
             return null;
         }

@@ -13,6 +13,6 @@ export class ChunkVector {
     ) {}
 
     public getSimilarityTo(queryVector: Float32Array): number {
-        return VectorMath.getDotOf(queryVector, this.vector);
+        return VectorMath.getDot(queryVector, this.vector);
     }
 }

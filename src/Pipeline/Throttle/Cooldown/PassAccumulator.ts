@@ -87,7 +87,7 @@ export class PassAccumulator {
             return null;
         }
 
-        return Statistics.getMedianOf(this.recentLongRtfs);
+        return Statistics.getMedian(this.recentLongRtfs);
     }
 
     public getRecentLongRtfs(): readonly number[] {

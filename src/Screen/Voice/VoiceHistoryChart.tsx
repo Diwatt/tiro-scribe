@@ -32,21 +32,21 @@ export function VoiceHistoryChart({ measure, label, height = 150 }: Props): Reac
                     {measure.habitLow !== null && measure.habitHigh !== null ? (
                         <Rect
                             x={0}
-                            y={geometry.getYOf(measure.habitHigh, height)}
+                            y={geometry.getY(measure.habitHigh, height)}
                             width={width}
                             height={Math.max(
                                 2,
-                                geometry.getYOf(measure.habitLow, height) -
-                                    geometry.getYOf(measure.habitHigh, height),
+                                geometry.getY(measure.habitLow, height) -
+                                    geometry.getY(measure.habitHigh, height),
                             )}
                             fill={PaperInk.ACCENT_SOFT}
                         />
                     ) : null}
                     <Line
                         x1={VoiceHistoryChartGeometry.PADDING}
-                        y1={geometry.getYOf(geometry.axisValue, height)}
+                        y1={geometry.getY(geometry.axisValue, height)}
                         x2={width - VoiceHistoryChartGeometry.PADDING}
-                        y2={geometry.getYOf(geometry.axisValue, height)}
+                        y2={geometry.getY(geometry.axisValue, height)}
                         stroke={PaperInk.LINE}
                         strokeWidth={1}
                     />
@@ -54,8 +54,8 @@ export function VoiceHistoryChart({ measure, label, height = 150 }: Props): Reac
                         <VoiceHistoryDot
                             key={point.encounterId}
                             point={point}
-                            centerX={geometry.getXOf(index, measure.points.length, width)}
-                            centerY={geometry.getYOf(point.value ?? geometry.axisValue, height)}
+                            centerX={geometry.getX(index, measure.points.length, width)}
+                            centerY={geometry.getY(point.value ?? geometry.axisValue, height)}
                         />
                     ))}
                 </Svg>

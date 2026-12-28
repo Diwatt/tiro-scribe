@@ -74,7 +74,7 @@ export class LiveSpeechTrackWriter {
         this.batch.reset();
         this.hasOrigin = false;
         this.originMs = 0;
-        this.mode = await this.getModeOf(encounter.getLanguageTag());
+        this.mode = await this.getMode(encounter.getLanguageTag());
         if (this.mode === null) {
             this.logger.debug('[LiveSpeechTrackWriter] native speech absent on this device', {
                 encounterUuid: this.encounterId,
@@ -109,7 +109,7 @@ export class LiveSpeechTrackWriter {
             return;
         }
         if (!this.hasOrigin) {
-            this.originMs = AudioFormat.getDurationMsOf(chunk.startSample ?? 0);
+            this.originMs = AudioFormat.getDurationMs(chunk.startSample ?? 0);
             this.hasOrigin = true;
         }
         const lot = this.batch.append(chunk.data);
@@ -157,7 +157,7 @@ export class LiveSpeechTrackWriter {
         );
     }
 
-    private async getModeOf(locale: string): Promise<TrackMode | null> {
+    private async getMode(locale: string): Promise<TrackMode | null> {
         try {
             const availability = await this.speech.getAvailability(locale, SpeechEngine.SpeechTranscriber);
             if (!availability.hasLocaleInstalled(locale) || !availability.isOnDeviceAvailable) {

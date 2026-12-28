@@ -24,7 +24,7 @@ export class SyllableCounter {
             return 0;
         }
         const smoothed = this.smoothLevels(levelsDbfs);
-        const threshold = this.getThresholdOf(levelsDbfs);
+        const threshold = this.getThreshold(levelsDbfs);
         let nbSyllables = 0;
         let lastPeakIndex = -1;
         for (let index = 1; index < smoothed.length - 1; index++) {
@@ -41,7 +41,7 @@ export class SyllableCounter {
         return nbSyllables;
     }
 
-    private getMinBetweenOf(levels: readonly number[], fromIndex: number, toIndex: number): number {
+    private getMinBetween(levels: readonly number[], fromIndex: number, toIndex: number): number {
         let min = levels[toIndex] as number;
         for (let index = fromIndex + 1; index < toIndex; index++) {
             min = Math.min(min, levels[index] as number);
@@ -50,8 +50,8 @@ export class SyllableCounter {
         return min;
     }
 
-    private getThresholdOf(levelsDbfs: readonly number[]): number {
-        const peak = Statistics.getPercentileOf(levelsDbfs, 99);
+    private getThreshold(levelsDbfs: readonly number[]): number {
+        const peak = Statistics.getPercentile(levelsDbfs, 99);
 
         return Math.max(peak - SyllableCounter.ADAPTIVE_DROP_DB, SyllableCounter.MIN_THRESHOLD_DBFS);
     }
@@ -93,7 +93,7 @@ export class SyllableCounter {
             return false;
         }
         const previousLevel = smoothed[lastPeakIndex] as number;
-        const dipDb = previousLevel - this.getMinBetweenOf(smoothed, lastPeakIndex, index);
+        const dipDb = previousLevel - this.getMinBetween(smoothed, lastPeakIndex, index);
 
         return dipDb >= SyllableCounter.MIN_DIP_DB;
     }

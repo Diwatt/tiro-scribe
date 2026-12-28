@@ -33,7 +33,7 @@ export class ProsodyTrack {
     }
 
     public getMedian(): number {
-        return Statistics.getMedianOf(this.values);
+        return Statistics.getMedian(this.values);
     }
 
     public hasBand(): boolean {

@@ -208,7 +208,7 @@ export class HomeState {
     public getInstallSummary(): ModelInstallSummary {
         const downloads = this.downloadProgress.get().getDownloads();
 
-        return this.modelsFormatter.getInstallSummaryOf(
+        return this.modelsFormatter.getInstallSummary(
             downloads,
             this.isAllModelsInstalled.get(),
             this.isOffline.get(),

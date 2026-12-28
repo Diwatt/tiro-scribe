@@ -112,7 +112,7 @@ export class VoiceIdentificationState {
     }
 
     /** The chosen name, free text first: null while nothing usable is entered. */
-    public getChosenNameOf(): string | null {
+    public getChosenName(): string | null {
         const free = this.freeName.get().trim();
         if (free !== '') {
             return free.length <= Patient.MEMORABLE_LABEL_MAX_LENGTH ? free : null;
@@ -223,7 +223,7 @@ export class VoiceIdentificationState {
 
     /** Persists the chosen name — nothing is written before this explicit action. */
     public async useName(): Promise<void> {
-        const chosen = this.getChosenNameOf();
+        const chosen = this.getChosenName();
         const patientUuid = this.snapshot$.get().patientUuid;
         if (chosen === null || patientUuid === null || this.isBusy.get()) {
             return;

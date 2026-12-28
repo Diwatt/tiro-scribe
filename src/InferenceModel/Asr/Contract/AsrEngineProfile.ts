@@ -86,7 +86,7 @@ export class AsrEngineProfile {
         return null;
     }
 
-    public static getOf(kind: AsrEngineKind): AsrEngineProfile {
+    public static getProfile(kind: AsrEngineKind): AsrEngineProfile {
         return kind === AsrEngineKind.ParakeetUltra ? AsrEngineProfile.PARAKEET_ULTRA : AsrEngineProfile.WHISPER;
     }
 }

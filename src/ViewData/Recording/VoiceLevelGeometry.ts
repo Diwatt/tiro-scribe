@@ -19,7 +19,7 @@ export class VoiceLevelGeometry {
     public static readonly WEAK_RADIUS = 111;
 
     /** The 0-to-1 fraction of the disc amplitude for a dBFS level. */
-    public static getRatioOf(dbfs: number): number {
+    public static getRatio(dbfs: number): number {
         return VoiceLevelGeometry.clampRatio((dbfs - VoiceLevelGeometry.FLOOR_DBFS) / VoiceLevelGeometry.SPAN_DBFS);
     }
 
@@ -29,8 +29,8 @@ export class VoiceLevelGeometry {
     }
 
     /** The disc radius target for a dBFS level: rest at 92, capped at 186. */
-    public static getRadiusOf(dbfs: number): number {
-        return VoiceLevelGeometry.getRadiusOfRatio(VoiceLevelGeometry.getRatioOf(dbfs));
+    public static getRadius(dbfs: number): number {
+        return VoiceLevelGeometry.getRadiusOfRatio(VoiceLevelGeometry.getRatio(dbfs));
     }
 
     private static clampRatio(ratio: number): number {

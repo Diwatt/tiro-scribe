@@ -2,18 +2,18 @@ import { VoiceLevelGeometry } from '@/ViewData/Recording/VoiceLevelGeometry';
 
 describe('VoiceLevelGeometry', () => {
     it('maps the dBFS formula from the design between its two bounds', () => {
-        expect(VoiceLevelGeometry.getRatioOf(-100)).toBe(0);
-        expect(VoiceLevelGeometry.getRatioOf(-55)).toBe(0);
-        expect(VoiceLevelGeometry.getRatioOf(-4)).toBe(1);
-        expect(VoiceLevelGeometry.getRatioOf(0)).toBe(1);
-        expect(VoiceLevelGeometry.getRatioOf(-26)).toBeCloseTo(29 / 51);
+        expect(VoiceLevelGeometry.getRatio(-100)).toBe(0);
+        expect(VoiceLevelGeometry.getRatio(-55)).toBe(0);
+        expect(VoiceLevelGeometry.getRatio(-4)).toBe(1);
+        expect(VoiceLevelGeometry.getRatio(0)).toBe(1);
+        expect(VoiceLevelGeometry.getRatio(-26)).toBeCloseTo(29 / 51);
     });
 
     it('rests at radius 92 and caps the target at 180 while the overshoot bound is 186', () => {
-        expect(VoiceLevelGeometry.getRadiusOf(-100)).toBe(92);
+        expect(VoiceLevelGeometry.getRadius(-100)).toBe(92);
         expect(VoiceLevelGeometry.getRadiusOfRatio(0)).toBe(92);
         expect(VoiceLevelGeometry.getRadiusOfRatio(-1)).toBe(92);
-        expect(VoiceLevelGeometry.getRadiusOf(-26)).toBeCloseTo(142, 1);
+        expect(VoiceLevelGeometry.getRadius(-26)).toBeCloseTo(142, 1);
         expect(VoiceLevelGeometry.getRadiusOfRatio(1)).toBe(180);
         expect(VoiceLevelGeometry.getRadiusOfRatio(2)).toBe(180);
         expect(VoiceLevelGeometry.MAX_RADIUS).toBe(186);

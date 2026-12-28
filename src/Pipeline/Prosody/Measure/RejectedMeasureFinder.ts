@@ -29,7 +29,7 @@ export class RejectedMeasureFinder {
                         RejectedMeasureKind.Pause,
                         Math.round(pause.getDurationMs() / 1000),
                         pause.getDurationMs(),
-                        RejectedMeasure.getTimeLabelOf(pause.startMs),
+                        RejectedMeasure.getTimeLabel(pause.startMs),
                     ),
                 );
             }

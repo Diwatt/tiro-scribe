@@ -193,7 +193,7 @@ export class EnglishInflector extends AbstractInflector {
         return EnglishInflector.inflectWith(word, EnglishInflector.SINGULARIZE_RULES, '');
     }
 
-    private static getReplacedFormsOf(word: string, rule: SuffixRule): string[] {
+    private static getReplacedForms(word: string, rule: SuffixRule): string[] {
         const suffixLength = rule.suffix.length;
         const base = word.slice(0, word.length - suffixLength);
         const isFirstCharacterUpper = EnglishInflector.isUpperCase(word.charAt(word.length - suffixLength));
@@ -219,7 +219,7 @@ export class EnglishInflector extends AbstractInflector {
                 continue;
             }
 
-            return EnglishInflector.getReplacedFormsOf(word, rule);
+            return EnglishInflector.getReplacedForms(word, rule);
         }
 
         return [`${word}${fallbackSuffix}`];

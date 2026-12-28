@@ -31,7 +31,7 @@ export class DownloadNetworkAuthorizer {
             return;
         }
 
-        throw new ModelDownloadBlockedException(this.getRefusalOf(connection));
+        throw new ModelDownloadBlockedException(this.getRefusal(connection));
     }
 
     /** Throws the Offline refusal when the device has no usable connection: the
@@ -84,7 +84,7 @@ export class DownloadNetworkAuthorizer {
         );
     }
 
-    private getRefusalOf(connection: ConnectionKind): DownloadNetworkRefusal {
+    private getRefusal(connection: ConnectionKind): DownloadNetworkRefusal {
         if (connection === ConnectionKind.Cellular) {
             return DownloadNetworkRefusal.WifiRequired;
         }

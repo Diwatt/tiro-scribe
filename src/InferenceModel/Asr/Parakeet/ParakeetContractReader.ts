@@ -52,13 +52,13 @@ export class ParakeetContractReader {
     ): void {
         const schema = direction === 'input' ? program.inputSchema : program.outputSchema;
         const label = `${ParakeetModelContract.FORWARD_METHOD} ${direction} ${index}`;
-        const parameter = this.getTensorOf(schema, index, program.path, label);
+        const parameter = this.getTensor(schema, index, program.path, label);
         if (parameter.getDtype() !== dtype) {
             throw new ExecuTorchException(
                 `Program '${program.path}': ${label} must be ${dtype} (got '${parameter.getDtype()}')`,
             );
         }
-        const actualShape = this.getFixedShapeOf(parameter, label, program.path);
+        const actualShape = this.getFixedShape(parameter, label, program.path);
         const hasSameShape =
             actualShape.length === shape.length &&
             actualShape.every((dimension, position) => dimension === shape[position]);
@@ -69,7 +69,7 @@ export class ParakeetContractReader {
         }
     }
 
-    private getFixedShapeOf(parameter: ExecuTorchParameter, label: string, path: string): readonly number[] {
+    private getFixedShape(parameter: ExecuTorchParameter, label: string, path: string): readonly number[] {
         return parameter.getShape().map((dimension) => {
             if (!dimension.isConstant()) {
                 throw new ExecuTorchException(`Program '${path}': ${label} declares a non-constant dimension`);
@@ -79,7 +79,7 @@ export class ParakeetContractReader {
         });
     }
 
-    private getTensorOf(
+    private getTensor(
         schema: ReadonlyMap<string, readonly ExecuTorchParameter[]>,
         index: number,
         path: string,

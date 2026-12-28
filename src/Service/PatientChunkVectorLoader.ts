@@ -20,7 +20,7 @@ export class PatientChunkVectorLoader {
         this.vectorsByPatient.clear();
     }
 
-    public async getVectorsOf(patientId: string): Promise<readonly ChunkVector[]> {
+    public async getVectors(patientId: string): Promise<readonly ChunkVector[]> {
         const cached = this.vectorsByPatient.get(patientId);
         if (cached !== undefined) {
             return cached;

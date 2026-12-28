@@ -26,7 +26,7 @@ describe('HighFrequencyEnergyMeasurer', () => {
         const samples = new Float32Array([0.25, -0.5, 0.75]);
         const voicedFrames = [true, false, true];
 
-        const value = measurer().getHighFrequencyEnergyRatioDbOf(samples, voicedFrames);
+        const value = measurer().getHighFrequencyEnergyRatioDb(samples, voicedFrames);
 
         expect(value).toBe(-7.25);
         const [forwardedSamples, sampleRateHz, forwardedFlags] = mockDsp.measureHighFrequencyEnergyRatioDb.mock.calls[0];
@@ -40,12 +40,12 @@ describe('HighFrequencyEnergyMeasurer', () => {
             measureVoicePeriodicityDb: jest.fn(),
             measureHighFrequencyEnergyRatioDb: jest.fn().mockReturnValue(null),
         };
-        expect(measurer().getHighFrequencyEnergyRatioDbOf(new Float32Array([0.1]), [true])).toBeNull();
+        expect(measurer().getHighFrequencyEnergyRatioDb(new Float32Array([0.1]), [true])).toBeNull();
 
         mockDsp.measureHighFrequencyEnergyRatioDb.mockImplementation(() => {
             throw new Error('native failure');
         });
-        expect(() => measurer().getHighFrequencyEnergyRatioDbOf(new Float32Array([0.1]), [true])).toThrow(
+        expect(() => measurer().getHighFrequencyEnergyRatioDb(new Float32Array([0.1]), [true])).toThrow(
             'native failure',
         );
     });

@@ -74,11 +74,11 @@ export class SpeechTurnProsodyAnalyzer {
     }
 
     private measureHighFrequency(samples: Float32Array, syllables: SyllableFrameSequence): number | null {
-        return this.highFrequencyEnergyMeasurer.getHighFrequencyEnergyRatioDbOf(samples, syllables.voicedFrames);
+        return this.highFrequencyEnergyMeasurer.getHighFrequencyEnergyRatioDb(samples, syllables.voicedFrames);
     }
 
     private measurePeriodicity(samples: Float32Array, syllables: SyllableFrameSequence): Promise<number | null> {
-        return this.voicePeriodicityMeasurer.getVoicePeriodicityDbOf(samples, syllables.voicedFrames);
+        return this.voicePeriodicityMeasurer.getVoicePeriodicityDb(samples, syllables.voicedFrames);
     }
 
     private measureSyllables(
@@ -100,7 +100,7 @@ export class SpeechTurnProsodyAnalyzer {
     ): Promise<PitchEstimate[]> {
         const estimates: PitchEstimate[] = [];
         for (let frameIndex = 0; frameIndex < frameGrid.getFrameCountIn(samples.length); frameIndex++) {
-            const offset = frameGrid.getFrameStartSampleOf(frameIndex);
+            const offset = frameGrid.getFrameStartSample(frameIndex);
             estimates.push(await pitch.run(samples.subarray(offset, offset + frameGrid.windowSamples)));
         }
 

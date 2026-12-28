@@ -16,9 +16,9 @@ export class LexicalQuery {
     public readonly variants: readonly string[];
 
     public constructor(tokens: readonly string[], languageTag: string = InflectorResolver.DEFAULT_LANGUAGE_TAG) {
-        this.tokens = LexicalQuery.getUniqueTokensOf(tokens);
-        this.variants = LexicalQuery.getVariantsOf(this.tokens, InflectorResolver.getForLanguageTag(languageTag));
-        this.phoneticCodes = LexicalQuery.getPhoneticCodesOf(this.tokens);
+        this.tokens = LexicalQuery.getUniqueTokens(tokens);
+        this.variants = LexicalQuery.getVariants(this.tokens, InflectorResolver.getForLanguageTag(languageTag));
+        this.phoneticCodes = LexicalQuery.getPhoneticCodes(this.tokens);
     }
 
     public static fromText(text: string, languageTag: string = InflectorResolver.DEFAULT_LANGUAGE_TAG): LexicalQuery {
@@ -33,7 +33,7 @@ export class LexicalQuery {
         return this.tokens.length === 0;
     }
 
-    private static getPhoneticCodesOf(tokens: readonly string[]): string[] {
+    private static getPhoneticCodes(tokens: readonly string[]): string[] {
         const phoneticCodes = new Set<string>();
         for (const token of tokens) {
             const code = PhoneticEncoder.encode(token);
@@ -45,11 +45,11 @@ export class LexicalQuery {
         return [...phoneticCodes];
     }
 
-    private static getUniqueTokensOf(values: readonly string[]): string[] {
+    private static getUniqueTokens(values: readonly string[]): string[] {
         return [...new Set(values)];
     }
 
-    private static getVariantsOf(tokens: readonly string[], inflector: AbstractInflector): string[] {
+    private static getVariants(tokens: readonly string[], inflector: AbstractInflector): string[] {
         const variants = new Set<string>();
         for (const token of tokens) {
             variants.add(token);

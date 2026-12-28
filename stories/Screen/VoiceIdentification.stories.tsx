@@ -45,7 +45,7 @@ const homeProps = {
     nbWaitingEncounters: 0,
     isCharging: false,
     installPanel: null,
-    recordHero: homeFormatter.getRecordHeroOf(readySummary, null),
+    recordHero: homeFormatter.getRecordHero(readySummary, null),
     onRecord: () => undefined,
     onInstall: () => undefined,
     onRetry: () => undefined,

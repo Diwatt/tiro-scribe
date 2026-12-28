@@ -13,7 +13,7 @@ export class TranscriptSearchTokenReader {
     public async findMatching(query: LexicalQuery, scope: LexicalSearchScope): Promise<LexicalTermOccurrence[]> {
         const tokens = await this.entityManager.find(
             TranscriptSearchToken,
-            TranscriptSearchTokenReader.getWhereOf(query, scope),
+            TranscriptSearchTokenReader.getWhere(query, scope),
         );
 
         return tokens.map(
@@ -21,7 +21,7 @@ export class TranscriptSearchTokenReader {
         );
     }
 
-    private static getWhereOf(query: LexicalQuery, scope: LexicalSearchScope): FilterQuery<TranscriptSearchToken> {
+    private static getWhere(query: LexicalQuery, scope: LexicalSearchScope): FilterQuery<TranscriptSearchToken> {
         const termConditions: FilterQuery<TranscriptSearchToken>[] = [{ token: { $in: [...query.variants] } }];
         if (query.phoneticCodes.length > 0) {
             termConditions.push({ phoneticCode: { $in: [...query.phoneticCodes] } });

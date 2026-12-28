@@ -67,11 +67,11 @@ describe('PatientListState.load', () => {
         const patients = state.patients.get();
         expect(patients.map((patient) => patient.id)).toEqual(['patient-b', 'patient-a', 'patient-c']);
         expect(patients.map((patient) => patient.name)).toEqual([
-            display.getPseudonymOf(2),
-            display.getPseudonymOf(1),
-            display.getPseudonymOf(3),
+            display.getPseudonym(2),
+            display.getPseudonym(1),
+            display.getPseudonym(3),
         ]);
-        expect(patients[1].meta).toBe(display.getNbEncountersLabelOf(2));
+        expect(patients[1].meta).toBe(display.getNbEncountersLabel(2));
         expect(patients[2].lastSeen).toBe('');
     });
 
@@ -105,7 +105,7 @@ describe('PatientListState.load', () => {
         await state.load();
 
         const second = state.patients.get().find((patient) => patient.id === 'patient-b');
-        expect(second?.name).toBe(display.getPseudonymOf(3));
+        expect(second?.name).toBe(display.getPseudonym(3));
     });
 
     it('marks a patient with unfinished encounter work as analysing', async () => {
@@ -140,7 +140,7 @@ describe('PatientListState.getVisiblePatients', () => {
     it('filters on the pseudonym, case-insensitive', async () => {
         const { state } = makeState();
         await state.load();
-        state.query.set(display.getPseudonymOf(3).toUpperCase());
+        state.query.set(display.getPseudonym(3).toUpperCase());
 
         expect(state.getVisiblePatients().map((patient) => patient.id)).toEqual(['patient-c']);
     });

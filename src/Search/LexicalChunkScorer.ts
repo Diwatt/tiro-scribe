@@ -21,7 +21,7 @@ export class LexicalChunkScorer {
             if (isExact) {
                 exactChunkIds.add(occurrence.chunkId);
             }
-            const weight = LexicalChunkScorer.getMatchWeightOf(occurrence, isExact, documentFrequency);
+            const weight = LexicalChunkScorer.getMatchWeight(occurrence, isExact, documentFrequency);
             const previousScore = scoresByChunkId.get(occurrence.chunkId) ?? 0;
             scoresByChunkId.set(occurrence.chunkId, previousScore + occurrence.termCount * weight);
         }
@@ -33,12 +33,12 @@ export class LexicalChunkScorer {
         return scores;
     }
 
-    private static getMatchWeightOf(
+    private static getMatchWeight(
         occurrence: LexicalTermOccurrence,
         isExact: boolean,
         documentFrequency: LexicalDocumentFrequency,
     ): number {
-        const inverseDocumentFrequency = documentFrequency.getInverseDocumentFrequencyOf(occurrence.token);
+        const inverseDocumentFrequency = documentFrequency.getInverseDocumentFrequency(occurrence.token);
         const matchFactor = isExact ? 1 : LexicalChunkScorer.PHONETIC_MATCH_WEIGHT;
 
         return inverseDocumentFrequency * matchFactor;

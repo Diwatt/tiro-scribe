@@ -3,7 +3,7 @@ import { ProjectionMatrix } from '../../src/Math/ProjectionMatrix';
 import { ProjectionMatrixFactory } from '../../src/Math/ProjectionMatrixFactory';
 import { Cryptography } from '../../src/Security/Cryptography';
 
-const getCosineOf = (left: readonly number[], right: readonly number[]): number => {
+const getCosine = (left: readonly number[], right: readonly number[]): number => {
     let dot = 0;
     let normSquaredLeft = 0;
     let normSquaredRight = 0;
@@ -85,7 +85,7 @@ describe('ProjectionMatrixFactory', () => {
             for (let left = 0; left < nbBasis; left += 1) {
                 expect(normOf(images[left])).toBeCloseTo(1, 12);
                 for (let right = left + 1; right < nbBasis; right += 1) {
-                    expect(Math.abs(getCosineOf(images[left], images[right]))).toBeLessThanOrEqual(1e-6);
+                    expect(Math.abs(getCosine(images[left], images[right]))).toBeLessThanOrEqual(1e-6);
                 }
             }
         });
@@ -95,8 +95,8 @@ describe('ProjectionMatrixFactory', () => {
             const left = randomUnitVector(512);
             const right = randomUnitVector(512);
 
-            const before = getCosineOf(left, right);
-            const after = getCosineOf(rotation.rotate(left), rotation.rotate(right));
+            const before = getCosine(left, right);
+            const after = getCosine(rotation.rotate(left), rotation.rotate(right));
 
             expect(Math.abs(after - before)).toBeLessThanOrEqual(1e-6);
         });

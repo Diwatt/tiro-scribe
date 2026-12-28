@@ -99,8 +99,8 @@ describe('SettingsState.load', () => {
 
         expect(state.initials.get()).toBe('MC');
         expect(state.email.get()).toBe('m@tiro.dev');
-        expect(state.languageLabel.get()).toBe(display.getLanguageLabelOf('en'));
-        expect(state.profileDetail.get()).toBe(display.getProfileDetailOf('m@tiro.dev', 'en'));
+        expect(state.languageLabel.get()).toBe(display.getLanguageLabel('en'));
+        expect(state.profileDetail.get()).toBe(display.getProfileDetail('m@tiro.dev', 'en'));
     });
 
     it('leaves the profile empty without a therapist', async () => {
@@ -118,7 +118,7 @@ describe('SettingsState.load', () => {
         await state.load();
 
         expect(state.isBiometricOn.get()).toBe(false);
-        expect(state.securityValue.get()).toBe(display.getSecurityLabelOf(false));
+        expect(state.securityValue.get()).toBe(display.getSecurityLabel(false));
     });
 
     it('reads Face ID from the keyfile biometry slot', async () => {
@@ -127,7 +127,7 @@ describe('SettingsState.load', () => {
         await state.load();
 
         expect(state.isBiometricOn.get()).toBe(true);
-        expect(state.securityValue.get()).toBe(display.getSecurityLabelOf(true));
+        expect(state.securityValue.get()).toBe(display.getSecurityLabel(true));
     });
 
     it('reads no biometry without a keyfile on disk', async () => {
@@ -144,7 +144,7 @@ describe('SettingsState.load', () => {
 
         await state.load();
 
-        expect(state.storageValue.get()).toBe(display.getSizeLabelOf(6_000_000));
+        expect(state.storageValue.get()).toBe(display.getSizeLabel(6_000_000));
         expect(state.storageShares.get()).toHaveLength(3);
     });
 

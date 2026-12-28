@@ -20,32 +20,32 @@ export class SpeakerProsodySummary {
     public static of(rows: readonly TurnProsodyMetrics[]): SpeakerProsodySummary {
         return new SpeakerProsodySummary(
             rows.length,
-            SpeakerProsodySummary.getMedianPitchOf(rows),
-            SpeakerProsodySummary.getAverageIntensityOf(rows),
-            SpeakerProsodySummary.getAverageRateOf(rows),
-            SpeakerProsodySummary.getAverageVoicedRatioOf(rows),
+            SpeakerProsodySummary.getMedianPitch(rows),
+            SpeakerProsodySummary.getAverageIntensity(rows),
+            SpeakerProsodySummary.getAverageRate(rows),
+            SpeakerProsodySummary.getAverageVoicedRatio(rows),
         );
     }
 
-    private static getAverageIntensityOf(rows: readonly TurnProsodyMetrics[]): number | null {
+    private static getAverageIntensity(rows: readonly TurnProsodyMetrics[]): number | null {
         const values = rows.map((row) => row.getAverageIntensityDbfs()).filter((value) => value !== 0);
 
-        return values.length === 0 ? null : Statistics.getAverageOf(values);
+        return values.length === 0 ? null : Statistics.getAverage(values);
     }
 
-    private static getAverageRateOf(rows: readonly TurnProsodyMetrics[]): number | null {
+    private static getAverageRate(rows: readonly TurnProsodyMetrics[]): number | null {
         const values = rows.map((row) => row.getSpeakingRateWordsPerMinute()).filter((value) => value !== 0);
 
-        return values.length === 0 ? null : Statistics.getAverageOf(values);
+        return values.length === 0 ? null : Statistics.getAverage(values);
     }
 
-    private static getAverageVoicedRatioOf(rows: readonly TurnProsodyMetrics[]): number {
-        return Statistics.getAverageOf(rows.map((row) => row.getVoicedRatio()));
+    private static getAverageVoicedRatio(rows: readonly TurnProsodyMetrics[]): number {
+        return Statistics.getAverage(rows.map((row) => row.getVoicedRatio()));
     }
 
-    private static getMedianPitchOf(rows: readonly TurnProsodyMetrics[]): number | null {
+    private static getMedianPitch(rows: readonly TurnProsodyMetrics[]): number | null {
         const values = rows.map((row) => row.getMedianPitchHz()).filter((value) => value > 0);
 
-        return values.length === 0 ? null : Statistics.getMedianOf(values);
+        return values.length === 0 ? null : Statistics.getMedian(values);
     }
 }

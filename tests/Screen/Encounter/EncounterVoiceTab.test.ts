@@ -39,7 +39,7 @@ const readingOf = (changes: readonly VoiceChange[]): ComparedVoiceReading =>
     new ComparedVoiceReading(changes, [], 5, 30, 0, [], curves);
 
 const viewOf = (kind: ProsodyMeasureKind) =>
-    display.getViewOf(
+    display.getView(
         'Sujet 2',
         new VoiceHistory(
             new Map([
@@ -104,7 +104,7 @@ describe('EncounterVoiceTab voice history', () => {
         const explanation = element as unknown as { type: unknown; props: Record<string, unknown> };
 
         expect(explanation.type).toBe(VoiceChangeExplanation);
-        expect(explanation.props.historyMeasure).toBe(view.getMeasureOf(ProsodyMeasureKind.MedianPitch));
+        expect(explanation.props.historyMeasure).toBe(view.getMeasure(ProsodyMeasureKind.MedianPitch));
     });
 
     it('passes a null history measure when the series is missing', () => {

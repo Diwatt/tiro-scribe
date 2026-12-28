@@ -23,10 +23,10 @@ const CHUNK_MS = 20_000;
 const VAD_FRAME_MS = 32;
 
 const samplesOf = (durationMs: number, amplitudeAtMs: (ms: number) => number): Float32Array => {
-    const nbSamples = Math.round(AudioFormat.getNbSamplesOf(durationMs));
+    const nbSamples = Math.round(AudioFormat.getNbSamples(durationMs));
     const samples = new Float32Array(nbSamples);
     for (let index = 0; index < nbSamples; index++) {
-        samples[index] = amplitudeAtMs(AudioFormat.getDurationMsOf(index));
+        samples[index] = amplitudeAtMs(AudioFormat.getDurationMs(index));
     }
 
     return samples;

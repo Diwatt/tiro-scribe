@@ -199,7 +199,7 @@ describe(EmbeddingIndexStep, () => {
             makeModelCache(),
         );
 
-        expect(await step.getPersistedCursorOf(makeEncounter())).toBe(1);
+        expect(await step.getPersistedCursor(makeEncounter())).toBe(1);
     });
 
     it('embeds the chunks under the embedding-only model and persists them', async () => {

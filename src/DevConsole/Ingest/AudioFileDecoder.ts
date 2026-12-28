@@ -27,8 +27,8 @@ export class AudioFileDecoder {
      */
     public async decodeRange(audioPath: string, timeRange: TimeRange): Promise<Float32Array> {
         const samples = await this.decodeFile(audioPath);
-        const startSample = Math.floor(AudioFormat.getNbSamplesOf(timeRange.startMs));
-        const endSample = Math.floor(AudioFormat.getNbSamplesOf(timeRange.endMs));
+        const startSample = Math.floor(AudioFormat.getNbSamples(timeRange.startMs));
+        const endSample = Math.floor(AudioFormat.getNbSamples(timeRange.endMs));
 
         if (samples.length < startSample) {
             throw new AudioIngestException(

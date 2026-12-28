@@ -49,19 +49,19 @@ describe('VoiceHistoryChartGeometry', () => {
     it('spreads points across the usable width and centres a single point', () => {
         const geometry = VoiceHistoryChartGeometry.of(measureOf([154], null, null));
 
-        expect(geometry.getXOf(0, 1, 300)).toBe(150);
-        expect(geometry.getXOf(0, 2, 300)).toBe(VoiceHistoryChartGeometry.PADDING);
-        expect(geometry.getXOf(1, 2, 300)).toBe(300 - VoiceHistoryChartGeometry.PADDING);
+        expect(geometry.getX(0, 1, 300)).toBe(150);
+        expect(geometry.getX(0, 2, 300)).toBe(VoiceHistoryChartGeometry.PADDING);
+        expect(geometry.getX(1, 2, 300)).toBe(300 - VoiceHistoryChartGeometry.PADDING);
     });
 
     it('maps the scale bounds to the padded vertical frame', () => {
         const geometry = VoiceHistoryChartGeometry.of(measureOf([154, 186], null, null));
-        const top = geometry.getYOf(geometry.max, 150);
-        const bottom = geometry.getYOf(geometry.min, 150);
+        const top = geometry.getY(geometry.max, 150);
+        const bottom = geometry.getY(geometry.min, 150);
 
         expect(top).toBe(VoiceHistoryChartGeometry.PADDING);
         expect(bottom).toBe(150 - VoiceHistoryChartGeometry.PADDING);
-        expect(geometry.getYOf(154, 150)).toBeGreaterThan(geometry.getYOf(186, 150));
+        expect(geometry.getY(154, 150)).toBeGreaterThan(geometry.getY(186, 150));
     });
 
     it('uses the middle of a partially bounded value set as the axis', () => {

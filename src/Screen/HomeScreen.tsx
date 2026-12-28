@@ -41,19 +41,19 @@ export const Home = observer((): React.JSX.Element => {
     const runningPercent = queueSnapshot.running?.progress.getPercent() ?? null;
     let runningDetail: string | null = null;
     if (queueSnapshot.running !== null) {
-        runningDetail = queueFormatter.getRunningDetailOf(queueSnapshot.running);
+        runningDetail = queueFormatter.getRunningDetail(queueSnapshot.running);
     }
-    const runningTitle = queueFormatter.getRunningTitleOf(queueSnapshot, isCharging);
+    const runningTitle = queueFormatter.getRunningTitle(queueSnapshot, isCharging);
     const nbWaitingEncounters = queueSnapshot.waiting.length;
     const recentEncounters = homeState.recentEncounters.get();
     const subjectPrompt = homeState.subjectPrompt.get();
     let freeSpace: string | null = null;
     if (availableDiskBytes !== null) {
-        freeSpace = Container.get(EncounterScreenFormatter).getFreeSpaceOf(availableDiskBytes);
+        freeSpace = Container.get(EncounterScreenFormatter).getFreeSpace(availableDiskBytes);
     }
     const installSummary = homeState.getInstallSummary();
-    const installPanel = homeFormatter.getDownloadPanelOf(installSummary);
-    const recordHero = homeFormatter.getRecordHeroOf(installSummary, freeSpace);
+    const installPanel = homeFormatter.getDownloadPanel(installSummary);
+    const recordHero = homeFormatter.getRecordHero(installSummary, freeSpace);
     const openEncounter = (id: string): void => {
         const isPending =
             queueSnapshot.running?.encounter.getUuid() === id ||

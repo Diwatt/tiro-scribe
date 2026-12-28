@@ -178,7 +178,7 @@ export class EncounterAnalysisState {
         this.query.set(query);
     }
 
-    private static getWaitReasonOf(activity: PipelineActivity): WaitReason | null {
+    private static getWaitReason(activity: PipelineActivity): WaitReason | null {
         const snapshot = activity.getSnapshot();
         if (snapshot.phase !== ActivityPhase.Waiting || snapshot.wait === null) {
             return null;
@@ -192,21 +192,21 @@ export class EncounterAnalysisState {
 
     private buildStages(progress: EncounterProgress, runningStep: StepKey | null): AnalysisStage[] {
         return [
-            this.stageBuilder.getStageOf(AnalysisStageBuilder.VOICE_STEPS, progress, runningStep, ''),
-            this.stageBuilder.getStageOf(AnalysisStageBuilder.TEXT_STEPS, progress, runningStep, ''),
-            this.stageBuilder.getStageOf(
+            this.stageBuilder.getStage(AnalysisStageBuilder.VOICE_STEPS, progress, runningStep, ''),
+            this.stageBuilder.getStage(AnalysisStageBuilder.TEXT_STEPS, progress, runningStep, ''),
+            this.stageBuilder.getStage(
                 AnalysisStageBuilder.SPEAKER_STEPS,
                 progress,
                 runningStep,
-                this.getSpeakersDetailOf(),
+                this.getSpeakersDetail(),
             ),
-            this.getAudioDestroyedStageOf(),
-            this.getSubjectStageOf(),
-            this.getSummaryStageOf(progress, runningStep),
+            this.getAudioDestroyedStage(),
+            this.getSubjectStage(),
+            this.getSummaryStage(progress, runningStep),
         ];
     }
 
-    private getAudioDestroyedStageOf(): AnalysisStage {
+    private getAudioDestroyedStage(): AnalysisStage {
         const analysis = this.translationFunctions().analysis;
         const encounter = this.encounter;
         const isReleased =
@@ -221,11 +221,11 @@ export class EncounterAnalysisState {
         );
     }
 
-    private getEncounterLabelOf(encounter: Encounter): string {
-        return `${this.encounterScreenFormatter.getTitleOf(encounter.getCreatedAt())} · ${this.encounterScreenFormatter.getDurationOf(encounter.getTotalDuration())}`;
+    private getEncounterLabel(encounter: Encounter): string {
+        return `${this.encounterScreenFormatter.getTitle(encounter.getCreatedAt())} · ${this.encounterScreenFormatter.getDuration(encounter.getTotalDuration())}`;
     }
 
-    private getQueuedEncounterOf(snapshot: QueueSnapshot, encounterUuid: string): QueuedEncounterProgress | null {
+    private getQueuedEncounter(snapshot: QueueSnapshot, encounterUuid: string): QueuedEncounterProgress | null {
         if (snapshot.running?.encounter.getUuid() === encounterUuid) {
             return snapshot.running;
         }
@@ -233,7 +233,7 @@ export class EncounterAnalysisState {
         return snapshot.waiting.find((entry) => entry.encounter.getUuid() === encounterUuid) ?? null;
     }
 
-    private getSpeakersDetailOf(): string {
+    private getSpeakersDetail(): string {
         const turns = this.transcription?.getSpeechTurns() ?? [];
         const hasTherapist = turns.some((turn) => turn.speakerLabel === VoiceLabel.THERAPIST);
         const hasPatient = turns.some((turn) => turn.speakerLabel === VoiceLabel.PATIENT);
@@ -244,14 +244,14 @@ export class EncounterAnalysisState {
         return this.translationFunctions().analysis.speakersDetail();
     }
 
-    private getStatusOf(snapshot: QueueSnapshot, encounterUuid: string): AnalysisStatus | null {
+    private getStatus(snapshot: QueueSnapshot, encounterUuid: string): AnalysisStatus | null {
         const isRunning = snapshot.running?.encounter.getUuid() === encounterUuid;
         const isWaiting = snapshot.waiting.some((entry) => entry.encounter.getUuid() === encounterUuid);
         if (!isRunning && !isWaiting) {
             return null;
         }
         const queue = this.translationFunctions().queue;
-        const waitReason = EncounterAnalysisState.getWaitReasonOf(this.pipelineActivity);
+        const waitReason = EncounterAnalysisState.getWaitReason(this.pipelineActivity);
         const isCharging = this.pipelineActivity.getSnapshot().lastDeviceState?.isCharging ?? false;
         if (snapshot.isWaitingForRetry() || waitReason === WaitReason.ProcessingFailed) {
             return new AnalysisStatus(AnalysisStatusKind.Waiting, queue.retrying(), queue.retryingDetail());
@@ -275,7 +275,7 @@ export class EncounterAnalysisState {
             : new AnalysisStatus(AnalysisStatusKind.Active, queue.activeOnBattery());
     }
 
-    private getSubjectStageOf(): AnalysisStage {
+    private getSubjectStage(): AnalysisStage {
         const analysis = this.translationFunctions().analysis;
         if (this.subjectConfirmation !== null) {
             return new AnalysisStage(analysis.recognition(), analysis.recognitionAsk(), StageState.Ask);
@@ -287,12 +287,12 @@ export class EncounterAnalysisState {
 
         return new AnalysisStage(
             analysis.recognition(),
-            this.patientFormatter.getDisplayNameOf(this.patientRank, this.patientMemorableLabel),
+            this.patientFormatter.getDisplayName(this.patientRank, this.patientMemorableLabel),
             StageState.Done,
         );
     }
 
-    private async getSubjectConfirmationOf(
+    private async getSubjectConfirmation(
         encounter: Encounter,
         provisionalPatientId: string,
     ): Promise<EncounterAnalysisConfirmation | null> {
@@ -309,7 +309,7 @@ export class EncounterAnalysisState {
             return new EncounterAnalysisConfirmation(provisionalPatientId, null, null);
         }
         const suggestedPatient = await this.patientRepository.findOne({ uuid: suggestedPatientId });
-        const suggestedRank = await this.patientRepository.getCreationRankOf(suggestedPatientId);
+        const suggestedRank = await this.patientRepository.getCreationRank(suggestedPatientId);
         if (suggestedPatient === null || !suggestedPatient.getIsConfirmed() || suggestedRank === null) {
             return new EncounterAnalysisConfirmation(provisionalPatientId, null, null);
         }
@@ -317,11 +317,11 @@ export class EncounterAnalysisState {
         return new EncounterAnalysisConfirmation(
             provisionalPatientId,
             suggestedPatientId,
-            this.patientFormatter.getDisplayNameOf(suggestedRank, suggestedPatient.getMemorableLabel()),
+            this.patientFormatter.getDisplayName(suggestedRank, suggestedPatient.getMemorableLabel()),
         );
     }
 
-    private getSummaryStageOf(progress: EncounterProgress, runningStep: StepKey | null): AnalysisStage {
+    private getSummaryStage(progress: EncounterProgress, runningStep: StepKey | null): AnalysisStage {
         const analysis = this.translationFunctions().analysis;
         const hasSummaryItem = this.queueItems.some((item) => item.getStep() === StepKey.EncounterSummary);
 
@@ -345,7 +345,7 @@ export class EncounterAnalysisState {
             return;
         }
         const queueSnapshot = this.queueState.snapshot$.get();
-        const queuedEncounter = this.getQueuedEncounterOf(queueSnapshot, encounterUuid);
+        const queuedEncounter = this.getQueuedEncounter(queueSnapshot, encounterUuid);
         const progress = queuedEncounter?.progress ?? this.progress;
         if (progress === null) {
             return;
@@ -353,9 +353,9 @@ export class EncounterAnalysisState {
         const runningStep = queuedEncounter?.runningStep ?? null;
         this.snapshot$.set(
             new EncounterAnalysisSnapshot(
-                this.getEncounterLabelOf(encounter),
+                this.getEncounterLabel(encounter),
                 this.buildStages(progress, runningStep),
-                this.getStatusOf(queueSnapshot, encounterUuid),
+                this.getStatus(queueSnapshot, encounterUuid),
                 false,
                 null,
                 this.subjectConfirmation,
@@ -377,11 +377,11 @@ export class EncounterAnalysisState {
             const nbPlannedSegments = await this.asrSegmentRepository.countForEncounter(encounterUuid);
             const transcription = await this.encounterRepository.findTranscription(encounter);
             const patientId = encounter.getPatientId();
-            const patientRank = patientId === null ? null : await this.patientRepository.getCreationRankOf(patientId);
+            const patientRank = patientId === null ? null : await this.patientRepository.getCreationRank(patientId);
             const patient = patientId === null ? null : await this.patientRepository.findOne({ uuid: patientId });
             const patientMemorableLabel = patient?.getMemorableLabel() ?? null;
             const subjectConfirmation =
-                patientId === null ? null : await this.getSubjectConfirmationOf(encounter, patientId);
+                patientId === null ? null : await this.getSubjectConfirmation(encounter, patientId);
             this.encounter = encounter;
             this.queueItems = queueItems;
             this.progress = EncounterProgress.fromQueueItems(

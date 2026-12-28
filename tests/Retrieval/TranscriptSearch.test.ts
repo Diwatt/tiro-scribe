@@ -80,7 +80,7 @@ class FakeChunkRepository {
 
 class FakeVectorLoader {
     public vectorsByPatient = new Map<string, readonly ChunkVector[]>();
-    public readonly getVectorsOf = jest.fn(async (patientId: string): Promise<readonly ChunkVector[]> =>
+    public readonly getVectors = jest.fn(async (patientId: string): Promise<readonly ChunkVector[]> =>
         this.vectorsByPatient.get(patientId) ?? [],
     );
 }
@@ -167,7 +167,7 @@ describe(TranscriptSearch, () => {
 
             const allPatients = await harness.service.searchTopK('mere', new TranscriptSearchOptions(5));
             expect(allPatients.hits.map((hit) => hit.chunkId)).toEqual(['chunk-first', 'chunk-second']);
-            expect(harness.vectorLoader.getVectorsOf).not.toHaveBeenCalled();
+            expect(harness.vectorLoader.getVectors).not.toHaveBeenCalled();
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.patientId).toBeNull();
 
             harness.chunkRepository.findByFilter.mockClear();
@@ -176,7 +176,7 @@ describe(TranscriptSearch, () => {
                 'mere',
                 new TranscriptSearchOptions(5, 'patient-1'),
             );
-            expect(harness.vectorLoader.getVectorsOf).toHaveBeenCalledWith('patient-1');
+            expect(harness.vectorLoader.getVectors).toHaveBeenCalledWith('patient-1');
             expect(harness.chunkRepository.findByFilter).not.toHaveBeenCalled();
             expect(onePatient.hits.map((hit) => hit.chunkId)).toEqual(['chunk-first']);
             expect(onePatient.hits[0]?.patientId).toBe('patient-1');

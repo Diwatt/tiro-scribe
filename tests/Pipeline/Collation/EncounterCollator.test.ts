@@ -75,7 +75,7 @@ describe('EncounterCollator', () => {
 
         expect(collated?.tracks).toEqual([]);
         expect(collated?.turns[0]?.getAgreement()).toBe(TurnAgreement.ReferenceOnly);
-        expect(collated?.getCountOf(TurnAgreement.ReferenceOnly)).toBe(1);
+        expect(collated?.getCount(TurnAgreement.ReferenceOnly)).toBe(1);
     });
 
     it('answers null while the asr pass has not produced its reference turns', async () => {

@@ -41,7 +41,7 @@ const pointOf = (
     );
 
 const viewOf = (series: VoiceHistorySeries[], status: HabitStatus) =>
-    display.getViewOf(
+    display.getView(
         'Subject 2',
         new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current'),
     );

@@ -40,12 +40,12 @@ export class PatientListState {
                 await this.encounterRepository.findAttachedToPatient(),
             );
             const unfinishedEncounterIds = new Set(await this.queueItemRepository.findEncounterIdsWithUnfinishedWork());
-            const creationRanks = PatientRepository.getCreationRanksOf(patients);
+            const creationRanks = PatientRepository.getCreationRanks(patients);
             const summaries = patients.map((patient) => {
                 const encounters = encountersByPatient.get(patient.getUuid()) ?? [];
                 const isAnalysing = encounters.some((encounter) => unfinishedEncounterIds.has(encounter.getUuid()));
 
-                return this.patientFormatter.getSummaryOf(
+                return this.patientFormatter.getSummary(
                     patient.getUuid(),
                     creationRanks.get(patient.getUuid()) ?? 1,
                     encounters,
@@ -56,8 +56,8 @@ export class PatientListState {
             });
             summaries.sort(
                 (first, second) =>
-                    PatientListState.getLastEncounterAtOf(second.id, encountersByPatient) -
-                    PatientListState.getLastEncounterAtOf(first.id, encountersByPatient),
+                    PatientListState.getLastEncounterAt(second.id, encountersByPatient) -
+                    PatientListState.getLastEncounterAt(first.id, encountersByPatient),
             );
             this.patients.set(summaries);
         } catch (error: unknown) {
@@ -67,7 +67,7 @@ export class PatientListState {
     }
 
     /** The last encounter's epoch milliseconds; 0 sorts a patient without encounters last. */
-    private static getLastEncounterAtOf(patientUuid: string, encountersByPatient: Map<string, Encounter[]>): number {
+    private static getLastEncounterAt(patientUuid: string, encountersByPatient: Map<string, Encounter[]>): number {
         return encountersByPatient.get(patientUuid)?.[0]?.getCreatedAt().valueOf() ?? 0;
     }
 

@@ -1,0 +1,42 @@
+id: no-of-suffix
+snapshots:
+  "class LiveVadPass { private async updateCursorOf(encounterId: string): Promise<void> {} }":
+    labels:
+    - source: "private async updateCursorOf(encounterId: string): Promise<void> {}"
+      style: primary
+      start: 20
+      end: 87
+    - source: updateCursorOf
+      style: secondary
+      start: 34
+      end: 48
+  "class VectorMath { public static cosineOf(left: number[], right: number[]): number { return 0; } }":
+    labels:
+    - source: "public static cosineOf(left: number[], right: number[]): number { return 0; }"
+      style: primary
+      start: 19
+      end: 96
+    - source: cosineOf
+      style: secondary
+      start: 33
+      end: 41
+  "class VectorMath { public static getCosineOf(left: number[], right: number[]): number { return 0; } }":
+    labels:
+    - source: "public static getCosineOf(left: number[], right: number[]): number { return 0; }"
+      style: primary
+      start: 19
+      end: 99
+    - source: getCosineOf
+      style: secondary
+      start: 33
+      end: 44
+  "interface Repository { getWordsOf(text: string): string[]; }":
+    labels:
+    - source: "getWordsOf(text: string): string[]"
+      style: primary
+      start: 23
+      end: 57
+    - source: getWordsOf
+      style: secondary
+      start: 23
+      end: 33

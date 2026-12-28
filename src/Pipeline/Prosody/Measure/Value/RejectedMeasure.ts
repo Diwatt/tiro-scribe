@@ -14,7 +14,7 @@ export class RejectedMeasure {
         public readonly time: string = '',
     ) {}
 
-    public static getTimeLabelOf(timeMs: number): string {
+    public static getTimeLabel(timeMs: number): string {
         const minutes = Math.floor(timeMs / 60_000);
         const seconds = Math.floor((timeMs % 60_000) / 1000);
 

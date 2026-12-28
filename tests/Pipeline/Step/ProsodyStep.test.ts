@@ -93,12 +93,12 @@ const EXPECTED_SPEECH_LEVEL = 20 * Math.log10(SPEECH_AMPLITUDE / Math.SQRT2);
 const EXPECTED_NOISE_FLOOR = 20 * Math.log10(NOISE_AMPLITUDE / Math.SQRT2);
 
 const encodeSignal = (durationMs: number, amplitudeAtMs: (ms: number) => number): Uint8Array => {
-    const nbSamples = Math.round(AudioFormat.getNbSamplesOf(durationMs));
+    const nbSamples = Math.round(AudioFormat.getNbSamples(durationMs));
     const bytes = new Uint8Array(nbSamples * 2);
     const view = new DataView(bytes.buffer);
     for (let index = 0; index < nbSamples; index++) {
         const sample =
-            amplitudeAtMs(AudioFormat.getDurationMsOf(index)) *
+            amplitudeAtMs(AudioFormat.getDurationMs(index)) *
             32767 *
             Math.sin((2 * Math.PI * TONE_HZ * index) / SAMPLE_RATE_HZ);
         view.setInt16(index * 2, Math.round(sample), true);
@@ -119,7 +119,7 @@ const encodeTone = (nbSamples: number): Uint8Array => {
     return bytes;
 };
 
-const STREAM_BYTES = encodeTone(Math.round(AudioFormat.getNbSamplesOf(2_000)));
+const STREAM_BYTES = encodeTone(Math.round(AudioFormat.getNbSamples(2_000)));
 const STREAM_CHUNKS = [STREAM_BYTES];
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger);
@@ -134,7 +134,7 @@ class TonePitch {
 
     public async run(frame: Float32Array): Promise<PitchEstimate> {
         this.frameLengths.push(frame.length);
-        const hz = this.getHzOf(frame);
+        const hz = this.getHz(frame);
 
         return new PitchEstimate(hz, hz > 0 ? 0.9 : 0);
     }
@@ -148,7 +148,7 @@ class TonePitch {
         );
     }
 
-    private getHzOf(frame: Float32Array): number {
+    private getHz(frame: Float32Array): number {
         let nbTransitions = 0;
         let lastSign = 0;
         for (let index = 0; index < frame.length; index++) {
@@ -364,8 +364,8 @@ describe('ProsodyStep', () => {
 
     it('measures only the RMS level of a retained therapist turn without CREPE or the heavy DSP stages', async () => {
         await persistTranscription([makeTurn('turn-1', 0, 1_000, 'oui', 'therapist', 0)]);
-        const periodicitySpy = jest.spyOn(VoicePeriodicityMeasurer.prototype, 'getVoicePeriodicityDbOf');
-        const highFrequencySpy = jest.spyOn(HighFrequencyEnergyMeasurer.prototype, 'getHighFrequencyEnergyRatioDbOf');
+        const periodicitySpy = jest.spyOn(VoicePeriodicityMeasurer.prototype, 'getVoicePeriodicityDb');
+        const highFrequencySpy = jest.spyOn(HighFrequencyEnergyMeasurer.prototype, 'getHighFrequencyEnergyRatioDb');
         const syllableSpy = jest.spyOn(SyllableFrameSequenceBuilder.prototype, 'build');
         const step = buildStep();
 
@@ -699,7 +699,7 @@ describe('ProsodyStep', () => {
         expect(ProsodyStep.MODEL_VERSION).toBe('prosody@2.0.0');
         expect(ProsodyStep.DSP_VERSION).toBe('prosody-dsp@2.2.0');
         expect(step.supersededVersions).toEqual([]);
-        expect(await step.getPersistedCursorOf(encounter)).toBe(0);
+        expect(await step.getPersistedCursor(encounter)).toBe(0);
         await expect(step.releaseResources()).resolves.toBeUndefined();
     });
 });

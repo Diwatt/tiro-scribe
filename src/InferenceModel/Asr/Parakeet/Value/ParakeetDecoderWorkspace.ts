@@ -62,8 +62,8 @@ export class ParakeetDecoderWorkspace {
                 'float32',
                 contract.hiddenStateShape,
             );
-            const hiddenElements = ParakeetDecoderWorkspace.getNbElementsOf(contract.hiddenStateShape);
-            const predictionElements = ParakeetDecoderWorkspace.getNbElementsOf(contract.predictionShape);
+            const hiddenElements = ParakeetDecoderWorkspace.getNbElements(contract.hiddenStateShape);
+            const predictionElements = ParakeetDecoderWorkspace.getNbElements(contract.predictionShape);
 
             return new ParakeetDecoderWorkspace(
                 tokenTensor,
@@ -98,7 +98,7 @@ export class ParakeetDecoderWorkspace {
         return tensor;
     }
 
-    private static getNbElementsOf(shape: readonly number[]): number {
+    private static getNbElements(shape: readonly number[]): number {
         return shape.reduce((product, size) => product * size, 1);
     }
 }

@@ -40,14 +40,14 @@ export class TranscriptChunkAssembler {
         if (this.currentGroup.length === 0) {
             return;
         }
-        const draft = TranscriptChunkAssembler.getDraftOf(this.currentGroup, this.turns);
+        const draft = TranscriptChunkAssembler.getDraft(this.currentGroup, this.turns);
         if (draft !== null) {
             this.drafts.push(draft);
         }
         this.currentGroup = [];
     }
 
-    private static getDraftOf(
+    private static getDraft(
         group: readonly TranscriptChunkPiece[],
         turns: readonly SpeechTurn[],
     ): TranscriptChunkDraft | null {
@@ -70,7 +70,7 @@ export class TranscriptChunkAssembler {
             lines.push(`${TranscriptChunkAssembler.THERAPIST_PREFIX} ${contextText}`);
         }
         for (const piece of group) {
-            lines.push(`${TranscriptChunkAssembler.getPrefixOf(piece.speakerLabel)} ${piece.text}`);
+            lines.push(`${TranscriptChunkAssembler.getPrefix(piece.speakerLabel)} ${piece.text}`);
         }
 
         return new TranscriptChunkDraft(
@@ -111,7 +111,7 @@ export class TranscriptChunkAssembler {
         return totalWords <= TranscriptTurnSplitter.MAX_CHUNK_WORDS;
     }
 
-    private static getPrefixOf(speakerLabel: string): string {
+    private static getPrefix(speakerLabel: string): string {
         if (speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL) {
             return TranscriptChunkAssembler.THERAPIST_PREFIX;
         }

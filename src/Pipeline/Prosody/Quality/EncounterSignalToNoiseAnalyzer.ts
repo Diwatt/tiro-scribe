@@ -51,10 +51,10 @@ export class EncounterSignalToNoiseAnalyzer {
         const chunkLevels: EncounterChunkLevels[] = [];
         for (let index = 0; index < chunkLayout.getNbChunks(); index++) {
             const samples = await reader.read(
-                chunkLayout.getChunkStartSampleOf(index),
-                chunkLayout.getChunkEndSampleOf(index),
+                chunkLayout.getChunkStartSample(index),
+                chunkLayout.getChunkEndSample(index),
             );
-            chunkLevels.push(this.measureChunk(samples, chunkLayout.getChunkStartMsOf(index)));
+            chunkLevels.push(this.measureChunk(samples, chunkLayout.getChunkStartMs(index)));
         }
 
         return this.readFromChunkLevels(trace, chunkLevels);
@@ -84,7 +84,7 @@ export class EncounterSignalToNoiseAnalyzer {
         const noiseLevelsDbfs: number[] = [];
         for (const chunk of chunkLevels) {
             for (let index = 0; index < chunk.levelsDbfs.length; index++) {
-                const centerMs = chunk.chunkStartMs + frameGrid.getFrameCenterMsOf(index);
+                const centerMs = chunk.chunkStartMs + frameGrid.getFrameCenterMs(index);
                 const level = chunk.levelsDbfs[index] as number;
                 const role = this.classifyFrame(centerMs, trace);
                 if (role === EncounterFrameRole.Speech) {
@@ -109,8 +109,8 @@ export class EncounterSignalToNoiseAnalyzer {
         }
 
         return new EncounterSignalToNoiseReading(
-            Statistics.getMedianOf(measurement.speechLevelsDbfs),
-            Statistics.getPercentileOf(
+            Statistics.getMedian(measurement.speechLevelsDbfs),
+            Statistics.getPercentile(
                 measurement.noiseLevelsDbfs,
                 EncounterSignalToNoiseAnalyzer.SILENCE_FLOOR_PERCENTILE,
             ),

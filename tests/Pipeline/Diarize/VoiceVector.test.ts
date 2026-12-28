@@ -16,8 +16,8 @@ describe(VoiceVector, () => {
         const second = VoiceVector.fromValues([1, 0]);
         const opposite = VoiceVector.fromValues([0, 1]);
 
-        expect(first.getCosineOf(second)).toBeCloseTo(1);
-        expect(first.getCosineOf(opposite)).toBeCloseTo(0);
+        expect(first.getCosine(second)).toBeCloseTo(1);
+        expect(first.getCosine(opposite)).toBeCloseTo(0);
     });
 
     it('averages several voiceprints into one unit vector', () => {

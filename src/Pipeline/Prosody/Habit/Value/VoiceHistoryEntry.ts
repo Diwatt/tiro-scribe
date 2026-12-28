@@ -14,11 +14,11 @@ export class VoiceHistoryEntry {
         public readonly exclusionReason: EncounterComparabilityIssue | null,
     ) {}
 
-    public getPointOf(kind: ProsodyMeasureKind): VoiceHistoryPoint {
+    public getPoint(kind: ProsodyMeasureKind): VoiceHistoryPoint {
         return new VoiceHistoryPoint(
             this.encounterId,
             this.date,
-            this.reading.getValueOf(kind),
+            this.reading.getValue(kind),
             this.exclusionReason !== null,
             this.exclusionReason,
             this.isCurrentEncounter,

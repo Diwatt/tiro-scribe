@@ -42,7 +42,7 @@ export class SqlCipherConnection {
     }
 
     /** Bytes the encrypted database takes on disk, WAL/SHM sidecars included; absent files weigh 0. */
-    public static getDiskSizeOf(databaseName: string): number {
+    public static getDiskSize(databaseName: string): number {
         const basePath = SqlCipherConnection.getDatabaseFile(databaseName).uri;
 
         return [basePath, `${basePath}-wal`, `${basePath}-shm`].reduce((total, uri) => {

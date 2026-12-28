@@ -106,7 +106,7 @@ export class Downloader {
         // An in-flight download answers from its own config: its files are still landing
         const active = this.downloadTaskManager.getActiveDownload(capability);
         if (active != null) {
-            return this.getModelUriOf(active.config);
+            return this.getModelUri(active.config);
         }
 
         const config = await this.configResolver.resolve(capability);
@@ -114,7 +114,7 @@ export class Downloader {
             return null;
         }
 
-        return this.getModelUriOf(config);
+        return this.getModelUri(config);
     }
 
     /** Retries a failed download once the network policy allows it, then caches the installed bundle. */
@@ -151,7 +151,7 @@ export class Downloader {
         );
     }
 
-    private getModelUriOf(config: ModelConfig): string | null {
+    private getModelUri(config: ModelConfig): string | null {
         const file = this.artifactStorage.getFileByRole(config, 'model');
 
         return file != null ? this.artifactStorage.getUri(config, file) : null;

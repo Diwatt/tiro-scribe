@@ -42,7 +42,7 @@ export class PitchTurnSelector {
     }
 
     private applyOctaveFilter(selection: PitchSelection): PitchSelection {
-        const initialMedianHz = Statistics.getMedianOf(
+        const initialMedianHz = Statistics.getMedian(
             selection.retainedTurns.map((turn) => turn.row.getMedianPitchHz()),
         );
         const retainedTurns: ProsodyTurn[] = [];
@@ -68,7 +68,7 @@ export class PitchTurnSelector {
             RejectedMeasureKind.Pitch,
             hz,
             turn.getDurationMs(),
-            RejectedMeasure.getTimeLabelOf(turn.turn.startTime),
+            RejectedMeasure.getTimeLabel(turn.turn.startTime),
         );
     }
 }

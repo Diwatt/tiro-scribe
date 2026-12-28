@@ -60,7 +60,7 @@ class TonePitch {
 
     public async run(frame: Float32Array): Promise<PitchEstimate> {
         this.frameLengths.push(frame.length);
-        const hz = this.getHzOf(frame);
+        const hz = this.getHz(frame);
 
         return new PitchEstimate(hz, hz > 0 ? 0.9 : 0);
     }
@@ -69,7 +69,7 @@ class TonePitch {
         return this as unknown as Pitch;
     }
 
-    private getHzOf(frame: Float32Array): number {
+    private getHz(frame: Float32Array): number {
         let nbTransitions = 0;
         let lastSign = 0;
         for (let index = 0; index < frame.length; index++) {

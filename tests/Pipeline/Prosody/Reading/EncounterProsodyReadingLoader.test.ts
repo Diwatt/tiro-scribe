@@ -114,9 +114,9 @@ describe('EncounterProsodyReadingLoader', () => {
         expect(findByEncounter).toHaveBeenCalledWith('encounter-1');
         expect(findTranscription).toHaveBeenCalledWith(encounter);
         expect(findQuality).toHaveBeenCalledWith('encounter-1');
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(200);
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBe(12);
-        expect(reading.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(5);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBe(200);
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBe(12);
+        expect(reading.getValue(ProsodyMeasureKind.TurnLength)).toBe(5);
         expect(reading.hasSufficientVoicedCoverage).toBe(true);
         expect(reading.deviceModel).toBe('Pixel 10a');
         expect(reading.signalToNoiseDb).toBeNull();
@@ -128,10 +128,10 @@ describe('EncounterProsodyReadingLoader', () => {
 
         const reading = await loader.read(encounter);
 
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(200);
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.PauseRatio)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.ArticulationRate)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBe(200);
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.PauseRatio)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.ArticulationRate)).toBeNull();
     });
 
     it('reads an encounter without transcription as a reading without patient turn', async () => {

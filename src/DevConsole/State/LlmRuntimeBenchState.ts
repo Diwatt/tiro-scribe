@@ -121,7 +121,7 @@ export class LlmRuntimeBenchState {
             this.status.set('resolving the llm bundle');
             bundle = await this.bundleResolver.resolve();
             this.localBundlePath.set(bundle.source === LlmBenchBundleSource.Local ? bundle.modelPath : null);
-            runId = LlmRuntimeBenchState.getRunIdOf(dayjs.utc());
+            runId = LlmRuntimeBenchState.getRunId(dayjs.utc());
             metricsWriter = new BenchMetricsWriter(
                 runId,
                 `${LlmRuntimeBenchState.getDocumentsPath()}bench/${runId}/${LlmRuntimeBenchState.METRICS_FILE_NAME}`,
@@ -138,7 +138,7 @@ export class LlmRuntimeBenchState {
                 availableBytesBefore,
                 availableBytesAfterLoad,
             );
-            const prompts = await this.getPromptsOf();
+            const prompts = await this.getPrompts();
             for (const [index, prompt] of prompts.entries()) {
                 this.status.set(`generating ${index + 1}/${prompts.length} (${prompt.kind})`);
                 const promptRun = await this.measurePrompt(llmRunner, metricsWriter, prompt, bundle, availableBytesBefore);
@@ -181,7 +181,7 @@ export class LlmRuntimeBenchState {
             }
             if (this.error.get() === null && bundle !== null && llmRunner !== null) {
                 this.report.set(
-                    LlmRuntimeBenchState.getReportOf(
+                    LlmRuntimeBenchState.getReport(
                         bundle,
                         llmRunner.getLoadMs(),
                         promptSummaries,
@@ -207,13 +207,13 @@ export class LlmRuntimeBenchState {
         }
     }
 
-    private async getPromptsOf(): Promise<readonly LlmBenchPrompt[]> {
+    private async getPrompts(): Promise<readonly LlmBenchPrompt[]> {
         const prompts = [new LlmBenchPrompt(LlmBenchPromptKind.Short, LlmRuntimeBenchState.SHORT_PROMPT_TEXT)];
         const deltaText = await this.readDeltaText();
         if (deltaText !== null) {
             prompts.push(new LlmBenchPrompt(LlmBenchPromptKind.Delta, deltaText));
         }
-        prompts.push(new LlmBenchPrompt(LlmBenchPromptKind.Long, LlmRuntimeBenchState.getLongPromptTextOf()));
+        prompts.push(new LlmBenchPrompt(LlmBenchPromptKind.Long, LlmRuntimeBenchState.getLongPromptText()));
 
         return prompts;
     }
@@ -225,7 +225,7 @@ export class LlmRuntimeBenchState {
         bundle: LlmBenchBundle,
         availableBytesBefore: number | null,
     ): Promise<{ failure: string | null; outputText: string | null; summary: string }> {
-        const labels = LlmRuntimeBenchState.getPromptLabelsOf(bundle, prompt.kind);
+        const labels = LlmRuntimeBenchState.getPromptLabels(bundle, prompt.kind);
         const tokens: string[] = [];
         llmRunner.reset();
         const startedAtMs = Date.now();
@@ -281,7 +281,7 @@ export class LlmRuntimeBenchState {
                 summary:
                     outputText === null
                         ? summary
-                        : `${summary}\n    "${LlmRuntimeBenchState.getExcerptOf(outputText)}"`,
+                        : `${summary}\n    "${LlmRuntimeBenchState.getExcerpt(outputText)}"`,
             };
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
@@ -306,7 +306,7 @@ export class LlmRuntimeBenchState {
             }
             const collated = await this.encounterCollator.collate(encounter);
 
-            return collated === null ? null : CollationDeltaFormatter.getTextOf(collated);
+            return collated === null ? null : CollationDeltaFormatter.getText(collated);
         } catch (error: unknown) {
             this.logger.warn('[LlmRuntimeBenchState] no collation delta for the bench', {
                 message: ErrorMessage.describe(error),
@@ -329,7 +329,7 @@ export class LlmRuntimeBenchState {
         const filePath = `${LlmRuntimeBenchState.getDocumentsPath()}bench/${runId}/${LlmRuntimeBenchState.OUTPUTS_FILE_NAME}`;
         const lines = outputs.map((output) =>
             JSON.stringify({
-                model: LlmRuntimeBenchState.getFileNameOf(bundle.modelPath),
+                model: LlmRuntimeBenchState.getFileName(bundle.modelPath),
                 prompt: output.kind,
                 text: output.text,
             }),
@@ -348,7 +348,7 @@ export class LlmRuntimeBenchState {
         return Paths.document.uri.replace('file://', '');
     }
 
-    private static getExcerptOf(text: string): string {
+    private static getExcerpt(text: string): string {
         const flattened = text.split('\n').join(' ').trim();
 
         return flattened.length <= LlmRuntimeBenchState.REPORT_EXCERPT_CHARS
@@ -356,7 +356,7 @@ export class LlmRuntimeBenchState {
             : `${flattened.slice(0, LlmRuntimeBenchState.REPORT_EXCERPT_CHARS)}…`;
     }
 
-    private static getFileNameOf(path: string): string {
+    private static getFileName(path: string): string {
         return path.split('/').pop() ?? path;
     }
 
@@ -370,7 +370,7 @@ export class LlmRuntimeBenchState {
         };
     }
 
-    private static getLongPromptTextOf(): string {
+    private static getLongPromptText(): string {
         const blocks: string[] = [];
         let length = LlmRuntimeBenchState.LONG_PROMPT_HEADER.length;
         while (length < LlmRuntimeBenchState.LONG_PROMPT_TARGET_CHARS) {
@@ -389,17 +389,17 @@ export class LlmRuntimeBenchState {
         return (before - after) / LlmRuntimeBenchState.BYTES_PER_MEGABYTE;
     }
 
-    private static getPromptLabelsOf(
+    private static getPromptLabels(
         bundle: LlmBenchBundle,
         promptKind: LlmBenchPromptKind,
     ): Readonly<Record<string, string | number>> {
         return {
-            ...LlmRuntimeBenchState.getRunLabelsOf(bundle),
+            ...LlmRuntimeBenchState.getRunLabels(bundle),
             prompt: promptKind,
         };
     }
 
-    private static getReportOf(
+    private static getReport(
         bundle: LlmBenchBundle,
         loadMs: number,
         promptSummaries: readonly string[],
@@ -409,20 +409,20 @@ export class LlmRuntimeBenchState {
         const usedMb = LlmRuntimeBenchState.getMegabytesBetween(availableBytesBefore, availableBytesAfterSettle);
 
         return (
-            `${bundle.source} bundle ${LlmRuntimeBenchState.getFileNameOf(bundle.modelPath)} · load ${loadMs} ms · ` +
+            `${bundle.source} bundle ${LlmRuntimeBenchState.getFileName(bundle.modelPath)} · load ${loadMs} ms · ` +
             `RAM used after dispose and settle: ${LlmRuntimeBenchState.formatMegabytes(usedMb)}\n` +
             promptSummaries.join('\n')
         );
     }
 
-    private static getRunIdOf(moment: dayjs.Dayjs): string {
+    private static getRunId(moment: dayjs.Dayjs): string {
         return `llm-runtime-${moment.format('YYYYMMDD-HHmmss')}`;
     }
 
-    private static getRunLabelsOf(bundle: LlmBenchBundle): Readonly<Record<string, string | number>> {
+    private static getRunLabels(bundle: LlmBenchBundle): Readonly<Record<string, string | number>> {
         return {
             bundle: bundle.source,
-            model: LlmRuntimeBenchState.getFileNameOf(bundle.modelPath),
+            model: LlmRuntimeBenchState.getFileName(bundle.modelPath),
         };
     }
 
@@ -446,7 +446,7 @@ export class LlmRuntimeBenchState {
         availableBytesBefore: number | null,
         availableBytesAfterLoad: number | null,
     ): void {
-        const labels = LlmRuntimeBenchState.getRunLabelsOf(bundle);
+        const labels = LlmRuntimeBenchState.getRunLabels(bundle);
         metricsWriter.record('load_ms', loadMs, 'ms', labels);
         metricsWriter.record('kv_max_context_len', kvCacheState.maxContextLen, 'count', labels);
         LlmRuntimeBenchState.recordIfPresent(metricsWriter, 'available_bytes_before', availableBytesBefore, 'bytes', labels);
@@ -467,7 +467,7 @@ export class LlmRuntimeBenchState {
         availableBytesAfterDispose: number | null,
         availableBytesAfterSettle: number | null,
     ): void {
-        const labels = LlmRuntimeBenchState.getRunLabelsOf(bundle);
+        const labels = LlmRuntimeBenchState.getRunLabels(bundle);
         LlmRuntimeBenchState.recordIfPresent(metricsWriter, 'available_bytes_after_dispose', availableBytesAfterDispose, 'bytes', labels);
         LlmRuntimeBenchState.recordIfPresent(metricsWriter, 'available_bytes_after_settle', availableBytesAfterSettle, 'bytes', labels);
         LlmRuntimeBenchState.recordUsedBytes(

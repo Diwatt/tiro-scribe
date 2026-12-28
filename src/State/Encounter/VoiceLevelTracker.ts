@@ -102,7 +102,7 @@ export class VoiceLevelTracker {
         this.lastSpeechAtMs = nowMs;
         this.addSpeechSample(dbfs, nowMs);
         const median = this.getMedianSpeechDbfs();
-        const candidate = this.getCandidateLevelOf(median);
+        const candidate = this.getCandidateLevel(median);
         if (candidate === this.level) {
             this.candidateLevel = null;
             this.candidateSpeechMs = 0;
@@ -151,13 +151,13 @@ export class VoiceLevelTracker {
         this.clearSpeech();
     }
 
-    private getCandidateLevelOf(medianDbfs: number): VoiceLevel {
+    private getCandidateLevel(medianDbfs: number): VoiceLevel {
         if (this.level === VoiceLevel.Silence || this.level === VoiceLevel.Unavailable) {
             return VoiceLevelTracker.classifyRaw(medianDbfs);
         }
         const hysteresis = VoiceLevelTracker.HYSTERESIS_DB;
-        const lower = VoiceLevelTracker.getLowerBoundOf(this.level) - hysteresis;
-        const upper = VoiceLevelTracker.getUpperBoundOf(this.level) + hysteresis;
+        const lower = VoiceLevelTracker.getLowerBound(this.level) - hysteresis;
+        const upper = VoiceLevelTracker.getUpperBound(this.level) + hysteresis;
         if (medianDbfs >= lower && medianDbfs < upper) {
             return this.level;
         }
@@ -179,7 +179,7 @@ export class VoiceLevelTracker {
     }
 
     private updateMotion(dbfs: number, nowMs: number): void {
-        const instantRatio = VoiceLevelGeometry.getRatioOf(dbfs);
+        const instantRatio = VoiceLevelGeometry.getRatio(dbfs);
         const deltaMs = this.lastMotionAtMs === null ? 0 : Math.max(0, nowMs - this.lastMotionAtMs);
         this.lastMotionAtMs = nowMs;
         const timeConstantMs =
@@ -188,7 +188,7 @@ export class VoiceLevelTracker {
                 : VoiceLevelMotion.PHRASE_RELEASE_MS;
         const alpha = deltaMs <= 0 ? 0 : 1 - Math.exp(-deltaMs / timeConstantMs);
         this.smoothedRatio += (instantRatio - this.smoothedRatio) * alpha;
-        this.motionRatio = VoiceLevelMotion.getCombinedRatioOf(this.smoothedRatio, instantRatio);
+        this.motionRatio = VoiceLevelMotion.getCombinedRatio(this.smoothedRatio, instantRatio);
     }
 
     private static classifyRaw(dbfs: number): VoiceLevel {
@@ -202,7 +202,7 @@ export class VoiceLevelTracker {
         return VoiceLevel.Weak;
     }
 
-    private static getLowerBoundOf(level: VoiceLevel): number {
+    private static getLowerBound(level: VoiceLevel): number {
         if (level === VoiceLevel.Ideal) {
             return VoiceLevelTracker.WEAK_THRESHOLD_DBFS;
         }
@@ -213,7 +213,7 @@ export class VoiceLevelTracker {
         return Number.NEGATIVE_INFINITY;
     }
 
-    private static getUpperBoundOf(level: VoiceLevel): number {
+    private static getUpperBound(level: VoiceLevel): number {
         if (level === VoiceLevel.Weak) {
             return VoiceLevelTracker.WEAK_THRESHOLD_DBFS;
         }

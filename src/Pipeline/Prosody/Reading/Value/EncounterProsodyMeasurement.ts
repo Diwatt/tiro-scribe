@@ -37,7 +37,7 @@ export class EncounterProsodyMeasurement {
         return Math.floor(this.spokenMs / EncounterProsodyMeasurement.MILLISECONDS_PER_MINUTE);
     }
 
-    public getValueOf(kind: ProsodyMeasureKind): number | null {
+    public getValue(kind: ProsodyMeasureKind): number | null {
         return this.values.get(kind) ?? null;
     }
 

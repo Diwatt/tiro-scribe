@@ -15,12 +15,12 @@ export class LexicalMatchRanker {
         limit: number,
     ): LexicalChunkHit[] {
         const scores = LexicalChunkScorer.score(query, occurrences);
-        const rankedScores = LexicalMatchRanker.getRankedScoresOf(scores);
+        const rankedScores = LexicalMatchRanker.getRankedScores(scores);
 
         return rankedScores.slice(0, limit).map((score) => new LexicalChunkHit(score.chunkId, score.hasExactMatch));
     }
 
-    private static getRankedScoresOf(scores: readonly LexicalChunkScore[]): LexicalChunkScore[] {
+    private static getRankedScores(scores: readonly LexicalChunkScore[]): LexicalChunkScore[] {
         return [...scores].sort((first, second) => {
             const scoreDelta = second.score - first.score;
 

@@ -130,10 +130,10 @@ describe('ModelsScreenState.getStorageRows', () => {
             ll.storagePage.voice(),
         ]);
         expect(rows[0].detail).toBe('asr-model');
-        expect(rows[0].value).toBe(settingsFormatter.getSizeLabelOf(1_000_000));
+        expect(rows[0].value).toBe(settingsFormatter.getSizeLabel(1_000_000));
         expect(rows[1].detail).toBe('llm-model');
         expect(rows[2].detail).toBe('vad-model · pitch-model · speaker_id-model');
-        expect(rows[2].value).toBe(settingsFormatter.getSizeLabelOf(3_000_000));
+        expect(rows[2].value).toBe(settingsFormatter.getSizeLabel(3_000_000));
     });
 });
 

@@ -12,7 +12,7 @@ export class LlmJsonReplyReader {
         const objects: unknown[] = [];
         let start = text.indexOf('{');
         while (start >= 0) {
-            const end = this.getObjectEndOf(text, start);
+            const end = this.getObjectEnd(text, start);
             if (end < 0) {
                 start = text.indexOf('{', start + 1);
                 continue;
@@ -26,7 +26,7 @@ export class LlmJsonReplyReader {
 
     /** The first closing brace whose slice is valid JSON: a brace that belongs
      * to the content fails the parse and the scan keeps looking. */
-    private getObjectEndOf(text: string, start: number): number {
+    private getObjectEnd(text: string, start: number): number {
         for (let end = text.indexOf('}', start); end >= 0; end = text.indexOf('}', end + 1)) {
             try {
                 JSON.parse(text.slice(start, end + 1));

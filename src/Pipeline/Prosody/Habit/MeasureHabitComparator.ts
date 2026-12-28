@@ -23,7 +23,7 @@ export class MeasureHabitComparator {
         previous: readonly EncounterProsodyMeasurement[],
         status: HabitStatus,
     ): ProsodyMeasure {
-        const habit = status.hasHabit() ? this.getHabitOf(kind, previous) : null;
+        const habit = status.hasHabit() ? this.getHabit(kind, previous) : null;
 
         return new ProsodyMeasure(
             kind,
@@ -44,7 +44,7 @@ export class MeasureHabitComparator {
         const marks: RecentMark[] = [];
         for (let slot = 0; slot < HabitStatus.REQUIRED_ENCOUNTERS; slot++) {
             const reading = slot < padding ? null : (previous[slot - padding] as EncounterProsodyMeasurement);
-            const value = reading === null ? null : reading.getValueOf(kind);
+            const value = reading === null ? null : reading.getValue(kind);
             if (value === null) {
                 marks.push(RecentMark.Missing);
                 continue;
@@ -65,13 +65,13 @@ export class MeasureHabitComparator {
         if (habit === null) {
             return null;
         }
-        const side = habit.getShiftDirectionOf(value);
+        const side = habit.getShiftDirection(value);
         if (side === null) {
             return null;
         }
         let streak = 1;
         for (let index = previous.length - 1; index >= 0; index--) {
-            const previousValue = (previous[index] as EncounterProsodyMeasurement).getValueOf(kind);
+            const previousValue = (previous[index] as EncounterProsodyMeasurement).getValue(kind);
             if (previousValue === null || !habit.isOutOnSide(previousValue, side)) {
                 break;
             }
@@ -86,9 +86,9 @@ export class MeasureHabitComparator {
     }
 
     /** Null when fewer than five values or an identical history (no usable spread, no floor for the kind). */
-    private getHabitOf(kind: ProsodyMeasureKind, previous: readonly EncounterProsodyMeasurement[]): HabitRange | null {
+    private getHabit(kind: ProsodyMeasureKind, previous: readonly EncounterProsodyMeasurement[]): HabitRange | null {
         const values = previous
-            .map((reading) => reading.getValueOf(kind))
+            .map((reading) => reading.getValue(kind))
             .filter((value): value is number => value !== null);
         if (values.length === 0) {
             return null;

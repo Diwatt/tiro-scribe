@@ -37,13 +37,13 @@ describe('AnalysisStageBuilder', () => {
             AnalysisStageBuilder.TEXT_STEPS,
             AnalysisStageBuilder.SPEAKER_STEPS,
         ]);
-        expect(builder.getStageTitleOf(StepKey.Vad)).toBe(ll.queue.voice());
-        expect(builder.getStageTitleOf(StepKey.Asr)).toBe(ll.queue.text());
-        expect(builder.getStageTitleOf(StepKey.SpeakerAttribution)).toBe(ll.queue.speakers());
+        expect(builder.getStageTitle(StepKey.Vad)).toBe(ll.queue.voice());
+        expect(builder.getStageTitle(StepKey.Asr)).toBe(ll.queue.text());
+        expect(builder.getStageTitle(StepKey.SpeakerAttribution)).toBe(ll.queue.speakers());
     });
 
     it('builds the done, running and todo stages of a queued encounter', () => {
-        const stages = builder.getStagesOf(makeProgress(fullQueue()), StepKey.Asr);
+        const stages = builder.getStages(makeProgress(fullQueue()), StepKey.Asr);
 
         expect(stages.map((stage) => stage.title)).toEqual([
             ll.queue.voice(),
@@ -58,13 +58,13 @@ describe('AnalysisStageBuilder', () => {
     });
 
     it('skips the stages the encounter never queued', () => {
-        const stages = builder.getStagesOf(makeProgress([makeItem(StepKey.Vad, 500)]), StepKey.Vad);
+        const stages = builder.getStages(makeProgress([makeItem(StepKey.Vad, 500)]), StepKey.Vad);
 
         expect(stages.map((stage) => stage.title)).toEqual([ll.queue.voice()]);
     });
 
     it('gives an unqueued stage the Todo state and keeps the caller detail', () => {
-        const stage = builder.getStageOf(AnalysisStageBuilder.SPEAKER_STEPS, makeProgress([]), null, 'detail');
+        const stage = builder.getStage(AnalysisStageBuilder.SPEAKER_STEPS, makeProgress([]), null, 'detail');
 
         expect(stage.title).toBe(ll.queue.speakers());
         expect(stage.detail).toBe('detail');
@@ -72,7 +72,7 @@ describe('AnalysisStageBuilder', () => {
     });
 
     it('marks a stage Done once its whole range completed', () => {
-        const stage = builder.getStageOf(
+        const stage = builder.getStage(
             AnalysisStageBuilder.TEXT_STEPS,
             makeProgress([makeItem(StepKey.Asr, 1_000, QueueItemStatus.Completed)]),
             null,
@@ -83,7 +83,7 @@ describe('AnalysisStageBuilder', () => {
     });
 
     it('marks a stage Running while the worker runs one of its steps', () => {
-        const stage = builder.getStageOf(
+        const stage = builder.getStage(
             AnalysisStageBuilder.VOICE_STEPS,
             makeProgress([makeItem(StepKey.Vad, 0), makeItem(StepKey.Segmenting, 0)]),
             StepKey.Segmenting,
@@ -99,7 +99,7 @@ describe('AnalysisStageBuilder', () => {
             makeItem(StepKey.Segmenting, 500, QueueItemStatus.Completed),
         ]);
 
-        expect(builder.getStageRatioOf(progress, AnalysisStageBuilder.VOICE_STEPS)).toBe(1);
-        expect(builder.getStageRatioOf(progress, AnalysisStageBuilder.SPEAKER_STEPS)).toBeNull();
+        expect(builder.getStageRatio(progress, AnalysisStageBuilder.VOICE_STEPS)).toBe(1);
+        expect(builder.getStageRatio(progress, AnalysisStageBuilder.SPEAKER_STEPS)).toBeNull();
     });
 });

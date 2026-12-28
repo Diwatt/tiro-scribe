@@ -37,7 +37,7 @@ export function VoiceLevelScaleRing({ level, radius, label, isActive, opacity }:
                 cy={center}
                 r={radius}
                 fill="none"
-                stroke={VoiceLevelPalette.getColorOf(level)}
+                stroke={VoiceLevelPalette.getColor(level)}
                 strokeWidth={VoiceLevelGeometry.ACTIVE_STROKE_WIDTH}
                 animatedProps={activeProps}
             />

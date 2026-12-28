@@ -29,14 +29,14 @@ export class TdtGreedyDecoder {
         const decodeStartedAtMs = Date.now();
         const loop = await this.runLoop(
             encodings,
-            this.getMaxFramesOf(encodings.length, realFrames),
+            this.getMaxFrames(encodings.length, realFrames),
         );
         const decodeMs = Date.now() - decodeStartedAtMs;
 
         return new TdtDecodeResult(loop.tokenIds, loop.frameIndexes, loop.nbSteps, encodeMs, decodeMs);
     }
 
-    private getLoopStepOf(decision: TdtFrameDecision, frameEmissions: number): TdtLoopStep {
+    private getLoopStep(decision: TdtFrameDecision, frameEmissions: number): TdtLoopStep {
         if (decision.tokenId === this.setting.blankTokenId) {
             const advanceFrames = decision.durationFrames === 0 ? 1 : decision.durationFrames;
 
@@ -50,7 +50,7 @@ export class TdtGreedyDecoder {
         return new TdtLoopStep(decision.durationFrames, nextFrameEmissions);
     }
 
-    private getMaxFramesOf(nbEncodedValues: number, realFrames: number): number {
+    private getMaxFrames(nbEncodedValues: number, realFrames: number): number {
         const nbEncodedFrames = Math.floor(nbEncodedValues / this.setting.decoderHiddenSize);
         const nbRealFrames = Math.ceil(realFrames / this.setting.subsamplingFactor);
 
@@ -78,7 +78,7 @@ export class TdtGreedyDecoder {
                 tokenIds.push(decision.tokenId);
                 frameIndexes.push(frameIndex);
             }
-            const step = this.getLoopStepOf(decision, frameEmissions);
+            const step = this.getLoopStep(decision, frameEmissions);
             frameEmissions = step.frameEmissions;
             frameIndex += step.advanceFrames;
             lastToken = decision.tokenId;

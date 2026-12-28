@@ -57,7 +57,7 @@ function PatientSheetRoute(): React.JSX.Element {
         <PatientSheetScreen
             name={snapshot.name}
             patientKey={id ?? snapshot.name}
-            recognisedLabel={patientFormatter.getRecognisedLabelOf(snapshot.nbEncounters)}
+            recognisedLabel={patientFormatter.getRecognisedLabel(snapshot.nbEncounters)}
             facts={snapshot.facts}
             lastAgo={snapshot.lastAgo}
             lastTitle={snapshot.lastTitle}

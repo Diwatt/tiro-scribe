@@ -16,7 +16,7 @@ export class CollatedTranscript {
         public readonly locale: string,
     ) {}
 
-    public getCountOf(agreement: TurnAgreement): number {
+    public getCount(agreement: TurnAgreement): number {
         let total = 0;
         for (const turn of this.turns) {
             if (turn.getAgreement() === agreement) {

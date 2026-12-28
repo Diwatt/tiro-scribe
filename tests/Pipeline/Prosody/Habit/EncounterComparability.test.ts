@@ -50,13 +50,13 @@ describe('EncounterComparability', () => {
     it('accepts an encounter meeting every floor, including the exact boundaries', () => {
         const reading = readingOf({ spokenMs: 180_000, signalToNoiseDb: 12 });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([]);
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([]);
     });
 
     it('rejects a reading measured with an older DSP version', () => {
         const reading = readingOf({ dspVersion: 'prosody-dsp@2.1.0' });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.OutdatedMeasures,
         ]);
     });
@@ -64,7 +64,7 @@ describe('EncounterComparability', () => {
     it('rejects a reading without a model version', () => {
         const reading = readingOf({ modelVersion: '' });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.OutdatedMeasures,
         ]);
     });
@@ -72,7 +72,7 @@ describe('EncounterComparability', () => {
     it('rejects a spoken duration one millisecond below the floor', () => {
         const reading = readingOf({ spokenMs: 179_999 });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.NotEnoughSpeech,
         ]);
     });
@@ -80,13 +80,13 @@ describe('EncounterComparability', () => {
     it('accepts a spoken duration just above the floor', () => {
         const reading = readingOf({ spokenMs: 180_500 });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([]);
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([]);
     });
 
     it('rejects two minutes of speech even with fifty patient turns', () => {
         const reading = readingOf({ spokenMs: 120_000, nbPatientTurns: 50 });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.NotEnoughSpeech,
         ]);
     });
@@ -94,7 +94,7 @@ describe('EncounterComparability', () => {
     it('rejects an encounter without sufficient voiced coverage', () => {
         const reading = readingOf({ hasSufficientVoicedCoverage: false });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.NotEnoughSpeech,
         ]);
     });
@@ -102,7 +102,7 @@ describe('EncounterComparability', () => {
     it('rejects an unmeasurable noise floor without calling it noisy', () => {
         const reading = readingOf({ signalToNoiseDb: null });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.UnmeasurableNoiseFloor,
         ]);
     });
@@ -110,7 +110,7 @@ describe('EncounterComparability', () => {
     it('rejects a noisy room below the signal-to-noise floor', () => {
         const reading = readingOf({ signalToNoiseDb: 11.9 });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.NoisyRoom,
         ]);
     });
@@ -118,7 +118,7 @@ describe('EncounterComparability', () => {
     it('rejects an encounter without a device model', () => {
         const reading = readingOf({ deviceModel: '' });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.OtherDevice,
         ]);
     });
@@ -126,7 +126,7 @@ describe('EncounterComparability', () => {
     it('rejects an encounter on another device than the habit', () => {
         const reading = readingOf({ deviceModel: 'iPhone 16' });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.OtherDevice,
         ]);
     });
@@ -134,7 +134,7 @@ describe('EncounterComparability', () => {
     it('accepts any non-empty device when no habit device is known yet', () => {
         const reading = readingOf({ deviceModel: 'iPhone 16' });
 
-        expect(comparability.getIssuesOf(reading, '')).toEqual([]);
+        expect(comparability.getIssues(reading, '')).toEqual([]);
     });
 
     it('cumulates every issue in reading order', () => {
@@ -145,7 +145,7 @@ describe('EncounterComparability', () => {
             deviceModel: 'iPhone 16',
         });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([
             EncounterComparabilityIssue.OutdatedMeasures,
             EncounterComparabilityIssue.NotEnoughSpeech,
             EncounterComparabilityIssue.NoisyRoom,
@@ -162,7 +162,7 @@ describe('EncounterComparability', () => {
             nbPatientTurns: 195,
         });
 
-        expect(comparability.getIssuesOf(reading, 'iPad8,10')).toEqual([]);
+        expect(comparability.getIssues(reading, 'iPad8,10')).toEqual([]);
     });
 
     it('compares a candidate with the current encounter when everything matches', () => {
@@ -198,7 +198,7 @@ describe('EncounterComparability', () => {
             readingOf({ dspVersion: 'prosody-dsp@2.1.0' }),
         ];
         for (const candidate of candidates) {
-            const isDisplayedComparable = comparability.getIssuesOf(candidate, current.deviceModel).length === 0;
+            const isDisplayedComparable = comparability.getIssues(candidate, current.deviceModel).length === 0;
             expect(isDisplayedComparable).toBe(comparability.isComparable(candidate, current));
         }
     });

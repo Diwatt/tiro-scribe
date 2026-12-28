@@ -22,7 +22,7 @@ export class VoiceHistoryMeasureFormatter {
     }
 
     /** The value the chart axis runs through: the habit band middle when known, otherwise the values middle. */
-    public getAxisValueOf(minValue: number, maxValue: number): number {
+    public getAxisValue(minValue: number, maxValue: number): number {
         if (this.habitLow !== null && this.habitHigh !== null) {
             return (this.habitLow + this.habitHigh) / 2;
         }

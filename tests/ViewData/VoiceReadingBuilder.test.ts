@@ -339,34 +339,34 @@ describe('VoiceReadingBuilder', () => {
         expect(reading.curves.durationMinutes).toBe(52);
     });
 
-    describe('getLevelOf', () => {
+    describe('getLevel', () => {
         it('reads a gap under the clear step as slight', () => {
-            expect(builder.getLevelOf(1.2)).toBe(VoiceGapLevel.Slight);
+            expect(builder.getLevel(1.2)).toBe(VoiceGapLevel.Slight);
         });
 
         it('reads a gap from the clear step as clear', () => {
-            expect(builder.getLevelOf(VoiceReadingBuilder.CLEAR_GAP_FROM)).toBe(VoiceGapLevel.Clear);
+            expect(builder.getLevel(VoiceReadingBuilder.CLEAR_GAP_FROM)).toBe(VoiceGapLevel.Clear);
         });
 
         it('reads a gap from the strong step as strong', () => {
-            expect(builder.getLevelOf(VoiceReadingBuilder.STRONG_GAP_FROM)).toBe(VoiceGapLevel.Strong);
+            expect(builder.getLevel(VoiceReadingBuilder.STRONG_GAP_FROM)).toBe(VoiceGapLevel.Strong);
         });
     });
 
-    describe('getAspectOf', () => {
+    describe('getAspect', () => {
         it('files each monitored measure under the aspect the therapist reads', () => {
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.ArticulationRate)).toBe(VoiceAspect.Pace);
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.LongPauses)).toBe(VoiceAspect.Pauses);
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.MedianPitch)).toBe(VoiceAspect.Pitch);
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.PitchVariability)).toBe(VoiceAspect.Pitch);
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.VoicePeriodicity)).toBe(VoiceAspect.VoiceQuality);
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.HighFrequencyEnergyRatio)).toBe(VoiceAspect.VoiceQuality);
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.ArticulationRate)).toBe(VoiceAspect.Pace);
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.LongPauses)).toBe(VoiceAspect.Pauses);
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.MedianPitch)).toBe(VoiceAspect.Pitch);
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.PitchVariability)).toBe(VoiceAspect.Pitch);
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.VoicePeriodicity)).toBe(VoiceAspect.VoiceQuality);
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.HighFrequencyEnergyRatio)).toBe(VoiceAspect.VoiceQuality);
         });
 
         it('gives no aspect to the context measure or to a removed measure', () => {
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.TalkTime)).toBeNull();
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
-            expect(VoiceReadingBuilder.getAspectOf(ProsodyMeasureKind.ResponseDelay)).toBeNull();
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.TalkTime)).toBeNull();
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+            expect(VoiceReadingBuilder.getAspect(ProsodyMeasureKind.ResponseDelay)).toBeNull();
         });
     });
 });

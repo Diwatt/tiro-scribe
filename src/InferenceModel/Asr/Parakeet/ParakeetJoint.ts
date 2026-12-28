@@ -41,7 +41,7 @@ export class ParakeetJoint {
             createdTensors.push(encoderFrameTensor);
             const logitsTensor = backend.createTensor('float32', contract.jointOutputShape);
             createdTensors.push(logitsTensor);
-            const logitsBuffer = new Float32Array(ParakeetJoint.getNbElementsOf(contract.jointOutputShape));
+            const logitsBuffer = new Float32Array(ParakeetJoint.getNbElements(contract.jointOutputShape));
 
             return new ParakeetJoint(program, predictionTensor, encoderFrameTensor, logitsTensor, logitsBuffer);
         } catch (error: unknown) {
@@ -88,7 +88,7 @@ export class ParakeetJoint {
         this.logitsTensor.dispose();
     }
 
-    private static getNbElementsOf(shape: readonly number[]): number {
+    private static getNbElements(shape: readonly number[]): number {
         return shape.reduce((product, size) => product * size, 1);
     }
 }

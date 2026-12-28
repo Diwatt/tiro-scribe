@@ -92,7 +92,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
         }
 
         return (methodName, inputs, outputTensors) =>
-            native.execute(methodName, ReactNativeExecuTorchBackend.getNativeTensorsOf(inputs), ReactNativeExecuTorchBackend.getNativeTensorsOf(outputTensors));
+            native.execute(methodName, ReactNativeExecuTorchBackend.getNativeTensors(inputs), ReactNativeExecuTorchBackend.getNativeTensors(outputTensors));
     }
 
     /** The native dispose entry point, probed before the program is handed out. */
@@ -114,8 +114,8 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
         return async (methodName, inputs, outputTensors) => {
             await native.executeAsync(
                 methodName,
-                ReactNativeExecuTorchBackend.getNativeTensorsOf(inputs),
-                ReactNativeExecuTorchBackend.getNativeTensorsOf(outputTensors),
+                ReactNativeExecuTorchBackend.getNativeTensors(inputs),
+                ReactNativeExecuTorchBackend.getNativeTensors(outputTensors),
             );
         };
     }
@@ -123,7 +123,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
     /** Our tensor interface over the binding's Tensor: every tensor instance
      * here was built by createTensor from the binding, so the conversion is
      * an identity the type system cannot see. */
-    private static getNativeTensorsOf(inputs: readonly ExecuTorchTensor[]): Tensor[] {
+    private static getNativeTensors(inputs: readonly ExecuTorchTensor[]): Tensor[] {
         return inputs as unknown as Tensor[];
     }
 

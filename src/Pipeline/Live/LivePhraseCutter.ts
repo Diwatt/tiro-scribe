@@ -166,7 +166,7 @@ export class LivePhraseCutter {
 
     private trackGap(startSample: number): void {
         if (this.firstGapStartMs === null) {
-            this.firstGapStartMs = AudioFormat.getDurationMsOf(startSample);
+            this.firstGapStartMs = AudioFormat.getDurationMs(startSample);
         }
     }
 
@@ -189,7 +189,7 @@ export class LivePhraseCutter {
     }
 
     private createCutterPolicy(): AudioCutterPolicy {
-        const profile = AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+        const profile = AsrEngineProfile.getProfile(this.asrEngineSetting.getKind());
 
         return AudioCutterPolicy.createForAsr(
             profile.maxRunMs,

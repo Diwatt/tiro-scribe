@@ -38,9 +38,9 @@ export class Policy {
     /** The pace policy first, then the execution mode rules on a granted pace. */
     public decide(state: DeviceState, mode: ExecutionMode, strainLatch: StrainLatch): Ruling {
         if (mode === ExecutionMode.Now) {
-            return new Ruling(this.getNowDecisionOf(state), strainLatch, true);
+            return new Ruling(this.getNowDecision(state), strainLatch, true);
         }
-        const ruling = this.getRulingOf(state, strainLatch);
+        const ruling = this.getRuling(state, strainLatch);
         if (ruling.decision.verdict !== Verdict.Granted) {
             return ruling;
         }
@@ -62,7 +62,7 @@ export class Policy {
 
     /** The now decision of an explicit user demand: the cooldown debt is waived
      * but a strained device waits and a running recording refuses. */
-    private getNowDecisionOf(state: DeviceState): PaceDecision {
+    private getNowDecision(state: DeviceState): PaceDecision {
         if (state.isThermalSevereOrWorse()) {
             return new WaitingPace(WaitReason.ThermalSevereOrWorse, ResumeCondition.DeviceCooled);
         }
@@ -76,7 +76,7 @@ export class Policy {
         return new GrantedPace(Pace.Full);
     }
 
-    private getRulingOf(state: DeviceState, strainLatch: StrainLatch): Ruling {
+    private getRuling(state: DeviceState, strainLatch: StrainLatch): Ruling {
         if (state.isThermalSevereOrWorse()) {
             return new Ruling(
                 new WaitingPace(WaitReason.ThermalSevereOrWorse, ResumeCondition.DeviceCooled),
@@ -132,7 +132,7 @@ export class Policy {
             return thermalRuling;
         }
 
-        return this.getBatteryCappedRulingOf(state, thermalRuling);
+        return this.getBatteryCappedRuling(state, thermalRuling);
     }
 
     private getThermalRulingWhileIdle(state: DeviceState, strainLatch: StrainLatch): Ruling {
@@ -166,7 +166,7 @@ export class Policy {
 
     /** On battery under the low level alone holds for the charger; above it
      * no battery tier caps the pace. An unknown level never adjusts. */
-    private getBatteryCappedRulingOf(state: DeviceState, ruling: Ruling): Ruling {
+    private getBatteryCappedRuling(state: DeviceState, ruling: Ruling): Ruling {
         if (state.isOnBatteryBelow(Policy.BATTERY_LOW_LEVEL)) {
             return new Ruling(
                 new WaitingPace(WaitReason.BatteryLow, ResumeCondition.ChargerConnected),

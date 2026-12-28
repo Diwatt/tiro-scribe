@@ -44,7 +44,7 @@ describe('VoiceHistoryEntry', () => {
             null,
         );
 
-        const point = entry.getPointOf(ProsodyMeasureKind.MedianPitch);
+        const point = entry.getPoint(ProsodyMeasureKind.MedianPitch);
 
         expect(point.encounterId).toBe('enc-1');
         expect(point.date).toBe(date);
@@ -63,7 +63,7 @@ describe('VoiceHistoryEntry', () => {
             EncounterComparabilityIssue.NoisyRoom,
         );
 
-        const point = entry.getPointOf(ProsodyMeasureKind.MedianPitch);
+        const point = entry.getPoint(ProsodyMeasureKind.MedianPitch);
 
         expect(point.value).toBeNull();
         expect(point.isExcluded).toBe(true);

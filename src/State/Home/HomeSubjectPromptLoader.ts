@@ -23,13 +23,13 @@ export class HomeSubjectPromptLoader {
     public async load(): Promise<HomeSubjectPrompt | null> {
         try {
             const patients = await this.patientRepository.findAllInCreationOrder();
-            const ranks = PatientRepository.getCreationRanksOf(patients);
-            const provisional = await this.getProvisionalPromptOf(patients, ranks);
+            const ranks = PatientRepository.getCreationRanks(patients);
+            const provisional = await this.getProvisionalPrompt(patients, ranks);
             if (provisional !== null) {
                 return provisional;
             }
 
-            return await this.getFirstNamePromptOf(patients);
+            return await this.getFirstNamePrompt(patients);
         } catch (error: unknown) {
             this.logger.error('[HomeSubjectPromptLoader] load failed', {
                 message: error instanceof Error ? error.message : String(error),
@@ -40,7 +40,7 @@ export class HomeSubjectPromptLoader {
     }
 
     /** The newest encounter attached to a provisional patient, with its optional closest confirmed subject. */
-    private async getProvisionalPromptOf(
+    private async getProvisionalPrompt(
         patients: readonly Patient[],
         ranks: ReadonlyMap<string, number>,
     ): Promise<HomeSubjectPrompt | null> {
@@ -51,21 +51,21 @@ export class HomeSubjectPromptLoader {
             if (patient === undefined || patient.getIsConfirmed()) {
                 continue;
             }
-            const excerpt = await this.getOpeningLineOf(encounter);
+            const excerpt = await this.getOpeningLine(encounter);
 
             return new HomeSubjectPrompt(
                 HomeSubjectPromptKind.NewVoice,
                 encounter.getUuid(),
-                this.screenFormatter.getPreviewDateOf(encounter.getCreatedAt()),
+                this.screenFormatter.getPreviewDate(encounter.getCreatedAt()),
                 excerpt,
-                this.getClosestNameOf(encounter, patientId, patientsById, ranks),
+                this.getClosestName(encounter, patientId, patientsById, ranks),
             );
         }
 
         return null;
     }
 
-    private getClosestNameOf(
+    private getClosestName(
         encounter: Encounter,
         provisionalId: string | null,
         patientsById: ReadonlyMap<string, Patient>,
@@ -88,7 +88,7 @@ export class HomeSubjectPromptLoader {
     }
 
     /** The first subject of the app, once its first summary is complete and it has no label yet. */
-    private async getFirstNamePromptOf(patients: readonly Patient[]): Promise<HomeSubjectPrompt | null> {
+    private async getFirstNamePrompt(patients: readonly Patient[]): Promise<HomeSubjectPrompt | null> {
         const firstPatient = patients.find((patient) => patient.getIsConfirmed());
         if (firstPatient === undefined || (firstPatient.getMemorableLabel() ?? '') !== '') {
             return null;
@@ -102,21 +102,21 @@ export class HomeSubjectPromptLoader {
         if (summary === null || !summary.isSummarized()) {
             return null;
         }
-        const excerpt = this.getSummaryFirstLineOf(summary);
+        const excerpt = this.getSummaryFirstLine(summary);
 
         return new HomeSubjectPrompt(
             HomeSubjectPromptKind.FirstName,
             firstEncounter.getUuid(),
-            this.screenFormatter.getPreviewDateOf(firstEncounter.getCreatedAt()),
+            this.screenFormatter.getPreviewDate(firstEncounter.getCreatedAt()),
             excerpt,
         );
     }
 
     /** First line of the complete mini summary, else the transcript's opening words. */
-    private async getOpeningLineOf(encounter: Encounter): Promise<string> {
+    private async getOpeningLine(encounter: Encounter): Promise<string> {
         const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
         if (summary?.isSummarized()) {
-            const line = this.getSummaryFirstLineOf(summary);
+            const line = this.getSummaryFirstLine(summary);
             if (line !== '') {
                 return line;
             }
@@ -126,8 +126,8 @@ export class HomeSubjectPromptLoader {
         return transcription?.getSpeechTurns()[0]?.text ?? '';
     }
 
-    private getSummaryFirstLineOf(summary: EncounterSummary): string {
-        const paragraphs = this.screenFormatter.getSummaryOf(summary)?.paragraphs ?? [];
+    private getSummaryFirstLine(summary: EncounterSummary): string {
+        const paragraphs = this.screenFormatter.getSummary(summary)?.paragraphs ?? [];
         const firstParagraph = paragraphs[0];
         if (firstParagraph === undefined) {
             return '';

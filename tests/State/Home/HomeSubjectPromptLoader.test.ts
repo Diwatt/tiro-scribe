@@ -97,7 +97,7 @@ describe('HomeSubjectPromptLoader', () => {
 
         expect(prompt?.kind).toBe(HomeSubjectPromptKind.NewVoice);
         expect(prompt?.encounterId).toBe('enc-prov');
-        expect(prompt?.dateLabel).toBe(display.getPreviewDateOf(encounter.getCreatedAt()));
+        expect(prompt?.dateLabel).toBe(display.getPreviewDate(encounter.getCreatedAt()));
         expect(prompt?.excerpt).toBe('The first line.');
         expect(prompt?.closestPatientName).toBeNull();
     });

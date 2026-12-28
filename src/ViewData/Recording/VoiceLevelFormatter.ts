@@ -9,7 +9,7 @@ import { VoiceLevelReading } from './VoiceLevelReading';
 export class VoiceLevelFormatter {
     public constructor(private readonly localization: Localization) {}
 
-    public getReadingOf(level: VoiceLevel): VoiceLevelReading {
+    public getReading(level: VoiceLevel): VoiceLevelReading {
         const recording = this.translationFunctions().recording;
         switch (level) {
             case VoiceLevel.Silence:
@@ -17,42 +17,42 @@ export class VoiceLevelFormatter {
                     level,
                     recording.listeningTitle(),
                     recording.listeningText(),
-                    VoiceLevelPalette.getColorOf(level),
+                    VoiceLevelPalette.getColor(level),
                 );
             case VoiceLevel.Weak:
                 return new VoiceLevelReading(
                     level,
                     recording.weakTitle(),
                     recording.weakText(),
-                    VoiceLevelPalette.getColorOf(level),
+                    VoiceLevelPalette.getColor(level),
                 );
             case VoiceLevel.Ideal:
                 return new VoiceLevelReading(
                     level,
                     recording.idealTitle(),
                     recording.hint(),
-                    VoiceLevelPalette.getColorOf(level),
+                    VoiceLevelPalette.getColor(level),
                 );
             case VoiceLevel.Strong:
                 return new VoiceLevelReading(
                     level,
                     recording.strongTitle(),
                     recording.strongText(),
-                    VoiceLevelPalette.getColorOf(level),
+                    VoiceLevelPalette.getColor(level),
                 );
             case VoiceLevel.Paused:
                 return new VoiceLevelReading(
                     level,
                     recording.pausedTitle(),
                     recording.pausedText(),
-                    VoiceLevelPalette.getColorOf(level),
+                    VoiceLevelPalette.getColor(level),
                 );
             case VoiceLevel.Unavailable:
                 return new VoiceLevelReading(
                     level,
                     '',
                     recording.hint(),
-                    VoiceLevelPalette.getColorOf(level),
+                    VoiceLevelPalette.getColor(level),
                 );
         }
     }

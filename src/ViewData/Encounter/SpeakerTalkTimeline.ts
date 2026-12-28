@@ -23,7 +23,7 @@ export class SpeakerTalkTimeline {
 
     /** The span's start as a percent of the encounter time base (0 on an
      * empty base). */
-    public getLeftPercentOf(span: SpeakerTalkSpan): number {
+    public getLeftPercent(span: SpeakerTalkSpan): number {
         if (this.totalDurationMs <= 0) {
             return 0;
         }
@@ -33,7 +33,7 @@ export class SpeakerTalkTimeline {
 
     /** The span's width as a percent of the encounter time base (0 on an
      * empty base, negative on a degenerate span). */
-    public getWidthPercentOf(span: SpeakerTalkSpan): number {
+    public getWidthPercent(span: SpeakerTalkSpan): number {
         if (this.totalDurationMs <= 0) {
             return 0;
         }
@@ -48,8 +48,8 @@ export class SpeakerTalkTimeline {
     }
 
     public static of(speechTurns: readonly SpeechTurn[], totalDurationMs: number): SpeakerTalkTimeline {
-        const patient = SpeakerTalkTimeline.getTalkOf(speechTurns, Speaker.Patient);
-        const therapist = SpeakerTalkTimeline.getTalkOf(speechTurns, Speaker.Therapist);
+        const patient = SpeakerTalkTimeline.getTalk(speechTurns, Speaker.Patient);
+        const therapist = SpeakerTalkTimeline.getTalk(speechTurns, Speaker.Therapist);
         const spokenTotalMs = patient.spokenMs + therapist.spokenMs;
         const patientShare = spokenTotalMs === 0 ? null : patient.spokenMs / spokenTotalMs;
 
@@ -62,11 +62,11 @@ export class SpeakerTalkTimeline {
         );
     }
 
-    private static getTalkOf(speechTurns: readonly SpeechTurn[], speaker: Speaker): SpeakerTalk {
+    private static getTalk(speechTurns: readonly SpeechTurn[], speaker: Speaker): SpeakerTalk {
         let spokenMs = 0;
         let nbTurns = 0;
         for (const turn of speechTurns) {
-            if (SpeakerTalkTimeline.getSpeakerOf(turn) !== speaker) {
+            if (SpeakerTalkTimeline.getSpeaker(turn) !== speaker) {
                 continue;
             }
             nbTurns = nbTurns + 1;
@@ -82,9 +82,9 @@ export class SpeakerTalkTimeline {
         const spans: SpeakerTalkSpan[] = [];
         const ordered = [...speechTurns].sort((first, second) => first.startTime - second.startTime);
         for (const turn of ordered) {
-            const endMs = SpeakerTalkTimeline.getClampedEndOf(turn, totalDurationMs);
+            const endMs = SpeakerTalkTimeline.getClampedEnd(turn, totalDurationMs);
             const last = spans[spans.length - 1];
-            const speaker = SpeakerTalkTimeline.getSpeakerOf(turn);
+            const speaker = SpeakerTalkTimeline.getSpeaker(turn);
             if (last !== undefined && last.speaker === speaker) {
                 spans[spans.length - 1] = new SpeakerTalkSpan(speaker, last.startMs, Math.max(last.endMs, endMs));
             } else {
@@ -95,11 +95,11 @@ export class SpeakerTalkTimeline {
         return spans;
     }
 
-    private static getClampedEndOf(turn: SpeechTurn, totalDurationMs: number): number {
+    private static getClampedEnd(turn: SpeechTurn, totalDurationMs: number): number {
         return totalDurationMs > 0 ? Math.min(turn.endTime, totalDurationMs) : turn.endTime;
     }
 
-    private static getSpeakerOf(turn: SpeechTurn): Speaker {
+    private static getSpeaker(turn: SpeechTurn): Speaker {
         return turn.speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL ? Speaker.Therapist : Speaker.Patient;
     }
 }

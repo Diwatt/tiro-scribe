@@ -32,8 +32,8 @@ describe('AudioFrameGrid', () => {
     it('places each frame start and centre and gives its centre time', () => {
         const grid = new AudioFrameGrid(400, 160);
 
-        expect(grid.getFrameStartSampleOf(2)).toBe(320);
-        expect(grid.getFrameCenterSampleOf(2)).toBe(520);
-        expect(grid.getFrameCenterMsOf(2)).toBeCloseTo(32.5, 6);
+        expect(grid.getFrameStartSample(2)).toBe(320);
+        expect(grid.getFrameCenterSample(2)).toBe(520);
+        expect(grid.getFrameCenterMs(2)).toBeCloseTo(32.5, 6);
     });
 });

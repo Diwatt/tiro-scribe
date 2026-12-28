@@ -25,7 +25,7 @@ export class RatioAdjuster {
     public adjust(observation: Observation, passAccumulator: PassAccumulator, learnedCalibration: LearnedCalibration): Adjustment {
         const isCharging = observation.deviceStateAfter.isCharging;
         passAccumulator.countJob(isCharging);
-        const longSegmentRtf = this.getLongSegmentRtfOf(observation);
+        const longSegmentRtf = this.getLongSegmentRtf(observation);
         const withSegment = this.saveLongSegment(longSegmentRtf, observation, passAccumulator, learnedCalibration);
         const hasRtfDrifted = this.shouldBrakeForRtfDrift(longSegmentRtf, passAccumulator, withSegment);
         const brakeReason = this.brakeDetector.detect(observation, passAccumulator, hasRtfDrifted);
@@ -79,7 +79,7 @@ export class RatioAdjuster {
 
     /** The RTF of a new long segment, null when the job carried no long ASR
      * timing: a non-ASR job never evaluates RTF drift. */
-    private getLongSegmentRtfOf(observation: Observation): number | null {
+    private getLongSegmentRtf(observation: Observation): number | null {
         const timing = observation.finishedStepJob.timing;
         if (timing === null || timing.audioDurationMs === null || timing.transcribeMs === null) {
             return null;

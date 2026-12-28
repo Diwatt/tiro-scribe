@@ -73,7 +73,7 @@ export class ProsodyMeasure {
         this.scaleMax = scale.max;
     }
 
-    public static getGroupOf(kind: ProsodyMeasureKind): ProsodyMeasureGroup {
+    public static getGroup(kind: ProsodyMeasureKind): ProsodyMeasureGroup {
         return ProsodyMeasure.GROUPS[kind];
     }
 
@@ -83,7 +83,7 @@ export class ProsodyMeasure {
 
     /** Distance from the habit median in typical-spread units: 0 inside, +/-1 one spread away. */
     public getRobustZScore(): number {
-        return this.habit === null ? 0 : this.habit.getRobustZScoreOf(this.value);
+        return this.habit === null ? 0 : this.habit.getRobustZScore(this.value);
     }
 
     public isOutOfHabit(): boolean {

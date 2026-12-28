@@ -29,7 +29,7 @@ export class EncounterSummaryPlanner {
 
     public plan(turns: readonly SpeechTurn[]): readonly SummaryBlockPlan[] {
         const budget = this.getBudget();
-        const prefixCosts = budget.getPrefixCostsOf(turns);
+        const prefixCosts = budget.getPrefixCosts(turns);
         const packedBlocks = this.packBlocks(turns, budget, prefixCosts);
         const blocks =
             packedBlocks.length <= 1

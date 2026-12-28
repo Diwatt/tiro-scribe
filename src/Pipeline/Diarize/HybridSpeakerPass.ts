@@ -47,12 +47,12 @@ export class HybridSpeakerPass {
         if (therapistProfile === null) {
             return new Map();
         }
-        const centroids = this.getTwoVoiceCentroidPairOf(selection);
+        const centroids = this.getTwoVoiceCentroidPair(selection);
         if (centroids === null) {
             return new Map();
         }
         const centroidCosine = centroids.getCosineBetween();
-        const revised = selection.relabel(centroids, centroids.getClusterOf(therapistProfile));
+        const revised = selection.relabel(centroids, centroids.getCluster(therapistProfile));
         this.logger.debug('[HybridSpeakerPass] session split', {
             nbEligible: selection.getNbTurns(),
             centroidCosine,
@@ -64,7 +64,7 @@ export class HybridSpeakerPass {
 
     /** The session's two voices, or null when the centroids describe one - the
      * caller then keeps every label the diarizer gave. */
-    private getTwoVoiceCentroidPairOf(selection: TurnSelection): VoiceCentroidPair | null {
+    private getTwoVoiceCentroidPair(selection: TurnSelection): VoiceCentroidPair | null {
         const centroids = VoiceCentroidPair.of(selection.getVectors());
         if (centroids === null) {
             return null;

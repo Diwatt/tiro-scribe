@@ -376,7 +376,7 @@ describe(EncounterExport, () => {
             ],
             nbExcludedTurns: 2,
             responseDelay: new ResponseDelaySummary(480, 1900, 7),
-            getValueOf: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,
+            getValue: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,
         } as unknown as EncounterProsodyMeasurement;
         const exporter = makeExporter({}, {}, null, null, {
             'encounter-1': [

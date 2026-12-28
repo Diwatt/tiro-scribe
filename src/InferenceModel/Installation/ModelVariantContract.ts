@@ -30,7 +30,7 @@ export class ModelVariantContract {
 
     /** The variant a single-capability contract demands, null for the
      * multi-variant ASR capability and for any capability without a contract. */
-    public static getExpectedVariantIdOf(capability: string): string | null {
+    public static getExpectedVariantId(capability: string): string | null {
         return ModelVariantContract.EXPECTED_VARIANT_IDS.get(capability) ?? null;
     }
 

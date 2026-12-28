@@ -13,9 +13,9 @@ export class ReciprocalRankMerger {
         rankings: readonly (readonly string[])[],
         k: number = ReciprocalRankMerger.DEFAULT_K,
     ): MergedRank[] {
-        const scoresByItemId = ReciprocalRankMerger.getScoresOf(rankings, k);
+        const scoresByItemId = ReciprocalRankMerger.getScores(rankings, k);
 
-        return ReciprocalRankMerger.getMergedRanksOf(scoresByItemId);
+        return ReciprocalRankMerger.getMergedRanks(scoresByItemId);
     }
 
     private static addRankingScores(
@@ -36,7 +36,7 @@ export class ReciprocalRankMerger {
         }
     }
 
-    private static getMergedRanksOf(scoresByItemId: ReadonlyMap<string, number>): MergedRank[] {
+    private static getMergedRanks(scoresByItemId: ReadonlyMap<string, number>): MergedRank[] {
         const mergedRanks: MergedRank[] = [];
         for (const [itemId, score] of scoresByItemId) {
             mergedRanks.push(new MergedRank(itemId, score));
@@ -52,7 +52,7 @@ export class ReciprocalRankMerger {
         return mergedRanks;
     }
 
-    private static getScoresOf(rankings: readonly (readonly string[])[], k: number): Map<string, number> {
+    private static getScores(rankings: readonly (readonly string[])[], k: number): Map<string, number> {
         const scoresByItemId = new Map<string, number>();
         for (const ranking of rankings) {
             ReciprocalRankMerger.addRankingScores(ranking, k, scoresByItemId);

@@ -14,7 +14,7 @@ import { PasswordStrengthFormatter } from '@/ViewData';
 const KitNewPasswordRoute = observer(function KitNewPasswordRoute(): React.JSX.Element | null {
     const router = useRouter();
     const state = Container.get(KitRecoveryState);
-    const reading = Container.get(PasswordStrengthFormatter).getOf(state.password.get());
+    const reading = Container.get(PasswordStrengthFormatter).getReading(state.password.get());
     const hasGuardedEntry = useRef(false);
 
     useEffect(() => {

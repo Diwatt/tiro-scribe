@@ -12,7 +12,7 @@ export class VoiceLevelMotion {
     public static readonly SYLLABLE_WEIGHT = 2 / 3;
 
     /** Smoothed phrase level carries a third of the amplitude, the syllable level the rest. */
-    public static getCombinedRatioOf(smoothedRatio: number, instantRatio: number): number {
+    public static getCombinedRatio(smoothedRatio: number, instantRatio: number): number {
         const combined =
             VoiceLevelMotion.PHRASE_WEIGHT * smoothedRatio + VoiceLevelMotion.SYLLABLE_WEIGHT * instantRatio;
         if (combined <= 0) {
@@ -26,14 +26,14 @@ export class VoiceLevelMotion {
     }
 
     /** The spring config: fast with a slight overshoot rising, slow and damped falling. */
-    public static getSpringConfigOf(isRising: boolean): { stiffness: number; damping: number } {
+    public static getSpringConfig(isRising: boolean): { stiffness: number; damping: number } {
         const omega = isRising ? VoiceLevelMotion.RISE_OMEGA : VoiceLevelMotion.FALL_OMEGA;
         const zeta = isRising ? VoiceLevelMotion.RISE_ZETA : VoiceLevelMotion.FALL_ZETA;
 
         return { stiffness: omega * omega, damping: 2 * zeta * omega };
     }
 
-    public static getTargetRadiusOf(ratio: number, isReducedMotion: boolean): number {
+    public static getTargetRadius(ratio: number, isReducedMotion: boolean): number {
         if (isReducedMotion) {
             return VoiceLevelGeometry.REST_RADIUS;
         }

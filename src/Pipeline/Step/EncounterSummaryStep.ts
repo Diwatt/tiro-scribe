@@ -80,7 +80,7 @@ export class EncounterSummaryStep implements Step {
         await this.encounterRepository.deleteEncounterSummary(encounterId);
     }
 
-    public async getPersistedCursorOf(encounter: Encounter): Promise<number> {
+    public async getPersistedCursor(encounter: Encounter): Promise<number> {
         const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
 
         return summary?.getCursor() ?? 0;
@@ -96,7 +96,7 @@ export class EncounterSummaryStep implements Step {
      * holds turns and the LLM model is installed: no work is ever queued for a
      * model the device does not carry. */
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
-        const plans = await this.getBlockPlansOf(encounterId);
+        const plans = await this.getBlockPlans(encounterId);
         if (plans === null || plans.length === 0 || cursor > plans.length) {
             return false;
         }
@@ -132,7 +132,7 @@ export class EncounterSummaryStep implements Step {
         return cursor;
     }
 
-    private async getBlockPlansOf(encounterId: string): Promise<readonly SummaryBlockPlan[] | null> {
+    private async getBlockPlans(encounterId: string): Promise<readonly SummaryBlockPlan[] | null> {
         const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
 
         return encounter === null ? null : this.getBlockPlansOfEncounter(encounter);
@@ -159,7 +159,7 @@ export class EncounterSummaryStep implements Step {
         if (config === null) {
             throw new PipelineException('The encounter summary holds no installed llm model for the reserved job');
         }
-        const block = await this.getBlockOf(encounter, models, plan, nbBlocks, signal);
+        const block = await this.getBlock(encounter, models, plan, nbBlocks, signal);
         if (signal.aborted) {
             return plan.index; // aborted mid-generation: nothing persisted, the job resumes on this block
         }
@@ -183,7 +183,7 @@ export class EncounterSummaryStep implements Step {
         return plan.index + 1;
     }
 
-    private async getBlockOf(
+    private async getBlock(
         encounter: Encounter,
         models: ReservedModels,
         plan: SummaryBlockPlan,
@@ -201,7 +201,7 @@ export class EncounterSummaryStep implements Step {
         const user = this.prompt.formatBlockUser(plan);
         for (let attempt = 1; attempt <= EncounterSummaryStep.MAX_ATTEMPTS; attempt += 1) {
             if (signal.aborted) {
-                return this.getEmptyBlockOf(plan);
+                return this.getEmptyBlock(plan);
             }
             const text = await this.generate(system, user, runner, maxNewTokens, signal);
             if (text !== '') {
@@ -211,10 +211,10 @@ export class EncounterSummaryStep implements Step {
         }
         this.logger.warn('[EncounterSummaryStep] block persisted empty', { block: plan.index });
 
-        return this.getEmptyBlockOf(plan);
+        return this.getEmptyBlock(plan);
     }
 
-    private getEmptyBlockOf(plan: SummaryBlockPlan): SummaryBlock {
+    private getEmptyBlock(plan: SummaryBlockPlan): SummaryBlock {
         return new SummaryBlock(plan.index, plan.getStartTime(), plan.getEndTime(), '');
     }
 
@@ -232,7 +232,7 @@ export class EncounterSummaryStep implements Step {
         if (summary === null) {
             throw new PipelineException(`The encounter summary found no block to merge for encounter ${encounterId}`);
         }
-        const merged = await this.getMergedTextOf(encounter, summary, models, signal);
+        const merged = await this.getMergedText(encounter, summary, models, signal);
         if (merged === null) {
             return cursor; // aborted mid-generation: nothing persisted, the merge resumes
         }
@@ -246,7 +246,7 @@ export class EncounterSummaryStep implements Step {
         return cursor + 1;
     }
 
-    private async getMergedTextOf(
+    private async getMergedText(
         encounter: Encounter,
         summary: EncounterSummary,
         models: ReservedModels,
@@ -270,10 +270,10 @@ export class EncounterSummaryStep implements Step {
         }
         this.logger.warn('[EncounterSummaryStep] reduce fell back to the block texts');
 
-        return this.getFallbackTextOf(summary);
+        return this.getFallbackText(summary);
     }
 
-    private getFallbackTextOf(summary: EncounterSummary): string {
+    private getFallbackText(summary: EncounterSummary): string {
         return summary
             .getBlocks()
             .map((block) => block.text.trim())

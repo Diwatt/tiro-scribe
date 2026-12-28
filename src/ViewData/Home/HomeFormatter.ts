@@ -18,11 +18,11 @@ export class HomeFormatter {
         private readonly settingsFormatter: SettingsFormatter,
     ) {}
 
-    public getDownloadPanelOf(summary: ModelInstallSummary): DownloadPanelReading | null {
+    public getDownloadPanel(summary: ModelInstallSummary): DownloadPanelReading | null {
         const { homeScreen: home, models } = this.translationFunctions();
         const sizes = {
-            downloaded: this.settingsFormatter.getSizeLabelOf(summary.downloadedBytes),
-            total: this.settingsFormatter.getSizeLabelOf(summary.totalBytes),
+            downloaded: this.settingsFormatter.getSizeLabel(summary.downloadedBytes),
+            total: this.settingsFormatter.getSizeLabel(summary.totalBytes),
         };
         const hasSizes = summary.totalBytes > 0;
         switch (summary.status) {
@@ -63,7 +63,7 @@ export class HomeFormatter {
         }
     }
 
-    public getRecordHeroOf(summary: ModelInstallSummary, freeSpace: string | null): RecordHeroReading {
+    public getRecordHero(summary: ModelInstallSummary, freeSpace: string | null): RecordHeroReading {
         const home = this.translationFunctions().homeScreen;
         switch (summary.status) {
             case ModelInstallStatus.Ready: {
@@ -73,24 +73,24 @@ export class HomeFormatter {
             }
             case ModelInstallStatus.Installing:
             case ModelInstallStatus.Paused:
-                return this.getBlockedHeroOf(
+                return this.getBlockedHero(
                     home.recordBlockedInstallingTitle(),
                     home.recordBlockedInstallingDetail(),
                 );
             case ModelInstallStatus.NotInstalled:
-                return this.getBlockedHeroOf(
+                return this.getBlockedHero(
                     home.recordBlockedNotInstalledTitle(),
                     home.recordBlockedNotInstalledDetail(),
                 );
             case ModelInstallStatus.Failed:
-                return this.getBlockedHeroOf(
+                return this.getBlockedHero(
                     home.recordBlockedNotInstalledTitle(),
                     home.recordBlockedFailedDetail(),
                 );
         }
     }
 
-    private getBlockedHeroOf(title: string, detail: string): RecordHeroReading {
+    private getBlockedHero(title: string, detail: string): RecordHeroReading {
         return new RecordHeroReading(true, title, detail);
     }
 

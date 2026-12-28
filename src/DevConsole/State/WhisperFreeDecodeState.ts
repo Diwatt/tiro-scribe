@@ -136,7 +136,7 @@ export class WhisperFreeDecodeState {
 
         return WhisperFreeDecodeSegmentResult.fromTranscription(
             segmentNumber,
-            AudioFormat.getDurationMsOf(waveform.length),
+            AudioFormat.getDurationMs(waveform.length),
             Date.now() - startedAtMs,
             transcription,
         );

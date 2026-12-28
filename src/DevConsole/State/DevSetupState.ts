@@ -23,7 +23,7 @@ export class DevSetupState {
             const therapist = await this.therapistRepository.findCurrent();
             const encounters = await this.encounterRepository.listAll();
             this.state$.assign({
-                therapistStatus: DevSetupState.getTherapistStatusOf(therapist?.getBiocode() ?? [], therapist?.getFarVector() ?? []),
+                therapistStatus: DevSetupState.getTherapistStatus(therapist?.getBiocode() ?? [], therapist?.getFarVector() ?? []),
                 nbEncounters: encounters.length,
                 syntheticSummary: this.syntheticMicrophone.isArmed.get() ? this.syntheticMicrophone.armedSummary.get() : null,
                 error: null,
@@ -35,7 +35,7 @@ export class DevSetupState {
         }
     }
 
-    private static getTherapistStatusOf(biocode: readonly number[], farVector: readonly number[]): DevTherapistEnrollmentStatus {
+    private static getTherapistStatus(biocode: readonly number[], farVector: readonly number[]): DevTherapistEnrollmentStatus {
         if (biocode.length === 0) {
             return DevTherapistEnrollmentStatus.Absent;
         }

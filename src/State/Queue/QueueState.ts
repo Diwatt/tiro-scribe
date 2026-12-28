@@ -40,7 +40,7 @@ export class QueueState {
         private readonly activity: PipelineActivity,
         pipelineLifecycle: PipelineLifecycle,
     ) {
-        this.waitReason = QueueState.getWaitReasonOf(this.activity.getSnapshot());
+        this.waitReason = QueueState.getWaitReason(this.activity.getSnapshot());
         this.activity.subscribe((snapshot) => this.followActivity(snapshot));
         pipelineLifecycle.onProcessingFinished(() => {
             void this.refresh();
@@ -73,7 +73,7 @@ export class QueueState {
     private followActivity(snapshot: PipelineActivitySnapshot): void {
         const isPassAlive = snapshot.phase === ActivityPhase.Processing || snapshot.phase === ActivityPhase.Waiting;
         const runningJob = isPassAlive ? (snapshot.currentStepJob ?? this.runningJob) : null;
-        const waitReason = QueueState.getWaitReasonOf(snapshot);
+        const waitReason = QueueState.getWaitReason(snapshot);
         if (runningJob === this.runningJob && waitReason === this.waitReason) {
             return;
         }
@@ -114,7 +114,7 @@ export class QueueState {
     }
 
     /** The cooldown pause is the normal breath between two jobs, not a wait to explain. */
-    private static getWaitReasonOf(snapshot: PipelineActivitySnapshot): WaitReason | null {
+    private static getWaitReason(snapshot: PipelineActivitySnapshot): WaitReason | null {
         if (snapshot.phase !== ActivityPhase.Waiting || snapshot.wait === null) {
             return null;
         }

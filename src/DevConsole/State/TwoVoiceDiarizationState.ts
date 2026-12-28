@@ -55,7 +55,7 @@ export class TwoVoiceDiarizationState {
 
     /** The bench run id the metrics land under: date and time, readable and
      * sortable, so recent benchs tell apart from older ones in the jsonl. */
-    public static getMetricsRunNameOf(now: Dayjs): string {
+    public static getMetricsRunName(now: Dayjs): string {
         return `diarization-2voices-${now.format('YYYY-MM-DD HH:mm')}`;
     }
 
@@ -329,8 +329,8 @@ export class TwoVoiceDiarizationState {
             throw new BenchmarkException('A solo range is too short for even one chunk of speech', 'RANGE_TOO_SHORT');
         }
         const profiles = new Map<string, Biocode>([
-            [VoiceLabel.THERAPIST, Biocode.of(TwoVoiceDiarizationState.getMeanProfileOf(therapistChunks))],
-            [VoiceLabel.PATIENT, Biocode.of(TwoVoiceDiarizationState.getMeanProfileOf(patientChunks))],
+            [VoiceLabel.THERAPIST, Biocode.of(TwoVoiceDiarizationState.getMeanProfile(therapistChunks))],
+            [VoiceLabel.PATIENT, Biocode.of(TwoVoiceDiarizationState.getMeanProfile(patientChunks))],
         ]);
 
         const similarities: SpeakerLineSimilarity[] = [];
@@ -412,7 +412,7 @@ export class TwoVoiceDiarizationState {
     }
 
     /** The profile of one solo range: the mean of its chunk vectors, re-normalized to unit length. */
-    private static getMeanProfileOf(chunks: readonly SpeakerVector[]): SpeakerVector {
+    private static getMeanProfile(chunks: readonly SpeakerVector[]): SpeakerVector {
         const nbDimensions = chunks[0].vector.length;
         const mean = new Array<number>(nbDimensions).fill(0);
         let confidenceSum = 0;
@@ -606,7 +606,7 @@ export class TwoVoiceDiarizationState {
 
     private writeMetrics(summary: TwoVoiceAttributionSummary, wavPath: string): void {
         const writer = new BenchMetricsWriter(
-            TwoVoiceDiarizationState.getMetricsRunNameOf(dayjs.utc()),
+            TwoVoiceDiarizationState.getMetricsRunName(dayjs.utc()),
             TwoVoiceDiarizationState.getDocumentsPath('bench/diarization-2voices-metrics.jsonl'),
         );
         writer.record('nb_turns', summary.nbTurns, 'count', { wavPath });

@@ -117,7 +117,7 @@ rien.
 - reprise validée : capture interrompue par un overlay système (138,48 s) couverte à 63 % par
   le live (GAP marqué sous l'overlay) → le curseur persisté à l'admission fait repartir l'offline
   de 87 120 → 138 480 ms en **un seul job**, zéro doublon.
-- correction racine du seed en deux lots : `getPersistedCursorOf` relu à l'admission
+- correction racine du seed en deux lots : `getPersistedCursor` relu à l'admission
   (`PipelineWorker`) + écritures de statut **colonne-scopées** (`updateStatus`/`markRecovered`) —
   l'upsert d'une instance stale clobberait le curseur live à chaque stop.
 - reste ouvert : équivalence **live / relecture < 5 ms par borne** (test d'équivalence),

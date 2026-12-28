@@ -6,16 +6,16 @@ describe(ParakeetTokenizer, () => {
     it('resolves a piece by token id, including added tokens', () => {
         const tokenizer = ParakeetTestAssets.tokenizer();
 
-        expect(tokenizer.getPieceOf(ParakeetTestAssets.PIECE_BONJOUR)).toBe('▁bonjour');
-        expect(tokenizer.getPieceOf(ParakeetTestAssets.PIECE_DOT)).toBe('.');
-        expect(tokenizer.getPieceOf(8192)).toBe('<blank>');
+        expect(tokenizer.getPiece(ParakeetTestAssets.PIECE_BONJOUR)).toBe('▁bonjour');
+        expect(tokenizer.getPiece(ParakeetTestAssets.PIECE_DOT)).toBe('.');
+        expect(tokenizer.getPiece(8192)).toBe('<blank>');
     });
 
     it('refuses an id outside the vocabulary', () => {
         const tokenizer = ParakeetTestAssets.tokenizer();
 
-        expect(() => tokenizer.getPieceOf(9999)).toThrow(AsrException);
-        expect(() => tokenizer.getPieceOf(9999)).toThrow(/no token for id 9999/);
+        expect(() => tokenizer.getPiece(9999)).toThrow(AsrException);
+        expect(() => tokenizer.getPiece(9999)).toThrow(/no token for id 9999/);
     });
 
     it('flags the added tokens marked special', () => {
@@ -37,7 +37,7 @@ describe(ParakeetTokenizer, () => {
             model: { vocab: { '▁seul': 42 } },
         });
 
-        expect(tokenizer.getPieceOf(42)).toBe('▁seul');
+        expect(tokenizer.getPiece(42)).toBe('▁seul');
         expect(tokenizer.isSpecialToken(42)).toBe(false);
     });
 });

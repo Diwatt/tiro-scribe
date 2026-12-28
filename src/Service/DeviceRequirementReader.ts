@@ -31,19 +31,19 @@ export class DeviceRequirementReader {
                 : DeviceRequirementReader.ANDROID_NAME;
 
         return [
-            this.getMemoryOf(requirements, incompatible),
-            this.getSystemOf(osName, requirements, incompatible),
-            this.getProcessorOf(incompatible),
+            this.getMemory(requirements, incompatible),
+            this.getSystem(osName, requirements, incompatible),
+            this.getProcessor(incompatible),
         ];
     }
 
-    private getGigabytesLabelOf(gigabytes: number, incompatible: TranslationFunctions['incompatible']): string {
+    private getGigabytesLabel(gigabytes: number, incompatible: TranslationFunctions['incompatible']): string {
         const size = DecimalLabel.format(gigabytes, this.localization.getLocale(), 1);
 
         return incompatible.gigabytes({ size });
     }
 
-    private getMemoryOf(
+    private getMemory(
         requirements: PlatformRequirements,
         incompatible: TranslationFunctions['incompatible'],
     ): DeviceRequirement {
@@ -53,17 +53,17 @@ export class DeviceRequirementReader {
         const actual =
             totalMemory == null
                 ? incompatible.unknown()
-                : this.getGigabytesLabelOf(totalMemory / DeviceRequirementReader.BYTES_PER_GIGABYTE, incompatible);
+                : this.getGigabytesLabel(totalMemory / DeviceRequirementReader.BYTES_PER_GIGABYTE, incompatible);
 
         return new DeviceRequirement(
             incompatible.memory(),
-            this.getGigabytesLabelOf(requirements.minRamGigabytes, incompatible),
+            this.getGigabytesLabel(requirements.minRamGigabytes, incompatible),
             actual,
             isMet,
         );
     }
 
-    private getProcessorOf(incompatible: TranslationFunctions['incompatible']): DeviceRequirement {
+    private getProcessor(incompatible: TranslationFunctions['incompatible']): DeviceRequirement {
         const architectures = Device.supportedCpuArchitectures ?? [];
         const isMet =
             architectures.length === 0 ||
@@ -73,7 +73,7 @@ export class DeviceRequirementReader {
         return new DeviceRequirement(incompatible.processor(), incompatible.processorRequired(), actual, isMet);
     }
 
-    private getSystemOf(
+    private getSystem(
         osName: string,
         requirements: PlatformRequirements,
         incompatible: TranslationFunctions['incompatible'],

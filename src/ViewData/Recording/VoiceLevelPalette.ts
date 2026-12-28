@@ -3,7 +3,7 @@ import { VoiceLevel } from './VoiceLevel';
 
 /** Soft pastel color of each stable voice-level reading. */
 export class VoiceLevelPalette {
-    public static getColorOf(level: VoiceLevel): string {
+    public static getColor(level: VoiceLevel): string {
         switch (level) {
             case VoiceLevel.Weak:
                 return PaperInk.VOICE_WEAK;

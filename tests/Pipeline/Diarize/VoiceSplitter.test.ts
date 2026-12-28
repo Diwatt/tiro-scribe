@@ -141,7 +141,7 @@ describe('VoiceSplitter', () => {
     });
 
     it('normalizes the mean the patient fingerprint is built from', () => {
-        const mean = VoiceSplitter.getNormalizedMeanOf([
+        const mean = VoiceSplitter.getNormalizedMean([
             [1, 0, 0, 0],
             [0.6, 0.8, 0, 0],
         ]);
@@ -158,10 +158,10 @@ describe('VoiceSplitter', () => {
     });
 
     it('repairs an isolated flip and preserves a genuine two-phrase run', () => {
-        expect(TwoVoiceClusterer.getSmoothedSidesOf([0, 1, 0], 3)).toEqual([0, 0, 0]);
-        expect(TwoVoiceClusterer.getSmoothedSidesOf([0, 1, 1, 0], 3)).toEqual([0, 1, 1, 0]);
-        expect(TwoVoiceClusterer.getSmoothedSidesOf([1, 0, 1, 1, 0], 3)).toEqual([1, 1, 1, 1, 0]);
-        expect(TwoVoiceClusterer.getSmoothedSidesOf([0, 0, 0], 3)).toEqual([0, 0, 0]);
+        expect(TwoVoiceClusterer.getSmoothedSides([0, 1, 0], 3)).toEqual([0, 0, 0]);
+        expect(TwoVoiceClusterer.getSmoothedSides([0, 1, 1, 0], 3)).toEqual([0, 1, 1, 0]);
+        expect(TwoVoiceClusterer.getSmoothedSides([1, 0, 1, 1, 0], 3)).toEqual([1, 1, 1, 1, 0]);
+        expect(TwoVoiceClusterer.getSmoothedSides([0, 0, 0], 3)).toEqual([0, 0, 0]);
     });
 
     it('splits two jittered voices even when outlier phrases sit farther apart than the voices', () => {
@@ -188,7 +188,7 @@ describe('VoiceSplitter', () => {
     });
 
     it('keeps a genuine patient phrase opening the encounter despite the majority vote', () => {
-        // an isolated flip in the middle is repaired (see getSmoothedSidesOf), but
+        // an isolated flip in the middle is repaired (see getSmoothedSides), but
         // a real voice at the stream edge survives: its truncated window ties
         // and keeps the phrase's own side - the patient often opens alone
         const split = VoiceSplitter.split(

@@ -35,7 +35,7 @@ export class AsrEngineSwitchState {
         try {
             await this.modelCache.unloadCapabilities([AsrEngineProfile.CAPABILITY]);
             const download = await this.downloader.download(AsrEngineProfile.CAPABILITY, this.localization.getLocale());
-            this.watchDownload(download, AsrEngineProfile.getOf(kind).catalogueVariantId);
+            this.watchDownload(download, AsrEngineProfile.getProfile(kind).catalogueVariantId);
             this.pipelineLifecycle.requestProcessing();
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);

@@ -25,12 +25,12 @@ export class PatientFormatter {
     ) {}
 
     /** The ago label of the last encounter ('3 days ago'). */
-    public getAgoOf(createdAt: Dayjs, now: Dayjs): string {
+    public getAgo(createdAt: Dayjs, now: Dayjs): string {
         return createdAt.from(now);
     }
 
     /** The sheet's facts: first encounter, cumulated and average duration; none without encounters. */
-    public getFactsOf(encountersNewestFirst: readonly Encounter[]): Fact[] {
+    public getFacts(encountersNewestFirst: readonly Encounter[]): Fact[] {
         const firstEncounter = encountersNewestFirst[encountersNewestFirst.length - 1];
         if (firstEncounter === undefined) {
             return [];
@@ -42,16 +42,16 @@ export class PatientFormatter {
         );
 
         return [
-            new Fact(patientSheet.firstEncounter(), this.getSheetDateOf(firstEncounter.getCreatedAt())),
-            new Fact(patientSheet.total(), this.encounterScreenFormatter.getDurationOf(totalDurationMs)),
+            new Fact(patientSheet.firstEncounter(), this.getSheetDate(firstEncounter.getCreatedAt())),
+            new Fact(patientSheet.total(), this.encounterScreenFormatter.getDuration(totalDurationMs)),
             new Fact(
                 patientSheet.average(),
-                this.encounterScreenFormatter.getDurationOf(totalDurationMs / encountersNewestFirst.length),
+                this.encounterScreenFormatter.getDuration(totalDurationMs / encountersNewestFirst.length),
             ),
         ];
     }
 
-    public getNbEncountersLabelOf(nbEncounters: number): string {
+    public getNbEncountersLabel(nbEncounters: number): string {
         const patientList = this.translationFunctions().patientList;
 
         return nbEncounters === 1 ? patientList.encounterOne() : patientList.encounterMany({ nb: nbEncounters });
@@ -59,40 +59,40 @@ export class PatientFormatter {
 
     /** The displayed name of a subject: its memorable label when the therapist
      * gave one, the numbered pseudonym of its creation rank otherwise. */
-    public getDisplayNameOf(rank: number, memorableLabel: string | null = null): string {
+    public getDisplayName(rank: number, memorableLabel: string | null = null): string {
         const trimmed = (memorableLabel ?? '').trim();
         if (trimmed !== '') {
             return trimmed;
         }
 
-        return this.getPseudonymOf(rank);
+        return this.getPseudonym(rank);
     }
 
     /** The pseudonym of the patient at this 1-based creation rank ('Subject 3'). */
-    public getPseudonymOf(rank: number): string {
+    public getPseudonym(rank: number): string {
         return this.translationFunctions().patientList.pseudonym({ number: rank });
     }
 
     /** The sheet's voice-recognition line, singular for one encounter. */
-    public getRecognisedLabelOf(nbEncounters: number): string {
+    public getRecognisedLabel(nbEncounters: number): string {
         const patientSheet = this.translationFunctions().patientSheet;
 
         return nbEncounters === 1 ? patientSheet.recognisedOne() : patientSheet.recognised({ count: nbEncounters });
     }
 
     /** One earlier encounter of the sheet: date, duration and the transcript's opening words. */
-    public getRowOf(encounter: Encounter, excerpt: string): EncounterRow {
+    public getRow(encounter: Encounter, excerpt: string): EncounterRow {
         return new EncounterRow(
             encounter.getUuid(),
-            this.getSheetDateOf(encounter.getCreatedAt()),
-            this.encounterScreenFormatter.getDurationOf(encounter.getTotalDuration()),
+            this.getSheetDate(encounter.getCreatedAt()),
+            this.encounterScreenFormatter.getDuration(encounter.getTotalDuration()),
             excerpt,
         );
     }
 
     /** One row of the patients list; a provisional single-encounter patient reads as a new voice to confirm,
      * otherwise a patient whose encounters still wait for their passes reads as analysing. */
-    public getSummaryOf(
+    public getSummary(
         patientUuid: string,
         rank: number,
         encountersNewestFirst: readonly Encounter[],
@@ -118,22 +118,22 @@ export class PatientFormatter {
 
         return new PatientSummary(
             patientUuid,
-            this.getDisplayNameOf(rank, memorableLabel),
+            this.getDisplayName(rank, memorableLabel),
             lastEncounter === undefined ? '' : lastEncounter.getCreatedAt().local().format(patientList.dateFormat()),
-            this.getNbEncountersLabelOf(encountersNewestFirst.length),
+            this.getNbEncountersLabel(encountersNewestFirst.length),
             status,
             statusLabel,
         );
     }
 
     /** The last encounter's heading, in the encounter fiche's wording. */
-    public getTitleOf(encounter: Encounter): string {
-        return this.encounterScreenFormatter.getTitleOf(encounter.getCreatedAt());
+    public getTitle(encounter: Encounter): string {
+        return this.encounterScreenFormatter.getTitle(encounter.getCreatedAt());
     }
 
     /** The stored dayjs reads in UTC (DayjsType): the sheet's dates are the
      * reader's local clock. */
-    private getSheetDateOf(createdAt: Dayjs): string {
+    private getSheetDate(createdAt: Dayjs): string {
         return createdAt.local().format(this.translationFunctions().patientSheet.dateFormat());
     }
 

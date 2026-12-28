@@ -49,7 +49,7 @@ export class ArticulationRateAnalyzer {
             RejectedMeasureKind.ArticulationRate,
             sample.getSyllablesPerSecond(),
             sample.phonationMs,
-            RejectedMeasure.getTimeLabelOf(mergedTurn.startTime),
+            RejectedMeasure.getTimeLabel(mergedTurn.startTime),
         );
     }
 

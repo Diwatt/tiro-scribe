@@ -49,7 +49,7 @@ export class SystemDeviceStateReader {
             this.recordingStatus.isRecordingInProgress(),
             powerState !== null && SystemDeviceStateReader.isCharging(powerState.batteryState),
             powerState?.lowPowerMode === true,
-            SystemDeviceStateReader.getBatteryLevelOf(batteryLevel),
+            SystemDeviceStateReader.getBatteryLevel(batteryLevel),
             memoryReading == null
                 ? null
                 : new DeviceMemory(
@@ -108,7 +108,7 @@ export class SystemDeviceStateReader {
     /** expo-battery Battery.getBatteryLevelAsync returns the level between 0
      * and 1 and -1 when unknown (docs.expo.dev/versions/latest/sdk/battery);
      * null keeps the unknown reading non-blocking. */
-    private static getBatteryLevelOf(rawLevel: number): number | null {
+    private static getBatteryLevel(rawLevel: number): number | null {
         return rawLevel < 0 ? null : rawLevel;
     }
 }

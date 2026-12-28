@@ -57,7 +57,7 @@ export class EmbeddingIndexStep implements Step {
         await this.repository.deleteForEncounter(encounterId);
     }
 
-    public async getPersistedCursorOf(encounter: Encounter): Promise<number> {
+    public async getPersistedCursor(encounter: Encounter): Promise<number> {
         return (await this.hasPersistedOutput(encounter.getUuid())) ? 1 : 0;
     }
 
@@ -125,7 +125,7 @@ export class EmbeddingIndexStep implements Step {
         if (signal.aborted) {
             return cursor;
         }
-        const chunks = this.getChunksOf(encounterId, drafts, vectors, config.modelName, config.modelVersion);
+        const chunks = this.getChunks(encounterId, drafts, vectors, config.modelName, config.modelVersion);
         await this.repository.persistBatch(chunks);
         this.logger.debug('[EmbeddingIndexStep] chunks persisted', {
             encounterUuid: encounterId,
@@ -136,7 +136,7 @@ export class EmbeddingIndexStep implements Step {
         return cursor + 1;
     }
 
-    private getChunksOf(
+    private getChunks(
         encounterId: string,
         drafts: readonly TranscriptChunkDraft[],
         vectors: readonly Float32Array[],

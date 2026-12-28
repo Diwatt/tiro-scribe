@@ -64,7 +64,7 @@ export class TurnAssembler {
      * replace, or of the trailing slot when they follow them all. */
     private applyInsertions(track: Track, alignment: WordAlignment): void {
         for (const insertion of alignment.insertions) {
-            const index = TurnAssembler.getVariantIndexOf(
+            const index = TurnAssembler.getVariantIndex(
                 insertion.referenceIndex,
                 alignment.matches,
                 this.variants,
@@ -101,7 +101,7 @@ export class TurnAssembler {
     /** Where a track word with no reference counterpart belongs: the first
      * unmatched reference word from its position that this track has not
      * replaced yet, or the trailing slot when the words follow them all. */
-    private static getVariantIndexOf(
+    private static getVariantIndex(
         fromIndex: number,
         matches: readonly (SpeechWord | null)[],
         variants: readonly (readonly WordVariant[])[],

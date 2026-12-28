@@ -141,7 +141,7 @@ export class Patient extends Schema.class {
             return;
         }
         const previousWeight = Math.max(this.getBiocodeWeight(), 1);
-        this.biocode = VectorMath.getWeightedMeanOf(stored, previousWeight, vector, addedWeight);
+        this.biocode = VectorMath.getWeightedMean(stored, previousWeight, vector, addedWeight);
         this.biocodeWeight = previousWeight + addedWeight;
         this.updatedAt = dayjs.utc();
     }

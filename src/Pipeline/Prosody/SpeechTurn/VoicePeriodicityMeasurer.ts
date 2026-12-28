@@ -10,7 +10,7 @@ export class VoicePeriodicityMeasurer {
     public constructor(private readonly dsp: TiroDsp) {}
 
     /** Mean cepstral peak prominence in decibels, or null without a voiced frame. */
-    public async getVoicePeriodicityDbOf(
+    public async getVoicePeriodicityDb(
         samples: Float32Array,
         voicedFrames: readonly boolean[],
     ): Promise<number | null> {

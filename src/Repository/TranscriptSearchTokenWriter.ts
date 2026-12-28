@@ -27,7 +27,7 @@ export class TranscriptSearchTokenWriter {
         const chunkIds = chunks.map((chunk) => chunk.getUuid());
         await this.entityManager.nativeDelete(TranscriptSearchToken, { chunkId: { $in: chunkIds } });
         const tokenRows = chunks.flatMap((chunk) =>
-            this.getTokenRowsOf(chunk, patientIdByEncounterId.get(chunk.getEncounterId()) ?? null),
+            this.getTokenRows(chunk, patientIdByEncounterId.get(chunk.getEncounterId()) ?? null),
         );
         if (tokenRows.length === 0) {
             return;
@@ -35,11 +35,11 @@ export class TranscriptSearchTokenWriter {
         await this.entityManager.insertMany(TranscriptSearchToken, tokenRows);
     }
 
-    private getTokenRowsOf(
+    private getTokenRows(
         chunk: TranscriptChunk,
         patientId: string | null,
     ): RequiredEntityData<TranscriptSearchToken>[] {
-        return SearchTextTokenizer.getTermCountsOf(chunk.getText()).map(
+        return SearchTextTokenizer.getTermCounts(chunk.getText()).map(
             (term) =>
                 ({
                     uuid: uuidv4(),

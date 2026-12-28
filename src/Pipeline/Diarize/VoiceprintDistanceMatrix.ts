@@ -10,7 +10,7 @@ export class VoiceprintDistanceMatrix {
 
     public static fromVectors(vectors: readonly VoiceprintVector[]): VoiceprintDistanceMatrix {
         const distances = vectors.map((left) =>
-            vectors.map((right) => VoiceprintDistanceMatrix.getSquaredDistanceOf(left, right)),
+            vectors.map((right) => VoiceprintDistanceMatrix.getSquaredDistance(left, right)),
         );
 
         return new VoiceprintDistanceMatrix(distances);
@@ -37,9 +37,9 @@ export class VoiceprintDistanceMatrix {
         pair: ClusterMergePair,
         membership: VoiceClusterMembership,
     ): number {
-        const firstSize = membership.getSizeOf(pair.firstCluster);
-        const secondSize = membership.getSizeOf(pair.secondCluster);
-        const otherSize = membership.getSizeOf(other);
+        const firstSize = membership.getSize(pair.firstCluster);
+        const secondSize = membership.getSize(pair.secondCluster);
+        const otherSize = membership.getSize(other);
         const mergedSize = firstSize + secondSize;
         const firstContribution = (firstSize + otherSize) * this.getDistance(pair.firstCluster, other);
         const secondContribution = (secondSize + otherSize) * this.getDistance(pair.secondCluster, other);
@@ -58,7 +58,7 @@ export class VoiceprintDistanceMatrix {
         this.distances[second][first] = distance;
     }
 
-    private static getSquaredDistanceOf(left: VoiceprintVector, right: VoiceprintVector): number {
+    private static getSquaredDistance(left: VoiceprintVector, right: VoiceprintVector): number {
         let sum = 0;
         for (let dimension = 0; dimension < left.length; dimension += 1) {
             const gap = left[dimension] - right[dimension];

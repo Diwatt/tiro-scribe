@@ -51,7 +51,7 @@ export class ModelsScreenState {
 
     /** The installed-model rows of the storage screen, from the same live downloads. */
     public getStorageRows(): readonly ModelStorageRow[] {
-        return this.modelsFormatter.getStorageRowsOf(this.getDownloads());
+        return this.modelsFormatter.getStorageRows(this.getDownloads());
     }
 
     public async load(): Promise<void> {
@@ -79,7 +79,7 @@ export class ModelsScreenState {
             await this.load();
             return;
         }
-        const capabilities = modelKey === undefined ? null : ModelsFormatter.getCapabilitiesOf(modelKey);
+        const capabilities = modelKey === undefined ? null : ModelsFormatter.getCapabilities(modelKey);
         const failedDownloads = downloads.filter(
             (download) =>
                 ModelsScreenState.isFailedState(download.getState()) &&

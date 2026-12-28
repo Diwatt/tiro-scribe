@@ -171,7 +171,7 @@ const makeState = (options: {
 
             return null;
         }),
-        getCreationRankOf: jest.fn(async (patientUuid: string): Promise<number | null> => {
+        getCreationRank: jest.fn(async (patientUuid: string): Promise<number | null> => {
             if (suggestedPatientId !== null && patientUuid === suggestedPatientId) {
                 return suggestedPatientRank;
             }
@@ -244,7 +244,7 @@ describe('EncounterAnalysisState.load', () => {
         expect(snapshot.error).toBeNull();
         const encounter = makeEncounter();
         expect(snapshot.encounterLabel).toBe(
-            `${encounterFormatter.getTitleOf(encounter.getCreatedAt())} · ${encounterFormatter.getDurationOf(DURATION_MS)}`,
+            `${encounterFormatter.getTitle(encounter.getCreatedAt())} · ${encounterFormatter.getDuration(DURATION_MS)}`,
         );
         expect(snapshot.stages.map((stage) => stage.title)).toEqual([
             ll.queue.voice(),
@@ -264,7 +264,7 @@ describe('EncounterAnalysisState.load', () => {
         ]);
         expect(snapshot.stages[2].detail).toBe(ll.analysis.speakersDetail());
         expect(snapshot.stages[3].detail).toBe(ll.analysis.destroyedDetail());
-        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonymOf(3));
+        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonym(3));
         expect(snapshot.stages[5].detail).toBe(ll.analysis.summaryDetail());
         expect(snapshot.status).toBeNull();
     });
@@ -349,7 +349,7 @@ describe('EncounterAnalysisState stages', () => {
 
         expect(state.snapshot$.get().stages[4].state).toBe(StageState.Todo);
         expect(state.snapshot$.get().stages[4].detail).toBe('');
-        expect(patientRepository.getCreationRankOf).not.toHaveBeenCalled();
+        expect(patientRepository.getCreationRank).not.toHaveBeenCalled();
     });
 
     it('keeps the subject todo when the attached patient has no rank', async () => {
@@ -420,7 +420,7 @@ describe('EncounterAnalysisState live updates', () => {
         await tick();
 
         expect(state.snapshot$.get().stages[4].state).toBe(StageState.Done);
-        expect(state.snapshot$.get().stages[4].detail).toBe(patientFormatter.getPseudonymOf(3));
+        expect(state.snapshot$.get().stages[4].detail).toBe(patientFormatter.getPseudonym(3));
     });
 
     it('stops following the queue once disposed', async () => {
@@ -574,7 +574,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
         expect(snapshot.stages[4].detail).toBe(ll.analysis.recognitionAsk());
         expect(snapshot.subjectConfirmation?.provisionalPatientId).toBe('patient-a');
         expect(snapshot.subjectConfirmation?.closestPatientId).toBe('patient-closest');
-        expect(snapshot.subjectConfirmation?.closestPatientName).toBe(patientFormatter.getPseudonymOf(2));
+        expect(snapshot.subjectConfirmation?.closestPatientName).toBe(patientFormatter.getPseudonym(2));
         expect(snapshot.subjectConfirmation?.hasClosestPatient()).toBe(true);
     });
 
@@ -618,7 +618,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
         const snapshot = state.snapshot$.get();
         expect(snapshot.subjectConfirmation).toBeNull();
         expect(snapshot.stages[4].state).toBe(StageState.Done);
-        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonymOf(4));
+        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonym(4));
     });
 
     it('assigns the encounter to the suggested patient and refreshes to the target pseudonym', async () => {
@@ -634,7 +634,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
         const snapshot = state.snapshot$.get();
         expect(snapshot.subjectConfirmation).toBeNull();
         expect(snapshot.stages[4].state).toBe(StageState.Done);
-        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonymOf(2));
+        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonym(2));
     });
 
     it('assigns the encounter to a chosen patient and closes the selector', async () => {

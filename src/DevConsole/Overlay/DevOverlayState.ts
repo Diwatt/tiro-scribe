@@ -190,7 +190,7 @@ export class DevOverlayState {
             );
         }
         if (rawBatteryLevel != null) {
-            this.liveSignals$.set(this.liveSignals$.get().clone().setBatteryLevel(DevOverlayState.getBatteryLevelOf(rawBatteryLevel)));
+            this.liveSignals$.set(this.liveSignals$.get().clone().setBatteryLevel(DevOverlayState.getBatteryLevel(rawBatteryLevel)));
         }
         if (thermalReading != null) {
             this.liveSignals$.set(
@@ -229,7 +229,7 @@ export class DevOverlayState {
 
     /** expo-battery Battery.getBatteryLevelAsync returns the level between 0
      * and 1 and -1 when unknown; null keeps the unknown reading non-blocking. */
-    private static getBatteryLevelOf(rawLevel: number): number | null {
+    private static getBatteryLevel(rawLevel: number): number | null {
         return rawLevel < 0 ? null : rawLevel;
     }
 

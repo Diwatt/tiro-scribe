@@ -17,7 +17,7 @@ interface Props {
 export function SmokeCheckList({ verdict, checks }: Props): React.JSX.Element {
     return (
         <>
-            <Tag label={`Verdict: ${verdict.toUpperCase()}`} tone={SmokeCheckTone.getToneOf(verdict)} />
+            <Tag label={`Verdict: ${verdict.toUpperCase()}`} tone={SmokeCheckTone.getTone(verdict)} />
             <View style={STYLES.checkList}>
                 {checks.map((check) => (
                     <SmokeCheckRow key={check.id} check={check} />
@@ -32,7 +32,7 @@ interface RowProps {
 }
 
 function SmokeCheckRow({ check }: RowProps): React.JSX.Element {
-    const tone = SmokeCheckTone.getToneOf(check.status);
+    const tone = SmokeCheckTone.getTone(check.status);
     const getStatusIcon = (status: SmokeCheckStatus): typeof Circle => {
         switch (status) {
             case SmokeCheckStatus.Running:

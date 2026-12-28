@@ -86,7 +86,7 @@ export class AbandonedAudioDestroyer {
                 queueItemsByEncounter.get(encounter.getUuid()) ?? [],
             );
             for (const path of encounter.getEncryptedAudioPaths()) {
-                const baseName = AbandonedAudioDestroyer.getBaseNameOf(path);
+                const baseName = AbandonedAudioDestroyer.getBaseName(path);
                 referencedBaseNames.add(baseName);
                 if (isAudioReleased) {
                     shreddedBaseNames.add(baseName);
@@ -108,7 +108,7 @@ export class AbandonedAudioDestroyer {
             readonly shreddedBaseNames: ReadonlySet<string>;
         },
     ): boolean {
-        const baseName = AbandonedAudioDestroyer.getBaseNameOf(file.path);
+        const baseName = AbandonedAudioDestroyer.getBaseName(file.path);
         const hasNoEncounterRow = !encounterRecordings.referencedBaseNames.has(baseName);
         const isLeftoverOfTranscribedAudio =
             !hasNoEncounterRow && encounterRecordings.shreddedBaseNames.has(baseName);
@@ -127,7 +127,7 @@ export class AbandonedAudioDestroyer {
             try {
                 await SecureRecorder.destroy(file.path);
                 bytesFreed += file.sizeBytes;
-                if (encounterRecordings.referencedBaseNames.has(AbandonedAudioDestroyer.getBaseNameOf(file.path))) {
+                if (encounterRecordings.referencedBaseNames.has(AbandonedAudioDestroyer.getBaseName(file.path))) {
                     nbLeftoversRemoved += 1;
                 } else {
                     nbOrphansRemoved += 1;
@@ -144,7 +144,7 @@ export class AbandonedAudioDestroyer {
     }
 
     /** The file name of a recording path, scheme and container folders aside. */
-    private static getBaseNameOf(path: string): string {
+    private static getBaseName(path: string): string {
         const withoutScheme = path.startsWith('file://') ? path.slice('file://'.length) : path;
         const lastSlashIndex = withoutScheme.lastIndexOf('/');
 

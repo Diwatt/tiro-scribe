@@ -135,11 +135,11 @@ describe('EncounterExportOptions', () => {
     });
 });
 
-describe('EncounterDocumentExporter.getDocumentTextOf', () => {
+describe('EncounterDocumentExporter.getDocumentText', () => {
     it('renders the transcript, summary and metadata in order', () => {
         const options = new EncounterExportOptions(EncounterExportFormat.Text, true, true, true);
 
-        const text = exporter.getDocumentTextOf(ENCOUNTER, TRANSCRIPTION, SUMMARY, options);
+        const text = exporter.getDocumentText(ENCOUNTER, TRANSCRIPTION, SUMMARY, options);
 
         expect(text).toContain(ll.exportDocument.transcript());
         expect(text).toContain(`02:14 · ${ll.encounter.you()}\nHow has the week been?`);
@@ -148,7 +148,7 @@ describe('EncounterDocumentExporter.getDocumentTextOf', () => {
         expect(text).toContain('The patient feels better.');
         expect(text).toContain(ll.exportDocument.metadata());
         expect(text).toContain(ll.exportDocument.date({ value: expectedDate() }));
-        expect(text).toContain(ll.exportDocument.duration({ value: display.getDurationOf(3_120_000) }));
+        expect(text).toContain(ll.exportDocument.duration({ value: display.getDuration(3_120_000) }));
         expect(text).toContain(ll.exportDocument.model({ value: 'parakeet-ultra-int8 8da8w' }));
         expect(text.indexOf(ll.exportDocument.transcript())).toBeLessThan(text.indexOf(ll.exportDocument.summary()));
         expect(text.indexOf(ll.exportDocument.summary())).toBeLessThan(text.indexOf(ll.exportDocument.metadata()));
@@ -157,7 +157,7 @@ describe('EncounterDocumentExporter.getDocumentTextOf', () => {
     it('keeps only the checked sections', () => {
         const options = new EncounterExportOptions(EncounterExportFormat.Text, false, false, true);
 
-        const text = exporter.getDocumentTextOf(ENCOUNTER, TRANSCRIPTION, SUMMARY, options);
+        const text = exporter.getDocumentText(ENCOUNTER, TRANSCRIPTION, SUMMARY, options);
 
         expect(text).not.toContain(ll.exportDocument.transcript());
         expect(text).not.toContain(ll.exportDocument.summary());
@@ -167,13 +167,13 @@ describe('EncounterDocumentExporter.getDocumentTextOf', () => {
     it('returns an empty document when nothing is checked', () => {
         const options = new EncounterExportOptions(EncounterExportFormat.Text, false, false, false);
 
-        expect(exporter.getDocumentTextOf(ENCOUNTER, TRANSCRIPTION, SUMMARY, options)).toBe('');
+        expect(exporter.getDocumentText(ENCOUNTER, TRANSCRIPTION, SUMMARY, options)).toBe('');
     });
 
     it('omits an incomplete summary and a transcript with no turn', () => {
         const options = new EncounterExportOptions(EncounterExportFormat.Text, true, true, false);
 
-        const text = exporter.getDocumentTextOf(
+        const text = exporter.getDocumentText(
             ENCOUNTER,
             new Transcription({ encounterId: ENCOUNTER_UUID, speechTurns: [] }),
             INCOMPLETE_SUMMARY,
@@ -186,7 +186,7 @@ describe('EncounterDocumentExporter.getDocumentTextOf', () => {
     it('omits the model line when the transcription carries no model name', () => {
         const options = new EncounterExportOptions(EncounterExportFormat.Text, false, false, true);
 
-        const text = exporter.getDocumentTextOf(ENCOUNTER, makeTranscription('', ''), null, options);
+        const text = exporter.getDocumentText(ENCOUNTER, makeTranscription('', ''), null, options);
 
         expect(text).toContain(ll.exportDocument.date({ value: expectedDate() }));
         expect(text).not.toContain(ll.exportDocument.model({ value: '' }));
@@ -195,7 +195,7 @@ describe('EncounterDocumentExporter.getDocumentTextOf', () => {
     it('writes the model name alone when the version is empty', () => {
         const options = new EncounterExportOptions(EncounterExportFormat.Text, false, false, true);
 
-        const text = exporter.getDocumentTextOf(ENCOUNTER, makeTranscription('gemma-4-e2b', ''), null, options);
+        const text = exporter.getDocumentText(ENCOUNTER, makeTranscription('gemma-4-e2b', ''), null, options);
 
         expect(text).toContain(ll.exportDocument.model({ value: 'gemma-4-e2b' }));
     });
@@ -203,13 +203,13 @@ describe('EncounterDocumentExporter.getDocumentTextOf', () => {
     it('omits the model line when there is no transcription', () => {
         const options = new EncounterExportOptions(EncounterExportFormat.Text, false, false, true);
 
-        const text = exporter.getDocumentTextOf(ENCOUNTER, null, null, options);
+        const text = exporter.getDocumentText(ENCOUNTER, null, null, options);
 
         expect(text).not.toContain(ll.exportDocument.model({ value: 'parakeet-ultra-int8 8da8w' }));
     });
 });
 
-describe('EncounterDocumentExporter.getDocumentHtmlOf', () => {
+describe('EncounterDocumentExporter.getDocumentHtml', () => {
     it('escapes the transcript text and keeps the checked sections', () => {
         const options = new EncounterExportOptions(EncounterExportFormat.Pdf, true, false, false);
         const transcription = new Transcription({
@@ -217,7 +217,7 @@ describe('EncounterDocumentExporter.getDocumentHtmlOf', () => {
             speechTurns: [new SpeechTurn('t', 0, 1_000, 'a < b & c "d"', 'patient', 0.9)],
         });
 
-        const html = exporter.getDocumentHtmlOf(ENCOUNTER, transcription, SUMMARY, options);
+        const html = exporter.getDocumentHtml(ENCOUNTER, transcription, SUMMARY, options);
 
         expect(html).toContain('a &lt; b &amp; c &quot;d&quot;');
         expect(html).toContain(ll.exportDocument.transcript());
@@ -226,14 +226,14 @@ describe('EncounterDocumentExporter.getDocumentHtmlOf', () => {
     });
 });
 
-describe('EncounterDocumentExporter.getFileNameOf', () => {
+describe('EncounterDocumentExporter.getFileName', () => {
     it('names the file after the encounter date and the format extension', () => {
         const date = ENCOUNTER.getCreatedAt().local().format('YYYY-MM-DD');
 
-        expect(exporter.getFileNameOf(ENCOUNTER, new EncounterExportOptions(EncounterExportFormat.Text, true, false, false))).toBe(
+        expect(exporter.getFileName(ENCOUNTER, new EncounterExportOptions(EncounterExportFormat.Text, true, false, false))).toBe(
             `seance-${date}.txt`,
         );
-        expect(exporter.getFileNameOf(ENCOUNTER, new EncounterExportOptions(EncounterExportFormat.Pdf, true, false, false))).toBe(
+        expect(exporter.getFileName(ENCOUNTER, new EncounterExportOptions(EncounterExportFormat.Pdf, true, false, false))).toBe(
             `seance-${date}.pdf`,
         );
     });
@@ -271,7 +271,7 @@ describe('EncounterDocumentExporter.share', () => {
 
         await exporter.share(ENCOUNTER, TRANSCRIPTION, SUMMARY, textOptions);
 
-        expect(sharedUri).toBe(`file:///cache/${exporter.getFileNameOf(ENCOUNTER, textOptions)}`);
+        expect(sharedUri).toBe(`file:///cache/${exporter.getFileName(ENCOUNTER, textOptions)}`);
         expect(sharedContent).toContain('How has the week been?');
         expect(Sharing.shareAsync).toHaveBeenCalledWith(sharedUri, {
             UTI: 'public.plain-text',
@@ -294,7 +294,7 @@ describe('EncounterDocumentExporter.share', () => {
             html: expect.stringContaining(ll.exportDocument.transcript()),
         });
         expect(Sharing.shareAsync).toHaveBeenCalledWith(
-            `file:///cache/${exporter.getFileNameOf(ENCOUNTER, pdfOptions)}`,
+            `file:///cache/${exporter.getFileName(ENCOUNTER, pdfOptions)}`,
             { UTI: '.pdf', mimeType: 'application/pdf' },
         );
         expect(mockFiles.size).toBe(0);

@@ -159,11 +159,11 @@ export class ParakeetTestBackend implements ExecuTorchBackend {
         }
 
         return dtype === 'int64'
-            ? new BigInt64Array(ParakeetTestBackend.getNbElementsOf(shape))
-            : new Float32Array(ParakeetTestBackend.getNbElementsOf(shape));
+            ? new BigInt64Array(ParakeetTestBackend.getNbElements(shape))
+            : new Float32Array(ParakeetTestBackend.getNbElements(shape));
     }
 
-    private static getNbElementsOf(shape: readonly number[]): number {
+    private static getNbElements(shape: readonly number[]): number {
         return shape.reduce((product, size) => product * size, 1);
     }
 

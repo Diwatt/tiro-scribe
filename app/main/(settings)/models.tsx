@@ -28,8 +28,8 @@ const ModelsRoute = observer(function ModelsRoute(): React.JSX.Element {
     return (
         <View style={{ flex: 1 }}>
             <ModelsScreen
-                rows={display.getRowsOf(downloads)}
-                wifiLabel={display.getWifiLabelOf(downloads)}
+                rows={display.getRows(downloads)}
+                wifiLabel={display.getWifiLabel(downloads)}
                 error={state.error.get()}
                 onRetry={(key) => void state.retry(key)}
                 onRetryAll={() => void state.retry()}

@@ -18,13 +18,13 @@ export class WhisperContractReader {
 
         return new WhisperModelContract(
             encodingsOutput.getDtype(),
-            this.getFixedShapeOf(encodingsOutput, WhisperModelContract.ENCODER_METHOD, encoder.path),
+            this.getFixedShape(encodingsOutput, WhisperModelContract.ENCODER_METHOD, encoder.path),
             nbMemorySlots,
             scoresShape,
         );
     }
 
-    private getFixedShapeOf(parameter: ExecuTorchParameter, label: string, path: string): readonly number[] {
+    private getFixedShape(parameter: ExecuTorchParameter, label: string, path: string): readonly number[] {
         return parameter.getShape().map((dimension) => {
             if (!dimension.isConstant()) {
                 throw new ExecuTorchException(`Program '${path}': ${label} declares a non-constant dimension`);
@@ -35,18 +35,18 @@ export class WhisperContractReader {
     }
 
     private readEncodingsOutput(encoder: ExecuTorchProgram): ExecuTorchParameter {
-        return this.getTensorOutputOf(encoder.outputSchema, WhisperModelContract.ENCODER_METHOD, 0, encoder.path);
+        return this.getTensorOutput(encoder.outputSchema, WhisperModelContract.ENCODER_METHOD, 0, encoder.path);
     }
 
     private readNbMemorySlots(state: ExecuTorchProgram): number {
-        const stepInputs = this.getTensorInputsOf(state.inputSchema, WhisperModelContract.STEP_METHOD, state.path);
+        const stepInputs = this.getTensorInputs(state.inputSchema, WhisperModelContract.STEP_METHOD, state.path);
         const writeMaskInput = stepInputs[2];
         if (writeMaskInput == null || !writeMaskInput.isTensor()) {
             throw new ExecuTorchException(
                 `State program '${state.path}': '${WhisperModelContract.STEP_METHOD}' input 2 must be the write_mask tensor`,
             );
         }
-        const writeMaskShape = this.getFixedShapeOf(
+        const writeMaskShape = this.getFixedShape(
             writeMaskInput,
             `${WhisperModelContract.STEP_METHOD} input 2`,
             state.path,
@@ -63,7 +63,7 @@ export class WhisperContractReader {
     }
 
     private readScoresShape(state: ExecuTorchProgram): readonly number[] {
-        const scoresOutput = this.getTensorOutputOf(
+        const scoresOutput = this.getTensorOutput(
             state.outputSchema,
             WhisperModelContract.STEP_METHOD,
             0,
@@ -75,10 +75,10 @@ export class WhisperContractReader {
             );
         }
 
-        return this.getFixedShapeOf(scoresOutput, WhisperModelContract.STEP_METHOD, state.path);
+        return this.getFixedShape(scoresOutput, WhisperModelContract.STEP_METHOD, state.path);
     }
 
-    private getTensorInputsOf(
+    private getTensorInputs(
         schema: ReadonlyMap<string, readonly ExecuTorchParameter[]>,
         methodName: string,
         path: string,
@@ -91,7 +91,7 @@ export class WhisperContractReader {
         return inputs;
     }
 
-    private getTensorOutputOf(
+    private getTensorOutput(
         schema: ReadonlyMap<string, readonly ExecuTorchParameter[]>,
         methodName: string,
         index: number,

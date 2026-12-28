@@ -46,21 +46,21 @@ const allCompleted = (): ModelDownload[] => [
     makeDownload('llm', 'gemma-4-e2b', 5_000_000, DownloadState.Completed, 100),
 ];
 
-describe('ModelsFormatter.getCapabilitiesOf', () => {
+describe('ModelsFormatter.getCapabilities', () => {
     it('groups every installer capability into its row', () => {
-        const covered = ModelsFormatter.GROUPS.flatMap((group) => ModelsFormatter.getCapabilitiesOf(group));
+        const covered = ModelsFormatter.GROUPS.flatMap((group) => ModelsFormatter.getCapabilities(group));
 
         expect(covered).toEqual([...Installer.CAPABILITIES]);
-        expect(ModelsFormatter.getCapabilitiesOf(ModelGroupKey.VoiceDetection)).toEqual(['vad', 'pitch']);
-        expect(ModelsFormatter.getCapabilitiesOf(ModelGroupKey.VoiceRecognition)).toEqual(['speaker_id']);
-        expect(ModelsFormatter.getCapabilitiesOf(ModelGroupKey.Transcription)).toEqual(['asr']);
-        expect(ModelsFormatter.getCapabilitiesOf(ModelGroupKey.Summary)).toEqual(['llm']);
+        expect(ModelsFormatter.getCapabilities(ModelGroupKey.VoiceDetection)).toEqual(['vad', 'pitch']);
+        expect(ModelsFormatter.getCapabilities(ModelGroupKey.VoiceRecognition)).toEqual(['speaker_id']);
+        expect(ModelsFormatter.getCapabilities(ModelGroupKey.Transcription)).toEqual(['asr']);
+        expect(ModelsFormatter.getCapabilities(ModelGroupKey.Summary)).toEqual(['llm']);
     });
 });
 
-describe('ModelsFormatter.getRowsOf', () => {
+describe('ModelsFormatter.getRows', () => {
     it('returns four pending rows when no download is known', () => {
-        const rows = display.getRowsOf([]);
+        const rows = display.getRows([]);
 
         expect(rows.map((row) => row.key)).toEqual(ModelsFormatter.GROUPS);
         expect(rows.every((row) => row.state === ModelRowState.Pending)).toBe(true);
@@ -71,7 +71,7 @@ describe('ModelsFormatter.getRowsOf', () => {
     });
 
     it('shows the real model names, sizes and ready state once every group completed', () => {
-        const rows = display.getRowsOf(allCompleted());
+        const rows = display.getRows(allCompleted());
 
         expect(rows.map((row) => row.title)).toEqual([
             ll.models.voiceDetection(),
@@ -80,12 +80,12 @@ describe('ModelsFormatter.getRowsOf', () => {
             ll.models.summary(),
         ]);
         expect(rows[0].detail).toBe('silero-vad-v6.3 · crepe-tiny');
-        expect(rows[0].sizeLabel).toBe(settingsFormatter.getSizeLabelOf(3_000_000));
+        expect(rows[0].sizeLabel).toBe(settingsFormatter.getSizeLabel(3_000_000));
         expect(rows[0].state).toBe(ModelRowState.Ready);
         expect(rows[0].stateLabel).toBe(ll.models.ready());
         expect(rows[0].progress).toBe(1);
         expect(rows[3].detail).toBe('gemma-4-e2b');
-        expect(rows[3].sizeLabel).toBe(settingsFormatter.getSizeLabelOf(5_000_000));
+        expect(rows[3].sizeLabel).toBe(settingsFormatter.getSizeLabel(5_000_000));
     });
 
     it('weights the group progress by the real file sizes', () => {
@@ -94,7 +94,7 @@ describe('ModelsFormatter.getRowsOf', () => {
             makeDownload('pitch', 'crepe-tiny', 2_000_000, DownloadState.Downloading, 50),
         ];
 
-        const row = display.getRowsOf(downloads)[0];
+        const row = display.getRows(downloads)[0];
 
         expect(row.state).toBe(ModelRowState.Downloading);
         expect(row.progress).toBeCloseTo(2 / 3);
@@ -108,8 +108,8 @@ describe('ModelsFormatter.getRowsOf', () => {
         ];
         const cancelled = [makeDownload('asr', 'parakeet-ultra-int8', 4_000_000, DownloadState.Cancelled, 0)];
 
-        const failedRow = display.getRowsOf(failed)[0];
-        const cancelledRow = display.getRowsOf(cancelled)[2];
+        const failedRow = display.getRows(failed)[0];
+        const cancelledRow = display.getRows(cancelled)[2];
 
         expect(failedRow.state).toBe(ModelRowState.Failed);
         expect(failedRow.stateLabel).toBe(ll.models.failed());
@@ -118,7 +118,7 @@ describe('ModelsFormatter.getRowsOf', () => {
     });
 
     it('keeps a group pending while its downloads are still pending', () => {
-        const rows = display.getRowsOf([
+        const rows = display.getRows([
             makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Pending, 0),
             makeDownload('pitch', 'crepe-tiny', 2_000_000, DownloadState.Pending, 0),
         ]);
@@ -128,7 +128,7 @@ describe('ModelsFormatter.getRowsOf', () => {
     });
 
     it('treats a paused download as downloading', () => {
-        const row = display.getRowsOf([
+        const row = display.getRows([
             makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Paused, 25),
         ])[0];
 
@@ -137,9 +137,9 @@ describe('ModelsFormatter.getRowsOf', () => {
     });
 });
 
-describe('ModelsFormatter.getInstallSummaryOf', () => {
+describe('ModelsFormatter.getInstallSummary', () => {
     it('reports not installed with the catalogue total when no download is known', () => {
-        const summary = display.getInstallSummaryOf([], false, false, false, 4_400_000_000);
+        const summary = display.getInstallSummary([], false, false, false, 4_400_000_000);
 
         expect(summary.status).toBe(ModelInstallStatus.NotInstalled);
         expect(summary.downloadedBytes).toBe(0);
@@ -149,7 +149,7 @@ describe('ModelsFormatter.getInstallSummaryOf', () => {
     });
 
     it('reports ready when the installer confirmed every model on disk', () => {
-        const summary = display.getInstallSummaryOf([], true, false, false, 0);
+        const summary = display.getInstallSummary([], true, false, false, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.Ready);
         expect(summary.getProgress()).toBe(1);
@@ -157,21 +157,21 @@ describe('ModelsFormatter.getInstallSummaryOf', () => {
     });
 
     it('reports failed when starting the installation failed', () => {
-        const summary = display.getInstallSummaryOf([], false, false, true, 0);
+        const summary = display.getInstallSummary([], false, false, true, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.Failed);
         expect(summary.getProgress()).toBe(0);
     });
 
     it('reports paused when offline before any download began', () => {
-        const summary = display.getInstallSummaryOf([], false, true, false, 0);
+        const summary = display.getInstallSummary([], false, true, false, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.Paused);
         expect(summary.isBlocked()).toBe(true);
     });
 
     it('reports ready once every download completed, even offline', () => {
-        const summary = display.getInstallSummaryOf(allCompleted(), false, true, false, 0);
+        const summary = display.getInstallSummary(allCompleted(), false, true, false, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.Ready);
         expect(summary.downloadedBytes).toBe(15_000_000);
@@ -186,7 +186,7 @@ describe('ModelsFormatter.getInstallSummaryOf', () => {
             makeDownload('asr', 'parakeet-ultra-int8', 4_000_000, DownloadState.Pending, 0),
         ];
 
-        const summary = display.getInstallSummaryOf(downloads, false, false, false, 0);
+        const summary = display.getInstallSummary(downloads, false, false, false, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.Installing);
         expect(summary.downloadedBytes).toBe(2_000_000);
@@ -200,7 +200,7 @@ describe('ModelsFormatter.getInstallSummaryOf', () => {
             makeDownload('asr', 'parakeet-ultra-int8', 4_000_000, DownloadState.Cancelled, 25),
         ];
 
-        const summary = display.getInstallSummaryOf(downloads, false, false, false, 0);
+        const summary = display.getInstallSummary(downloads, false, false, false, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.Failed);
         expect(summary.downloadedBytes).toBe(1_400_000);
@@ -209,7 +209,7 @@ describe('ModelsFormatter.getInstallSummaryOf', () => {
     it('reports paused when a download is paused', () => {
         const downloads = [makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Paused, 25)];
 
-        const summary = display.getInstallSummaryOf(downloads, false, false, false, 0);
+        const summary = display.getInstallSummary(downloads, false, false, false, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.Paused);
         expect(summary.downloadedBytes).toBe(250_000);
@@ -218,7 +218,7 @@ describe('ModelsFormatter.getInstallSummaryOf', () => {
     it('reports not installed while every download is still pending', () => {
         const downloads = [makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Pending, 0)];
 
-        const summary = display.getInstallSummaryOf(downloads, false, false, false, 0);
+        const summary = display.getInstallSummary(downloads, false, false, false, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.NotInstalled);
     });
@@ -226,15 +226,15 @@ describe('ModelsFormatter.getInstallSummaryOf', () => {
     it('reports paused when offline overrides a failed download', () => {
         const downloads = [makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Failed, 40)];
 
-        const summary = display.getInstallSummaryOf(downloads, false, true, false, 0);
+        const summary = display.getInstallSummary(downloads, false, true, false, 0);
 
         expect(summary.status).toBe(ModelInstallStatus.Paused);
     });
 });
 
-describe('ModelsFormatter.getWifiLabelOf', () => {
+describe('ModelsFormatter.getWifiLabel', () => {
     it('is null while no catalogue size is known', () => {
-        expect(display.getWifiLabelOf([])).toBeNull();
+        expect(display.getWifiLabel([])).toBeNull();
     });
 
     it('labels the real downloaded bytes over the real catalogue bytes', () => {
@@ -243,24 +243,24 @@ describe('ModelsFormatter.getWifiLabelOf', () => {
             makeDownload('pitch', 'crepe-tiny', 2_000_000, DownloadState.Downloading, 50),
         ];
 
-        const label = display.getWifiLabelOf(downloads);
+        const label = display.getWifiLabel(downloads);
 
         expect(label).toBe(
             ll.models.wifiProgress({
-                downloaded: settingsFormatter.getSizeLabelOf(2_000_000),
-                total: settingsFormatter.getSizeLabelOf(3_000_000),
+                downloaded: settingsFormatter.getSizeLabel(2_000_000),
+                total: settingsFormatter.getSizeLabel(3_000_000),
             }),
         );
     });
 });
 
-describe('ModelsFormatter.getStorageRowsOf', () => {
+describe('ModelsFormatter.getStorageRows', () => {
     it('returns no row while no download is known', () => {
-        expect(display.getStorageRowsOf([])).toEqual([]);
+        expect(display.getStorageRows([])).toEqual([]);
     });
 
     it('fills the three storage rows with the real model names and sizes', () => {
-        const rows = display.getStorageRowsOf(allCompleted());
+        const rows = display.getStorageRows(allCompleted());
 
         expect(rows.map((row) => row.title)).toEqual([
             ll.storagePage.transcription(),
@@ -268,10 +268,10 @@ describe('ModelsFormatter.getStorageRowsOf', () => {
             ll.storagePage.voice(),
         ]);
         expect(rows[0].detail).toBe('parakeet-ultra-int8');
-        expect(rows[0].value).toBe(settingsFormatter.getSizeLabelOf(4_000_000));
+        expect(rows[0].value).toBe(settingsFormatter.getSizeLabel(4_000_000));
         expect(rows[1].detail).toBe('gemma-4-e2b');
-        expect(rows[1].value).toBe(settingsFormatter.getSizeLabelOf(5_000_000));
+        expect(rows[1].value).toBe(settingsFormatter.getSizeLabel(5_000_000));
         expect(rows[2].detail).toBe('silero-vad-v6.3 · crepe-tiny · voxceleb-campp-250f-pte');
-        expect(rows[2].value).toBe(settingsFormatter.getSizeLabelOf(6_000_000));
+        expect(rows[2].value).toBe(settingsFormatter.getSizeLabel(6_000_000));
     });
 });

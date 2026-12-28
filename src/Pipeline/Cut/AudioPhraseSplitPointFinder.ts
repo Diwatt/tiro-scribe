@@ -26,7 +26,7 @@ export class AudioPhraseSplitPointFinder {
         const nbFrames = Math.min(storedFrames.length, this.nbMaxFrames);
         const searchStart = Math.max(this.minTailFrames, nbFrames - this.searchFrames);
         if (this.policy.microPauseMinFrames > 0) {
-            const pauseCut = this.getPauseCutOf(storedFrames, nbFrames, searchStart);
+            const pauseCut = this.getPauseCut(storedFrames, nbFrames, searchStart);
             if (pauseCut !== null) {
                 return pauseCut;
             }
@@ -35,25 +35,25 @@ export class AudioPhraseSplitPointFinder {
         const fallbackSearchFrames = Math.ceil(AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS / this.getFrameMs());
         const fallbackSearchStart = Math.max(this.minTailFrames, nbFrames - fallbackSearchFrames);
 
-        return this.getQuietestCutOf(storedFrames, nbFrames, Math.max(searchStart, fallbackSearchStart));
+        return this.getQuietestCut(storedFrames, nbFrames, Math.max(searchStart, fallbackSearchStart));
     }
 
-    private getPauseCutOf(
+    private getPauseCut(
         storedFrames: readonly AudioPhraseFrame[],
         nbFrames: number,
         searchStart: number,
     ): number | null {
-        const searchRuns = this.getSilenceRunsOf(storedFrames, nbFrames).filter((run) => run.endFrame >= searchStart);
+        const searchRuns = this.getSilenceRuns(storedFrames, nbFrames).filter((run) => run.endFrame >= searchStart);
         if (searchRuns.length === 0) {
             return null;
         }
         const pauseRuns = searchRuns.filter((run) => run.isLongEnoughFor(this.policy.microPauseMinFrames));
         const candidates = pauseRuns.length > 0 ? pauseRuns : searchRuns;
 
-        return this.getLongestRunOf(candidates).endFrame + 1;
+        return this.getLongestRun(candidates).endFrame + 1;
     }
 
-    private getSilenceRunsOf(
+    private getSilenceRuns(
         storedFrames: readonly AudioPhraseFrame[],
         nbFrames: number,
     ): readonly AudioPhraseSilenceRun[] {
@@ -76,11 +76,11 @@ export class AudioPhraseSplitPointFinder {
         return runs;
     }
 
-    private getLongestRunOf(runs: readonly AudioPhraseSilenceRun[]): AudioPhraseSilenceRun {
+    private getLongestRun(runs: readonly AudioPhraseSilenceRun[]): AudioPhraseSilenceRun {
         return runs.reduce((best, candidate) => (candidate.isLongerOrLaterThan(best) ? candidate : best));
     }
 
-    private getQuietestCutOf(
+    private getQuietestCut(
         storedFrames: readonly AudioPhraseFrame[],
         nbFrames: number,
         searchStart: number,

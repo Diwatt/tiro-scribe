@@ -12,8 +12,8 @@ export class AudioFrameGrid {
 
     public static fromDurations(windowMs: number, hopMs: number): AudioFrameGrid {
         return new AudioFrameGrid(
-            Math.round(AudioFormat.getNbSamplesOf(windowMs)),
-            Math.round(AudioFormat.getNbSamplesOf(hopMs)),
+            Math.round(AudioFormat.getNbSamples(windowMs)),
+            Math.round(AudioFormat.getNbSamples(hopMs)),
         );
     }
 
@@ -25,19 +25,19 @@ export class AudioFrameGrid {
         return Math.floor((nbSamples - this.windowSamples) / this.hopSamples) + 1;
     }
 
-    public getFrameStartSampleOf(index: number): number {
+    public getFrameStartSample(index: number): number {
         return index * this.hopSamples;
     }
 
-    public getFrameCenterSampleOf(index: number): number {
-        return this.getFrameStartSampleOf(index) + this.windowSamples / 2;
+    public getFrameCenterSample(index: number): number {
+        return this.getFrameStartSample(index) + this.windowSamples / 2;
     }
 
-    public getFrameCenterMsOf(index: number): number {
-        return AudioFormat.getDurationMsOf(this.getFrameCenterSampleOf(index));
+    public getFrameCenterMs(index: number): number {
+        return AudioFormat.getDurationMs(this.getFrameCenterSample(index));
     }
 
     public getHopMs(): number {
-        return AudioFormat.getDurationMsOf(this.hopSamples);
+        return AudioFormat.getDurationMs(this.hopSamples);
     }
 }

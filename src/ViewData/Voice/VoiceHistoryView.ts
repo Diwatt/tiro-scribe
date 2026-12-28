@@ -16,7 +16,7 @@ export class VoiceHistoryView {
         public readonly bandNote: string,
     ) {}
 
-    public getMeasureOf(kind: ProsodyMeasureKind): VoiceHistoryMeasureFormatter | null {
+    public getMeasure(kind: ProsodyMeasureKind): VoiceHistoryMeasureFormatter | null {
         return this.measures.find((measure) => measure.kind === kind) ?? null;
     }
 

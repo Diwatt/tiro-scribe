@@ -127,9 +127,9 @@ export class EncounterExport {
             locale: collated.locale,
             tracks: collated.tracks.map((track) => ({ sourceId: track.sourceId, mode: track.mode })),
             counts: {
-                agreed: collated.getCountOf(TurnAgreement.Agreed),
-                divergent: collated.getCountOf(TurnAgreement.Divergent),
-                referenceOnly: collated.getCountOf(TurnAgreement.ReferenceOnly),
+                agreed: collated.getCount(TurnAgreement.Agreed),
+                divergent: collated.getCount(TurnAgreement.Divergent),
+                referenceOnly: collated.getCount(TurnAgreement.ReferenceOnly),
             },
             turns: collated.turns.map((turn) => ({
                 id: turn.id,
@@ -150,7 +150,7 @@ export class EncounterExport {
                     variants: reading.variants.map((variant) => ({ sourceId: variant.sourceId, text: variant.text })),
                 })),
             })),
-            deltaText: CollationDeltaFormatter.getTextOf(collated),
+            deltaText: CollationDeltaFormatter.getText(collated),
         };
     }
 
@@ -158,7 +158,7 @@ export class EncounterExport {
      * over the reference, counted and dated. No native track reads as the empty
      * block, never a missing key. */
     private buildWitness(collated: CollatedTranscript | null) {
-        const report = collated === null ? new WitnessReport([]) : this.transcriptWitness.getWitnessOf(collated);
+        const report = collated === null ? new WitnessReport([]) : this.transcriptWitness.getWitness(collated);
 
         return {
             hasSignals: report.hasSignals(),
@@ -252,23 +252,23 @@ export class EncounterExport {
     /** The aggregated encounter measures as the reading computes them (never
      * persisted): absent or non-finite values read as null, never NaN. */
     private buildMeasures(measurement: EncounterProsodyMeasurement | null) {
-        const getMeasureValueOf = (kind: ProsodyMeasureKind): number | null =>
-            EncounterExport.finiteOrNull(measurement?.getValueOf(kind) ?? null);
+        const getMeasureValue = (kind: ProsodyMeasureKind): number | null =>
+            EncounterExport.finiteOrNull(measurement?.getValue(kind) ?? null);
         const responseDelay = measurement?.responseDelay ?? null;
 
         return {
-            medianPitch: getMeasureValueOf(ProsodyMeasureKind.MedianPitch),
-            pitchVariability: getMeasureValueOf(ProsodyMeasureKind.PitchVariability),
-            pitchRangeSemitones: getMeasureValueOf(ProsodyMeasureKind.PitchRangeSemitones),
-            intensityVariability: getMeasureValueOf(ProsodyMeasureKind.IntensityVariability),
-            relativeIntensity: getMeasureValueOf(ProsodyMeasureKind.RelativeIntensity),
-            articulationRate: getMeasureValueOf(ProsodyMeasureKind.ArticulationRate),
-            pauseRatio: getMeasureValueOf(ProsodyMeasureKind.PauseRatio),
-            medianPauseDuration: getMeasureValueOf(ProsodyMeasureKind.MedianPauseDuration),
-            longPauses: getMeasureValueOf(ProsodyMeasureKind.LongPauses),
-            turnLength: getMeasureValueOf(ProsodyMeasureKind.TurnLength),
-            talkTime: getMeasureValueOf(ProsodyMeasureKind.TalkTime),
-            responseDelay: getMeasureValueOf(ProsodyMeasureKind.ResponseDelay),
+            medianPitch: getMeasureValue(ProsodyMeasureKind.MedianPitch),
+            pitchVariability: getMeasureValue(ProsodyMeasureKind.PitchVariability),
+            pitchRangeSemitones: getMeasureValue(ProsodyMeasureKind.PitchRangeSemitones),
+            intensityVariability: getMeasureValue(ProsodyMeasureKind.IntensityVariability),
+            relativeIntensity: getMeasureValue(ProsodyMeasureKind.RelativeIntensity),
+            articulationRate: getMeasureValue(ProsodyMeasureKind.ArticulationRate),
+            pauseRatio: getMeasureValue(ProsodyMeasureKind.PauseRatio),
+            medianPauseDuration: getMeasureValue(ProsodyMeasureKind.MedianPauseDuration),
+            longPauses: getMeasureValue(ProsodyMeasureKind.LongPauses),
+            turnLength: getMeasureValue(ProsodyMeasureKind.TurnLength),
+            talkTime: getMeasureValue(ProsodyMeasureKind.TalkTime),
+            responseDelay: getMeasureValue(ProsodyMeasureKind.ResponseDelay),
             responseDelayP90: responseDelay === null ? null : EncounterExport.finiteOrNull(responseDelay.p90Ms / 1000),
             responseDelayNbSamples: responseDelay?.nbSamples ?? null,
         };

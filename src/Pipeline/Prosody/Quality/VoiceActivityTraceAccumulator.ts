@@ -57,8 +57,8 @@ export class VoiceActivityTraceAccumulator {
 
     private buildActivityFrame(consumedSamples: number, frameLength: number, probability: number): VoiceActivityFrame {
         return new VoiceActivityFrame(
-            Math.round(AudioFormat.getDurationMsOf(consumedSamples)),
-            Math.round(AudioFormat.getDurationMsOf(consumedSamples + frameLength)),
+            Math.round(AudioFormat.getDurationMs(consumedSamples)),
+            Math.round(AudioFormat.getDurationMs(consumedSamples + frameLength)),
             probability,
         );
     }

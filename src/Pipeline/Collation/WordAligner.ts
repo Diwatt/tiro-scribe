@@ -18,7 +18,7 @@ export class WordAligner {
     private static readonly MATCH_COST = 0;
 
     public align(referenceWords: readonly ComparedWord[], trackWords: readonly ComparedWord[]): WordAlignment {
-        const costs = WordAligner.getCostsOf(referenceWords, trackWords);
+        const costs = WordAligner.getCosts(referenceWords, trackWords);
 
         return WordAligner.getAlignmentOfCosts(referenceWords, trackWords, costs);
     }
@@ -62,7 +62,7 @@ export class WordAligner {
         return new WordAlignment(matches, insertions, nbMatched);
     }
 
-    private static getCostsOf(referenceWords: readonly ComparedWord[], trackWords: readonly ComparedWord[]): number[][] {
+    private static getCosts(referenceWords: readonly ComparedWord[], trackWords: readonly ComparedWord[]): number[][] {
         /** costs[i][j] = how many gaps it takes to align the first i reference
          * words with the first j track words. */
         const costs: number[][] = [];
@@ -79,7 +79,7 @@ export class WordAligner {
             for (let trackIndex = 1; trackIndex <= trackWords.length; trackIndex += 1) {
                 const nextRow = costs[referenceIndex];
                 const previousRow = costs[referenceIndex - 1];
-                const pairCost = WordAligner.getPairCostOf(
+                const pairCost = WordAligner.getPairCost(
                     referenceWords[referenceIndex - 1],
                     trackWords[trackIndex - 1],
                 );
@@ -94,7 +94,7 @@ export class WordAligner {
         return costs;
     }
 
-    private static getPairCostOf(referenceWord: ComparedWord, trackWord: ComparedWord): number {
+    private static getPairCost(referenceWord: ComparedWord, trackWord: ComparedWord): number {
         if (referenceWord.normalized === trackWord.normalized) {
             return WordAligner.MATCH_COST;
         }

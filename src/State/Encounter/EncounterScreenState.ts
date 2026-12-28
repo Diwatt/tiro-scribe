@@ -64,7 +64,7 @@ export class EncounterScreenState {
      * finishes. Completed summaries are never touched. */
     public async requestSummaryNow(uuid: string): Promise<void> {
         try {
-            const item = await this.getSummaryItemOf(uuid);
+            const item = await this.getSummaryItem(uuid);
             if (item !== null) {
                 await this.queueItemRepository.persist(item);
             }
@@ -75,11 +75,11 @@ export class EncounterScreenState {
         }
     }
 
-    private static getMessageOf(error: unknown): string {
+    private static getMessage(error: unknown): string {
         return error instanceof Error ? error.message : String(error);
     }
 
-    private async getPatientMemorableLabelOf(encounter: Encounter): Promise<string | null> {
+    private async getPatientMemorableLabel(encounter: Encounter): Promise<string | null> {
         const patientId = encounter.getPatientId();
         if (patientId === null) {
             return null;
@@ -89,16 +89,16 @@ export class EncounterScreenState {
         return patient?.getMemorableLabel() ?? null;
     }
 
-    private async getPatientRankOf(encounter: Encounter): Promise<number | null> {
+    private async getPatientRank(encounter: Encounter): Promise<number | null> {
         const patientId = encounter.getPatientId();
         if (patientId === null) {
             return null;
         }
 
-        return this.patientRepository.getCreationRankOf(patientId);
+        return this.patientRepository.getCreationRank(patientId);
     }
 
-    private async getSnapshotOf(uuid: string): Promise<EncounterScreenSnapshot> {
+    private async getSnapshot(uuid: string): Promise<EncounterScreenSnapshot> {
         const encounter = await this.encounterRepository.findOne({ uuid });
         if (encounter === null) {
             throw new EncounterNotFoundException(uuid);
@@ -110,8 +110,8 @@ export class EncounterScreenState {
         const queueItems = await this.queueItemRepository.findByEncounter(uuid);
         const queueStatus = EncounterProcessingStatus.fromQueueItems(queueItems).kind;
         const rank = await this.encounterRepository.getRankForPatient(encounter);
-        const patientRank = await this.getPatientRankOf(encounter);
-        const patientMemorableLabel = await this.getPatientMemorableLabelOf(encounter);
+        const patientRank = await this.getPatientRank(encounter);
+        const patientMemorableLabel = await this.getPatientMemorableLabel(encounter);
         const prosody = await this.loadOptional('prosody', encounter, () => this.prosodyComparator.compare(encounter));
         const voiceHistory = await this.loadOptional('voice history', encounter, () =>
             this.voiceHistoryLoader.load(encounter, ProsodyMeasure.HABIT_MONITORED_MEASURES),
@@ -132,7 +132,7 @@ export class EncounterScreenState {
         );
     }
 
-    private async getSummaryItemOf(uuid: string): Promise<QueueItem | null> {
+    private async getSummaryItem(uuid: string): Promise<QueueItem | null> {
         const existing = await this.queueItemRepository.findByEncounterAndStep(uuid, StepKey.EncounterSummary);
         if (existing === null) {
             const encounter = await this.encounterRepository.findOne({ uuid });
@@ -176,7 +176,7 @@ export class EncounterScreenState {
         } catch (error: unknown) {
             this.logger.warn(`[EncounterScreenState] ${label} unreadable`, {
                 uuid: encounter.getUuid(),
-                message: EncounterScreenState.getMessageOf(error),
+                message: EncounterScreenState.getMessage(error),
             });
 
             return null;
@@ -184,7 +184,7 @@ export class EncounterScreenState {
     }
 
     private publishFailure(label: string, uuid: string, error: unknown): void {
-        const message = EncounterScreenState.getMessageOf(error);
+        const message = EncounterScreenState.getMessage(error);
         this.snapshot$.error.set(message);
         this.logger.error(label, { uuid, message });
     }
@@ -194,7 +194,7 @@ export class EncounterScreenState {
         this.snapshot$.error.set(null);
 
         try {
-            const snapshot = await this.getSnapshotOf(uuid);
+            const snapshot = await this.getSnapshot(uuid);
             this.snapshot$.set(snapshot);
             this.logger.debug('[EncounterScreenState] loaded', {
                 uuid,

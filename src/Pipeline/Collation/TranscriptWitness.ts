@@ -32,19 +32,19 @@ export class TranscriptWitness {
     /** Below this many reference words a divergence reads as filler noise. */
     public static readonly MIN_REFERENCE_WORDS = 3;
 
-    public getWitnessOf(transcript: CollatedTranscript): WitnessReport {
+    public getWitness(transcript: CollatedTranscript): WitnessReport {
         const signals: WitnessSignal[] = [];
         for (const track of transcript.tracks) {
-            signals.push(...this.getMissedSpeechOf(track, transcript));
+            signals.push(...this.getMissedSpeech(track, transcript));
         }
         for (const turn of transcript.turns) {
-            signals.push(...this.getUncertainSignalsOf(turn));
+            signals.push(...this.getUncertainSignals(turn));
         }
 
         return new WitnessReport(signals);
     }
 
-    private getMissedSpeechOf(track: Track, transcript: CollatedTranscript): WitnessSignal[] {
+    private getMissedSpeech(track: Track, transcript: CollatedTranscript): WitnessSignal[] {
         if (track.mode === TrackMode.Absent) {
             return [];
         }
@@ -54,11 +54,11 @@ export class TranscriptWitness {
                 continue;
             }
             const confidence =
-                track.mode === TrackMode.Complete ? TranscriptWitness.getMeanConfidenceOf(statement) : null;
+                track.mode === TrackMode.Complete ? TranscriptWitness.getMeanConfidence(statement) : null;
             if (confidence !== null && confidence < TranscriptWitness.TRUSTED_TRACK_CONFIDENCE) {
                 continue; // the engine's own words are doubtful: no hole to report
             }
-            if (TranscriptWitness.getCoverageOf(statement, transcript) > TranscriptWitness.UNCOVERED_OVERLAP_RATIO) {
+            if (TranscriptWitness.getCoverage(statement, transcript) > TranscriptWitness.UNCOVERED_OVERLAP_RATIO) {
                 continue; // the reference carries that span
             }
             signals.push(
@@ -78,7 +78,7 @@ export class TranscriptWitness {
         return signals;
     }
 
-    private getUncertainSignalsOf(turn: CollatedTurn): WitnessSignal[] {
+    private getUncertainSignals(turn: CollatedTurn): WitnessSignal[] {
         if (turn.words.length < TranscriptWitness.MIN_REFERENCE_WORDS) {
             return [];
         }
@@ -90,7 +90,7 @@ export class TranscriptWitness {
             if (trackSignal.confidenceMean < TranscriptWitness.TRUSTED_TRACK_CONFIDENCE) {
                 continue;
             }
-            const divergence = TranscriptWitness.getDivergenceOf(turn, trackSignal.sourceId);
+            const divergence = TranscriptWitness.getDivergence(turn, trackSignal.sourceId);
             if (divergence < TranscriptWitness.STRONG_DIVERGENCE_RATIO) {
                 continue;
             }
@@ -118,7 +118,7 @@ export class TranscriptWitness {
         );
     }
 
-    private static getMeanConfidenceOf(statement: SpeechStatement): number | null {
+    private static getMeanConfidence(statement: SpeechStatement): number | null {
         if (statement.words.length === 0) {
             return null;
         }
@@ -131,7 +131,7 @@ export class TranscriptWitness {
     }
 
     /** The share of the statement's span covered by reference turns, clamped to [0, 1]. */
-    private static getCoverageOf(statement: SpeechStatement, transcript: CollatedTranscript): number {
+    private static getCoverage(statement: SpeechStatement, transcript: CollatedTranscript): number {
         const durationMs = statement.endMs - statement.startMs;
         if (durationMs <= 0) {
             return 1;
@@ -149,7 +149,7 @@ export class TranscriptWitness {
 
     /** The share of the turn's words one track reads differently (a variant
      * reading or an inserted word), clamped to [0, 1]. */
-    private static getDivergenceOf(turn: CollatedTurn, sourceId: string): number {
+    private static getDivergence(turn: CollatedTurn, sourceId: string): number {
         let nbDivergent = 0;
         for (const reading of turn.variantReadings) {
             if (reading.variants.some((variant) => variant.sourceId === sourceId)) {

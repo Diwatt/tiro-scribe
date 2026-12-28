@@ -65,12 +65,12 @@ describe('PatientSheetState.load', () => {
 
         const snapshot = state.snapshot$.get();
         expect(snapshot.isLoading).toBe(false);
-        expect(snapshot.name).toBe(display.getPseudonymOf(2));
+        expect(snapshot.name).toBe(display.getPseudonym(2));
         expect(snapshot.nbEncounters).toBe(2);
         expect(snapshot.facts).toHaveLength(3);
         expect(snapshot.lastEncounterId).toBe('enc-new');
-        expect(snapshot.lastAgo).toBe(display.getAgoOf(NEWEST.getCreatedAt(), dayjs(NOW_MS)));
-        expect(snapshot.lastTitle).toBe(display.getTitleOf(NEWEST));
+        expect(snapshot.lastAgo).toBe(display.getAgo(NEWEST.getCreatedAt(), dayjs(NOW_MS)));
+        expect(snapshot.lastTitle).toBe(display.getTitle(NEWEST));
         expect(snapshot.previous.map((row) => row.id)).toEqual(['enc-old']);
         expect(snapshot.previous[0].excerpt).toBe('Opening words');
         expect(snapshot.isConfirmed).toBe(true);
@@ -94,7 +94,7 @@ describe('PatientSheetState.load', () => {
 
         await state.load('patient-b');
 
-        expect(state.snapshot$.get().name).toBe(display.getPseudonymOf(4));
+        expect(state.snapshot$.get().name).toBe(display.getPseudonym(4));
     });
 
     it('leaves the last encounter blank for a patient without encounters', async () => {

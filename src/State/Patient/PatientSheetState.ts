@@ -34,21 +34,21 @@ export class PatientSheetState {
             if (patient === undefined) {
                 throw new PatientNotFoundException(patientUuid);
             }
-            const rank = PatientRepository.getCreationRanksOf(patients).get(patientUuid) ?? 1;
+            const rank = PatientRepository.getCreationRanks(patients).get(patientUuid) ?? 1;
             const encounters = await this.encounterRepository.findByPatient(patientUuid);
             const [lastEncounter, ...previousEncounters] = encounters;
-            const previous = await this.getRowsOf(previousEncounters);
-            const lastSummary = lastEncounter === undefined ? '' : await this.getSummaryOf(lastEncounter.getUuid());
+            const previous = await this.getRows(previousEncounters);
+            const lastSummary = lastEncounter === undefined ? '' : await this.getSummary(lastEncounter.getUuid());
             this.snapshot$.set(
                 new PatientSheetSnapshot(
-                    this.patientFormatter.getDisplayNameOf(rank, patient.getMemorableLabel()),
+                    this.patientFormatter.getDisplayName(rank, patient.getMemorableLabel()),
                     encounters.length,
-                    this.patientFormatter.getFactsOf(encounters),
+                    this.patientFormatter.getFacts(encounters),
                     lastEncounter?.getUuid() ?? null,
                     lastEncounter === undefined
                         ? ''
-                        : this.patientFormatter.getAgoOf(lastEncounter.getCreatedAt(), dayjs(this.clock.now())),
-                    lastEncounter === undefined ? '' : this.patientFormatter.getTitleOf(lastEncounter),
+                        : this.patientFormatter.getAgo(lastEncounter.getCreatedAt(), dayjs(this.clock.now())),
+                    lastEncounter === undefined ? '' : this.patientFormatter.getTitle(lastEncounter),
                     lastSummary,
                     previous,
                     false,
@@ -65,18 +65,18 @@ export class PatientSheetState {
     }
 
     /** The last encounter's complete summary, empty while the summary is missing or still being written. */
-    private async getSummaryOf(encounterUuid: string): Promise<string> {
+    private async getSummary(encounterUuid: string): Promise<string> {
         const summary = await this.encounterRepository.findEncounterSummary(encounterUuid);
 
         return summary?.isSummarized() ? summary.getText() : '';
     }
 
     /** The earlier encounters with the transcript's opening words, empty while a session waits for its passes. */
-    private async getRowsOf(encounters: readonly Encounter[]): Promise<EncounterRow[]> {
+    private async getRows(encounters: readonly Encounter[]): Promise<EncounterRow[]> {
         const rows: EncounterRow[] = [];
         for (const encounter of encounters) {
             const transcription = await this.encounterRepository.findTranscription(encounter);
-            rows.push(this.patientFormatter.getRowOf(encounter, transcription?.getSpeechTurns()[0]?.text ?? ''));
+            rows.push(this.patientFormatter.getRow(encounter, transcription?.getSpeechTurns()[0]?.text ?? ''));
         }
 
         return rows;

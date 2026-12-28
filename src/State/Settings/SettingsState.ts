@@ -143,10 +143,10 @@ export class SettingsState {
                 return;
             }
             this.email.set(therapist.getEmail());
-            this.initials.set(this.settingsFormatter.getInitialsOf(therapist.getName()));
-            this.languageLabel.set(this.settingsFormatter.getLanguageLabelOf(therapist.getDefaultLanguageTag()));
+            this.initials.set(this.settingsFormatter.getInitials(therapist.getName()));
+            this.languageLabel.set(this.settingsFormatter.getLanguageLabel(therapist.getDefaultLanguageTag()));
             this.profileDetail.set(
-                this.settingsFormatter.getProfileDetailOf(therapist.getEmail(), therapist.getDefaultLanguageTag()),
+                this.settingsFormatter.getProfileDetail(therapist.getEmail(), therapist.getDefaultLanguageTag()),
             );
         } catch (error: unknown) {
             this.logger.warn('[SettingsState] profile load failed', { message: ErrorMessage.describe(error) });
@@ -227,7 +227,7 @@ export class SettingsState {
             const hasBiometry =
                 (await this.databaseKeyfile.exists()) && (await this.databaseKeyfile.read()).slots.biometry !== undefined;
             this.isBiometricOn.set(hasBiometry);
-            this.securityValue.set(this.settingsFormatter.getSecurityLabelOf(hasBiometry));
+            this.securityValue.set(this.settingsFormatter.getSecurityLabel(hasBiometry));
         } catch (error: unknown) {
             this.logger.warn('[SettingsState] security load failed', { message: ErrorMessage.describe(error) });
         }
@@ -236,8 +236,8 @@ export class SettingsState {
     private async loadStorage(): Promise<void> {
         try {
             const storageFootprint = await this.storageFootprintReader.measure();
-            this.storageValue.set(this.settingsFormatter.getSizeLabelOf(storageFootprint.getTotalBytes()));
-            this.storageShares.set(this.settingsFormatter.getSharesOf(storageFootprint));
+            this.storageValue.set(this.settingsFormatter.getSizeLabel(storageFootprint.getTotalBytes()));
+            this.storageShares.set(this.settingsFormatter.getShares(storageFootprint));
         } catch (error: unknown) {
             this.logger.warn('[SettingsState] storage load failed', { message: ErrorMessage.describe(error) });
         }

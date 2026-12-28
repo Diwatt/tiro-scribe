@@ -44,7 +44,7 @@ export class CalibrationSampleQuality {
         distance: ReferenceDistance = ReferenceDistance.Close,
     ): CalibrationSampleQuality {
         const windowSamples = AudioFormat.SAMPLES_PER_MS * CalibrationSampleQuality.WINDOW_MS;
-        const speechRmsAbove = CalibrationSampleQuality.getSpeechRmsFloorOf(distance);
+        const speechRmsAbove = CalibrationSampleQuality.getSpeechRmsFloor(distance);
         const nbWindows = Math.floor(pcm.length / windowSamples);
         let nbVoicedWindows = 0;
         let nbSaturatedSamples = 0;
@@ -68,7 +68,7 @@ export class CalibrationSampleQuality {
 
     /** The speech floor a capture must clear: the far range reads a third of
      * the close-range RMS for the same voice. */
-    public static getSpeechRmsFloorOf(distance: ReferenceDistance): number {
+    public static getSpeechRmsFloor(distance: ReferenceDistance): number {
         return distance === ReferenceDistance.Far
             ? CalibrationSampleQuality.FAR_SPEECH_RMS_ABOVE
             : CalibrationSampleQuality.SPEECH_RMS_ABOVE;

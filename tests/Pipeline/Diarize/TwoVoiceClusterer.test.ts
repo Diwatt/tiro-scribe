@@ -54,16 +54,16 @@ describe('TwoVoiceClusterer', () => {
     it('returns an empty side list for no vector and one side per vector below three', () => {
         forceTypeScriptReference();
 
-        expect(TwoVoiceClusterer.getClusterSidesOf([])).toEqual([]);
-        expect(TwoVoiceClusterer.getClusterSidesOf([[1, 0]])).toEqual([0]);
-        expect(TwoVoiceClusterer.getClusterSidesOf([[1, 0], [0, 1]])).toEqual([0, 1]);
+        expect(TwoVoiceClusterer.getClusterSides([])).toEqual([]);
+        expect(TwoVoiceClusterer.getClusterSides([[1, 0]])).toEqual([0]);
+        expect(TwoVoiceClusterer.getClusterSides([[1, 0], [0, 1]])).toEqual([0, 1]);
     });
 
     it('splits three vectors with the lexicographic tie-breaking of the reference', () => {
         forceTypeScriptReference();
 
         expect(
-            TwoVoiceClusterer.getClusterSidesOf([
+            TwoVoiceClusterer.getClusterSides([
                 [0, 0],
                 [1, 0],
                 [0, 1],
@@ -75,14 +75,14 @@ describe('TwoVoiceClusterer', () => {
         forceTypeScriptReference();
 
         expect(
-            TwoVoiceClusterer.getClusterSidesOf([
+            TwoVoiceClusterer.getClusterSides([
                 [1, 0],
                 [1, 0],
                 [1, 0],
             ]),
         ).toEqual([0, 0, 1]);
         expect(
-            TwoVoiceClusterer.getClusterSidesOf([
+            TwoVoiceClusterer.getClusterSides([
                 [1, 0],
                 [1, 0],
                 [1, 0],
@@ -102,7 +102,7 @@ describe('TwoVoiceClusterer', () => {
             const vectors = generateVectors(fixture.generator, goldenCase.nbVectors, goldenCase.dimension);
             const expected = Array.from(goldenCase.sides).map((side) => Number.parseInt(side, 10));
 
-            expect(TwoVoiceClusterer.getClusterSidesOf(vectors)).toEqual(expected);
+            expect(TwoVoiceClusterer.getClusterSides(vectors)).toEqual(expected);
         }
     });
 
@@ -116,7 +116,7 @@ describe('TwoVoiceClusterer', () => {
             [7, 8, 9],
         ];
 
-        const sides = TwoVoiceClusterer.getClusterSidesOf(vectors);
+        const sides = TwoVoiceClusterer.getClusterSides(vectors);
 
         expect(clusterSpy).toHaveBeenCalledTimes(1);
         const [flattened, dimension] = clusterSpy.mock.calls[0];
@@ -131,7 +131,7 @@ describe('TwoVoiceClusterer', () => {
         });
 
         expect(() =>
-            TwoVoiceClusterer.getClusterSidesOf([
+            TwoVoiceClusterer.getClusterSides([
                 [1, 0],
                 [0, 1],
                 [1, 0],
@@ -143,7 +143,7 @@ describe('TwoVoiceClusterer', () => {
         const clusterSpy = jest.spyOn(TiroDsp.prototype, 'splitVoiceprintsInTwoVoices');
 
         expect(() =>
-            TwoVoiceClusterer.getClusterSidesOf([
+            TwoVoiceClusterer.getClusterSides([
                 [1, 0],
                 [0, 1],
                 [1],

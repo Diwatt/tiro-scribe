@@ -45,7 +45,7 @@ export class VoiceReadingBuilder {
         [ProsodyMeasureKind.PitchVariability]: VoiceAspect.Pitch,
     };
 
-    public static getAspectOf(kind: ProsodyMeasureKind): VoiceAspect | null {
+    public static getAspect(kind: ProsodyMeasureKind): VoiceAspect | null {
         return VoiceReadingBuilder.ASPECTS[kind] ?? null;
     }
 
@@ -53,7 +53,7 @@ export class VoiceReadingBuilder {
         if (report === null || report.measures.length === 0) {
             return isProcessing ? new ProcessingVoiceReading() : new UnavailableVoiceReading();
         }
-        const values = this.getValuesOf(report.measures, report.talkTimePercent);
+        const values = this.getValues(report.measures, report.talkTimePercent);
         const curves = new VoiceSessionCurves(
             report.pitch,
             report.articulation,
@@ -79,7 +79,7 @@ export class VoiceReadingBuilder {
             .sort((left, right) => right.gapRatio - left.gapRatio);
         const measuredAspects = new Set(
             report.measures
-                .map((measure) => VoiceReadingBuilder.getAspectOf(measure.kind))
+                .map((measure) => VoiceReadingBuilder.getAspect(measure.kind))
                 .filter((aspect): aspect is VoiceAspect => aspect !== null),
         );
         const changedAspects = new Set(changes.map((change) => change.aspect));
@@ -99,7 +99,7 @@ export class VoiceReadingBuilder {
         );
     }
 
-    public getLevelOf(gapRatio: number): VoiceGapLevel {
+    public getLevel(gapRatio: number): VoiceGapLevel {
         if (gapRatio >= VoiceReadingBuilder.STRONG_GAP_FROM) {
             return VoiceGapLevel.Strong;
         }
@@ -109,11 +109,11 @@ export class VoiceReadingBuilder {
 
     private buildChange(measure: ProsodyMeasure): VoiceChange | null {
         const habit = measure.habit;
-        const aspect = VoiceReadingBuilder.getAspectOf(measure.kind);
+        const aspect = VoiceReadingBuilder.getAspect(measure.kind);
         if (habit === null || aspect === null || !measure.isOutOfHabit()) {
             return null;
         }
-        const direction = habit.getShiftDirectionOf(measure.value) ?? ShiftDirection.Up;
+        const direction = habit.getShiftDirection(measure.value) ?? ShiftDirection.Up;
         const halfWidth = direction === ShiftDirection.Up ? habit.high - habit.median : habit.median - habit.low;
         const gapRatio = halfWidth > 0 ? Math.abs(measure.value - habit.median) / halfWidth : 0;
 
@@ -127,13 +127,13 @@ export class VoiceReadingBuilder {
             habit.high,
             measure.getRobustZScore(),
             gapRatio,
-            this.getLevelOf(gapRatio),
+            this.getLevel(gapRatio),
             measure.trend?.nbEncounters ?? 1,
             measure.recent,
         );
     }
 
-    private static getAspectRankOf(value: VoiceMeasureValue): number {
+    private static getAspectRank(value: VoiceMeasureValue): number {
         if (value.aspect === null) {
             return VoiceReadingBuilder.ASPECT_ORDER.length;
         }
@@ -143,10 +143,10 @@ export class VoiceReadingBuilder {
 
 
     /** The monitored measures grouped by aspect in reading order, then the talk-time context last. */
-    private getValuesOf(measures: readonly ProsodyMeasure[], talkTimePercent: number | null): VoiceMeasureValue[] {
+    private getValues(measures: readonly ProsodyMeasure[], talkTimePercent: number | null): VoiceMeasureValue[] {
         const values: VoiceMeasureValue[] = [];
         for (const measure of measures) {
-            const aspect = VoiceReadingBuilder.getAspectOf(measure.kind);
+            const aspect = VoiceReadingBuilder.getAspect(measure.kind);
             if (aspect !== null) {
                 values.push(new VoiceMeasureValue(measure.kind, aspect, measure.value));
             } else if (measure.kind === ProsodyMeasureKind.TalkTime) {
@@ -158,7 +158,7 @@ export class VoiceReadingBuilder {
             values.push(new VoiceMeasureValue(ProsodyMeasureKind.TalkTime, null, talkTimePercent));
         }
         return values.sort(
-            (left, right) => VoiceReadingBuilder.getAspectRankOf(left) - VoiceReadingBuilder.getAspectRankOf(right),
+            (left, right) => VoiceReadingBuilder.getAspectRank(left) - VoiceReadingBuilder.getAspectRank(right),
         );
     }
 }

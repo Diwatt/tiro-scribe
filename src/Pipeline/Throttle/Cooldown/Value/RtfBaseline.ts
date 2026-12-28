@@ -38,7 +38,7 @@ export class RtfBaseline {
         ) {
             return false;
         }
-        const recentMedianRtf = Statistics.getMedianOf(recentRtfs);
+        const recentMedianRtf = Statistics.getMedian(recentRtfs);
 
         return recentMedianRtf > this.rtf * RtfBaseline.RTF_DRIFT_FACTOR;
     }
@@ -53,7 +53,7 @@ export class RtfBaseline {
         const coldRtfs = [...this.coldRtfs, rtf];
 
         return new RtfBaseline(
-            Statistics.getMedianOf(coldRtfs),
+            Statistics.getMedian(coldRtfs),
             coldRtfs,
             coldRtfs.length >= RtfBaseline.BASELINE_COLD_SAMPLES,
         );

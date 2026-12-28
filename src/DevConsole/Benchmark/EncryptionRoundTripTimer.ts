@@ -29,7 +29,7 @@ export class EncryptionRoundTripTimer {
 
         await EncryptionRoundTripTimer.deleteTemporaryFile(filePath);
 
-        return new EncryptionRoundTripTiming(AudioFormat.getDurationMsOf(pcm16.length), encryptMs, decryptMs, bytes.length);
+        return new EncryptionRoundTripTiming(AudioFormat.getDurationMs(pcm16.length), encryptMs, decryptMs, bytes.length);
     }
 
     private static concatenate(waveforms: readonly Float32Array[]): Float32Array {

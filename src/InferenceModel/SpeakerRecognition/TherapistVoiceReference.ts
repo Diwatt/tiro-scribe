@@ -27,11 +27,11 @@ export class TherapistVoiceReference {
     /** The best raw-space cosine of the vector against the therapist
      * references, with the reference that won it. */
     public similarityTo(vector: readonly number[]): TherapistSimilarity {
-        const closeSimilarity = VectorMath.getCosineOf(vector, this.closeVector);
+        const closeSimilarity = VectorMath.getCosine(vector, this.closeVector);
         if (!this.hasFarVector()) {
             return new TherapistSimilarity(closeSimilarity, ReferenceDistance.Close);
         }
-        const farSimilarity = VectorMath.getCosineOf(vector, this.farVector);
+        const farSimilarity = VectorMath.getCosine(vector, this.farVector);
         return farSimilarity > closeSimilarity
             ? new TherapistSimilarity(farSimilarity, ReferenceDistance.Far)
             : new TherapistSimilarity(closeSimilarity, ReferenceDistance.Close);

@@ -22,10 +22,10 @@ const SPEECH_AMPLITUDE = 0.5;
 const NOISE_AMPLITUDE = 0.001;
 
 const samplesOf = (durationMs: number, amplitudeAtMs: (ms: number) => number): Float32Array => {
-    const nbSamples = Math.round(AudioFormat.getNbSamplesOf(durationMs));
+    const nbSamples = Math.round(AudioFormat.getNbSamples(durationMs));
     const samples = new Float32Array(nbSamples);
     for (let index = 0; index < nbSamples; index++) {
-        samples[index] = amplitudeAtMs(AudioFormat.getDurationMsOf(index));
+        samples[index] = amplitudeAtMs(AudioFormat.getDurationMs(index));
     }
 
     return samples;

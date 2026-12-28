@@ -29,7 +29,7 @@ export const SettingsVoiceRoute = observer(function SettingsVoiceRoute(): React.
         <VoicePageScreen
             status={status}
             speakerModelProgress={voice.speakerModelProgress.get()}
-            speakerModelProgressRatio={settingsFormatter.getProgressRatioOf(voice.speakerModelProgress.get())}
+            speakerModelProgressRatio={settingsFormatter.getProgressRatio(voice.speakerModelProgress.get())}
             isDone={voice.isCalibrated.get()}
             isMicrophoneOnBluetooth={voice.isMicrophoneOnBluetooth()}
             error={voice.error.get()}

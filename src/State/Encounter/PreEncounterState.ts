@@ -120,7 +120,7 @@ export class PreEncounterState {
         this.lastSummary.set(null);
     }
 
-    private getFirstParagraphOf(summary: EncounterSummary | null): string | null {
+    private getFirstParagraph(summary: EncounterSummary | null): string | null {
         if (summary === null || !summary.isComplete) {
             return null;
         }
@@ -153,7 +153,7 @@ export class PreEncounterState {
             return null;
         }
 
-        return this.screenFormatter.getFreeSpaceOf(availableDiskBytes);
+        return this.screenFormatter.getFreeSpace(availableDiskBytes);
     }
 
     private async refreshChecks(): Promise<void> {
@@ -174,7 +174,7 @@ export class PreEncounterState {
             const encounters = await this.encounterRepository.findByPatient(patientId);
             for (const encounter of encounters) {
                 const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
-                const paragraph = this.getFirstParagraphOf(summary);
+                const paragraph = this.getFirstParagraph(summary);
                 if (paragraph !== null) {
                     this.lastSummary.set(paragraph);
 

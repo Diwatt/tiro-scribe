@@ -128,7 +128,7 @@ export class AudioCutter {
 
     private cutAtSilence(): CutPhrase | null {
         const trailingSilentFrames = this.phrase.getNbTrailingSilentFrames();
-        const tailPaddingFrames = this.getTailPaddingFramesOf(trailingSilentFrames);
+        const tailPaddingFrames = this.getTailPaddingFrames(trailingSilentFrames);
         const asrInput = this.phrase.cutAtLastSilence(tailPaddingFrames, this.policy.maxRunMs);
         this.closeRun();
 
@@ -139,7 +139,7 @@ export class AudioCutter {
         return this.phrase.splitAtQuietestFrame(this.runSplitPoint);
     }
 
-    private getTailPaddingFramesOf(trailingSilentFrames: number): number {
+    private getTailPaddingFrames(trailingSilentFrames: number): number {
         const requestedTailFrames = this.tailPaddingFrames ?? this.preRoll.capacity;
 
         return Math.min(requestedTailFrames, Math.max(0, trailingSilentFrames - this.preRoll.capacity));

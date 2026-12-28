@@ -10,7 +10,7 @@ export class LexicalDocumentFrequency {
     private readonly nbChunks: number;
 
     public constructor(occurrences: readonly LexicalTermOccurrence[]) {
-        const chunkIdsByToken = LexicalDocumentFrequency.getChunkIdsByTokenOf(occurrences);
+        const chunkIdsByToken = LexicalDocumentFrequency.getChunkIdsByToken(occurrences);
         this.nbChunks = new Set(occurrences.map((occurrence) => occurrence.chunkId)).size;
         this.documentFrequencyByToken = new Map<string, number>();
         for (const [token, chunkIds] of chunkIdsByToken) {
@@ -18,13 +18,13 @@ export class LexicalDocumentFrequency {
         }
     }
 
-    public getInverseDocumentFrequencyOf(token: string): number {
+    public getInverseDocumentFrequency(token: string): number {
         const documentFrequency = this.documentFrequencyByToken.get(token) ?? 0;
 
         return Math.log(1 + (this.nbChunks - documentFrequency + 0.5) / (documentFrequency + 0.5));
     }
 
-    private static getChunkIdsByTokenOf(
+    private static getChunkIdsByToken(
         occurrences: readonly LexicalTermOccurrence[],
     ): Map<string, Set<string>> {
         const chunkIdsByToken = new Map<string, Set<string>>();

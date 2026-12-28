@@ -154,7 +154,7 @@ describe(EncounterSummaryStep, () => {
     });
 
     it('reads no cursor without a summary', async () => {
-        expect(await makeStep(new FakeRepository(), makeResolver(true)).getPersistedCursorOf(makeEncounter())).toBe(0);
+        expect(await makeStep(new FakeRepository(), makeResolver(true)).getPersistedCursor(makeEncounter())).toBe(0);
     });
 
     it('reads the block count as the cursor', async () => {
@@ -163,7 +163,7 @@ describe(EncounterSummaryStep, () => {
         repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, 'premier'));
         repository.summary.setBlock(new SummaryBlock(1, 1_000, 2_000, 'second'));
 
-        expect(await makeStep(repository, makeResolver(true)).getPersistedCursorOf(makeEncounter())).toBe(2);
+        expect(await makeStep(repository, makeResolver(true)).getPersistedCursor(makeEncounter())).toBe(2);
     });
 
     it('counts the merge in the cursor once the summary is complete', async () => {
@@ -172,7 +172,7 @@ describe(EncounterSummaryStep, () => {
         repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, 'premier'));
         repository.summary.markComplete('résumé');
 
-        expect(await makeStep(repository, makeResolver(true)).getPersistedCursorOf(makeEncounter())).toBe(2);
+        expect(await makeStep(repository, makeResolver(true)).getPersistedCursor(makeEncounter())).toBe(2);
         expect(await makeStep(repository, makeResolver(true)).hasPersistedOutput('encounter-1')).toBe(true);
     });
 

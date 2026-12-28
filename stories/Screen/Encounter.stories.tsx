@@ -40,8 +40,8 @@ const voiceLevelFormatter = new VoiceLevelFormatter(localization);
 const readySummary = new ModelInstallSummary(ModelInstallStatus.Ready, 4_400_000_000, 4_400_000_000);
 
 const installProps = (summary: ModelInstallSummary) => ({
-    installPanel: homeFormatter.getDownloadPanelOf(summary),
-    recordHero: homeFormatter.getRecordHeroOf(summary, null),
+    installPanel: homeFormatter.getDownloadPanel(summary),
+    recordHero: homeFormatter.getRecordHero(summary, null),
 });
 
 export const Home: Story = {
@@ -175,7 +175,7 @@ const recordingStage = (level: VoiceLevel, options: { isPaused?: boolean; ratio?
         elapsed="42:17"
         startedAt="10:30"
         isPaused={options.isPaused ?? false}
-        voiceLevel={voiceLevelFormatter.getReadingOf(level)}
+        voiceLevel={voiceLevelFormatter.getReading(level)}
         initialVoiceMotionRatio={options.ratio ?? 0}
         onStop={() => undefined}
     />
@@ -186,15 +186,15 @@ export const RecordingListening: Story = {
 };
 
 export const RecordingWeak: Story = {
-    render: () => recordingStage(VoiceLevel.Weak, { ratio: VoiceLevelGeometry.getRatioOf(-44) }),
+    render: () => recordingStage(VoiceLevel.Weak, { ratio: VoiceLevelGeometry.getRatio(-44) }),
 };
 
 export const RecordingIdeal: Story = {
-    render: () => recordingStage(VoiceLevel.Ideal, { ratio: VoiceLevelGeometry.getRatioOf(-26) }),
+    render: () => recordingStage(VoiceLevel.Ideal, { ratio: VoiceLevelGeometry.getRatio(-26) }),
 };
 
 export const RecordingStrong: Story = {
-    render: () => recordingStage(VoiceLevel.Strong, { ratio: VoiceLevelGeometry.getRatioOf(-6) }),
+    render: () => recordingStage(VoiceLevel.Strong, { ratio: VoiceLevelGeometry.getRatio(-6) }),
 };
 
 export const RecordingPaused: Story = {

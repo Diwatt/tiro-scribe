@@ -107,7 +107,7 @@ describe('VoiceHistoryState', () => {
         const snapshot = state.snapshot$.get();
         expect(snapshot.isLoading).toBe(false);
         expect(snapshot.error).toBeNull();
-        expect(snapshot.view?.title).toBe(patientFormatter.getPseudonymOf(2));
+        expect(snapshot.view?.title).toBe(patientFormatter.getPseudonym(2));
         expect(snapshot.view?.measures.map((measure) => measure.kind)).toEqual([ProsodyMeasureKind.MedianPitch]);
         expect(voiceHistoryLoader.load).toHaveBeenCalledWith(
             ENCOUNTER_NEW,

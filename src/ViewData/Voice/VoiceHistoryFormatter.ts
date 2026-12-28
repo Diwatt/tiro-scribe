@@ -66,26 +66,26 @@ export class VoiceHistoryFormatter {
 
     public constructor(private readonly localization: Localization) {}
 
-    public getViewOf(patientName: string, history: VoiceHistory): VoiceHistoryView {
+    public getView(patientName: string, history: VoiceHistory): VoiceHistoryView {
         const Ll = this.translationFunctions();
         const locale = this.localization.getLocale();
-        const measures = this.getOrderedSeriesOf(history).map((series) => this.getMeasureOf(series, Ll, locale));
+        const measures = this.getOrderedSeries(history).map((series) => this.getMeasure(series, Ll, locale));
         const hasSessions = measures.some((measure) => measure.points.length > 0);
 
         return new VoiceHistoryView(
             patientName,
-            this.getSubtitleOf(history, Ll),
+            this.getSubtitle(history, Ll),
             Ll.voiceHistory.headlineContext(),
-            this.getHeadlineOf(history, measures, Ll),
+            this.getHeadline(history, measures, Ll),
             hasSessions ? Ll.voiceHistory.headlineDetail() : Ll.voiceHistory.noSessions(),
             measures,
             history.habitStatus.hasHabit(),
-            this.getMissingHabitLabelOf(history, Ll),
+            this.getMissingHabitLabel(history, Ll),
             Ll.voiceHistory.bandNote(),
         );
     }
 
-    private getHeadlineOf(
+    private getHeadline(
         history: VoiceHistory,
         measures: readonly VoiceHistoryMeasureFormatter[],
         Ll: TranslationFunctions,
@@ -103,11 +103,11 @@ export class VoiceHistoryFormatter {
             : Ll.voiceHistory.headlineChangeMany({ count: nbChanges });
     }
 
-    private static getFormattedValueOf(kind: ProsodyMeasureKind, value: number, locale: string): string {
+    private static getFormattedValue(kind: ProsodyMeasureKind, value: number, locale: string): string {
         return DecimalLabel.format(value, locale, VoiceHistoryFormatter.FRACTION_DIGITS[kind] ?? 0);
     }
 
-    private static getRequiredOf(
+    private static getRequired(
         record: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>>,
         kind: ProsodyMeasureKind,
     ): Wording {
@@ -119,33 +119,33 @@ export class VoiceHistoryFormatter {
         return wording;
     }
 
-    private getMeasureOf(
+    private getMeasure(
         series: VoiceHistorySeries,
         Ll: TranslationFunctions,
         locale: string,
     ): VoiceHistoryMeasureFormatter {
-        const unit = VoiceHistoryFormatter.getRequiredOf(VoiceHistoryFormatter.UNITS, series.kind)(Ll);
+        const unit = VoiceHistoryFormatter.getRequired(VoiceHistoryFormatter.UNITS, series.kind)(Ll);
         const band = series.habit;
-        const points = series.points.map((point) => this.getPointOf(point, series.kind, band, unit, Ll, locale));
+        const points = series.points.map((point) => this.getPoint(point, series.kind, band, unit, Ll, locale));
         const lastValuePoint = [...points].reverse().find((point) => point.value !== null) ?? null;
         const firstPoint = points[0];
         const lastPoint = points[points.length - 1];
 
         return new VoiceHistoryMeasureFormatter(
             series.kind,
-            VoiceHistoryFormatter.getRequiredOf(VoiceHistoryFormatter.NAMES, series.kind)(Ll),
+            VoiceHistoryFormatter.getRequired(VoiceHistoryFormatter.NAMES, series.kind)(Ll),
             unit,
             points,
             band?.lower ?? null,
             band?.upper ?? null,
-            band === null ? null : this.getHabitRangeLabelOf(series.kind, band, unit, Ll, locale),
+            band === null ? null : this.getHabitRangeLabel(series.kind, band, unit, Ll, locale),
             lastValuePoint?.valueLabel ?? '—',
             firstPoint?.dateLabel ?? '',
             lastPoint?.dateLabel ?? '',
         );
     }
 
-    private getHabitRangeLabelOf(
+    private getHabitRangeLabel(
         kind: ProsodyMeasureKind,
         band: VoiceHistoryBand,
         unit: string,
@@ -153,13 +153,13 @@ export class VoiceHistoryFormatter {
         locale: string,
     ): string {
         return Ll.voiceHistory.habitRange({
-            low: VoiceHistoryFormatter.getFormattedValueOf(kind, band.lower, locale),
-            high: VoiceHistoryFormatter.getFormattedValueOf(kind, band.upper, locale),
+            low: VoiceHistoryFormatter.getFormattedValue(kind, band.lower, locale),
+            high: VoiceHistoryFormatter.getFormattedValue(kind, band.upper, locale),
             unit,
         });
     }
 
-    private getMissingHabitLabelOf(history: VoiceHistory, Ll: TranslationFunctions): string | null {
+    private getMissingHabitLabel(history: VoiceHistory, Ll: TranslationFunctions): string | null {
         if (history.habitStatus.hasHabit()) {
             return null;
         }
@@ -168,11 +168,11 @@ export class VoiceHistoryFormatter {
         return missing === 1 ? Ll.voiceHistory.missingHabitOne() : Ll.voiceHistory.missingHabitMany({ count: missing });
     }
 
-    private getOrderedSeriesOf(history: VoiceHistory): VoiceHistorySeries[] {
+    private getOrderedSeries(history: VoiceHistory): VoiceHistorySeries[] {
         const ordered: VoiceHistorySeries[] = [];
         const remaining = [...history.series.values()];
         for (const kind of VoiceHistoryFormatter.MEASURE_ORDER) {
-            const series = history.getSeriesOf(kind);
+            const series = history.getSeries(kind);
             if (series !== null) {
                 ordered.push(series);
                 remaining.splice(remaining.indexOf(series), 1);
@@ -190,7 +190,7 @@ export class VoiceHistoryFormatter {
         return band.isOutOfRange(point.value);
     }
 
-    private getPointOf(
+    private getPoint(
         point: VoiceHistoryPoint,
         kind: ProsodyMeasureKind,
         band: VoiceHistoryBand | null,
@@ -199,7 +199,7 @@ export class VoiceHistoryFormatter {
         locale: string,
     ): VoiceHistoryPointFormatter {
         const value = point.value;
-        const valueLabel = value === null ? '—' : `${VoiceHistoryFormatter.getFormattedValueOf(kind, value, locale)} ${unit}`;
+        const valueLabel = value === null ? '—' : `${VoiceHistoryFormatter.getFormattedValue(kind, value, locale)} ${unit}`;
         const isOutOfHabit = VoiceHistoryFormatter.isOutOfHabit(point, band);
 
         return new VoiceHistoryPointFormatter(
@@ -214,8 +214,8 @@ export class VoiceHistoryFormatter {
         );
     }
 
-    private getSubtitleOf(history: VoiceHistory, Ll: TranslationFunctions): string {
-        const firstSeries = this.getOrderedSeriesOf(history)[0] ?? null;
+    private getSubtitle(history: VoiceHistory, Ll: TranslationFunctions): string {
+        const firstSeries = this.getOrderedSeries(history)[0] ?? null;
         const firstPoint = firstSeries?.points[0];
         if (firstPoint === undefined) {
             return Ll.voiceHistory.noSessions();

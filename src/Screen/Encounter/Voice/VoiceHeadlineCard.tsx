@@ -14,7 +14,7 @@ interface Props {
 /** The one sentence the therapist reads first: the strongest change, or that the voice is as usual. */
 export function VoiceHeadlineCard({ reading }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const headline = VoiceWording.getHeadlineOf(LL, reading.changes);
+    const headline = VoiceWording.getHeadline(LL, reading.changes);
 
     return (
         <View style={STYLES.card}>

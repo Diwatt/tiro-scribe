@@ -89,7 +89,7 @@ export class AsrStep implements Step {
         return this.encounterRepository.existsTranscription(encounterId);
     }
 
-    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursor(_encounter: Encounter): Promise<number> {
         return 0;
     }
 
@@ -119,8 +119,8 @@ export class AsrStep implements Step {
             return cursor; // nothing left beyond the cursor: the job is done
         }
 
-        const startSample = Math.round(AudioFormat.getNbSamplesOf(segment.getStartMs()));
-        const reader = await this.heldReader.getReaderFor(encounterId, this.getEncryptedPathOf(encounter), startSample);
+        const startSample = Math.round(AudioFormat.getNbSamples(segment.getStartMs()));
+        const reader = await this.heldReader.getReaderFor(encounterId, this.getEncryptedPath(encounter), startSample);
         await this.transcribeSegment(encounter, engine, language, reader, segment, startSample);
 
         return segment.getSegmentIndex() + 1;
@@ -191,7 +191,7 @@ export class AsrStep implements Step {
         startSample: number,
     ): Promise<void> {
         const startedAt = Date.now();
-        const endSample = Math.round(AudioFormat.getNbSamplesOf(segment.getEndMs()));
+        const endSample = Math.round(AudioFormat.getNbSamples(segment.getEndMs()));
         const samples = await reader.read(startSample, endSample);
         const transcription = await engine.transcribe(samples, new AsrTranscriptionOptions(language));
         const turns = this.buildSegmentTurns(segment, transcription);
@@ -305,7 +305,7 @@ export class AsrStep implements Step {
         if (remainingMs < AsrStep.MIN_RETRY_AUDIO_MS) {
             return []; // nothing useful after the cut
         }
-        const fromSample = Math.round(AudioFormat.getNbSamplesOf(loopBreakMs));
+        const fromSample = Math.round(AudioFormat.getNbSamples(loopBreakMs));
         if (fromSample >= samples.length) {
             return []; // the cut sits past the slice: no progress possible
         }
@@ -356,7 +356,7 @@ export class AsrStep implements Step {
         return encounter;
     }
 
-    private getEncryptedPathOf(encounter: Encounter): string {
+    private getEncryptedPath(encounter: Encounter): string {
         const encryptedPath = encounter.getEncryptedAudioPaths()[0];
         if (encryptedPath == null || encryptedPath === '') {
             throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);
@@ -366,7 +366,7 @@ export class AsrStep implements Step {
     }
 
     private getProfile(): AsrEngineProfile {
-        return AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+        return AsrEngineProfile.getProfile(this.asrEngineSetting.getKind());
     }
 }
 

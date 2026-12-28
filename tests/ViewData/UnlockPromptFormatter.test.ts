@@ -7,7 +7,7 @@ const display = new UnlockPromptFormatter(localization);
 
 describe('UnlockPromptFormatter', () => {
     it('shows the master password field directly without a biometric slot', () => {
-        const view = display.getOf(false, BiometricKind.FaceId, false);
+        const view = display.getView(false, BiometricKind.FaceId, false);
 
         expect(view.isPasswordFieldVisible).toBe(true);
         expect(view.isBiometricPrimary).toBe(false);
@@ -20,7 +20,7 @@ describe('UnlockPromptFormatter', () => {
         [BiometricKind.TouchId, (): string => LL.unlock.withTouchId()],
         [BiometricKind.Biometrics, (): string => LL.unlock.withBiometrics()],
     ])('leads with the %s biometric button when a slot is present', (kind, expectedLabel) => {
-        const view = display.getOf(true, kind, false);
+        const view = display.getView(true, kind, false);
 
         expect(view.isPasswordFieldVisible).toBe(false);
         expect(view.isBiometricPrimary).toBe(true);
@@ -29,7 +29,7 @@ describe('UnlockPromptFormatter', () => {
     });
 
     it('reveals the master password field once the link was used', () => {
-        const view = display.getOf(true, BiometricKind.FaceId, true);
+        const view = display.getView(true, BiometricKind.FaceId, true);
 
         expect(view.isPasswordFieldVisible).toBe(true);
         expect(view.isBiometricPrimary).toBe(false);

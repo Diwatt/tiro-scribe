@@ -41,11 +41,11 @@ export class ThermalStatusMapper {
      * one - a same-level reading is not a drop. */
     public static isColderThan(candidate: ThermalStatus, reference: ThermalStatus): boolean {
         return (
-            ThermalStatusMapper.getSeverityRankOf(candidate) < ThermalStatusMapper.getSeverityRankOf(reference)
+            ThermalStatusMapper.getSeverityRank(candidate) < ThermalStatusMapper.getSeverityRank(reference)
         );
     }
 
-    private static getSeverityRankOf(status: ThermalStatus): number {
+    private static getSeverityRank(status: ThermalStatus): number {
         const rank = ThermalStatusMapper.SEVERITY_ORDER.indexOf(status);
         if (rank < 0) {
             throw new Error(`No severity rank maps the pipeline thermal status ${status}`);

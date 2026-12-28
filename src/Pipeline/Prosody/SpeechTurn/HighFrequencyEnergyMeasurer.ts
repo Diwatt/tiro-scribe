@@ -10,7 +10,7 @@ export class HighFrequencyEnergyMeasurer {
     public constructor(private readonly dsp: TiroDsp) {}
 
     /** LTAS alpha ratio in decibels, or null when no voiced frame measures. */
-    public getHighFrequencyEnergyRatioDbOf(samples: Float32Array, voicedFrames: readonly boolean[]): number | null {
+    public getHighFrequencyEnergyRatioDb(samples: Float32Array, voicedFrames: readonly boolean[]): number | null {
         return this.dsp.measureHighFrequencyEnergyRatioDb(samples, AudioFormat.SAMPLE_RATE_HZ, voicedFrames);
     }
 }

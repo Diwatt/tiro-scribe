@@ -42,7 +42,7 @@ export class SyllableFrameSequenceBuilder {
             return syllableFrameVoicing;
         }
         for (let syllableFrameIndex = 0; syllableFrameIndex < nbSyllableFrames; syllableFrameIndex++) {
-            const windowCenterSample = frameGrid.getFrameCenterSampleOf(syllableFrameIndex);
+            const windowCenterSample = frameGrid.getFrameCenterSample(syllableFrameIndex);
             const crepeFrameIndex = Math.floor(windowCenterSample / crepeFrameSamples);
             syllableFrameVoicing[syllableFrameIndex] = crepeVoicedFrames[crepeFrameIndex] === true;
         }

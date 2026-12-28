@@ -6,7 +6,7 @@ const turnOf = (index: number, startTime: number, endTime: number): SpeechTurn =
     new SpeechTurn(`turn-${index}`, startTime, endTime, 'a'.repeat(40), SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9);
 
 const cutIndicesOf = (turns: readonly SpeechTurn[], budget: SummaryBlockBudget, nbBlocks: number): number[] | null =>
-    new EvenBlockSplitter(turns, budget, budget.getPrefixCostsOf(turns), nbBlocks).getCutIndices();
+    new EvenBlockSplitter(turns, budget, budget.getPrefixCosts(turns), nbBlocks).getCutIndices();
 
 describe(EvenBlockSplitter, () => {
     const budget = new SummaryBlockBudget(100, 10_000, 8);

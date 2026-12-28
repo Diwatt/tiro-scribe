@@ -31,8 +31,8 @@ export class TrackStatementReader {
         const tracks = [...groups.values()].map((group) =>
             new Track(
                 group.header.getSourceId(),
-                TrackStatementReader.getModeOf(group.header.getMode()),
-                group.rows.map((row) => TrackStatementReader.getStatementOf(row)),
+                TrackStatementReader.getMode(group.header.getMode()),
+                group.rows.map((row) => TrackStatementReader.getStatement(row)),
             ),
         );
         tracks.sort(TrackStatementReader.compareTracks);
@@ -49,7 +49,7 @@ export class TrackStatementReader {
         return first.sourceId.localeCompare(second.sourceId);
     }
 
-    private static getModeOf(value: string): TrackMode {
+    private static getMode(value: string): TrackMode {
         if (!(Object.values(TrackMode) as string[]).includes(value)) {
             throw new PipelineException(`The persisted speech track mode "${value}" is unknown`);
         }
@@ -57,7 +57,7 @@ export class TrackStatementReader {
         return value as TrackMode;
     }
 
-    private static getStatementOf(row: SpeechTrackStatement): SpeechStatement {
+    private static getStatement(row: SpeechTrackStatement): SpeechStatement {
         const originMs = row.getOriginMs();
         try {
             return SpeechStatement.fromNative({

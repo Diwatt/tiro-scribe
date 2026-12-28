@@ -37,7 +37,7 @@ export class ParakeetEncoder {
             melInputTensor.dispose();
             throw error;
         }
-        const encodingsBuffer = new Float32Array(ParakeetEncoder.getNbElementsOf(contract.encoderOutputShape));
+        const encodingsBuffer = new Float32Array(ParakeetEncoder.getNbElements(contract.encoderOutputShape));
 
         return new ParakeetEncoder(program, melInputTensor, encodingsTensor, encodingsBuffer);
     }
@@ -73,7 +73,7 @@ export class ParakeetEncoder {
         this.encodingsTensor.dispose();
     }
 
-    private static getNbElementsOf(shape: readonly number[]): number {
+    private static getNbElements(shape: readonly number[]): number {
         return shape.reduce((product, size) => product * size, 1);
     }
 }

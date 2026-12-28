@@ -26,7 +26,7 @@ export class PatientHabitHistoryLoader {
         if (patientId === null) {
             return [];
         }
-        if (this.comparability.getIssuesOf(currentReading, '').length > 0) {
+        if (this.comparability.getIssues(currentReading, '').length > 0) {
             return [];
         }
         const candidates = await this.encounterRepository.findComparableHistory(

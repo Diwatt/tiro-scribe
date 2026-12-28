@@ -25,9 +25,9 @@ describe('DiarizationCalibration', () => {
         // places the confidence floor right at the 0.03 margin the autopsy
         // validated (fixtures-local/diarlab/uncertain_autopsy.py)
         const calibration = DiarizationCalibration.calibrated();
-        const getConfidenceOf = (margin: number) => 1 / (1 + Math.exp(-calibration.confidenceMarginScale * margin));
+        const getConfidence = (margin: number) => 1 / (1 + Math.exp(-calibration.confidenceMarginScale * margin));
 
-        expect(getConfidenceOf(0.03)).toBeGreaterThanOrEqual(calibration.netMarginAbove);
-        expect(getConfidenceOf(0.02)).toBeLessThan(calibration.netMarginAbove);
+        expect(getConfidence(0.03)).toBeGreaterThanOrEqual(calibration.netMarginAbove);
+        expect(getConfidence(0.02)).toBeLessThan(calibration.netMarginAbove);
     });
 });

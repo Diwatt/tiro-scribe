@@ -15,14 +15,14 @@ export class TurnTimingResolver {
         const timings = new Map<string, TurnTiming>();
         for (const [index, speechTurn] of orderedTurns.entries()) {
             const previousTurn = orderedTurns[index - 1];
-            const cue = previousTurn === undefined ? null : this.getCueOf(previousTurn, speechTurn);
+            const cue = previousTurn === undefined ? null : this.getCue(previousTurn, speechTurn);
             timings.set(speechTurn.id, cue === null ? TurnTiming.NONE : new TurnTiming(cue));
         }
 
         return timings;
     }
 
-    private getCueOf(previousTurn: SpeechTurn, currentTurn: SpeechTurn): TurnCue | null {
+    private getCue(previousTurn: SpeechTurn, currentTurn: SpeechTurn): TurnCue | null {
         const overlapMs = previousTurn.endTime - currentTurn.startTime;
         if (overlapMs > 0) {
             return new TurnCue(TurnCueKind.Overlap, overlapMs);

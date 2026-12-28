@@ -15,7 +15,7 @@ export class TwoVoiceClusterer {
 
     /** Clusters the vectors at two voices and projects the clusters onto the
      * phrase stream: one side per cluster, in the original order. */
-    public static getClusterSidesOf(vectors: readonly VoiceprintVector[]): number[] {
+    public static getClusterSides(vectors: readonly VoiceprintVector[]): number[] {
         if (vectors.length <= TwoVoiceClusterer.VOICE_COUNT) {
             return TwoVoiceClusterer.getClusterSidesWithTypeScript(vectors);
         }
@@ -24,7 +24,7 @@ export class TwoVoiceClusterer {
             return TwoVoiceClusterer.getClusterSidesWithTypeScript(vectors);
         }
         try {
-            const flattened = TwoVoiceClusterer.getFlattenedVectorsOf(vectors, dimension);
+            const flattened = TwoVoiceClusterer.getFlattenedVectors(vectors, dimension);
             const sides = new TiroDsp().splitVoiceprintsInTwoVoices(flattened, dimension);
             if (sides.length !== vectors.length) {
                 throw new PipelineException(
@@ -47,7 +47,7 @@ export class TwoVoiceClusterer {
      * side. The window runs over the phrases in stream order, so isolated
      * flips are repaired while genuine runs of two phrases survive - the
      * patient's short turns stay visible. */
-    public static getSmoothedSidesOf(sides: readonly number[], medianWindowPhrases: number): number[] {
+    public static getSmoothedSides(sides: readonly number[], medianWindowPhrases: number): number[] {
         const half = Math.floor(medianWindowPhrases / 2);
         return sides.map((side, index) => {
             const window = sides.slice(Math.max(0, index - half), index + half + 1);
@@ -67,7 +67,7 @@ export class TwoVoiceClusterer {
         return TwoVoiceClustering.fromVectors(vectors, TwoVoiceClusterer.VOICE_COUNT).clusterSides();
     }
 
-    private static getFlattenedVectorsOf(vectors: readonly VoiceprintVector[], dimension: number): Float64Array {
+    private static getFlattenedVectors(vectors: readonly VoiceprintVector[], dimension: number): Float64Array {
         const flattened = new Float64Array(vectors.length * dimension);
         vectors.forEach((vector, index) => {
             if (vector.length !== dimension) {

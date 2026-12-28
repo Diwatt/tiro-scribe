@@ -10,7 +10,7 @@ export class PasswordStrengthFormatter {
     public constructor(private readonly localization: Localization) {}
 
     /** The gauge reading for the typed password; empty hides the label and empties the bar. */
-    public getOf(password: string): PasswordStrengthReading {
+    public getReading(password: string): PasswordStrengthReading {
         if (password === '') {
             return new PasswordStrengthReading(0, '');
         }

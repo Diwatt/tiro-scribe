@@ -26,7 +26,7 @@ export class EncounterPreviewLoader {
 
     private async buildPreviews(encounters: readonly Encounter[]): Promise<EncounterPreview[]> {
         const patients = await this.patientRepository.findAllInCreationOrder();
-        const patientRanks = PatientRepository.getCreationRanksOf(patients);
+        const patientRanks = PatientRepository.getCreationRanks(patients);
         const patientsById = new Map(patients.map((patient) => [patient.getUuid(), patient]));
         const previews: EncounterPreview[] = [];
         for (const encounter of encounters) {
@@ -42,7 +42,7 @@ export class EncounterPreviewLoader {
                 patient?.getMemorableLabel() ?? null,
                 patientId,
             );
-            previews.push(this.screenFormatter.getPreviewOf(source));
+            previews.push(this.screenFormatter.getPreview(source));
         }
 
         return previews;

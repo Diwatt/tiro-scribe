@@ -43,13 +43,13 @@ describe('CollationDeltaFormatter', () => {
     it('returns no delta at all when no track spoke', () => {
         const silentTurn = new CollatedTurn('t1', 0, 1000, 'texte', [], [], SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, null, []);
 
-        expect(CollationDeltaFormatter.getTextOf(transcriptOf([silentTurn]))).toBeNull();
+        expect(CollationDeltaFormatter.getText(transcriptOf([silentTurn]))).toBeNull();
     });
 
     it('emits the header alone when no turn diverges', () => {
         const collated = transcriptOf([collatedTurnOf(TurnAgreement.Agreed), collatedTurnOf(TurnAgreement.Agreed)]);
 
-        const delta = CollationDeltaFormatter.getTextOf(collated) as string;
+        const delta = CollationDeltaFormatter.getText(collated) as string;
 
         expect(delta.split('\n')).toHaveLength(1);
         expect(delta).toContain(`reference=${REFERENCE}`);
@@ -69,7 +69,7 @@ describe('CollationDeltaFormatter', () => {
         ];
         const collated = transcriptOf([collatedTurnOf(TurnAgreement.Divergent, variantReadings, 0.62, 0.91)]);
 
-        const line = (CollationDeltaFormatter.getTextOf(collated) as string).split('\n')[1] as string;
+        const line = (CollationDeltaFormatter.getText(collated) as string).split('\n')[1] as string;
 
         expect(line).toContain('turn=t1 0-1000ms');
         expect(line).toContain('speech-transcriber:coverage=0.62,confidence=0.91');
@@ -85,7 +85,7 @@ describe('CollationDeltaFormatter', () => {
             [new Track('soda', TrackMode.Partial, [])],
         );
 
-        const delta = CollationDeltaFormatter.getTextOf(collated) as string;
+        const delta = CollationDeltaFormatter.getText(collated) as string;
 
         expect(delta).toContain('tracks=soda:partial');
         expect(delta).not.toContain('confidence=');
@@ -102,7 +102,7 @@ describe('CollationDeltaFormatter', () => {
         ];
         const collated = transcriptOf([collatedTurnOf(TurnAgreement.Divergent, variantReadings)]);
 
-        const delta = CollationDeltaFormatter.getTextOf(collated) as string;
+        const delta = CollationDeltaFormatter.getText(collated) as string;
 
         expect(delta).toContain('delta=un>deux|trois -absent +ajoute');
     });
@@ -111,7 +111,7 @@ describe('CollationDeltaFormatter', () => {
         const variantReadings = [new VariantReading(null, [new WordVariant('speech-transcriber', 'un')])];
         const collated = transcriptOf([collatedTurnOf(TurnAgreement.Divergent, variantReadings, null)]);
 
-        const delta = CollationDeltaFormatter.getTextOf(collated) as string;
+        const delta = CollationDeltaFormatter.getText(collated) as string;
 
         expect(delta).toContain('coverage=n/a');
     });

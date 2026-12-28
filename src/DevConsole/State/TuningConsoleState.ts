@@ -108,7 +108,7 @@ export class TuningConsoleState {
      * file. Answers the export file URI for the share sheet. */
     private async prepareExportFile(modelId: string, calibration: object): Promise<string> {
         const now = new Date();
-        const stamp = TuningConsoleState.getStampOf(now);
+        const stamp = TuningConsoleState.getStamp(now);
         const exportFile = new File(Paths.document, `tiro-tuning-${modelId}-${stamp}.jsonl`);
         const header = `${JSON.stringify({ ts: now.toISOString(), type: 'calibration_snapshot', calibration })}\n`;
         const tuningChannel = this.logger.getChannel(AppLogger.TUNING_CHANNEL);
@@ -120,7 +120,7 @@ export class TuningConsoleState {
         return exportFile.uri;
     }
 
-    private static getStampOf(date: Date): string {
+    private static getStamp(date: Date): string {
         const pad = (value: number): string => String(value).padStart(2, '0');
 
         return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(

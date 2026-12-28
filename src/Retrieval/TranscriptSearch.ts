@@ -34,13 +34,13 @@ export class TranscriptSearch {
 
     public async searchEvolution(query: string, options: EvolutionSearchOptions): Promise<EvolutionSearchResult> {
         const queryVector = await this.embedder.embed(query);
-        const encounters = await this.getChronologicalEncountersOf(options.patientId);
-        const vectors = await this.vectorLoader.getVectorsOf(options.patientId);
+        const encounters = await this.getChronologicalEncounters(options.patientId);
+        const vectors = await this.vectorLoader.getVectors(options.patientId);
         const vectorsByEncounterId = TranscriptSearch.groupVectorsByEncounterId(vectors);
         const presences: EncounterThemePresence[] = [];
         let indexedEncounterCount = 0;
         for (const encounter of encounters) {
-            const presence = this.getEncounterPresenceOf(
+            const presence = this.getEncounterPresence(
                 encounter.getUuid(),
                 vectorsByEncounterId.get(encounter.getUuid()) ?? [],
                 queryVector,
@@ -63,19 +63,19 @@ export class TranscriptSearch {
 
     public async searchTopK(query: string, options: TranscriptSearchOptions): Promise<TranscriptSearchResult> {
         const queryVector = await this.embedder.embed(query);
-        const vectors = await this.getScopeVectorsOf(options);
+        const vectors = await this.getScopeVectors(options);
         const similaritiesByChunkId = new Map<string, number>();
         for (const vector of vectors) {
             similaritiesByChunkId.set(vector.chunk.getUuid(), vector.getSimilarityTo(queryVector));
         }
         const candidateLimit = Math.max(options.topK * TranscriptSearch.CANDIDATE_MULTIPLIER, options.topK);
-        const lexicalMatches = await this.getLexicalMatchesOf(query, options, candidateLimit);
+        const lexicalMatches = await this.getLexicalMatches(query, options, candidateLimit);
         const chunksById = TranscriptSearch.collectChunks(vectors, lexicalMatches);
         const lexicalMatchesByChunkId = new Map(lexicalMatches.map((match) => [match.chunk.getUuid(), match] as const));
-        const denseRanking = TranscriptSearch.getDenseRankingOf(similaritiesByChunkId, candidateLimit);
+        const denseRanking = TranscriptSearch.getDenseRanking(similaritiesByChunkId, candidateLimit);
         const lexicalRanking = lexicalMatches.map((match) => match.chunk.getUuid());
         const mergedRanks = ReciprocalRankMerger.merge([denseRanking, lexicalRanking]).slice(0, options.topK);
-        const patientIdByEncounterId = await this.getPatientIdByEncounterIdOf(mergedRanks, chunksById);
+        const patientIdByEncounterId = await this.getPatientIdByEncounterId(mergedRanks, chunksById);
         const hits: TranscriptSearchHit[] = [];
         for (const mergedRank of mergedRanks) {
             const chunk = chunksById.get(mergedRank.itemId);
@@ -111,7 +111,7 @@ export class TranscriptSearch {
         return new TranscriptSearchResult(hits, chunksById.size, totalEncounterCount);
     }
 
-    private async getChronologicalEncountersOf(patientId: string): Promise<Encounter[]> {
+    private async getChronologicalEncounters(patientId: string): Promise<Encounter[]> {
         const encounters = await this.encounterRepository.findByPatient(patientId);
 
         return [...encounters].sort(
@@ -119,7 +119,7 @@ export class TranscriptSearch {
         );
     }
 
-    private getEncounterPresenceOf(
+    private getEncounterPresence(
         encounterId: string,
         vectors: readonly ChunkVector[],
         queryVector: Float32Array,
@@ -170,7 +170,7 @@ export class TranscriptSearch {
         );
     }
 
-    private async getLanguageTagOf(options: TranscriptSearchOptions): Promise<string> {
+    private async getLanguageTag(options: TranscriptSearchOptions): Promise<string> {
         if (options.languageTag !== null) {
             return options.languageTag;
         }
@@ -184,12 +184,12 @@ export class TranscriptSearch {
         return InflectorResolver.DEFAULT_LANGUAGE_TAG;
     }
 
-    private async getLexicalMatchesOf(
+    private async getLexicalMatches(
         query: string,
         options: TranscriptSearchOptions,
         candidateLimit: number,
     ): Promise<TranscriptChunkMatch[]> {
-        const languageTag = await this.getLanguageTagOf(options);
+        const languageTag = await this.getLanguageTag(options);
         const scope = new LexicalSearchScope(
             options.encounterIds,
             options.patientId,
@@ -201,7 +201,7 @@ export class TranscriptSearch {
         return this.repository.searchLexical(query, scope);
     }
 
-    private async getPatientIdByEncounterIdOf(
+    private async getPatientIdByEncounterId(
         mergedRanks: readonly MergedRank[],
         chunksById: ReadonlyMap<string, TranscriptChunk>,
     ): Promise<Map<string, string | null>> {
@@ -217,20 +217,20 @@ export class TranscriptSearch {
         return new Map(encounters.map((encounter) => [encounter.getUuid(), encounter.getPatientId()]));
     }
 
-    private async getScopeVectorsOf(options: TranscriptSearchOptions): Promise<ChunkVector[]> {
+    private async getScopeVectors(options: TranscriptSearchOptions): Promise<ChunkVector[]> {
         if (options.patientId !== null) {
-            const vectors = await this.vectorLoader.getVectorsOf(options.patientId);
+            const vectors = await this.vectorLoader.getVectors(options.patientId);
 
             return vectors.filter((vector) => TranscriptSearch.isChunkInScope(vector.chunk, options));
         }
-        const chunks = await this.getChunksInScopeOf(options);
+        const chunks = await this.getChunksInScope(options);
 
         return chunks
             .filter((chunk) => TranscriptSearch.isChunkInScope(chunk, options))
             .map((chunk) => new ChunkVector(chunk, chunk.getEmbedding()));
     }
 
-    private async getChunksInScopeOf(options: TranscriptSearchOptions): Promise<TranscriptChunk[]> {
+    private async getChunksInScope(options: TranscriptSearchOptions): Promise<TranscriptChunk[]> {
         if (options.encounterIds === null) {
             return this.repository.findByFilter();
         }
@@ -265,7 +265,7 @@ export class TranscriptSearch {
         return chunksById;
     }
 
-    private static getDenseRankingOf(
+    private static getDenseRanking(
         similaritiesByChunkId: ReadonlyMap<string, number>,
         candidateLimit: number,
     ): string[] {

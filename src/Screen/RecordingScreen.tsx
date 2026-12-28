@@ -31,7 +31,7 @@ export const RecordingScreen = observer((): React.JSX.Element => {
     const isPaused = useSelector(() => audioRecording.isPaused.get());
     const isPermissionDenied = useSelector(() => audioRecording.isPermissionDenied.get());
     const formattedDuration = useSelector(() => audioRecording.formattedDuration$.get());
-    const voiceLevel = voiceLevelFormatter.getReadingOf(audioRecording.voiceLevel.get());
+    const voiceLevel = voiceLevelFormatter.getReading(audioRecording.voiceLevel.get());
     const isRecordingBlocked = homeState.isRecordingBlocked();
 
     useEffect(() => {

@@ -81,7 +81,7 @@ export class SpeakerAttributionStep implements Step {
         return transcription?.hasSpeakerAttribution() ?? false;
     }
 
-    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursor(_encounter: Encounter): Promise<number> {
         return 0;
     }
 
@@ -120,7 +120,7 @@ export class SpeakerAttributionStep implements Step {
             return cursor + 1;
         }
 
-        const encryptedPath = this.getEncryptedPathOf(encounter);
+        const encryptedPath = this.getEncryptedPath(encounter);
         const probabilityTrack = await this.vadTrackRepository.findTrack(encounterId, VadStep.MODEL_VERSION);
         this.logger.debug('[SpeakerAttributionStep] diarization replay', {
             encounterUuid: encounterId,
@@ -215,7 +215,7 @@ export class SpeakerAttributionStep implements Step {
         return encounter;
     }
 
-    private getEncryptedPathOf(encounter: Encounter): string {
+    private getEncryptedPath(encounter: Encounter): string {
         const encryptedPath = encounter.getEncryptedAudioPaths()[0];
         if (encryptedPath == null || encryptedPath === '') {
             throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);

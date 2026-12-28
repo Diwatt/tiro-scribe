@@ -49,7 +49,7 @@ export class LlmBenchBundleResolver {
 
         return new LlmBenchBundle(
             this.artifactStorage.getArtifact(download.config, 'model').getUri(),
-            this.getTokenizerPathOf(download.config),
+            this.getTokenizerPath(download.config),
             this.artifactStorage.getArtifact(download.config, 'tokenizer_config').getUri(),
             LlmBenchBundleSource.Catalog,
         );
@@ -62,7 +62,7 @@ export class LlmBenchBundleResolver {
     /** The declared tokenizer.json wins; a bundle that only declares the role
      * `tokenizer` still resolves. The chat template comes from the dedicated
      * `tokenizer_config` role, never from the fast tokenizer. */
-    private getTokenizerPathOf(config: ModelConfig): string {
+    private getTokenizerPath(config: ModelConfig): string {
         const tokenizerFile = config.files.find((file) => file.url.endsWith(LlmBenchBundleResolver.TOKENIZER_FILE_NAME));
         if (tokenizerFile !== undefined) {
             return this.artifactStorage.getUri(config, tokenizerFile);

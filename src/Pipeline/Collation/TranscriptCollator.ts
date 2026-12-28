@@ -21,7 +21,7 @@ export class TranscriptCollator {
 
     public collate(request: CollationRequest): CollatedTranscript {
         const unclaimedTrackWords = request.tracks.map((track) => UnclaimedTrackWords.forTrack(track));
-        const turns = TranscriptCollator.getSortedTurnsOf(request.referenceTurns).map((referenceTurn) =>
+        const turns = TranscriptCollator.getSortedTurns(request.referenceTurns).map((referenceTurn) =>
             this.collateTurn(referenceTurn, request, unclaimedTrackWords),
         );
 
@@ -34,13 +34,13 @@ export class TranscriptCollator {
         request: CollationRequest,
         unclaimedTrackWords: readonly UnclaimedTrackWords[],
     ): CollatedTurn {
-        const referenceWords = this.wordBreaker.getWordsOf(referenceTurn.text, request.referenceSourceId, null);
+        const referenceWords = this.wordBreaker.getWords(referenceTurn.text, request.referenceSourceId, null);
         const assembler = new TurnAssembler(referenceWords);
         const signals: TrackSignal[] = [];
         for (const [index, track] of request.tracks.entries()) {
             const windowWords = unclaimedTrackWords[index].findNear(referenceTurn);
             const trackWords = windowWords.flatMap((word) =>
-                this.wordBreaker.getWordsOf(word.text, track.sourceId, word),
+                this.wordBreaker.getWords(word.text, track.sourceId, word),
             );
             const alignment = this.wordAligner.align(referenceWords, trackWords);
             unclaimedTrackWords[index].claim(alignment.getMatchedWords());
@@ -61,7 +61,7 @@ export class TranscriptCollator {
         );
     }
 
-    private static getSortedTurnsOf(referenceTurns: readonly SpeechTurn[]): SpeechTurn[] {
+    private static getSortedTurns(referenceTurns: readonly SpeechTurn[]): SpeechTurn[] {
         return [...referenceTurns].sort((first, second) => first.startTime - second.startTime);
     }
 }

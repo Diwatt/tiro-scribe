@@ -30,8 +30,8 @@ export class VoiceActivityTraceBuilder {
         const chunkLayout = AudioChunkLayout.fromDurations(durationMs, VoiceActivityTraceBuilder.CHUNK_MS);
         for (let index = 0; index < chunkLayout.getNbChunks(); index++) {
             const samples = await reader.read(
-                chunkLayout.getChunkStartSampleOf(index),
-                chunkLayout.getChunkEndSampleOf(index),
+                chunkLayout.getChunkStartSample(index),
+                chunkLayout.getChunkEndSample(index),
             );
             await accumulator.consume(samples);
         }

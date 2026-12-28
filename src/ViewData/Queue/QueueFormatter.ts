@@ -41,39 +41,39 @@ export class QueueFormatter {
 
     /** The stage title of the step the worker runs, the home tile's detail;
      * empty when the encounter is not the running one. */
-    public getRunningDetailOf(queuedEncounter: QueuedEncounterProgress): string {
+    public getRunningDetail(queuedEncounter: QueuedEncounterProgress): string {
         if (queuedEncounter.runningStep === null) {
             return '';
         }
 
-        return this.stageBuilder.getStageTitleOf(queuedEncounter.runningStep);
+        return this.stageBuilder.getStageTitle(queuedEncounter.runningStep);
     }
 
-    public getRunningEncounterOf(queuedEncounter: QueuedEncounterProgress): RunningEncounter {
-        const stages = this.stageBuilder.getStagesOf(queuedEncounter.progress, queuedEncounter.runningStep);
+    public getRunningEncounter(queuedEncounter: QueuedEncounterProgress): RunningEncounter {
+        const stages = this.stageBuilder.getStages(queuedEncounter.progress, queuedEncounter.runningStep);
         const runningStageSteps = QueueFormatter.STAGE_STEPS.find(
             (steps) => queuedEncounter.runningStep !== null && steps.includes(queuedEncounter.runningStep),
         );
 
         return RunningEncounter.create(
-            this.encounterScreenFormatter.getTitleOf(queuedEncounter.encounter.getCreatedAt()),
-            this.encounterScreenFormatter.getDurationOf(queuedEncounter.encounter.getTotalDuration()),
+            this.encounterScreenFormatter.getTitle(queuedEncounter.encounter.getCreatedAt()),
+            this.encounterScreenFormatter.getDuration(queuedEncounter.encounter.getTotalDuration()),
             stages,
             runningStageSteps === undefined
                 ? 0
-                : (this.stageBuilder.getStageRatioOf(queuedEncounter.progress, runningStageSteps) ?? 0),
+                : (this.stageBuilder.getStageRatio(queuedEncounter.progress, runningStageSteps) ?? 0),
         );
     }
 
     /** The home running tile's title: a held queue reads as paused whatever the
      * stage, so the tile never promises progress while the worker waits. */
-    public getRunningTitleOf(snapshot: QueueSnapshot, isCharging: boolean): string | null {
+    public getRunningTitle(snapshot: QueueSnapshot, isCharging: boolean): string | null {
         if (snapshot.running === null) {
             return null;
         }
         const home = this.translationFunctions().homeScreen;
         const percent = snapshot.running.progress.getPercent();
-        const status = this.getStatusOf(snapshot, isCharging);
+        const status = this.getStatus(snapshot, isCharging);
         if (status === null || status.isActive()) {
             return home.running({ percent });
         }
@@ -82,7 +82,7 @@ export class QueueFormatter {
     }
 
     /** Why the queue runs or holds, null when it is empty. */
-    public getStatusOf(snapshot: QueueSnapshot, isCharging: boolean): QueueStatus | null {
+    public getStatus(snapshot: QueueSnapshot, isCharging: boolean): QueueStatus | null {
         if (snapshot.getNbQueuedEncounters() === 0) {
             return null;
         }
@@ -109,23 +109,23 @@ export class QueueFormatter {
             : new QueueStatus(QueueStatusKind.ActiveOnBattery, queue.activeOnBattery());
     }
 
-    public getWaitingEncountersOf(queuedEncounters: readonly QueuedEncounterProgress[]): QueuedEncounter[] {
+    public getWaitingEncounters(queuedEncounters: readonly QueuedEncounterProgress[]): QueuedEncounter[] {
         const translationFunctions = this.translationFunctions();
 
         return queuedEncounters.map(
             (queuedEncounter) =>
                 new QueuedEncounter(
                     queuedEncounter.encounter.getUuid(),
-                    this.encounterScreenFormatter.getTitleOf(queuedEncounter.encounter.getCreatedAt()),
-                    `${this.encounterScreenFormatter.getDurationOf(queuedEncounter.encounter.getTotalDuration())} · ${translationFunctions.queue.pending()}`,
-                    this.getInterruptedPercentOf(queuedEncounter.progress),
+                    this.encounterScreenFormatter.getTitle(queuedEncounter.encounter.getCreatedAt()),
+                    `${this.encounterScreenFormatter.getDuration(queuedEncounter.encounter.getTotalDuration())} · ${translationFunctions.queue.pending()}`,
+                    this.getInterruptedPercent(queuedEncounter.progress),
                 ),
         );
     }
 
     /** Only a transcription stopped midway reads as interrupted: the voice pass
      * may already be whole on an encounter that never started its text. */
-    private getInterruptedPercentOf(progress: EncounterProgress): number | null {
+    private getInterruptedPercent(progress: EncounterProgress): number | null {
         const transcriptionRatio = progress.getStepRatio(StepKey.Asr) ?? 0;
 
         return transcriptionRatio > 0 && transcriptionRatio < 1 ? progress.getPercent() : null;

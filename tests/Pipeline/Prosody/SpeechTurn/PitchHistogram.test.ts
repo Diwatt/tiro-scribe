@@ -49,8 +49,8 @@ describe('PitchHistogram', () => {
     it('interpolates linearly inside the target bin', () => {
         const histogram = countsOf([20, 1]);
 
-        expect(histogram.getPercentileSemitonesOf(10)).toBeCloseTo(10.05, 6);
-        expect(histogram.getPercentileSemitonesOf(90)).toBeCloseTo(10.45, 6);
+        expect(histogram.getPercentileSemitones(10)).toBeCloseTo(10.05, 6);
+        expect(histogram.getPercentileSemitones(90)).toBeCloseTo(10.45, 6);
         expect(histogram.getRangeSemitones()).toBeCloseTo(0.4, 6);
     });
 

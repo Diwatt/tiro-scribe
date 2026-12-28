@@ -23,7 +23,7 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
     const accountError = onboarding.account.error.get();
     const password = watch('password');
     const selected = watch('language');
-    const strength = Container.get(PasswordStrengthFormatter).getOf(password);
+    const strength = Container.get(PasswordStrengthFormatter).getReading(password);
     const languages = PracticeLanguage.CODES.map((code) => new LanguageOption(code, LL.languageName[code]()));
 
     const selectLanguage = useCallback(

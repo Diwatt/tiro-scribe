@@ -55,7 +55,7 @@ export class StepByStepRunner {
     ) {}
 
     /** The real pipeline steps, in graph order. */
-    public static getStepKeysOf(graph: StepGraph): readonly StepKey[] {
+    public static getStepKeys(graph: StepGraph): readonly StepKey[] {
         return graph.getSteps().map((step) => step.key);
     }
 
@@ -199,12 +199,12 @@ export class StepByStepRunner {
         const format = (value: number | null): string =>
             value === null || !Number.isFinite(value) ? 'n/a' : String(Math.round(value * 100) / 100);
         const lines = [
-            `articulationRate: ${format(measurement.getValueOf(ProsodyMeasureKind.ArticulationRate))} syll/s`,
-            `pauseRatio: ${format(measurement.getValueOf(ProsodyMeasureKind.PauseRatio))} %`,
-            `medianPauseDuration: ${format(measurement.getValueOf(ProsodyMeasureKind.MedianPauseDuration))} s`,
-            `pitchRangeSemitones: ${format(measurement.getValueOf(ProsodyMeasureKind.PitchRangeSemitones))} st`,
-            `medianPitch: ${format(measurement.getValueOf(ProsodyMeasureKind.MedianPitch))} Hz`,
-            `responseDelay: ${format(measurement.getValueOf(ProsodyMeasureKind.ResponseDelay))} s`,
+            `articulationRate: ${format(measurement.getValue(ProsodyMeasureKind.ArticulationRate))} syll/s`,
+            `pauseRatio: ${format(measurement.getValue(ProsodyMeasureKind.PauseRatio))} %`,
+            `medianPauseDuration: ${format(measurement.getValue(ProsodyMeasureKind.MedianPauseDuration))} s`,
+            `pitchRangeSemitones: ${format(measurement.getValue(ProsodyMeasureKind.PitchRangeSemitones))} st`,
+            `medianPitch: ${format(measurement.getValue(ProsodyMeasureKind.MedianPitch))} Hz`,
+            `responseDelay: ${format(measurement.getValue(ProsodyMeasureKind.ResponseDelay))} s`,
             `snrDb: ${format(quality?.getSignalToNoiseDb() ?? null)} dB · deviceModel: ${quality?.getDeviceModel() ?? 'n/a'}`,
             `voiceActivityIntervals: ${quality?.getVoiceActivityIntervals()?.length ?? 0}`,
             `rejectedMeasures: ${measurement.rejected.length} · nbExcludedTurns: ${measurement.nbExcludedTurns}`,

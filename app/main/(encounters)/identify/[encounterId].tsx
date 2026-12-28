@@ -75,7 +75,7 @@ const VoiceIdentificationRoute = observer(function VoiceIdentificationRoute(): R
             isGenerating={state.isGenerating.get()}
             selectedProposal={state.selectedProposal.get()}
             freeName={state.freeName.get()}
-            chosenName={state.getChosenNameOf()}
+            chosenName={state.getChosenName()}
             isBusy={state.isBusy.get()}
             error={state.error.get()}
             onBack={() => state.goBack()}

@@ -12,21 +12,21 @@ export class AudioChunkLayout {
 
     public static fromDurations(durationMs: number, chunkMs: number): AudioChunkLayout {
         return new AudioChunkLayout(
-            Math.max(0, Math.round(AudioFormat.getNbSamplesOf(durationMs))),
-            Math.max(1, Math.round(AudioFormat.getNbSamplesOf(chunkMs))),
+            Math.max(0, Math.round(AudioFormat.getNbSamples(durationMs))),
+            Math.max(1, Math.round(AudioFormat.getNbSamples(chunkMs))),
         );
     }
 
-    public getChunkStartSampleOf(index: number): number {
+    public getChunkStartSample(index: number): number {
         return index * this.chunkSamples;
     }
 
-    public getChunkEndSampleOf(index: number): number {
-        return Math.min(this.totalSamples, this.getChunkStartSampleOf(index) + this.chunkSamples);
+    public getChunkEndSample(index: number): number {
+        return Math.min(this.totalSamples, this.getChunkStartSample(index) + this.chunkSamples);
     }
 
-    public getChunkStartMsOf(index: number): number {
-        return AudioFormat.getDurationMsOf(this.getChunkStartSampleOf(index));
+    public getChunkStartMs(index: number): number {
+        return AudioFormat.getDurationMs(this.getChunkStartSample(index));
     }
 
     public getNbChunks(): number {

@@ -21,7 +21,7 @@ interface Props {
  * and the encounters set aside with their plain reason. */
 export function VoiceHistoryScreen({ view, selectedKind, onSelectKind, onOpenEncounter, onBack }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const activeMeasure = view.getMeasureOf(selectedKind) ?? view.measures[0] ?? null;
+    const activeMeasure = view.getMeasure(selectedKind) ?? view.measures[0] ?? null;
     const hasSessions = view.measures.some((measure) => measure.points.length > 0);
 
     return (

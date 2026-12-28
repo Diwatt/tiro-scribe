@@ -33,7 +33,7 @@ export class TypeScriptTokenPicker {
         isFirstGeneratedStep: boolean,
         mode: TimestampsMode,
     ): ChosenToken {
-        const allowedRanges = this.getAllowedRangesOf(scores, generatedTokens, isFirstGeneratedStep, mode);
+        const allowedRanges = this.getAllowedRanges(scores, generatedTokens, isFirstGeneratedStep, mode);
         this.shortlist.clear();
         const bestText = this.readTextRange(scores.values, allowedRanges, isFirstGeneratedStep, mode);
         const bestTimestamp = this.readTimestampRange(scores.values, allowedRanges);
@@ -42,7 +42,7 @@ export class TypeScriptTokenPicker {
         return reading.pickChosenToken(this.decision);
     }
 
-    private getAllowedRangesOf(
+    private getAllowedRanges(
         scores: NextTokenScoreVector,
         generatedTokens: readonly number[],
         isFirstGeneratedStep: boolean,
@@ -58,7 +58,7 @@ export class TypeScriptTokenPicker {
     /** The combined score of a whole range of tokens: every token's share is
      * added, then converted back to the score scale. An empty range (best
      * score -Infinity) combines to -Infinity: it holds no share at all. */
-    private getCombinedScoreOf(values: Float32Array, firstId: number, endId: number, bestScore: number): number {
+    private getCombinedScore(values: Float32Array, firstId: number, endId: number, bestScore: number): number {
         if (bestScore === -Infinity) {
             return -Infinity;
         }
@@ -97,7 +97,7 @@ export class TypeScriptTokenPicker {
         return new BestTimestampToken(
             bestTimestampTokenId,
             bestTimestampTokenScore,
-            this.getCombinedScoreOf(
+            this.getCombinedScore(
                 values,
                 allowedRanges.timestampsFirstId,
                 allowedRanges.timestampsEndId,

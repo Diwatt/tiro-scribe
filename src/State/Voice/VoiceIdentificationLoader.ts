@@ -30,28 +30,28 @@ export class VoiceIdentificationLoader {
             return VoiceIdentificationSnapshot.createSettled();
         }
         const patients = await this.patientRepository.findAllInCreationOrder();
-        const ranks = PatientRepository.getCreationRanksOf(patients);
-        const closest = this.getClosestOf(
+        const ranks = PatientRepository.getCreationRanks(patients);
+        const closest = this.getClosest(
             encounter,
             patientId,
             new Map(patients.map((candidate) => [candidate.getUuid(), candidate])),
             ranks,
         );
-        const paragraphs = await this.getSummaryParagraphsOf(encounter);
+        const paragraphs = await this.getSummaryParagraphs(encounter);
 
         return new VoiceIdentificationSnapshot(
-            this.screenFormatter.getTitleOf(encounter.getCreatedAt()),
-            this.screenFormatter.getDurationOf(encounter.getTotalDuration()),
+            this.screenFormatter.getTitle(encounter.getCreatedAt()),
+            this.screenFormatter.getDuration(encounter.getTotalDuration()),
             paragraphs,
             patientId,
             closest?.patientId ?? null,
             closest?.patientName ?? null,
-            this.patientFormatter.getPseudonymOf(ranks.get(patientId) ?? 1),
+            this.patientFormatter.getPseudonym(ranks.get(patientId) ?? 1),
             !patient.getIsConfirmed(),
         );
     }
 
-    private getClosestOf(
+    private getClosest(
         encounter: Encounter,
         provisionalPatientId: string,
         patientsById: ReadonlyMap<string, Patient>,
@@ -69,15 +69,15 @@ export class VoiceIdentificationLoader {
 
         return new VoiceIdentificationClosest(
             suggestedPatientId,
-            this.patientFormatter.getDisplayNameOf(rank, suggested.getMemorableLabel()),
+            this.patientFormatter.getDisplayName(rank, suggested.getMemorableLabel()),
         );
     }
 
     /** The complete summary's paragraphs, else a single transcript excerpt. */
-    private async getSummaryParagraphsOf(encounter: Encounter): Promise<readonly string[]> {
+    private async getSummaryParagraphs(encounter: Encounter): Promise<readonly string[]> {
         const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
         if (summary?.isSummarized()) {
-            const paragraphs = this.screenFormatter.getSummaryOf(summary)?.paragraphs ?? [];
+            const paragraphs = this.screenFormatter.getSummary(summary)?.paragraphs ?? [];
             if (paragraphs.length > 0) {
                 return paragraphs;
             }

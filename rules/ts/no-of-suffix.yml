@@ -1,0 +1,18 @@
+id: no-of-suffix
+language: TSX
+severity: error
+message: "No Of suffix on methods: name the method by what it returns or does (getWords, getCosine, transpose), never getWordsOf / cosineOf."
+files:
+  - "src/**"
+  - "app/**"
+  - "modules/*/src/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  all:
+    - any:
+        - kind: method_definition
+        - kind: method_signature
+    - has:
+        field: name
+        regex: 'Of$'

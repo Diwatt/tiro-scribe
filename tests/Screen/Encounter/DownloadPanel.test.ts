@@ -14,7 +14,7 @@ const formatter = new HomeFormatter(localization, settingsFormatter);
 const ll = localization.getLL();
 
 const readingOf = (status: ModelInstallStatus, downloadedBytes = 673_000_000, totalBytes = 4_400_000_000): DownloadPanelReading =>
-    formatter.getDownloadPanelOf(new ModelInstallSummary(status, downloadedBytes, totalBytes)) as DownloadPanelReading;
+    formatter.getDownloadPanel(new ModelInstallSummary(status, downloadedBytes, totalBytes)) as DownloadPanelReading;
 
 const renderPanel = (reading: DownloadPanelReading | null, props: Partial<Parameters<typeof DownloadPanel>[0]> = {}): unknown =>
     expandTree(DownloadPanel({ reading, ...props }));
@@ -39,8 +39,8 @@ describe('DownloadPanel', () => {
         expect(texts).toContain(ll.models.title());
         expect(texts).toContain(
             ll.homeScreen.installPanelProgress({
-                downloaded: settingsFormatter.getSizeLabelOf(673_000_000),
-                total: settingsFormatter.getSizeLabelOf(4_400_000_000),
+                downloaded: settingsFormatter.getSizeLabel(673_000_000),
+                total: settingsFormatter.getSizeLabel(4_400_000_000),
             }),
         );
         expect(progressBars(element)).toHaveLength(1);
@@ -61,7 +61,7 @@ describe('DownloadPanel', () => {
         expect(texts).toContain(ll.homeScreen.installPanelNotInstalledTitle());
         expect(texts).toContain(
             ll.homeScreen.installPanelNotInstalledDetail({
-                total: settingsFormatter.getSizeLabelOf(4_400_000_000),
+                total: settingsFormatter.getSizeLabel(4_400_000_000),
             }),
         );
         expect(progressBars(element)).toHaveLength(0);
@@ -79,8 +79,8 @@ describe('DownloadPanel', () => {
         expect(texts).toContain(ll.homeScreen.installPanelPausedTitle());
         expect(texts).toContain(
             ll.homeScreen.installPanelPausedDetail({
-                downloaded: settingsFormatter.getSizeLabelOf(673_000_000),
-                total: settingsFormatter.getSizeLabelOf(4_400_000_000),
+                downloaded: settingsFormatter.getSizeLabel(673_000_000),
+                total: settingsFormatter.getSizeLabel(4_400_000_000),
             }),
         );
         expect(progressBars(element)).toHaveLength(1);

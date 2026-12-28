@@ -52,7 +52,7 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
     });
 
     it('dates the metrics run id with a readable sortable timestamp', () => {
-        const runName = TwoVoiceDiarizationState.getMetricsRunNameOf(dayjs.utc('2026-12-04T20:20:47.000Z'));
+        const runName = TwoVoiceDiarizationState.getMetricsRunName(dayjs.utc('2026-12-04T20:20:47.000Z'));
 
         expect(runName).toBe('diarization-2voices-2026-12-04 20:20');
     });

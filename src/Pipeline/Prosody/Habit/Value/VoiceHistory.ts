@@ -11,7 +11,7 @@ export class VoiceHistory {
         public readonly referenceEncounterId: string,
     ) {}
 
-    public getSeriesOf(kind: ProsodyMeasureKind): VoiceHistorySeries | null {
+    public getSeries(kind: ProsodyMeasureKind): VoiceHistorySeries | null {
         return this.series.get(kind) ?? null;
     }
 }

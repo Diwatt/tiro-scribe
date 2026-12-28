@@ -35,12 +35,12 @@ export class HabitRange {
         if (values.length < HabitStatus.REQUIRED_ENCOUNTERS) {
             return null;
         }
-        const median = Statistics.getMedianOf(values);
-        const typicalSpread = Math.max(HabitRange.getTypicalSpreadOf(values) ?? 0, minimumSpread);
+        const median = Statistics.getMedian(values);
+        const typicalSpread = Math.max(HabitRange.getTypicalSpread(values) ?? 0, minimumSpread);
         if (typicalSpread <= 0) {
             return null;
         }
-        const marginMultiplier = HabitRange.getMarginMultiplierOf(values.length);
+        const marginMultiplier = HabitRange.getMarginMultiplier(values.length);
 
         return new HabitRange(
             median - marginMultiplier * typicalSpread,
@@ -63,7 +63,7 @@ export class HabitRange {
     }
 
     /** Distance from the median in typical-spread units; 0 when no spread is known. */
-    public getRobustZScoreOf(value: number): number {
+    public getRobustZScore(value: number): number {
         if (this.typicalSpread <= 0) {
             return 0;
         }
@@ -71,7 +71,7 @@ export class HabitRange {
         return (value - this.median) / this.typicalSpread;
     }
 
-    public getShiftDirectionOf(value: number): ShiftDirection | null {
+    public getShiftDirection(value: number): ShiftDirection | null {
         if (value > this.high) {
             return ShiftDirection.Up;
         }
@@ -96,12 +96,12 @@ export class HabitRange {
 
     /** MAD zero falls back to the IQR; an identical history arms no band, avoiding
      * a zero-width band that would alert on the slightest change (e.g. 0 to 1 pause). */
-    private static getTypicalSpreadOf(values: readonly number[]): number | null {
-        const madSpread = HabitRange.MAD_TO_SIGMA_FACTOR * Statistics.getMadOf(values);
+    private static getTypicalSpread(values: readonly number[]): number | null {
+        const madSpread = HabitRange.MAD_TO_SIGMA_FACTOR * Statistics.getMad(values);
         if (madSpread > 0) {
             return madSpread;
         }
-        const iqr = Statistics.getIqrOf(values);
+        const iqr = Statistics.getIqr(values);
         if (iqr <= 0) {
             return null;
         }
@@ -109,7 +109,7 @@ export class HabitRange {
         return iqr / HabitRange.IQR_TO_SIGMA_FACTOR;
     }
 
-    private static getMarginMultiplierOf(sampleCount: number): number {
+    private static getMarginMultiplier(sampleCount: number): number {
         if (sampleCount >= HabitStatus.MAX_ENCOUNTERS) {
             return HabitRange.MARGIN_MULTIPLIER_BY_SAMPLE_COUNT[HabitStatus.MAX_ENCOUNTERS] as number;
         }

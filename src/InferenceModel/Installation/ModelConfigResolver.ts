@@ -134,21 +134,21 @@ export class ModelConfigResolver {
     }
 
     /** The catalogue variant the active ASR engine runs, null for other capabilities. */
-    private getVariantIdOf(capability: string): string | null {
+    private getVariantId(capability: string): string | null {
         if (capability !== AsrEngineProfile.CAPABILITY) {
             return null;
         }
 
-        return AsrEngineProfile.getOf(this.asrEngineSetting.getKind()).catalogueVariantId;
+        return AsrEngineProfile.getProfile(this.asrEngineSetting.getKind()).catalogueVariantId;
     }
 
     /** One cache entry per ASR engine: the historical Whisper key stays the bare
      * capability so existing installed bundles survive the upgrade offline. */
-    private getCacheKeyOf(capability: string): string {
+    private getCacheKey(capability: string): string {
         if (capability !== AsrEngineProfile.CAPABILITY) {
             return capability;
         }
-        const profile = AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+        const profile = AsrEngineProfile.getProfile(this.asrEngineSetting.getKind());
 
         return profile.kind === AsrEngineKind.Whisper ? capability : `${capability}-${profile.kind}`;
     }
@@ -167,7 +167,7 @@ export class ModelConfigResolver {
     }
 
     private async fetchConfig(capability: string, language: string): Promise<ModelConfig> {
-        const variantId = this.getVariantIdOf(capability);
+        const variantId = this.getVariantId(capability);
         const config =
             variantId == null
                 ? await this.configProvider.getConfig(capability, language)
@@ -186,7 +186,7 @@ export class ModelConfigResolver {
     /** Reads the cached entry and drops it when its variant left the contract of
      * this build: an incompatible artifact is never handed to a model. */
     private async readContractEntry(capability: string, language: string): Promise<ModelConfig | null> {
-        const cacheKey = this.getCacheKeyOf(capability);
+        const cacheKey = this.getCacheKey(capability);
         const cached = await this.catalogCache.read(cacheKey, language);
         if (cached === null || ModelVariantContract.isCompatible(cached)) {
             return cached;
@@ -194,7 +194,7 @@ export class ModelConfigResolver {
         this.logger.warn('[ModelConfigResolver] stale catalogue entry rejected', {
             capability,
             cachedVariantId: cached.id,
-            expectedVariantId: ModelVariantContract.getExpectedVariantIdOf(capability) ?? '',
+            expectedVariantId: ModelVariantContract.getExpectedVariantId(capability) ?? '',
         });
         this.catalogCache.invalidate(cacheKey, language);
 

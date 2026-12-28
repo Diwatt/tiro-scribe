@@ -171,7 +171,7 @@ describe('VoiceHistoryLoader', () => {
         const { loader } = makeLoader([current, before1, before2, later], readings);
 
         const history = await loader.load(current, [ProsodyMeasureKind.ArticulationRate]);
-        const series = history.getSeriesOf(ProsodyMeasureKind.ArticulationRate);
+        const series = history.getSeries(ProsodyMeasureKind.ArticulationRate);
 
         expect(series?.points.map((point) => point.encounterId)).toEqual(['before-1', 'before-2', 'current']);
         expect(series?.points.map((point) => point.value)).toEqual([11, 12, 0]);
@@ -192,7 +192,7 @@ describe('VoiceHistoryLoader', () => {
             .habit;
 
         const history = await loader.load(current, [ProsodyMeasureKind.ArticulationRate]);
-        const series = history.getSeriesOf(ProsodyMeasureKind.ArticulationRate);
+        const series = history.getSeries(ProsodyMeasureKind.ArticulationRate);
 
         expect(history.habitStatus.hasHabit()).toBe(true);
         expect(series?.habit?.lower).toBe(expected?.low);
@@ -213,7 +213,7 @@ describe('VoiceHistoryLoader', () => {
         const { loader } = makeLoader([current, outdated, noisy, otherDevice], readings);
 
         const history = await loader.load(current, [ProsodyMeasureKind.ArticulationRate]);
-        const series = history.getSeriesOf(ProsodyMeasureKind.ArticulationRate);
+        const series = history.getSeries(ProsodyMeasureKind.ArticulationRate);
 
         expect(history.habitStatus.hasHabit()).toBe(false);
         expect(series?.habit).toBeNull();
@@ -231,7 +231,7 @@ describe('VoiceHistoryLoader', () => {
         const { loader } = makeLoader([current], new Map([['current', readingOf(0)]]));
 
         const history = await loader.load(current, [ProsodyMeasureKind.ArticulationRate]);
-        const series = history.getSeriesOf(ProsodyMeasureKind.ArticulationRate);
+        const series = history.getSeries(ProsodyMeasureKind.ArticulationRate);
 
         expect(series?.points).toHaveLength(1);
         expect(series?.points[0]?.isCurrentEncounter).toBe(true);
@@ -249,7 +249,7 @@ describe('VoiceHistoryLoader', () => {
         const { loader } = makeLoader([current, before], readings);
 
         const history = await loader.load(current, [ProsodyMeasureKind.ArticulationRate]);
-        const series = history.getSeriesOf(ProsodyMeasureKind.ArticulationRate);
+        const series = history.getSeries(ProsodyMeasureKind.ArticulationRate);
 
         expect(history.habitStatus.nbComparableEncounters).toBe(1);
         expect(history.habitStatus.hasHabit()).toBe(false);
@@ -262,7 +262,7 @@ describe('VoiceHistoryLoader', () => {
         const { loader, findByPatient } = makeLoader([current], new Map([['current', readingOf(0)]]));
 
         const history = await loader.load(current, [ProsodyMeasureKind.ArticulationRate]);
-        const series = history.getSeriesOf(ProsodyMeasureKind.ArticulationRate);
+        const series = history.getSeries(ProsodyMeasureKind.ArticulationRate);
 
         expect(series?.points).toEqual([]);
         expect(history.habitStatus.nbComparableEncounters).toBe(0);

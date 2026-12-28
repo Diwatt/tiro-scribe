@@ -39,7 +39,7 @@ export class EncounterSummaryPrompt {
     public formatBlockUser(plan: SummaryBlockPlan): string {
         const lines = [EncounterSummaryPrompt.SPEAKER_HEADER, '', 'Transcript:'];
         for (const turn of plan.turns) {
-            lines.push(`${EncounterSummaryPrompt.getSpeakerOf(turn)}: ${turn.text}`);
+            lines.push(`${EncounterSummaryPrompt.getSpeaker(turn)}: ${turn.text}`);
         }
 
         return lines.join('\n');
@@ -57,26 +57,26 @@ export class EncounterSummaryPrompt {
     public getSystemMapSummaryPrompt(languageTag: string | null): string {
         return EncounterSummaryPrompt.MAP_INSTRUCTION.replace(
             '{language}',
-            EncounterSummaryPrompt.getLanguageNameOf(languageTag) ?? 'the same language as the transcript',
+            EncounterSummaryPrompt.getLanguageName(languageTag) ?? 'the same language as the transcript',
         );
     }
 
     public getSystemReducePrompt(languageTag: string | null): string {
         return EncounterSummaryPrompt.REDUCE_INSTRUCTION.replace(
             '{language}',
-            EncounterSummaryPrompt.getLanguageNameOf(languageTag) ?? 'the same language as the summaries below',
+            EncounterSummaryPrompt.getLanguageName(languageTag) ?? 'the same language as the summaries below',
         );
     }
 
     public getSystemSinglePassSummaryPrompt(languageTag: string | null): string {
         return EncounterSummaryPrompt.SINGLE_PASS_INSTRUCTION.replace(
             '{language}',
-            EncounterSummaryPrompt.getLanguageNameOf(languageTag) ?? 'the same language as the transcript',
+            EncounterSummaryPrompt.getLanguageName(languageTag) ?? 'the same language as the transcript',
         );
     }
 
     /** The primary subtag only: `fr-CA` and `fr` name the same language. */
-    private static getLanguageNameOf(languageTag: string | null): string | null {
+    private static getLanguageName(languageTag: string | null): string | null {
         if (languageTag === null) {
             return null;
         }
@@ -85,7 +85,7 @@ export class EncounterSummaryPrompt {
         return EncounterSummaryPrompt.LANGUAGE_NAMES[primaryTag] ?? null;
     }
 
-    private static getSpeakerOf(turn: SpeechTurn): string {
+    private static getSpeaker(turn: SpeechTurn): string {
         return turn.speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL ? 'T' : 'P';
     }
 }

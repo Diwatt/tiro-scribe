@@ -8,11 +8,11 @@ export class AudioFormat {
     public static readonly SAMPLE_RATE_HZ = 16_000;
     public static readonly SAMPLES_PER_MS = AudioFormat.SAMPLE_RATE_HZ / 1000;
 
-    public static getDurationMsOf(nbSamples: number): number {
+    public static getDurationMs(nbSamples: number): number {
         return (nbSamples / AudioFormat.SAMPLE_RATE_HZ) * 1000;
     }
 
-    public static getNbSamplesOf(durationMs: number): number {
+    public static getNbSamples(durationMs: number): number {
         return (durationMs * AudioFormat.SAMPLE_RATE_HZ) / 1000;
     }
 }

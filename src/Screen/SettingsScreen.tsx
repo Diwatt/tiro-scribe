@@ -27,7 +27,7 @@ export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Elem
             profileDetail={settings.profileDetail.get()}
             securityValue={settings.securityValue.get()}
             storageValue={settings.storageValue.get()}
-            processingValue={processingTiming === null ? '' : settingsFormatter.getProcessingLabelOf(processingTiming)}
+            processingValue={processingTiming === null ? '' : settingsFormatter.getProcessingLabel(processingTiming)}
             version={Constants.expoConfig?.version ?? ''}
             onProfile={() => router.push('/main/settings-profile')}
             onSecurity={() => router.push('/main/settings-security')}

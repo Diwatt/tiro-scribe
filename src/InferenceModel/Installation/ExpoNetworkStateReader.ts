@@ -13,7 +13,7 @@ export class ExpoNetworkStateReader implements NetworkStateReader {
         try {
             const Network = await this.nativeModule();
 
-            return ExpoNetworkStateReader.getKindOf(await Network.getNetworkStateAsync(), Network);
+            return ExpoNetworkStateReader.getKind(await Network.getNetworkStateAsync(), Network);
         } catch {
             return ConnectionKind.Offline;
         }
@@ -31,7 +31,7 @@ export class ExpoNetworkStateReader implements NetworkStateReader {
                     if (disposed) {
                         return;
                     }
-                    listener(ExpoNetworkStateReader.getKindOf(state, Network));
+                    listener(ExpoNetworkStateReader.getKind(state, Network));
                 });
                 nativeUnsubscribe = (): void => subscription.remove();
             })
@@ -54,7 +54,7 @@ export class ExpoNetworkStateReader implements NetworkStateReader {
         return import('expo-network');
     }
 
-    private static getKindOf(state: NetworkState, network: ExpoNetworkModule): ConnectionKind {
+    private static getKind(state: NetworkState, network: ExpoNetworkModule): ConnectionKind {
         if (state.type === network.NetworkStateType.NONE) {
             return ConnectionKind.Offline;
         }

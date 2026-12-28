@@ -107,14 +107,14 @@ describe('PatientRepository findAllInCreationOrder', () => {
     });
 });
 
-describe('PatientRepository getCreationRankOf', () => {
+describe('PatientRepository getCreationRank', () => {
     test('returns the 1-based creation rank of a known patient', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
         await repository.persist(new Patient({ uuid: 'patient-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') }));
         await repository.persist(new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z') }));
 
-        expect(await repository.getCreationRankOf('patient-new')).toBe(2);
+        expect(await repository.getCreationRank('patient-new')).toBe(2);
         await orm.close(true);
     });
 
@@ -123,7 +123,7 @@ describe('PatientRepository getCreationRankOf', () => {
         const repository = orm.em.getRepository(Patient);
         await repository.persist(new Patient({ uuid: 'patient-only', createdAt: dayjs.utc('2026-01-01T10:00:00Z') }));
 
-        expect(await repository.getCreationRankOf('patient-missing')).toBeNull();
+        expect(await repository.getCreationRank('patient-missing')).toBeNull();
         await orm.close(true);
     });
 });
@@ -281,9 +281,9 @@ describe('PatientRepository display ranks', () => {
 
         await repository.delete(second);
 
-        expect(await repository.getCreationRankOf('patient-first')).toBe(1);
-        expect(await repository.getCreationRankOf('patient-third')).toBe(3);
-        expect(await repository.getNextDisplayRankOf()).toBe(4);
+        expect(await repository.getCreationRank('patient-first')).toBe(1);
+        expect(await repository.getCreationRank('patient-third')).toBe(3);
+        expect(await repository.getNextDisplayRank()).toBe(4);
         await orm.close(true);
     });
 
@@ -297,9 +297,9 @@ describe('PatientRepository display ranks', () => {
             new Patient({ uuid: 'patient-legacy-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z'), displayRank: 0 }),
         );
 
-        expect(await repository.getCreationRankOf('patient-legacy-old')).toBe(1);
-        expect(await repository.getCreationRankOf('patient-legacy-new')).toBe(2);
-        expect(await repository.getNextDisplayRankOf()).toBe(3);
+        expect(await repository.getCreationRank('patient-legacy-old')).toBe(1);
+        expect(await repository.getCreationRank('patient-legacy-new')).toBe(2);
+        expect(await repository.getNextDisplayRank()).toBe(3);
         await orm.close(true);
     });
 
@@ -313,7 +313,7 @@ describe('PatientRepository display ranks', () => {
             new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z'), displayRank: 5 }),
         );
 
-        expect(await repository.getNextDisplayRankOf()).toBe(6);
+        expect(await repository.getNextDisplayRank()).toBe(6);
         await orm.close(true);
     });
 });
@@ -379,8 +379,8 @@ describe('PatientRepository candidate limits and rank collisions', () => {
             new Patient({ uuid: 'patient-explicit', createdAt: dayjs.utc('2026-02-01T10:00:00Z'), displayRank: 1 }),
         );
 
-        expect(await repository.getCreationRankOf('patient-legacy')).toBe(2);
-        expect(await repository.getCreationRankOf('patient-explicit')).toBe(1);
+        expect(await repository.getCreationRank('patient-legacy')).toBe(2);
+        expect(await repository.getCreationRank('patient-explicit')).toBe(1);
         await orm.close(true);
     });
 });

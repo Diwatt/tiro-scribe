@@ -27,7 +27,7 @@ export const AsrEngineCard = ({
         options.findIndex((option) => option.kind === currentKind),
         0,
     );
-    const profile = AsrEngineProfile.getOf(currentKind);
+    const profile = AsrEngineProfile.getProfile(currentKind);
 
     return (
         <Panel>

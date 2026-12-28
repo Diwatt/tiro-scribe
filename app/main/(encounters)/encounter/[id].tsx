@@ -59,22 +59,22 @@ function EncounterRoute(): React.JSX.Element {
         );
     }
 
-    const lines = display.getLinesOf(snapshot.speechTurns);
+    const lines = display.getLines(snapshot.speechTurns);
     const patientName = display.getPatientName(snapshot.patientRank, snapshot.patientMemorableLabel);
     const voiceHistory =
-        snapshot.voiceHistory === null ? null : voiceHistoryFormatter.getViewOf(patientName, snapshot.voiceHistory);
+        snapshot.voiceHistory === null ? null : voiceHistoryFormatter.getView(patientName, snapshot.voiceHistory);
     const patientId = snapshot.encounter?.getPatientId() ?? null;
 
     return (
         <EncounterScreen
             patientName={patientName}
             patientKey={patientId ?? patientName}
-            title={snapshot.encounter === null ? '' : display.getTitleOf(snapshot.encounter.getCreatedAt())}
-            duration={display.getDurationOf(snapshot.encounter?.getTotalDuration() ?? 0)}
-            rank={display.getRankOf(snapshot.rank)}
+            title={snapshot.encounter === null ? '' : display.getTitle(snapshot.encounter.getCreatedAt())}
+            duration={display.getDuration(snapshot.encounter?.getTotalDuration() ?? 0)}
+            rank={display.getRank(snapshot.rank)}
             lines={lines}
-            timingNote={display.getTimingNoteOf(lines)}
-            timeline={display.getSpeakerTimelineOf(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
+            timingNote={display.getTimingNote(lines)}
+            timeline={display.getSpeakerTimeline(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
             voice={voiceReadingBuilder.build(
                 snapshot.prosody,
                 snapshot.queueStatus !== EncounterProcessingStatusKind.Transcribed,
@@ -88,7 +88,7 @@ function EncounterRoute(): React.JSX.Element {
             }
             onSelectVoiceChange={setSelectedVoiceKind}
             onCloseVoiceChange={() => setSelectedVoiceKind(null)}
-            summary={display.getSummaryOf(snapshot.summary)}
+            summary={display.getSummary(snapshot.summary)}
             onGenerateSummary={id === undefined ? undefined : () => void state.requestSummaryNow(id)}
             onExport={
                 snapshot.queueStatus === EncounterProcessingStatusKind.Transcribed && id !== undefined
@@ -96,7 +96,7 @@ function EncounterRoute(): React.JSX.Element {
                     : undefined
             }
             recoveryNotice={
-                snapshot.encounter === null ? null : display.getRecoveryNoticeOf(snapshot.encounter.getRecoveryStatus())
+                snapshot.encounter === null ? null : display.getRecoveryNotice(snapshot.encounter.getRecoveryStatus())
             }
             selectedTab={selectedTab}
             onSelectTab={(tab) => {

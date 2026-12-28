@@ -12,7 +12,7 @@ import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
  *
  * Today the Default profile runs every step of the background graph in
  * background; the plan's live vad and segmenting land with lot (e) and will
- * make getModeOf vary per step.
+ * make getMode vary per step.
  */
 export class ProcessingProfile {
     /** Build through the named factories - the parameterless constructor
@@ -47,7 +47,7 @@ export class ProcessingProfile {
         }
     }
 
-    public getModeOf(_stepKey: StepKey): ExecutionMode {
+    public getMode(_stepKey: StepKey): ExecutionMode {
         // The per-step mapping of the plan's Default profile (vad and
         // segmenting live) lands with lot (e); today every step follows the
         // profile's single mode.

@@ -13,7 +13,7 @@ export class SignalLevelMeasurer {
     public getLevelsDbfs(samples: Float32Array, grid: AudioFrameGrid): number[] {
         const levelsDbfs: number[] = [];
         for (let index = 0; index < grid.getFrameCountIn(samples.length); index++) {
-            levelsDbfs.push(this.getFrameLevelDbfs(samples, grid.getFrameStartSampleOf(index), grid.windowSamples));
+            levelsDbfs.push(this.getFrameLevelDbfs(samples, grid.getFrameStartSample(index), grid.windowSamples));
         }
 
         return levelsDbfs;

@@ -4,16 +4,16 @@
  * 0, never a NaN, and every prosody consumer reads these helpers.
  */
 export class Statistics {
-    public static getAverageOf(values: readonly number[]): number {
+    public static getAverage(values: readonly number[]): number {
         if (values.length === 0) {
             return 0;
         }
 
-        return Statistics.getSumOf(values) / values.length;
+        return Statistics.getSum(values) / values.length;
     }
 
-    public static getMedianOf(values: readonly number[]): number {
-        const sorted = Statistics.getSortedCopyOf(values);
+    public static getMedian(values: readonly number[]): number {
+        const sorted = Statistics.getSortedCopy(values);
         if (sorted.length === 0) {
             return 0;
         }
@@ -26,27 +26,27 @@ export class Statistics {
     }
 
     /** Middle-half spread (75th - 25th percentile): robust fallback when MAD is zero. */
-    public static getIqrOf(values: readonly number[]): number {
+    public static getIqr(values: readonly number[]): number {
         if (values.length === 0) {
             return 0;
         }
 
-        return Statistics.getPercentileOf(values, 75) - Statistics.getPercentileOf(values, 25);
+        return Statistics.getPercentile(values, 75) - Statistics.getPercentile(values, 25);
     }
 
     /** Median of absolute deviations from the median: spread that ignores extreme values. */
-    public static getMadOf(values: readonly number[]): number {
+    public static getMad(values: readonly number[]): number {
         if (values.length === 0) {
             return 0;
         }
-        const median = Statistics.getMedianOf(values);
+        const median = Statistics.getMedian(values);
         const deviations = values.map((value) => Math.abs(value - median));
 
-        return Statistics.getMedianOf(deviations);
+        return Statistics.getMedian(deviations);
     }
 
-    public static getPercentileOf(values: readonly number[], percentile: number): number {
-        const sorted = Statistics.getSortedCopyOf(values);
+    public static getPercentile(values: readonly number[], percentile: number): number {
+        const sorted = Statistics.getSortedCopy(values);
         if (sorted.length === 0) {
             return 0;
         }
@@ -62,11 +62,11 @@ export class Statistics {
         return lowerValue + ((sorted[upper] as number) - lowerValue) * fraction;
     }
 
-    public static getStandardDeviationOf(values: readonly number[]): number {
+    public static getStandardDeviation(values: readonly number[]): number {
         if (values.length === 0) {
             return 0;
         }
-        const average = Statistics.getAverageOf(values);
+        const average = Statistics.getAverage(values);
         let sumOfSquares = 0;
         for (const value of values) {
             const deviation = value - average;
@@ -77,11 +77,11 @@ export class Statistics {
     }
 
     /** Middle value once ranked, each value counting for its weight. */
-    public static getWeightedMedianOf(values: readonly number[], weights: readonly number[]): number {
+    public static getWeightedMedian(values: readonly number[], weights: readonly number[]): number {
         const pairs = values.map((value, index) => ({ value, weight: weights[index] ?? 0 })).sort((a, b) => a.value - b.value);
         const totalWeight = pairs.reduce((sum, pair) => sum + pair.weight, 0);
         if (totalWeight <= 0) {
-            return Statistics.getMedianOf(values);
+            return Statistics.getMedian(values);
         }
         let cumulative = 0;
         for (const pair of pairs) {
@@ -95,7 +95,7 @@ export class Statistics {
     }
 
     /** The weighted average: total weight falls back to the plain average. */
-    public static getWeightedAverageOf(values: readonly number[], weights: readonly number[]): number {
+    public static getWeightedAverage(values: readonly number[], weights: readonly number[]): number {
         if (values.length === 0) {
             return 0;
         }
@@ -107,13 +107,13 @@ export class Statistics {
             totalWeight += weight;
         }
         if (totalWeight <= 0) {
-            return Statistics.getAverageOf(values);
+            return Statistics.getAverage(values);
         }
 
         return weightedSum / totalWeight;
     }
 
-    public static getSumOf(values: readonly number[]): number {
+    public static getSum(values: readonly number[]): number {
         let sum = 0;
         for (const value of values) {
             sum += value;
@@ -122,7 +122,7 @@ export class Statistics {
         return sum;
     }
 
-    private static getSortedCopyOf(values: readonly number[]): number[] {
+    private static getSortedCopy(values: readonly number[]): number[] {
         return [...values].sort((first, second) => first - second);
     }
 }

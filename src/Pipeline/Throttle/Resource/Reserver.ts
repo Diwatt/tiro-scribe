@@ -70,7 +70,7 @@ export class Reserver {
      * failing probe releases the reservation before the error propagates. */
     private async getTargetOfReserved(requirements: StepRequirements): Promise<ComputeTarget> {
         try {
-            return await this.getTargetOf(requirements);
+            return await this.getTarget(requirements);
         } catch (error) {
             this.release();
 
@@ -78,7 +78,7 @@ export class Reserver {
         }
     }
 
-    private async getTargetOf(requirements: StepRequirements): Promise<ComputeTarget> {
+    private async getTarget(requirements: StepRequirements): Promise<ComputeTarget> {
         if (!requirements.canUseAccelerator || !(await this.isAcceleratorAvailable())) {
             return new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS);
         }

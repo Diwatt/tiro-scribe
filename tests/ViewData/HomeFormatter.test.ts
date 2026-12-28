@@ -16,20 +16,20 @@ const DOWNLOADED = 673_000_000;
 const summaryOf = (status: ModelInstallStatus, downloadedBytes = DOWNLOADED, totalBytes = TOTAL): ModelInstallSummary =>
     new ModelInstallSummary(status, downloadedBytes, totalBytes);
 
-describe('HomeFormatter.getDownloadPanelOf', () => {
+describe('HomeFormatter.getDownloadPanel', () => {
     it('hides the panel once every model is installed', () => {
-        expect(formatter.getDownloadPanelOf(summaryOf(ModelInstallStatus.Ready))).toBeNull();
+        expect(formatter.getDownloadPanel(summaryOf(ModelInstallStatus.Ready))).toBeNull();
     });
 
     it('shows the overall installation progress with no action while installing', () => {
-        const panel = formatter.getDownloadPanelOf(summaryOf(ModelInstallStatus.Installing));
+        const panel = formatter.getDownloadPanel(summaryOf(ModelInstallStatus.Installing));
 
         expect(panel).not.toBeNull();
         expect(panel?.title).toBe(ll.models.title());
         expect(panel?.detail).toBe(
             ll.homeScreen.installPanelProgress({
-                downloaded: settingsFormatter.getSizeLabelOf(DOWNLOADED),
-                total: settingsFormatter.getSizeLabelOf(TOTAL),
+                downloaded: settingsFormatter.getSizeLabel(DOWNLOADED),
+                total: settingsFormatter.getSizeLabel(TOTAL),
             }),
         );
         expect(panel?.progress).toBeCloseTo(DOWNLOADED / TOTAL);
@@ -38,18 +38,18 @@ describe('HomeFormatter.getDownloadPanelOf', () => {
     });
 
     it('hides the progress detail while the catalogue size is unknown', () => {
-        const panel = formatter.getDownloadPanelOf(summaryOf(ModelInstallStatus.Installing, 0, 0));
+        const panel = formatter.getDownloadPanel(summaryOf(ModelInstallStatus.Installing, 0, 0));
 
         expect(panel?.detail).toBe('');
         expect(panel?.progress).toBe(0);
     });
 
     it('offers the install action when the models are not installed', () => {
-        const panel = formatter.getDownloadPanelOf(summaryOf(ModelInstallStatus.NotInstalled, 0, TOTAL));
+        const panel = formatter.getDownloadPanel(summaryOf(ModelInstallStatus.NotInstalled, 0, TOTAL));
 
         expect(panel?.title).toBe(ll.homeScreen.installPanelNotInstalledTitle());
         expect(panel?.detail).toBe(
-            ll.homeScreen.installPanelNotInstalledDetail({ total: settingsFormatter.getSizeLabelOf(TOTAL) }),
+            ll.homeScreen.installPanelNotInstalledDetail({ total: settingsFormatter.getSizeLabel(TOTAL) }),
         );
         expect(panel?.progress).toBeNull();
         expect(panel?.action).toBe(DownloadPanelAction.Install);
@@ -57,20 +57,20 @@ describe('HomeFormatter.getDownloadPanelOf', () => {
     });
 
     it('hides the install detail while the catalogue size is unknown', () => {
-        const panel = formatter.getDownloadPanelOf(summaryOf(ModelInstallStatus.NotInstalled, 0, 0));
+        const panel = formatter.getDownloadPanel(summaryOf(ModelInstallStatus.NotInstalled, 0, 0));
 
         expect(panel?.detail).toBe('');
         expect(panel?.action).toBe(DownloadPanelAction.Install);
     });
 
     it('shows the paused state with the downloaded and total catalogue sizes', () => {
-        const panel = formatter.getDownloadPanelOf(summaryOf(ModelInstallStatus.Paused));
+        const panel = formatter.getDownloadPanel(summaryOf(ModelInstallStatus.Paused));
 
         expect(panel?.title).toBe(ll.homeScreen.installPanelPausedTitle());
         expect(panel?.detail).toBe(
             ll.homeScreen.installPanelPausedDetail({
-                downloaded: settingsFormatter.getSizeLabelOf(DOWNLOADED),
-                total: settingsFormatter.getSizeLabelOf(TOTAL),
+                downloaded: settingsFormatter.getSizeLabel(DOWNLOADED),
+                total: settingsFormatter.getSizeLabel(TOTAL),
             }),
         );
         expect(panel?.progress).toBeCloseTo(DOWNLOADED / TOTAL);
@@ -78,14 +78,14 @@ describe('HomeFormatter.getDownloadPanelOf', () => {
     });
 
     it('falls back to the paused detail without sizes when the catalogue is unknown', () => {
-        const panel = formatter.getDownloadPanelOf(summaryOf(ModelInstallStatus.Paused, 0, 0));
+        const panel = formatter.getDownloadPanel(summaryOf(ModelInstallStatus.Paused, 0, 0));
 
         expect(panel?.detail).toBe(ll.homeScreen.installPanelPausedDetailUnknown());
         expect(panel?.progress).toBeNull();
     });
 
     it('offers the retry action after a failed installation', () => {
-        const panel = formatter.getDownloadPanelOf(summaryOf(ModelInstallStatus.Failed));
+        const panel = formatter.getDownloadPanel(summaryOf(ModelInstallStatus.Failed));
 
         expect(panel?.title).toBe(ll.homeScreen.installPanelFailedTitle());
         expect(panel?.detail).toBe(ll.homeScreen.installPanelFailedDetail());
@@ -95,9 +95,9 @@ describe('HomeFormatter.getDownloadPanelOf', () => {
     });
 });
 
-describe('HomeFormatter.getRecordHeroOf', () => {
+describe('HomeFormatter.getRecordHero', () => {
     it('starts the encounter with the base detail when the free space is unknown', () => {
-        const hero = formatter.getRecordHeroOf(summaryOf(ModelInstallStatus.Ready), null);
+        const hero = formatter.getRecordHero(summaryOf(ModelInstallStatus.Ready), null);
 
         expect(hero.isLocked).toBe(false);
         expect(hero.title).toBe(ll.homeScreen.start());
@@ -105,13 +105,13 @@ describe('HomeFormatter.getRecordHeroOf', () => {
     });
 
     it('appends the free space to the active detail', () => {
-        const hero = formatter.getRecordHeroOf(summaryOf(ModelInstallStatus.Ready), '12 GB');
+        const hero = formatter.getRecordHero(summaryOf(ModelInstallStatus.Ready), '12 GB');
 
         expect(hero.detail).toBe(`${ll.homeScreen.startDetail()} · 12 GB`);
     });
 
     it('locks the hero with the installing wording while installing', () => {
-        const hero = formatter.getRecordHeroOf(summaryOf(ModelInstallStatus.Installing), null);
+        const hero = formatter.getRecordHero(summaryOf(ModelInstallStatus.Installing), null);
 
         expect(hero.isLocked).toBe(true);
         expect(hero.title).toBe(ll.homeScreen.recordBlockedInstallingTitle());
@@ -119,7 +119,7 @@ describe('HomeFormatter.getRecordHeroOf', () => {
     });
 
     it('locks the hero with the installing wording while paused', () => {
-        const hero = formatter.getRecordHeroOf(summaryOf(ModelInstallStatus.Paused), null);
+        const hero = formatter.getRecordHero(summaryOf(ModelInstallStatus.Paused), null);
 
         expect(hero.isLocked).toBe(true);
         expect(hero.title).toBe(ll.homeScreen.recordBlockedInstallingTitle());
@@ -127,7 +127,7 @@ describe('HomeFormatter.getRecordHeroOf', () => {
     });
 
     it('locks the hero with the not-installed wording when nothing started', () => {
-        const hero = formatter.getRecordHeroOf(summaryOf(ModelInstallStatus.NotInstalled), null);
+        const hero = formatter.getRecordHero(summaryOf(ModelInstallStatus.NotInstalled), null);
 
         expect(hero.isLocked).toBe(true);
         expect(hero.title).toBe(ll.homeScreen.recordBlockedNotInstalledTitle());
@@ -135,7 +135,7 @@ describe('HomeFormatter.getRecordHeroOf', () => {
     });
 
     it('locks the hero with the retry wording after a failure', () => {
-        const hero = formatter.getRecordHeroOf(summaryOf(ModelInstallStatus.Failed), null);
+        const hero = formatter.getRecordHero(summaryOf(ModelInstallStatus.Failed), null);
 
         expect(hero.isLocked).toBe(true);
         expect(hero.title).toBe(ll.homeScreen.recordBlockedNotInstalledTitle());

@@ -45,7 +45,7 @@ export class EncounterScreenFormatter {
 
     /** The fiche's heading title, in the app's date wording. The stored dayjs
      * reads in UTC (DayjsType), the clock of the reader is the local one. */
-    public getTitleOf(createdAt: Dayjs): string {
+    public getTitle(createdAt: Dayjs): string {
         return createdAt.local().format(this.translationFunctions().encounterScreen.titleFormat());
     }
 
@@ -66,21 +66,21 @@ export class EncounterScreenFormatter {
     }
 
     /** The readable fiche duration ('52 min'). */
-    public getDurationOf(totalDurationMs: number): string {
+    public getDuration(totalDurationMs: number): string {
         return this.translationFunctions().encounterScreen.durationMinutes({
-            nb: this.getMinutesOf(dayjs.duration(totalDurationMs)),
+            nb: this.getMinutes(dayjs.duration(totalDurationMs)),
         });
     }
 
     /** The home's free-storage line, floored to whole gigabytes: the display
      * never promises more room than the device holds. */
-    public getFreeSpaceOf(availableDiskBytes: number): string {
+    public getFreeSpace(availableDiskBytes: number): string {
         return this.translationFunctions().homeScreen.freeSpace({
             size: Math.floor(availableDiskBytes / EncounterScreenFormatter.BYTES_PER_GIGABYTE),
         });
     }
 
-    public getLinesOf(speechTurns: readonly SpeechTurn[]): readonly TranscriptLine[] {
+    public getLines(speechTurns: readonly SpeechTurn[]): readonly TranscriptLine[] {
         const timings = this.turnTimingResolver.resolve(speechTurns);
 
         return speechTurns.map((speechTurn) => {
@@ -89,7 +89,7 @@ export class EncounterScreenFormatter {
             return TranscriptLine.create(
                 speechTurn.id,
                 speaker,
-                this.getSpeakerLabelOf(speaker),
+                this.getSpeakerLabel(speaker),
                 speechTurn.text,
                 this.formatTurnTime(speechTurn.startTime),
                 timings.get(speechTurn.id) ?? TurnTiming.NONE,
@@ -102,7 +102,7 @@ export class EncounterScreenFormatter {
      * patient's share, read from the stored turns. */
     /** The legend of the timing cues the lines actually carry: only the kinds
      * shown, and nothing when the transcript has no cue at all. */
-    public getTimingNoteOf(lines: readonly TranscriptLine[]): string | null {
+    public getTimingNote(lines: readonly TranscriptLine[]): string | null {
         const screen = this.translationFunctions().encounterScreen;
         const kinds = new Set(lines.map((line) => line.timing.cue?.kind));
         const cues: string[] = [];
@@ -119,13 +119,13 @@ export class EncounterScreenFormatter {
         return cues.length === 0 ? null : screen.timingNote({ cues: cues.join(', ') });
     }
 
-    public getSpeakerTimelineOf(speechTurns: readonly SpeechTurn[], totalDurationMs: number): SpeakerTalkTimeline {
+    public getSpeakerTimeline(speechTurns: readonly SpeechTurn[], totalDurationMs: number): SpeakerTalkTimeline {
         return SpeakerTalkTimeline.of(speechTurns, totalDurationMs);
     }
 
     /** The fiche's rank caption ('3ᵉ séance'), null while no patient is
      * attached so the caption row stays empty. */
-    public getRankOf(rank: number | null): string | null {
+    public getRank(rank: number | null): string | null {
         if (rank === null) {
             return null;
         }
@@ -135,7 +135,7 @@ export class EncounterScreenFormatter {
 
     /** The clinical summary as the fiche displays it, null before the first
      * block: its paragraphs and the map progress. */
-    public getSummaryOf(summary: EncounterSummary | null): EncounterSummaryFormatter | null {
+    public getSummary(summary: EncounterSummary | null): EncounterSummaryFormatter | null {
         if (summary === null) {
             return null;
         }
@@ -150,7 +150,7 @@ export class EncounterScreenFormatter {
 
     /** The neutral interruption notice of the fiche, null when the capture
      * ended clean: the fiche states the fact, it never interprets it. */
-    public getRecoveryNoticeOf(recovery: RecoveryStatus | null): string | null {
+    public getRecoveryNotice(recovery: RecoveryStatus | null): string | null {
         if (recovery !== RecoveryStatus.Interrupted) {
             return null;
         }
@@ -166,7 +166,7 @@ export class EncounterScreenFormatter {
 
     /** The home row date: day and month with the time ('4 Nov · 17:00'), plus the
      * year when the encounter is not from the current year. */
-    public getPreviewDateOf(createdAt: Dayjs, now: Dayjs = dayjs()): string {
+    public getPreviewDate(createdAt: Dayjs, now: Dayjs = dayjs()): string {
         const home = this.translationFunctions().homeScreen;
         const local = createdAt.local();
         const format = local.year() === now.local().year() ? home.recentDateFormat() : home.recentDateFormatOtherYear();
@@ -177,11 +177,11 @@ export class EncounterScreenFormatter {
     /** One row of the home's recent list: the subject's displayed name (label
      * or pseudonym, generic without a patient), the date and the transcript's
      * opening words as the excerpt. */
-    public getPreviewOf(source: EncounterPreviewSource, now: Dayjs = dayjs()): EncounterPreview {
+    public getPreview(source: EncounterPreviewSource, now: Dayjs = dayjs()): EncounterPreview {
         return new EncounterPreview(
             source.uuid,
             this.getPatientName(source.patientRank, source.memorableLabel),
-            this.getPreviewDateOf(source.createdAt, now),
+            this.getPreviewDate(source.createdAt, now),
             source.excerpt,
             0,
             source.patientKey ?? '',
@@ -194,13 +194,13 @@ export class EncounterScreenFormatter {
 
     /** The minutes a duration spans: the plugin's format reads modulo (61 min
      * reads 01), so the total comes from asMinutes(). */
-    private getMinutesOf(total: Duration): number {
+    private getMinutes(total: Duration): number {
         return Math.floor(total.asMinutes());
     }
 
     private formatTurnTime(startTimeMs: number): string {
         const total = dayjs.duration(startTimeMs);
-        const minutes = this.getMinutesOf(total);
+        const minutes = this.getMinutes(total);
 
         return `${String(minutes).padStart(2, '0')}:${total.format('ss')}`;
     }
@@ -215,7 +215,7 @@ export class EncounterScreenFormatter {
         return Speaker.Patient;
     }
 
-    private getSpeakerLabelOf(speaker: Speaker): string {
+    private getSpeakerLabel(speaker: Speaker): string {
         const encounter = this.translationFunctions().encounter;
         if (speaker === Speaker.Therapist) {
             return encounter.you();

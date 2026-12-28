@@ -25,7 +25,7 @@ export class TurnSelection {
         const indexes: number[] = [];
         const vectorsByIndex = new Map<number, VoiceVector>();
         turns.forEach((turn, index) => {
-            const voiceprint = voiceprints.getVectorOf(index);
+            const voiceprint = voiceprints.getVector(index);
             if (voiceprint === undefined || turn.endTime - turn.startTime < minTurnMs) {
                 return;
             }
@@ -58,7 +58,7 @@ export class TurnSelection {
         const revised = new Map<number, string>();
         for (const index of this.indexes) {
             const isTherapist =
-                centroids.getClusterOf(this.vectorsByIndex.get(index) as VoiceVector) === therapistCluster;
+                centroids.getCluster(this.vectorsByIndex.get(index) as VoiceVector) === therapistCluster;
             const label = isTherapist ? VoiceLabel.THERAPIST : VoiceLabel.PATIENT;
             if (label !== (this.turns[index] as SpeechTurn).speakerLabel) {
                 revised.set(index, label);

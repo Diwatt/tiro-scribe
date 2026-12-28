@@ -47,7 +47,7 @@ export class VoiceClusterMembership {
         return this.nbActive;
     }
 
-    public getSizeOf(slot: number): number {
+    public getSize(slot: number): number {
         return this.sizes[slot];
     }
 

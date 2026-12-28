@@ -19,8 +19,8 @@ export class IntensitySummary {
 
         return new IntensitySummary(
             levelsDbfs.length,
-            Statistics.getAverageOf(levelsDbfs),
-            Statistics.getStandardDeviationOf(levelsDbfs),
+            Statistics.getAverage(levelsDbfs),
+            Statistics.getStandardDeviation(levelsDbfs),
         );
     }
 }

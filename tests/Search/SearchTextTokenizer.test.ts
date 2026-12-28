@@ -23,7 +23,7 @@ describe(SearchTextTokenizer, () => {
     });
 
     it('counts repeated tokens and attaches their phonetic code', () => {
-        const terms = SearchTextTokenizer.getTermCountsOf('Sa mère a sa mère.');
+        const terms = SearchTextTokenizer.getTermCounts('Sa mère a sa mère.');
         const byToken = new Map(terms.map((term) => [term.token, term]));
 
         expect(terms).toHaveLength(2);
@@ -34,13 +34,13 @@ describe(SearchTextTokenizer, () => {
     });
 
     it('gives the same phonetic codes to "sa maire" and "sa mère"', () => {
-        const queryCodes = SearchTextTokenizer.getTermCountsOf('sa maire').map((term) => term.phoneticCode);
-        const chunkCodes = SearchTextTokenizer.getTermCountsOf('sa mère').map((term) => term.phoneticCode);
+        const queryCodes = SearchTextTokenizer.getTermCounts('sa maire').map((term) => term.phoneticCode);
+        const chunkCodes = SearchTextTokenizer.getTermCounts('sa mère').map((term) => term.phoneticCode);
 
         expect(queryCodes).toEqual(chunkCodes);
     });
 
     it('answers no terms for empty text', () => {
-        expect(SearchTextTokenizer.getTermCountsOf('')).toEqual([]);
+        expect(SearchTextTokenizer.getTermCounts('')).toEqual([]);
     });
 });

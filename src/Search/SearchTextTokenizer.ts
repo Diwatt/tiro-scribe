@@ -11,7 +11,7 @@ export class SearchTextTokenizer {
     private static readonly DIACRITICS_PATTERN = /\p{Mn}/gu;
     private static readonly WORD_PATTERN = /[\p{L}\p{N}]+/gu;
 
-    public static getTermCountsOf(text: string): SearchTermCount[] {
+    public static getTermCounts(text: string): SearchTermCount[] {
         const countsByToken = new Map<string, number>();
         for (const token of SearchTextTokenizer.tokenize(text)) {
             countsByToken.set(token, (countsByToken.get(token) ?? 0) + 1);

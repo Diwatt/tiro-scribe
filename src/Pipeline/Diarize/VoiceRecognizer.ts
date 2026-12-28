@@ -168,7 +168,7 @@ export class VoiceRecognizer {
             startMs: voiceprint.startMs,
             endMs: voiceprint.endMs,
             similarity,
-            vectorSquaredNorm: VectorMath.getSquaredSumOf(voiceprint.vector),
+            vectorSquaredNorm: VectorMath.getSquaredSum(voiceprint.vector),
             speakerLabel,
         });
     }

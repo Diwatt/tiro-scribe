@@ -42,7 +42,7 @@ export class StepJobReserver {
      * publishes while the item already exists): jump the item there instead
      * of replaying covered audio. */
     private async advanceItemToPersistedCursor(step: Step, encounter: Encounter, item: QueueItem): Promise<void> {
-        const persistedCursor = await step.getPersistedCursorOf(encounter);
+        const persistedCursor = await step.getPersistedCursor(encounter);
         if (persistedCursor > item.getProcessingOffset()) {
             item.setProcessingOffset(persistedCursor);
         }

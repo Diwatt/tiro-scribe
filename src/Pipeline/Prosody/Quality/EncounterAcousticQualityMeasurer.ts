@@ -36,11 +36,11 @@ export class EncounterAcousticQualityMeasurer {
         const chunkLevels: EncounterChunkLevels[] = [];
         for (let index = 0; index < chunkLayout.getNbChunks(); index++) {
             const samples = await reader.read(
-                chunkLayout.getChunkStartSampleOf(index),
-                chunkLayout.getChunkEndSampleOf(index),
+                chunkLayout.getChunkStartSample(index),
+                chunkLayout.getChunkEndSample(index),
             );
             await accumulator.consume(samples);
-            chunkLevels.push(this.signalToNoiseAnalyzer.measureChunk(samples, chunkLayout.getChunkStartMsOf(index)));
+            chunkLevels.push(this.signalToNoiseAnalyzer.measureChunk(samples, chunkLayout.getChunkStartMs(index)));
         }
         const trace = accumulator.buildTrace();
         const signalToNoise = this.signalToNoiseAnalyzer.readFromChunkLevels(trace, chunkLevels);

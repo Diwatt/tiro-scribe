@@ -186,7 +186,7 @@ export const makeStreamChunks = (probabilities: readonly number[], framesPerChun
 
 export const streamEndMs = (nbFrames: number): number => nbFrames * SEGMENT_MS;
 
-export const msToSamples = (durationMs: number): number => Math.round(AudioFormat.getNbSamplesOf(durationMs));
+export const msToSamples = (durationMs: number): number => Math.round(AudioFormat.getNbSamples(durationMs));
 
 /** A scripted step for the graph tests: declares key, dependencies, cursor
  * job, model version and requirements, counts its job runs and output clears, and
@@ -225,7 +225,7 @@ export class FakeStep implements Step {
         return this.hasProducedOutput(encounterId);
     }
 
-    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursor(_encounter: Encounter): Promise<number> {
         return 0;
     }
 

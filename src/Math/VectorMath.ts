@@ -11,7 +11,7 @@ export class VectorMath {
      * 0 when either vector is the zero vector.
      * @throws VectorLengthMismatchException when the two vectors differ in dimension
      */
-    public static getCosineOf(left: readonly number[], right: readonly number[]): number {
+    public static getCosine(left: readonly number[], right: readonly number[]): number {
         if (left.length !== right.length) {
             throw new VectorLengthMismatchException(`Vector length mismatch: ${left.length} vs ${right.length}`);
         }
@@ -34,7 +34,7 @@ export class VectorMath {
     /** The dot product of two same-dimension Float32 vectors (= cosine once L2-normalized).
      * @throws VectorLengthMismatchException when the two vectors differ in dimension
      */
-    public static getDotOf(left: Float32Array, right: Float32Array): number {
+    public static getDot(left: Float32Array, right: Float32Array): number {
         if (left.length !== right.length) {
             throw new VectorLengthMismatchException(`Vector length mismatch: ${left.length} vs ${right.length}`);
         }
@@ -47,7 +47,7 @@ export class VectorMath {
     }
 
     /** The squared L2 magnitude of a vector. */
-    public static getSquaredSumOf(vector: readonly number[]): number {
+    public static getSquaredSum(vector: readonly number[]): number {
         let sum = 0;
         for (const value of vector) {
             sum += value * value;
@@ -58,7 +58,7 @@ export class VectorMath {
 
     /** The weighted mean of two same-dimension vectors, renormalized to unit
      * length: the cumulative patient biocode folds one session at a time. */
-    public static getWeightedMeanOf(
+    public static getWeightedMean(
         left: readonly number[],
         leftWeight: number,
         right: readonly number[],

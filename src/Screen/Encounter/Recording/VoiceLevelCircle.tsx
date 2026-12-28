@@ -28,7 +28,7 @@ interface Props {
 export function VoiceLevelCircle({ reading, voiceMotion = null, initialMotionRatio = 0 }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const isReducedMotion = useReducedMotion();
-    const discRadius = useSharedValue(VoiceLevelMotion.getTargetRadiusOf(initialMotionRatio, isReducedMotion));
+    const discRadius = useSharedValue(VoiceLevelMotion.getTargetRadius(initialMotionRatio, isReducedMotion));
     const weakOpacity = useSharedValue(reading.level === VoiceLevel.Weak ? 1 : 0);
     const idealOpacity = useSharedValue(reading.level === VoiceLevel.Ideal ? 1 : 0);
     const strongOpacity = useSharedValue(reading.level === VoiceLevel.Strong ? 1 : 0);
@@ -40,7 +40,7 @@ export function VoiceLevelCircle({ reading, voiceMotion = null, initialMotionRat
         idealOpacity.value = withTiming(reading.level === VoiceLevel.Ideal ? 1 : 0, { duration: 500 });
         strongOpacity.value = withTiming(reading.level === VoiceLevel.Strong ? 1 : 0, { duration: 500 });
         if (reading.level === VoiceLevel.Paused || reading.level === VoiceLevel.Unavailable) {
-            discRadius.value = withSpring(VoiceLevelGeometry.REST_RADIUS, VoiceLevelMotion.getSpringConfigOf(false));
+            discRadius.value = withSpring(VoiceLevelGeometry.REST_RADIUS, VoiceLevelMotion.getSpringConfig(false));
         }
     }, [reading.level, weakOpacity, idealOpacity, strongOpacity, discRadius]);
 
@@ -65,9 +65,9 @@ export function VoiceLevelCircle({ reading, voiceMotion = null, initialMotionRat
             if (!isActive) {
                 return;
             }
-            const targetRadius = VoiceLevelMotion.getTargetRadiusOf(ratio, false);
+            const targetRadius = VoiceLevelMotion.getTargetRadius(ratio, false);
             const isRising = targetRadius >= discRadius.value;
-            discRadius.value = withSpring(targetRadius, VoiceLevelMotion.getSpringConfigOf(isRising));
+            discRadius.value = withSpring(targetRadius, VoiceLevelMotion.getSpringConfig(isRising));
         });
 
         return () => {

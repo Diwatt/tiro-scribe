@@ -59,7 +59,7 @@ describe('VoiceHistoryFormatter', () => {
             new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, points, new VoiceHistoryBand(150, 170)),
         ]);
 
-        const view = display.getViewOf('Subject 2', history);
+        const view = display.getView('Subject 2', history);
 
         expect(view.title).toBe('Subject 2');
         expect(view.subtitle).toBe(
@@ -82,7 +82,7 @@ describe('VoiceHistoryFormatter', () => {
             new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, points, new VoiceHistoryBand(150, 170)),
         ]);
 
-        const measure = display.getViewOf('Subject 2', history).getMeasureOf(ProsodyMeasureKind.MedianPitch);
+        const measure = display.getView('Subject 2', history).getMeasure(ProsodyMeasureKind.MedianPitch);
 
         expect(measure?.name).toBe(LL.voiceTab.nameMedianPitch());
         expect(measure?.unit).toBe(LL.voiceTab.unitHertz());
@@ -112,12 +112,12 @@ describe('VoiceHistoryFormatter', () => {
         const withoutHabit = historyOf([new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], null)]);
 
         expect(
-            display.getViewOf('Subject 2', withHabit).getMeasureOf(ProsodyMeasureKind.MedianPitch)?.getAxisValueOf(140, 180),
+            display.getView('Subject 2', withHabit).getMeasure(ProsodyMeasureKind.MedianPitch)?.getAxisValue(140, 180),
         ).toBe(160);
         expect(
             display
-                .getViewOf('Subject 2', withoutHabit)
-                .getMeasureOf(ProsodyMeasureKind.MedianPitch)?.getAxisValueOf(100, 140),
+                .getView('Subject 2', withoutHabit)
+                .getMeasure(ProsodyMeasureKind.MedianPitch)?.getAxisValue(100, 140),
         ).toBe(120);
     });
 
@@ -134,7 +134,7 @@ describe('VoiceHistoryFormatter', () => {
             new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, points, new VoiceHistoryBand(150, 170)),
         ]);
 
-        const measure = display.getViewOf('Subject 2', history).getMeasureOf(ProsodyMeasureKind.MedianPitch);
+        const measure = display.getView('Subject 2', history).getMeasure(ProsodyMeasureKind.MedianPitch);
 
         expect(measure?.points[1]?.isOutOfHabit).toBe(false);
         expect(measure?.points[1]?.isExcluded).toBe(true);
@@ -151,7 +151,7 @@ describe('VoiceHistoryFormatter', () => {
             new VoiceHistorySeries(ProsodyMeasureKind.ArticulationRate, [], null),
         ]);
 
-        const view = display.getViewOf('Subject 2', history);
+        const view = display.getView('Subject 2', history);
 
         expect(view.measures.map((measure) => measure.kind)).toEqual([
             ProsodyMeasureKind.MedianPitch,
@@ -159,7 +159,7 @@ describe('VoiceHistoryFormatter', () => {
             ProsodyMeasureKind.ArticulationRate,
         ]);
         expect(view.getNbMeasures()).toBe(3);
-        expect(view.getMeasureOf(ProsodyMeasureKind.VoicePeriodicity)).toBeNull();
+        expect(view.getMeasure(ProsodyMeasureKind.VoicePeriodicity)).toBeNull();
     });
 
     it('reports the stable voice once the habit is armed without any change', () => {
@@ -174,10 +174,10 @@ describe('VoiceHistoryFormatter', () => {
             new HabitStatus(5, 30, true),
         );
 
-        const view = display.getViewOf('Subject 2', history);
+        const view = display.getView('Subject 2', history);
 
         expect(view.headline).toBe(LL.voiceHistory.headlineStable());
-        expect(view.getMeasureOf(ProsodyMeasureKind.MedianPitch)?.hasChange()).toBe(false);
+        expect(view.getMeasure(ProsodyMeasureKind.MedianPitch)?.hasChange()).toBe(false);
     });
 
     it('reports the building habit and the missing count before the habit arms', () => {
@@ -192,12 +192,12 @@ describe('VoiceHistoryFormatter', () => {
             new HabitStatus(2, 30, true),
         );
 
-        const view = display.getViewOf('Subject 2', history);
+        const view = display.getView('Subject 2', history);
 
         expect(view.hasHabit).toBe(false);
         expect(view.headline).toBe(LL.voiceHistory.headlineBuilding());
         expect(view.missingHabitLabel).toBe(LL.voiceHistory.missingHabitMany({ count: 3 }));
-        expect(view.getMeasureOf(ProsodyMeasureKind.MedianPitch)?.hasHabit()).toBe(false);
+        expect(view.getMeasure(ProsodyMeasureKind.MedianPitch)?.hasHabit()).toBe(false);
     });
 
     it('uses the habit bounds themselves when the habit sits off the value range', () => {
@@ -206,14 +206,14 @@ describe('VoiceHistoryFormatter', () => {
         ]);
 
         expect(
-            display.getViewOf('Subject 2', history).getMeasureOf(ProsodyMeasureKind.MedianPitch)?.getAxisValueOf(0, 10),
+            display.getView('Subject 2', history).getMeasure(ProsodyMeasureKind.MedianPitch)?.getAxisValue(0, 10),
         ).toBe(160);
     });
 
     it('uses the singular missing wording when one comparable encounter lacks', () => {
         const history = historyOf([], new HabitStatus(4, 30, true));
 
-        const view = display.getViewOf('Subject 2', history);
+        const view = display.getView('Subject 2', history);
 
         expect(view.missingHabitLabel).toBe(LL.voiceHistory.missingHabitOne());
     });
@@ -224,7 +224,7 @@ describe('VoiceHistoryFormatter', () => {
             new HabitStatus(0, 0, false),
         );
 
-        const view = display.getViewOf('Subject 2', history);
+        const view = display.getView('Subject 2', history);
 
         expect(view.measures).toHaveLength(1);
         expect(view.measures[0]?.points).toEqual([]);
@@ -237,7 +237,7 @@ describe('VoiceHistoryFormatter', () => {
     it('uses the no-session subtitle and detail without any encounter', () => {
         const history = historyOf([], new HabitStatus(0, 0, false));
 
-        const view = display.getViewOf('Subject 2', history);
+        const view = display.getView('Subject 2', history);
 
         expect(view.subtitle).toBe(LL.voiceHistory.noSessions());
         expect(view.headlineDetail).toBe(LL.voiceHistory.noSessions());
@@ -253,7 +253,7 @@ describe('VoiceHistoryFormatter', () => {
             ),
         ]);
 
-        const view = display.getViewOf('Subject 2', history);
+        const view = display.getView('Subject 2', history);
 
         expect(view.subtitle).toBe(
             LL.voiceHistory.sessionsSinceOne({ date: dateLabelOf('2026-09-02T10:00:00Z') }),

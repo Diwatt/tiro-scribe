@@ -110,7 +110,7 @@ export class StepRunState {
         const items = selectedUuid === null ? [] : await this.queueItemRepository.findByEncounter(selectedUuid);
         const statusByStep = new Map(items.map((item) => [item.getStep(), item.getStatus()] as const));
         const previousByStep = new Map(this.state$.rows.get().map((row) => [row.stepKey, row] as const));
-        const rows = StepByStepRunner.getStepKeysOf(this.graph).map((stepKey) => {
+        const rows = StepByStepRunner.getStepKeys(this.graph).map((stepKey) => {
             const previous = previousByStep.get(stepKey);
 
             return new StepRunRow(

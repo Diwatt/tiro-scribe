@@ -25,7 +25,7 @@ export class VoiceCentroidPair {
         if (vectors.length < 2) {
             return null;
         }
-        const [seedFirst, seedSecond] = VoiceCentroidPair.getFurthestPairOf(vectors);
+        const [seedFirst, seedSecond] = VoiceCentroidPair.getFurthestPair(vectors);
         let centroids: [VoiceVector, VoiceVector] = [seedFirst, seedSecond];
         for (let iteration = 0; iteration < VoiceCentroidPair.ITERATIONS; iteration += 1) {
             const groups: [VoiceVector[], VoiceVector[]] = [[], []];
@@ -42,16 +42,16 @@ export class VoiceCentroidPair {
     }
 
     public getCosineBetween(): number {
-        return this.first.getCosineOf(this.second);
+        return this.first.getCosine(this.second);
     }
 
-    public getClusterOf(vector: VoiceVector): VoiceCluster {
+    public getCluster(vector: VoiceVector): VoiceCluster {
         return VoiceCentroidPair.getClusterIndexIn([this.first, this.second], vector) === 0
             ? VoiceCluster.First
             : VoiceCluster.Second;
     }
 
-    public getCentroidOf(cluster: VoiceCluster): VoiceVector {
+    public getCentroid(cluster: VoiceCluster): VoiceVector {
         return cluster === VoiceCluster.First ? this.first : this.second;
     }
 
@@ -59,10 +59,10 @@ export class VoiceCentroidPair {
         centroids: readonly [VoiceVector, VoiceVector],
         vector: VoiceVector,
     ): 0 | 1 {
-        return vector.getCosineOf(centroids[0]) >= vector.getCosineOf(centroids[1]) ? 0 : 1;
+        return vector.getCosine(centroids[0]) >= vector.getCosine(centroids[1]) ? 0 : 1;
     }
 
-    private static getFurthestPairOf(vectors: readonly VoiceVector[]): [VoiceVector, VoiceVector] {
+    private static getFurthestPair(vectors: readonly VoiceVector[]): [VoiceVector, VoiceVector] {
         let first = 0;
         let second = 1;
         let lowest = Number.POSITIVE_INFINITY;
@@ -71,7 +71,7 @@ export class VoiceCentroidPair {
                 if (leftIndex >= rightIndex) {
                     return;
                 }
-                const cosine = left.getCosineOf(right);
+                const cosine = left.getCosine(right);
                 if (cosine < lowest) {
                     lowest = cosine;
                     first = leftIndex;

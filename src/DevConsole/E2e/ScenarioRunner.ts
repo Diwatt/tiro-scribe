@@ -587,11 +587,11 @@ export class ScenarioRunner {
             ...new SegmentBoundsAssertion(golden.reference.expectedBounds, segments).evaluate(),
             ...new TranscriptAssertion(golden.textGolden.expectedTexts, segmentTexts).evaluate(),
             quality.evaluate(),
-            new AssertionResult('transcriptFull', true, SegmentText.getFullTranscriptOf(segmentTexts)),
+            new AssertionResult('transcriptFull', true, SegmentText.getFullTranscript(segmentTexts)),
             new AssertionResult(
                 'speakerAttribution',
                 ScenarioRunner.isFullyAttributed(speechTurns),
-                ScenarioRunner.getSpeakerLabelCountsOf(speechTurns),
+                ScenarioRunner.getSpeakerLabelCounts(speechTurns),
             ),
             new AssertionResult(
                 'queueTranscribed',
@@ -621,7 +621,7 @@ export class ScenarioRunner {
     }
 
     /** The distinct speaker labels of the transcript with their turn counts, in first-seen order. */
-    private static getSpeakerLabelCountsOf(turns: readonly SpeechTurn[]): string {
+    private static getSpeakerLabelCounts(turns: readonly SpeechTurn[]): string {
         const nbTurnsPerLabel = new Map<string, number>();
         for (const turn of turns) {
             nbTurnsPerLabel.set(turn.speakerLabel, (nbTurnsPerLabel.get(turn.speakerLabel) ?? 0) + 1);

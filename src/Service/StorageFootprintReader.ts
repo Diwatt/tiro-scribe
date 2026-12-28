@@ -23,7 +23,7 @@ export class StorageFootprintReader {
     public async measure(): Promise<StorageFootprint> {
         return new StorageFootprint(
             await this.measureAudioBytes(),
-            SqlCipherConnection.getDiskSizeOf(this.appConfig.databaseName),
+            SqlCipherConnection.getDiskSize(this.appConfig.databaseName),
             this.modelArtifactStorage.getTotalSize(),
         );
     }

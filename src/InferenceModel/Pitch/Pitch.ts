@@ -35,7 +35,7 @@ export class Pitch extends AbstractInferenceModel {
             }
 
             const outputs = this.bundle.runProgram(Pitch.ENCODER_FILE_ROLE, [
-                ExecuTorchRunInput.create(Pitch.getNormalizedFrameOf(frame), [1, config.frameSamples]),
+                ExecuTorchRunInput.create(Pitch.getNormalizedFrame(frame), [1, config.frameSamples]),
             ]);
 
             const { binIndex, confidence } = Pitch.findPeak(outputs[0]);
@@ -82,7 +82,7 @@ export class Pitch extends AbstractInferenceModel {
         return { binIndex, confidence };
     }
 
-    private static getNormalizedFrameOf(frame: Float32Array): Float32Array {
+    private static getNormalizedFrame(frame: Float32Array): Float32Array {
         let sum = 0;
         for (const sample of frame) {
             sum += sample;

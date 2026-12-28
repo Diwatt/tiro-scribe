@@ -14,7 +14,7 @@ import { ProsodyTurnRoute } from './Value/ProsodyTurnRoute';
 export class ProsodyTurnSelector {
     public constructor(private readonly policy: ProsodyMeasurePolicy) {}
 
-    public getRouteOf(turn: SpeechTurn): ProsodyTurnRoute {
+    public getRoute(turn: SpeechTurn): ProsodyTurnRoute {
         if (!this.isRetained(turn)) {
             return ProsodyTurnRoute.Excluded;
         }
@@ -29,7 +29,7 @@ export class ProsodyTurnSelector {
         const retainedTurns: SpeechTurn[] = [];
         let nbExcludedTurns = 0;
         for (const turn of orderedTurns) {
-            if (this.getRouteOf(turn) !== ProsodyTurnRoute.Excluded) {
+            if (this.getRoute(turn) !== ProsodyTurnRoute.Excluded) {
                 retainedTurns.push(turn);
                 continue;
             }

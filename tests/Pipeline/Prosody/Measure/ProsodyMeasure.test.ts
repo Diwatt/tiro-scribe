@@ -60,18 +60,18 @@ describe('ProsodyMeasure', () => {
     });
 
     it('assigns every measure kind to its acoustic group', () => {
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.MedianPitch)).toBe(ProsodyMeasureGroup.Pitch);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.PitchVariability)).toBe(ProsodyMeasureGroup.Pitch);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.PitchRangeSemitones)).toBe(ProsodyMeasureGroup.Pitch);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.IntensityVariability)).toBe(ProsodyMeasureGroup.Intensity);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.RelativeIntensity)).toBe(ProsodyMeasureGroup.Intensity);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.ArticulationRate)).toBe(ProsodyMeasureGroup.Temporal);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.PauseRatio)).toBe(ProsodyMeasureGroup.Temporal);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.MedianPauseDuration)).toBe(ProsodyMeasureGroup.Temporal);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.LongPauses)).toBe(ProsodyMeasureGroup.Temporal);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.TurnLength)).toBe(ProsodyMeasureGroup.Temporal);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.TalkTime)).toBe(ProsodyMeasureGroup.Temporal);
-        expect(ProsodyMeasure.getGroupOf(ProsodyMeasureKind.ResponseDelay)).toBe(ProsodyMeasureGroup.Latency);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.MedianPitch)).toBe(ProsodyMeasureGroup.Pitch);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.PitchVariability)).toBe(ProsodyMeasureGroup.Pitch);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.PitchRangeSemitones)).toBe(ProsodyMeasureGroup.Pitch);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.IntensityVariability)).toBe(ProsodyMeasureGroup.Intensity);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.RelativeIntensity)).toBe(ProsodyMeasureGroup.Intensity);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.ArticulationRate)).toBe(ProsodyMeasureGroup.Temporal);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.PauseRatio)).toBe(ProsodyMeasureGroup.Temporal);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.MedianPauseDuration)).toBe(ProsodyMeasureGroup.Temporal);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.LongPauses)).toBe(ProsodyMeasureGroup.Temporal);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.TurnLength)).toBe(ProsodyMeasureGroup.Temporal);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.TalkTime)).toBe(ProsodyMeasureGroup.Temporal);
+        expect(ProsodyMeasure.getGroup(ProsodyMeasureKind.ResponseDelay)).toBe(ProsodyMeasureGroup.Latency);
     });
 
     it('keeps an optional trend of the measure', () => {

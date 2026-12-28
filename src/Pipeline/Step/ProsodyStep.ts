@@ -81,7 +81,7 @@ export class ProsodyStep implements Step {
         await this.acousticQualityRepository.deleteByEncounter(encounterId);
     }
 
-    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursor(_encounter: Encounter): Promise<number> {
         return 0;
     }
 
@@ -136,7 +136,7 @@ export class ProsodyStep implements Step {
             return cursor; // aborted before anything: the job persists nothing
         }
         const encounter = await this.requireEncounter(encounterId);
-        const turns = await this.getOrderedTurnsOf(encounter);
+        const turns = await this.getOrderedTurns(encounter);
         if (cursor < turns.length) {
             return this.measureTurn(encounter, turns[cursor] as SpeechTurn, cursor, models);
         }
@@ -147,7 +147,7 @@ export class ProsodyStep implements Step {
         return cursor; // nothing left beyond the cursor: the job is done
     }
 
-    private getEncryptedPathOf(encounter: Encounter): string {
+    private getEncryptedPath(encounter: Encounter): string {
         const encryptedPath = encounter.getEncryptedAudioPaths()[0];
         if (encryptedPath == null || encryptedPath === '') {
             throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);
@@ -156,7 +156,7 @@ export class ProsodyStep implements Step {
         return encryptedPath;
     }
 
-    private async getOrderedTurnsOf(encounter: Encounter): Promise<SpeechTurn[]> {
+    private async getOrderedTurns(encounter: Encounter): Promise<SpeechTurn[]> {
         this.resetPassCacheForEncounter(encounter.getUuid());
         if (this.cachedOrderedTurns !== null) {
             return this.cachedOrderedTurns;
@@ -171,7 +171,7 @@ export class ProsodyStep implements Step {
         return orderedTurns;
     }
 
-    private async getPitchModelConfigOf(): Promise<ModelConfig> {
+    private async getPitchModelConfig(): Promise<ModelConfig> {
         if (this.isPitchModelConfigResolved && this.cachedPitchModelConfig !== null) {
             return this.cachedPitchModelConfig;
         }
@@ -260,7 +260,7 @@ export class ProsodyStep implements Step {
         cursor: number,
         models: ReservedModels,
     ): Promise<number> {
-        const modelConfig = await this.getPitchModelConfigOf();
+        const modelConfig = await this.getPitchModelConfig();
         const samples = await this.readTurnSamples(encounter, turn);
         const analysis = await this.prosodyAnalyzer.analyze(samples, turn, models.get<Pitch>(Pitch.CAPABILITY));
         await this.metricsRepository.saveTurn(
@@ -317,7 +317,7 @@ export class ProsodyStep implements Step {
         cursor: number,
         models: ReservedModels,
     ): Promise<number> {
-        const route = this.turnSelector.getRouteOf(turn);
+        const route = this.turnSelector.getRoute(turn);
         if (route === ProsodyTurnRoute.Excluded) {
             this.logger.debug('[ProsodyStep] turn skipped', {
                 encounterUuid: encounter.getUuid(),
@@ -341,20 +341,20 @@ export class ProsodyStep implements Step {
         if (encounter.getTotalDuration() <= 0) {
             return new EncounterAcousticQualityReading(new VoiceActivityTrace([]), null);
         }
-        const reader = await this.heldReader.getReaderFor(encounter.getUuid(), this.getEncryptedPathOf(encounter), 0);
+        const reader = await this.heldReader.getReaderFor(encounter.getUuid(), this.getEncryptedPath(encounter), 0);
 
         return this.acousticQualityMeasurer.measure(encounter, reader, models.get<Vad>(Vad.CAPABILITY));
     }
 
     private async readTurnSamples(encounter: Encounter, turn: SpeechTurn): Promise<Float32Array> {
-        const startSample = Math.round(AudioFormat.getNbSamplesOf(turn.startTime));
-        const endSample = Math.round(AudioFormat.getNbSamplesOf(turn.endTime));
+        const startSample = Math.round(AudioFormat.getNbSamples(turn.startTime));
+        const endSample = Math.round(AudioFormat.getNbSamples(turn.endTime));
         if (endSample <= startSample) {
             return new Float32Array(0); // a zero-duration turn carries no audio to measure
         }
         const reader = await this.heldReader.getReaderFor(
             encounter.getUuid(),
-            this.getEncryptedPathOf(encounter),
+            this.getEncryptedPath(encounter),
             startSample,
         );
 

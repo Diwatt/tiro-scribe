@@ -58,7 +58,7 @@ export class PitchHistogram {
         return new PitchHistogram(counts);
     }
 
-    public getPercentileSemitonesOf(percentile: number): number {
+    public getPercentileSemitones(percentile: number): number {
         const total = this.getTotalFrames();
         if (total <= 0) {
             return 0;
@@ -88,7 +88,7 @@ export class PitchHistogram {
             return null;
         }
 
-        return PitchHistogram.MIN_FREQUENCY_HZ * 2 ** (this.getPercentileSemitonesOf(50) / PitchHistogram.SEMITONES_PER_OCTAVE);
+        return PitchHistogram.MIN_FREQUENCY_HZ * 2 ** (this.getPercentileSemitones(50) / PitchHistogram.SEMITONES_PER_OCTAVE);
     }
 
     public getRangeSemitones(): number | null {
@@ -96,10 +96,10 @@ export class PitchHistogram {
             return null;
         }
 
-        return this.getPercentileSemitonesOf(90) - this.getPercentileSemitonesOf(10);
+        return this.getPercentileSemitones(90) - this.getPercentileSemitones(10);
     }
 
     public getTotalFrames(): number {
-        return Statistics.getSumOf(this.counts);
+        return Statistics.getSum(this.counts);
     }
 }

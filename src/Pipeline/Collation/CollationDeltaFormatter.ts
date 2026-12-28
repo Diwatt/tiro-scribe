@@ -22,28 +22,28 @@ export class CollationDeltaFormatter {
 
     private static readonly VARIANT_SEPARATOR = '|';
 
-    public static getTextOf(collated: CollatedTranscript): string | null {
-        if (collated.getCountOf(TurnAgreement.ReferenceOnly) === collated.turns.length) {
+    public static getText(collated: CollatedTranscript): string | null {
+        if (collated.getCount(TurnAgreement.ReferenceOnly) === collated.turns.length) {
             return null;
         }
-        const lines = [CollationDeltaFormatter.getHeaderOf(collated)];
+        const lines = [CollationDeltaFormatter.getHeader(collated)];
         for (const turn of collated.turns) {
             if (turn.getAgreement() === TurnAgreement.Divergent) {
-                lines.push(CollationDeltaFormatter.getTurnLineOf(turn));
+                lines.push(CollationDeltaFormatter.getTurnLine(turn));
             }
         }
 
         return lines.join('\n');
     }
 
-    private static getDeltaOf(turn: CollatedTurn): string {
+    private static getDelta(turn: CollatedTurn): string {
         return turn.variantReadings
             .slice(0, CollationDeltaFormatter.MAX_VARIANT_READINGS)
-            .map((word) => CollationDeltaFormatter.getWordTextOf(word))
+            .map((word) => CollationDeltaFormatter.getWordText(word))
             .join(' ');
     }
 
-    private static getHeaderOf(collated: CollatedTranscript): string {
+    private static getHeader(collated: CollatedTranscript): string {
         const tracks = collated.tracks.map((track) => `${track.sourceId}:${track.mode}`).join(',');
 
         return [
@@ -51,14 +51,14 @@ export class CollationDeltaFormatter {
             `reference=${collated.referenceSourceId}`,
             `locale=${collated.locale}`,
             `turns=${collated.turns.length}`,
-            `agreed=${collated.getCountOf(TurnAgreement.Agreed)}`,
-            `divergent=${collated.getCountOf(TurnAgreement.Divergent)}`,
-            `reference-only=${collated.getCountOf(TurnAgreement.ReferenceOnly)}`,
+            `agreed=${collated.getCount(TurnAgreement.Agreed)}`,
+            `divergent=${collated.getCount(TurnAgreement.Divergent)}`,
+            `reference-only=${collated.getCount(TurnAgreement.ReferenceOnly)}`,
             `tracks=${tracks.length > 0 ? tracks : CollationDeltaFormatter.NO_TRACK}`,
         ].join(' ');
     }
 
-    private static getRoundedOf(value: number | null): string {
+    private static getRounded(value: number | null): string {
         if (value === null) {
             return CollationDeltaFormatter.NO_VALUE;
         }
@@ -66,28 +66,28 @@ export class CollationDeltaFormatter {
         return value.toFixed(2);
     }
 
-    private static getSignalTextOf(signal: TrackSignal): string {
-        const parts = [`${signal.sourceId}:coverage=${CollationDeltaFormatter.getRoundedOf(signal.coverage)}`];
+    private static getSignalText(signal: TrackSignal): string {
+        const parts = [`${signal.sourceId}:coverage=${CollationDeltaFormatter.getRounded(signal.coverage)}`];
         if (signal.confidenceMean !== null) {
-            parts.push(`confidence=${CollationDeltaFormatter.getRoundedOf(signal.confidenceMean)}`);
+            parts.push(`confidence=${CollationDeltaFormatter.getRounded(signal.confidenceMean)}`);
         }
 
         return parts.join(',');
     }
 
-    private static getTurnLineOf(turn: CollatedTurn): string {
+    private static getTurnLine(turn: CollatedTurn): string {
         const parts = [`turn=${turn.id}`, `${turn.startMs}-${turn.endMs}ms`];
         for (const signal of turn.signals) {
             if (signal.agreement !== TurnAgreement.ReferenceOnly) {
-                parts.push(CollationDeltaFormatter.getSignalTextOf(signal));
+                parts.push(CollationDeltaFormatter.getSignalText(signal));
             }
         }
-        parts.push(`delta=${CollationDeltaFormatter.getDeltaOf(turn)}`);
+        parts.push(`delta=${CollationDeltaFormatter.getDelta(turn)}`);
 
         return parts.join(' ');
     }
 
-    private static getWordTextOf(word: VariantReading): string {
+    private static getWordText(word: VariantReading): string {
         const variants = word.variants.map((variant) => variant.text).join(CollationDeltaFormatter.VARIANT_SEPARATOR);
         if (word.referenceText === null) {
             return `+${variants}`;

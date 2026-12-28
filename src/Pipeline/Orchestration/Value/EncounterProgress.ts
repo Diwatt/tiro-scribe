@@ -49,7 +49,7 @@ export class EncounterProgress {
         let weightedSum = 0;
         let weightSum = 0;
         for (const [step, ratio] of this.ratiosByStep) {
-            const weight = EncounterProgress.getWeightOf(step);
+            const weight = EncounterProgress.getWeight(step);
             weightedSum += weight * ratio;
             weightSum += weight;
         }
@@ -85,7 +85,7 @@ export class EncounterProgress {
         return 0;
     }
 
-    private static getWeightOf(step: StepKey): number {
+    private static getWeight(step: StepKey): number {
         if (step === StepKey.Asr) {
             return EncounterProgress.ASR_WEIGHT;
         }

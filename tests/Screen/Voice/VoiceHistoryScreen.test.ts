@@ -42,8 +42,8 @@ const pointOf = (
         options.isCurrentEncounter ?? false,
     );
 
-const viewOf = (series: VoiceHistorySeries[], status: HabitStatus): ReturnType<VoiceHistoryFormatter['getViewOf']> =>
-    display.getViewOf(
+const viewOf = (series: VoiceHistorySeries[], status: HabitStatus): ReturnType<VoiceHistoryFormatter['getView']> =>
+    display.getView(
         'Sujet 2',
         new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current'),
     );

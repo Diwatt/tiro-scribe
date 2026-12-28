@@ -21,7 +21,7 @@ jest.mock('expo-file-system', () => {
 });
 
 jest.mock('@/Database/SqlCipherConnection', () => ({
-    SqlCipherConnection: { getDiskSizeOf: jest.fn(() => 2_000) },
+    SqlCipherConnection: { getDiskSize: jest.fn(() => 2_000) },
 }));
 
 jest.mock('@/Core/Container', () => ({
@@ -60,7 +60,7 @@ describe('StorageFootprintReader.measure', () => {
         expect(storageFootprint.audioBytes).toBe(1_000);
         expect(storageFootprint.databaseBytes).toBe(2_000);
         expect(storageFootprint.modelBytes).toBe(500_000);
-        expect(SqlCipherConnection.getDiskSizeOf).toHaveBeenCalledWith('tiro-scribe.sqlite');
+        expect(SqlCipherConnection.getDiskSize).toHaveBeenCalledWith('tiro-scribe.sqlite');
     });
 
     it('weighs an already shredded recording as 0', async () => {

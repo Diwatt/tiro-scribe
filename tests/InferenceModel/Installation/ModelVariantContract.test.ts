@@ -47,17 +47,17 @@ describe('ModelVariantContract', () => {
         });
     });
 
-    describe('getExpectedVariantIdOf', () => {
+    describe('getExpectedVariantId', () => {
         it('answers the contracted variant of a single-variant capability', () => {
-            expect(ModelVariantContract.getExpectedVariantIdOf('vad')).toBe('silero-vad-v6.3');
+            expect(ModelVariantContract.getExpectedVariantId('vad')).toBe('silero-vad-v6.3');
         });
 
         it('answers null for the multi-variant ASR capability', () => {
-            expect(ModelVariantContract.getExpectedVariantIdOf('asr')).toBeNull();
+            expect(ModelVariantContract.getExpectedVariantId('asr')).toBeNull();
         });
 
         it('answers null for a capability without a contract', () => {
-            expect(ModelVariantContract.getExpectedVariantIdOf('telemetry')).toBeNull();
+            expect(ModelVariantContract.getExpectedVariantId('telemetry')).toBeNull();
         });
     });
 });

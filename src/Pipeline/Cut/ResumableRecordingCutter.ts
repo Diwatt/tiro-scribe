@@ -64,7 +64,7 @@ export class ResumableRecordingCutter {
 
     /** The audio the cut consumed so far, in milliseconds. */
     public getCoveredMs(): number {
-        return AudioFormat.getDurationMsOf(this.nbCoveredSamples);
+        return AudioFormat.getDurationMs(this.nbCoveredSamples);
     }
 
     /** The speech probabilities this cut produced, one per VAD frame: empty
@@ -148,7 +148,7 @@ export class ResumableRecordingCutter {
         this.nbCoveredSamples += samples.length;
         const runs: CutPhrase[] = [];
         for (const vadFrame of this.framer.frame(samples)) {
-            const speechProbability = await this.getSpeechProbabilityOf(vadFrame, timings);
+            const speechProbability = await this.getSpeechProbability(vadFrame, timings);
             const asrInput = this.cutOnVadFrame(vadFrame, speechProbability, timings);
             if (asrInput !== null) {
                 runs.push(asrInput);
@@ -167,7 +167,7 @@ export class ResumableRecordingCutter {
         return samples;
     }
 
-    private async getSpeechProbabilityOf(vadFrame: Float32Array, timings: PipelineTimings): Promise<number> {
+    private async getSpeechProbability(vadFrame: Float32Array, timings: PipelineTimings): Promise<number> {
         if (this.probabilityTrack !== null) {
             const startedAt = Date.now();
             const probability = this.probabilityTrack.getFrameProbability(this.frameIndex);

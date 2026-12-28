@@ -46,7 +46,7 @@ export function EncounterVoiceTab({
             <VoiceChangeExplanation
                 change={selected}
                 reading={reading}
-                historyMeasure={voiceHistory?.getMeasureOf(selected.kind) ?? null}
+                historyMeasure={voiceHistory?.getMeasure(selected.kind) ?? null}
                 onOpenHistory={onOpenVoiceHistory}
                 onBack={onCloseChange}
             />

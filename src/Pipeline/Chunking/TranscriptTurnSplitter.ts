@@ -14,24 +14,24 @@ export class TranscriptTurnSplitter {
     private static readonly WORD_PATTERN = /\S+/g;
 
     public split(turn: SpeechTurn, turnIndex: number): TranscriptChunkPiece[] {
-        const words = TranscriptTurnSplitter.getWordsOf(turn);
+        const words = TranscriptTurnSplitter.getWords(turn);
         if (words.length === 0) {
             return [];
         }
-        const nbPieces = TranscriptTurnSplitter.getNbPiecesOf(turn, words.length);
+        const nbPieces = TranscriptTurnSplitter.getNbPieces(turn, words.length);
         const pieces: TranscriptChunkPiece[] = [];
         let wordStart = 0;
         for (let pieceIndex = 0; pieceIndex < nbPieces; pieceIndex += 1) {
-            const wordCount = TranscriptTurnSplitter.getWordCountOf(words.length, nbPieces, pieceIndex);
+            const wordCount = TranscriptTurnSplitter.getWordCount(words.length, nbPieces, pieceIndex);
             const wordEnd = wordStart + wordCount;
-            pieces.push(TranscriptTurnSplitter.getPieceOf(turn, turnIndex, words, wordStart, wordEnd));
+            pieces.push(TranscriptTurnSplitter.getPiece(turn, turnIndex, words, wordStart, wordEnd));
             wordStart = wordEnd;
         }
 
         return pieces;
     }
 
-    private static getBoundaryMsOf(turn: SpeechTurn, wordOffset: number, nbWords: number): number {
+    private static getBoundaryMs(turn: SpeechTurn, wordOffset: number, nbWords: number): number {
         if (wordOffset === nbWords) {
             return turn.endTime;
         }
@@ -40,7 +40,7 @@ export class TranscriptTurnSplitter {
         return turn.startTime + Math.floor((durationMs * wordOffset) / nbWords);
     }
 
-    private static getNbPiecesOf(turn: SpeechTurn, nbWords: number): number {
+    private static getNbPieces(turn: SpeechTurn, nbWords: number): number {
         const durationMs = Math.max(0, turn.endTime - turn.startTime);
         const nbPiecesByWords = Math.ceil(nbWords / TranscriptTurnSplitter.MAX_CHUNK_WORDS);
         const nbPiecesByDuration = Math.ceil(durationMs / TranscriptTurnSplitter.MAX_CHUNK_DURATION_MS);
@@ -48,7 +48,7 @@ export class TranscriptTurnSplitter {
         return Math.max(1, nbPiecesByWords, nbPiecesByDuration);
     }
 
-    private static getPieceOf(
+    private static getPiece(
         turn: SpeechTurn,
         turnIndex: number,
         words: readonly string[],
@@ -58,14 +58,14 @@ export class TranscriptTurnSplitter {
         return new TranscriptChunkPiece(
             turnIndex,
             turn.speakerLabel,
-            TranscriptTurnSplitter.getBoundaryMsOf(turn, wordStart, words.length),
-            TranscriptTurnSplitter.getBoundaryMsOf(turn, wordEnd, words.length),
+            TranscriptTurnSplitter.getBoundaryMs(turn, wordStart, words.length),
+            TranscriptTurnSplitter.getBoundaryMs(turn, wordEnd, words.length),
             words.slice(wordStart, wordEnd).join(' '),
             wordEnd - wordStart,
         );
     }
 
-    private static getWordCountOf(nbWords: number, nbPieces: number, pieceIndex: number): number {
+    private static getWordCount(nbWords: number, nbPieces: number, pieceIndex: number): number {
         const baseCount = Math.floor(nbWords / nbPieces);
         if (pieceIndex < nbWords % nbPieces) {
             return baseCount + 1;
@@ -74,7 +74,7 @@ export class TranscriptTurnSplitter {
         return baseCount;
     }
 
-    private static getWordsOf(turn: SpeechTurn): string[] {
+    private static getWords(turn: SpeechTurn): string[] {
         return turn.text.match(TranscriptTurnSplitter.WORD_PATTERN) ?? [];
     }
 }

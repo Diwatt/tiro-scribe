@@ -95,14 +95,14 @@ export class EncounterExportState {
             );
             await this.exporter.share(this.encounter, this.transcription, this.summary, options);
         } catch (error: unknown) {
-            this.error.set(this.getErrorMessageOf(error));
+            this.error.set(this.getErrorMessage(error));
             this.logFailure(error);
         } finally {
             this.isBusy.set(false);
         }
     }
 
-    private getErrorMessageOf(error: unknown): string {
+    private getErrorMessage(error: unknown): string {
         if (error instanceof SharingUnavailableException) {
             return this.localization.getLL().exportSheet.shareUnavailable();
         }

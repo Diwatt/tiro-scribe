@@ -21,7 +21,7 @@ export class EncounterProcessingStatus {
     private constructor(public readonly kind: EncounterProcessingStatusKind) {}
 
     public static fromQueueItems(items: readonly QueueItem[]): EncounterProcessingStatus {
-        return new EncounterProcessingStatus(EncounterProcessingStatus.getKindOf(items));
+        return new EncounterProcessingStatus(EncounterProcessingStatus.getKind(items));
     }
 
     public get isTranscribed(): boolean {
@@ -36,7 +36,7 @@ export class EncounterProcessingStatus {
         return this.kind === EncounterProcessingStatusKind.Waiting;
     }
 
-    private static getKindOf(items: readonly QueueItem[]): EncounterProcessingStatusKind {
+    private static getKind(items: readonly QueueItem[]): EncounterProcessingStatusKind {
         if (items.length === 0) {
             return EncounterProcessingStatusKind.Waiting;
         }

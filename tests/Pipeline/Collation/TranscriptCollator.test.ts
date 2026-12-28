@@ -66,7 +66,7 @@ describe('TranscriptCollator', () => {
             expect.objectContaining({ sourceId: NATIVE, agreement: TurnAgreement.Agreed, coverage: 1 }),
         ]);
         expect(turn.signals[0]?.confidenceMean).toBeCloseTo(0.8, 5);
-        expect(collated.getCountOf(TurnAgreement.Agreed)).toBe(1);
+        expect(collated.getCount(TurnAgreement.Agreed)).toBe(1);
         expect(collated.referenceSourceId).toBe(REFERENCE);
     });
 
@@ -86,7 +86,7 @@ describe('TranscriptCollator', () => {
         expect(turn.getAgreement()).toBe(TurnAgreement.Divergent);
         expect(divergenceOf(turn)).toEqual([`le>${NATIVE}=les`, `monde>${NATIVE}=mondes`]);
         expect(turn.signals[0]?.coverage).toBeCloseTo(1 / 3, 5);
-        expect(collated.getCountOf(TurnAgreement.Divergent)).toBe(1);
+        expect(collated.getCount(TurnAgreement.Divergent)).toBe(1);
     });
 
     it('keeps confidence unknown on a partial track', () => {
@@ -120,7 +120,7 @@ describe('TranscriptCollator', () => {
         expect(turn.words.every((word) => word.startMs === null && word.endMs === null)).toBe(true);
         expect(turn.variantReadings).toHaveLength(0);
         expect(turn.signals).toHaveLength(0);
-        expect(collated.getCountOf(TurnAgreement.ReferenceOnly)).toBe(1);
+        expect(collated.getCount(TurnAgreement.ReferenceOnly)).toBe(1);
     });
 
     it('keeps a declared but silent track out of the turn signal', () => {
@@ -230,7 +230,7 @@ describe('TranscriptCollator', () => {
 
         expect(collated.turns.map((turn) => turn.id)).toEqual(['early', 'late']);
         expect(collated.turns[0]?.words[0]?.startMs).toBe(0);
-        expect(collated.getCountOf(TurnAgreement.Agreed)).toBe(2);
+        expect(collated.getCount(TurnAgreement.Agreed)).toBe(2);
     });
 
     it('reports an empty reference text as the track alone', () => {
@@ -291,8 +291,8 @@ describe('TranscriptCollator', () => {
 
         expect(collated.turns).toHaveLength(3);
         expect(collated.turns.map((turn) => turn.text)).toEqual(whisper.map((turn) => turn.text));
-        expect(collated.getCountOf(TurnAgreement.Agreed)).toBe(0);
-        expect(collated.getCountOf(TurnAgreement.Divergent)).toBe(3);
+        expect(collated.getCount(TurnAgreement.Agreed)).toBe(0);
+        expect(collated.getCount(TurnAgreement.Divergent)).toBe(3);
         expect(collated.turns[0]?.signals[0]?.coverage).toBeCloseTo(4 / 8, 5);
         expect(collated.turns[1]?.signals[0]?.coverage).toBeCloseTo(2 / 6, 5);
         expect(collated.turns[2]?.signals[0]?.coverage).toBe(0);

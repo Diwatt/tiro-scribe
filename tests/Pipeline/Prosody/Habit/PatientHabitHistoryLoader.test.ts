@@ -180,7 +180,7 @@ describe('PatientHabitHistoryLoader', () => {
 
         const loaded = await loader.load(current, readingOf(0));
 
-        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11, 12]);
+        expect(loaded.map((reading) => reading.getValue(ProsodyMeasureKind.ArticulationRate))).toEqual([11, 12]);
     });
 
     it('rejects a short encounter even with many turns', async () => {
@@ -206,7 +206,7 @@ describe('PatientHabitHistoryLoader', () => {
 
         const loaded = await loader.load(current, readingOf(0));
 
-        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([21]);
+        expect(loaded.map((reading) => reading.getValue(ProsodyMeasureKind.ArticulationRate))).toEqual([21]);
     });
 
     it('keeps a partial window growing between five and ten comparable encounters', async () => {
@@ -218,7 +218,7 @@ describe('PatientHabitHistoryLoader', () => {
 
         const loaded = await loader.load(current, readingOf(0));
 
-        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([94, 95, 96, 97, 98, 99, 100]);
+        expect(loaded.map((reading) => reading.getValue(ProsodyMeasureKind.ArticulationRate))).toEqual([94, 95, 96, 97, 98, 99, 100]);
         expect(read).toHaveBeenCalledTimes(7);
     });
 
@@ -231,7 +231,7 @@ describe('PatientHabitHistoryLoader', () => {
 
         const loaded = await loader.load(current, readingOf(0));
 
-        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([
+        expect(loaded.map((reading) => reading.getValue(ProsodyMeasureKind.ArticulationRate))).toEqual([
             91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
         ]);
         expect(read).toHaveBeenCalledTimes(10);
@@ -274,7 +274,7 @@ describe('PatientHabitHistoryLoader', () => {
         expect(await loader.load(current, readingOf(0, { signalToNoiseDb: null }))).toEqual([]);
         expect(
             (await loader.load(current, readingOf(0, { signalToNoiseDb: 12 }))).map((reading) =>
-                reading.getValueOf(ProsodyMeasureKind.ArticulationRate),
+                reading.getValue(ProsodyMeasureKind.ArticulationRate),
             ),
         ).toEqual([11]);
         expect(await loader.load(current, readingOf(0, { deviceModel: '' }))).toEqual([]);
@@ -305,7 +305,7 @@ describe('PatientHabitHistoryLoader', () => {
 
         const loaded = await loader.load(current, readingOf(0));
 
-        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11]);
+        expect(loaded.map((reading) => reading.getValue(ProsodyMeasureKind.ArticulationRate))).toEqual([11]);
         expect(read).toHaveBeenCalledTimes(1);
     });
 
@@ -322,7 +322,7 @@ describe('PatientHabitHistoryLoader', () => {
 
         const loaded = await loader.load(current, readingOf(0));
 
-        expect(loaded.map((reading) => reading.getValueOf(ProsodyMeasureKind.ArticulationRate))).toEqual([11]);
+        expect(loaded.map((reading) => reading.getValue(ProsodyMeasureKind.ArticulationRate))).toEqual([11]);
     });
 
     describe('loadHabitDeviceModel', () => {

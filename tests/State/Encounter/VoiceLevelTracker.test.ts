@@ -192,7 +192,7 @@ describe('VoiceLevelTracker pause and reset', () => {
 describe('VoiceLevelTracker motion', () => {
     it('rises toward the current level ratio and falls back on silence', () => {
         const tracker = new VoiceLevelTracker();
-        const ratio = VoiceLevelGeometry.getRatioOf(-26);
+        const ratio = VoiceLevelGeometry.getRatio(-26);
         const end = feedFor(tracker, -26, 0, 1500);
         const sustained = tracker.getMotionRatio();
         expect(sustained).toBeCloseTo(ratio, 1);

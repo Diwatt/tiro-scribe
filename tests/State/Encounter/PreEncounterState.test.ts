@@ -104,7 +104,7 @@ describe('PreEncounterState.load', () => {
         expect(state.query.get()).toBe('');
         expect(state.checks.get()).toEqual([
             ll.preEncounter.battery({ percent: 64 }),
-            display.getFreeSpaceOf(41 * 1024 ** 3),
+            display.getFreeSpace(41 * 1024 ** 3),
         ]);
     });
 
@@ -113,7 +113,7 @@ describe('PreEncounterState.load', () => {
 
         await state.load();
 
-        expect(state.checks.get()).toEqual([display.getFreeSpaceOf(41 * 1024 ** 3)]);
+        expect(state.checks.get()).toEqual([display.getFreeSpace(41 * 1024 ** 3)]);
     });
 
     it('skips the storage check when the free space is unknown', async () => {
@@ -129,7 +129,7 @@ describe('PreEncounterState.load', () => {
 
         await state.load();
 
-        expect(state.checks.get()).toEqual([display.getFreeSpaceOf(41 * 1024 ** 3)]);
+        expect(state.checks.get()).toEqual([display.getFreeSpace(41 * 1024 ** 3)]);
         expect(logger.warn).toHaveBeenCalledWith('[PreEncounterState] battery check failed', { message: 'sensor down' });
     });
 

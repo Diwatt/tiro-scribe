@@ -147,7 +147,7 @@ export class ParakeetUltraEngine implements AsrEngine {
     }
 
     private static validateAudio(audio: Float32Array): void {
-        const durationMs = AudioFormat.getDurationMsOf(audio.length);
+        const durationMs = AudioFormat.getDurationMs(audio.length);
         if (durationMs > ParakeetUltraEngine.MAX_AUDIO_MS) {
             throw new AsrException(
                 `Parakeet accepts at most ${ParakeetUltraEngine.MAX_AUDIO_MS} ms of audio, got ${Math.round(durationMs)} ms`,

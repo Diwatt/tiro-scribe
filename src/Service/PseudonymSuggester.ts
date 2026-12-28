@@ -132,7 +132,7 @@ export class PseudonymSuggester {
 
     private parseNames(reply: string): readonly string[] {
         for (const object of this.getReplyObjects(reply)) {
-            const names = this.getValidNamesOf(object);
+            const names = this.getValidNames(object);
             if (names.length === PseudonymSuggester.NB_NAMES) {
                 return names;
             }
@@ -156,7 +156,7 @@ export class PseudonymSuggester {
 
     /** The reply's three distinct trimmed symbolic names, or an empty list when
      * the shape, a name or the distinctness rule fails. */
-    private getValidNamesOf(object: unknown): readonly string[] {
+    private getValidNames(object: unknown): readonly string[] {
         const parsed = PseudonymSuggester.REPLY_SCHEMA.safeParse(object);
         if (!parsed.success) {
             return [];

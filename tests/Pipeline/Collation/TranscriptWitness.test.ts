@@ -31,14 +31,14 @@ describe(TranscriptWitness, () => {
 
     it('raises no signal when the native engine agrees word for word', () => {
         const statement = statementOf(REFERENCE_TEXT, 0, 2_000);
-        const report = witness.getWitnessOf(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Complete, [statement])]));
+        const report = witness.getWitness(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Complete, [statement])]));
 
         expect(report.hasSignals()).toBe(false);
     });
 
     it('reports a hole when the native engine heard a statement the reference never carried', () => {
         const statement = statementOf('il parle de son travail', 5_000, 6_600);
-        const report = witness.getWitnessOf(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Complete, [statement])]));
+        const report = witness.getWitness(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Complete, [statement])]));
 
         const missed = report.getMissedSpeech();
         expect(missed).toHaveLength(1);
@@ -50,7 +50,7 @@ describe(TranscriptWitness, () => {
 
     it('flags the turn when a confident engine reads most of it differently', () => {
         const statement = statementOf('le chat mange tout le jour', 0, 2_000);
-        const report = witness.getWitnessOf(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Complete, [statement])]));
+        const report = witness.getWitness(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Complete, [statement])]));
 
         expect(report.getUncertainTurnIds()).toEqual(['t1']);
         expect(report.getMissedSpeech()).toHaveLength(0);
@@ -59,7 +59,7 @@ describe(TranscriptWitness, () => {
 
     it('never flags a turn on an engine that publishes no confidence (SODA)', () => {
         const statement = statementOf('le chat mange tout le jour', 0, 2_000);
-        const report = witness.getWitnessOf(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Partial, [statement])]));
+        const report = witness.getWitness(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Partial, [statement])]));
 
         expect(report.hasSignals()).toBe(false);
     });
@@ -67,20 +67,20 @@ describe(TranscriptWitness, () => {
     it('keeps a moderate divergence below the strong threshold quiet', () => {
         const reference = whisperTurnOf('je dors tres mal la nuit depuis longtemps');
         const statement = statementOf('je dors tres mal le jour depuis longtemps', 0, 2_000);
-        const report = witness.getWitnessOf(collateOf([reference], [new Track('speech', TrackMode.Complete, [statement])]));
+        const report = witness.getWitness(collateOf([reference], [new Track('speech', TrackMode.Complete, [statement])]));
 
         expect(report.hasSignals()).toBe(false);
     });
 
     it('ignores a native statement too short to be a hole', () => {
         const statement = statementOf('oui bon', 5_000, 5_600);
-        const report = witness.getWitnessOf(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Complete, [statement])]));
+        const report = witness.getWitness(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Complete, [statement])]));
 
         expect(report.hasSignals()).toBe(false);
     });
 
     it('returns an empty report when the encounter carries no native track', () => {
-        const report = witness.getWitnessOf(collateOf([whisperTurnOf(REFERENCE_TEXT)], []));
+        const report = witness.getWitness(collateOf([whisperTurnOf(REFERENCE_TEXT)], []));
 
         expect(report.hasSignals()).toBe(false);
         expect(report.getMissedSpeech()).toEqual([]);
@@ -89,7 +89,7 @@ describe(TranscriptWitness, () => {
 
     it('ignores an absent track: the device published no native speech at all', () => {
         const statement = statementOf('il parle de son travail', 5_000, 6_600);
-        const report = witness.getWitnessOf(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Absent, [statement])]));
+        const report = witness.getWitness(collateOf([whisperTurnOf(REFERENCE_TEXT)], [new Track('speech', TrackMode.Absent, [statement])]));
 
         expect(report.hasSignals()).toBe(false);
     });

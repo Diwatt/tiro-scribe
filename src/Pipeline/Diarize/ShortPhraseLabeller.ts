@@ -21,7 +21,7 @@ export class ShortPhraseLabeller {
                 return phraseSpeaker;
             }
 
-            const speakerLabel = ShortPhraseLabeller.getNeighbourLabelOf(
+            const speakerLabel = ShortPhraseLabeller.getNeighbourLabel(
                 measuredPhraseSpeakers[index - 1],
                 measuredPhraseSpeakers[index + 1],
             );
@@ -33,7 +33,7 @@ export class ShortPhraseLabeller {
         });
     }
 
-    private static getNeighbourLabelOf(
+    private static getNeighbourLabel(
         previous: PhraseAttribution | undefined,
         next: PhraseAttribution | undefined,
     ): string | null {

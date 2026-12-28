@@ -39,15 +39,15 @@ export class VoiceHistoryLoader {
         );
         const habitDeviceModel =
             previous.length > 0 ? currentReading.deviceModel : await this.habitHistoryLoader.loadHabitDeviceModel(encounter);
-        const entries = await this.getEntriesOf(encounter, currentReading, habitDeviceModel);
+        const entries = await this.getEntries(encounter, currentReading, habitDeviceModel);
         const series = new Map<ProsodyMeasureKind, VoiceHistorySeries>();
         for (const kind of kinds) {
             series.set(
                 kind,
                 new VoiceHistorySeries(
                     kind,
-                    this.getPointsOf(kind, entries),
-                    this.getBandOf(kind, previous, currentReading, status),
+                    this.getPoints(kind, entries),
+                    this.getBand(kind, previous, currentReading, status),
                 ),
             );
         }
@@ -55,7 +55,7 @@ export class VoiceHistoryLoader {
         return new VoiceHistory(series, status, encounter.getUuid());
     }
 
-    private getBandOf(
+    private getBand(
         kind: ProsodyMeasureKind,
         previous: readonly EncounterProsodyMeasurement[],
         currentReading: EncounterProsodyMeasurement,
@@ -64,12 +64,12 @@ export class VoiceHistoryLoader {
         if (!status.hasHabit()) {
             return null;
         }
-        const habitRange = this.measureComparator.compare(kind, currentReading.getValueOf(kind) ?? 0, previous, status).habit;
+        const habitRange = this.measureComparator.compare(kind, currentReading.getValue(kind) ?? 0, previous, status).habit;
 
         return habitRange === null ? null : new VoiceHistoryBand(habitRange.low, habitRange.high);
     }
 
-    private async getEntriesOf(
+    private async getEntries(
         encounter: Encounter,
         currentReading: EncounterProsodyMeasurement,
         habitDeviceModel: string,
@@ -79,7 +79,7 @@ export class VoiceHistoryLoader {
         for (const candidate of encounters) {
             const isCurrentEncounter = candidate.getUuid() === encounter.getUuid();
             const reading = isCurrentEncounter ? currentReading : await this.readingLoader.read(candidate);
-            const exclusionReason = this.getExclusionReasonOf(reading, currentReading, isCurrentEncounter, habitDeviceModel);
+            const exclusionReason = this.getExclusionReason(reading, currentReading, isCurrentEncounter, habitDeviceModel);
             entries.push(
                 new VoiceHistoryEntry(
                     candidate.getUuid(),
@@ -94,24 +94,24 @@ export class VoiceHistoryLoader {
         return entries;
     }
 
-    private getExclusionReasonOf(
+    private getExclusionReason(
         reading: EncounterProsodyMeasurement,
         currentReading: EncounterProsodyMeasurement,
         isCurrent: boolean,
         habitDeviceModel: string,
     ): EncounterComparabilityIssue | null {
         if (isCurrent) {
-            return this.comparability.getIssuesOf(reading, habitDeviceModel)[0] ?? null;
+            return this.comparability.getIssues(reading, habitDeviceModel)[0] ?? null;
         }
         if (reading.modelVersion !== currentReading.modelVersion) {
             return EncounterComparabilityIssue.OutdatedMeasures;
         }
 
-        return this.comparability.getIssuesOf(reading, currentReading.deviceModel)[0] ?? null;
+        return this.comparability.getIssues(reading, currentReading.deviceModel)[0] ?? null;
     }
 
-    private getPointsOf(kind: ProsodyMeasureKind, entries: readonly VoiceHistoryEntry[]): VoiceHistoryPoint[] {
-        return entries.map((entry) => entry.getPointOf(kind));
+    private getPoints(kind: ProsodyMeasureKind, entries: readonly VoiceHistoryEntry[]): VoiceHistoryPoint[] {
+        return entries.map((entry) => entry.getPoint(kind));
     }
 
     private async getEncountersUpTo(encounter: Encounter): Promise<Encounter[]> {

@@ -39,7 +39,7 @@ const encounterRepositoryMock = {
 
 const patientRepositoryMock = {
     findOne: jest.fn(async (): Promise<Patient | null> => null),
-    getCreationRankOf: jest.fn(async (): Promise<number | null> => null),
+    getCreationRank: jest.fn(async (): Promise<number | null> => null),
 };
 
 const queueItemRepositoryMock = {
@@ -209,13 +209,13 @@ describe('EncounterScreenState', () => {
         it('exposes the patient creation rank that names the fiche subject', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter('patient-a'));
             encounterRepositoryMock.findTranscription.mockResolvedValue(null);
-            patientRepositoryMock.getCreationRankOf.mockResolvedValueOnce(4);
+            patientRepositoryMock.getCreationRank.mockResolvedValueOnce(4);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
             const state = buildState();
 
             await state.load(ENCOUNTER_UUID);
 
-            expect(patientRepositoryMock.getCreationRankOf).toHaveBeenCalledWith('patient-a');
+            expect(patientRepositoryMock.getCreationRank).toHaveBeenCalledWith('patient-a');
             expect(state.snapshot$.get().patientRank).toBe(4);
         });
 
@@ -227,14 +227,14 @@ describe('EncounterScreenState', () => {
 
             await state.load(ENCOUNTER_UUID);
 
-            expect(patientRepositoryMock.getCreationRankOf).not.toHaveBeenCalled();
+            expect(patientRepositoryMock.getCreationRank).not.toHaveBeenCalled();
             expect(state.snapshot$.get().patientRank).toBeNull();
         });
 
         it('keeps the patient rank null when the patient is unknown', async () => {
             encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter('patient-missing'));
             encounterRepositoryMock.findTranscription.mockResolvedValue(null);
-            patientRepositoryMock.getCreationRankOf.mockResolvedValueOnce(null);
+            patientRepositoryMock.getCreationRank.mockResolvedValueOnce(null);
             queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
             const state = buildState();
 

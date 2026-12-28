@@ -12,7 +12,7 @@ export class EncounterComparability {
     public static readonly MIN_SIGNAL_TO_NOISE_DB = 12;
     public static readonly MIN_SPOKEN_MS = 180_000;
 
-    public getIssuesOf(reading: EncounterProsodyMeasurement, habitDeviceModel: string): EncounterComparabilityIssue[] {
+    public getIssues(reading: EncounterProsodyMeasurement, habitDeviceModel: string): EncounterComparabilityIssue[] {
         const issues: EncounterComparabilityIssue[] = [];
         if (!this.hasSupportedMeasures(reading)) {
             issues.push(EncounterComparabilityIssue.OutdatedMeasures);
@@ -38,8 +38,8 @@ export class EncounterComparability {
         }
 
         return (
-            this.getIssuesOf(candidate, current.deviceModel).length === 0 &&
-            this.getIssuesOf(current, current.deviceModel).length === 0
+            this.getIssues(candidate, current.deviceModel).length === 0 &&
+            this.getIssues(current, current.deviceModel).length === 0
         );
     }
 

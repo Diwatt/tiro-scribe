@@ -36,8 +36,8 @@ describe(AsrEngineProfile, () => {
     });
 
     it('resolves each engine kind to its profile', () => {
-        expect(AsrEngineProfile.getOf(AsrEngineKind.Whisper)).toBe(AsrEngineProfile.WHISPER);
-        expect(AsrEngineProfile.getOf(AsrEngineKind.ParakeetUltra)).toBe(AsrEngineProfile.PARAKEET_ULTRA);
+        expect(AsrEngineProfile.getProfile(AsrEngineKind.Whisper)).toBe(AsrEngineProfile.WHISPER);
+        expect(AsrEngineProfile.getProfile(AsrEngineKind.ParakeetUltra)).toBe(AsrEngineProfile.PARAKEET_ULTRA);
     });
 
     it('resolves a profile from its catalogue variant id', () => {

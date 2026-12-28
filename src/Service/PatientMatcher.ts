@@ -50,7 +50,7 @@ export class PatientMatcher {
             return;
         }
 
-        const weight = PatientMatcher.getSessionWeightOf(patientSpeechMs);
+        const weight = PatientMatcher.getSessionWeight(patientSpeechMs);
         if (!(await this.patientRepository.hasConfirmedCompatiblePatient(patientBiocode))) {
             const patient = await this.createPatient(patientBiocode, weight, true);
             await this.encounterRepository.attachPatient(encounter, patient.getUuid(), null);
@@ -85,7 +85,7 @@ export class PatientMatcher {
                 encounterUuid: encounter.getUuid(),
                 patientUuid: best.patient.getUuid(),
                 similarity: PatientMatcher.roundThousandths(best.similarity),
-                margin: PatientMatcher.getMarginOf(best, second),
+                margin: PatientMatcher.getMargin(best, second),
                 weight,
             });
 
@@ -108,7 +108,7 @@ export class PatientMatcher {
             patientUuid: provisional.getUuid(),
             suggestedPatientId,
             similarity: best === null ? null : PatientMatcher.roundThousandths(best.similarity),
-            margin: best === null ? null : PatientMatcher.getMarginOf(best, second),
+            margin: best === null ? null : PatientMatcher.getMargin(best, second),
             weight,
         });
     }
@@ -129,13 +129,13 @@ export class PatientMatcher {
         return candidate.similarity - second.similarity >= minMargin;
     }
 
-    private static getMarginOf(candidate: PatientCandidate, second: PatientCandidate | null): number | null {
+    private static getMargin(candidate: PatientCandidate, second: PatientCandidate | null): number | null {
         return second === null ? null : PatientMatcher.roundThousandths(candidate.similarity - second.similarity);
     }
 
     /** The cumulative biocode weight of one session: its patient speech in
      * seconds, or one session when the duration is unavailable. */
-    private static getSessionWeightOf(patientSpeechMs: number): number {
+    private static getSessionWeight(patientSpeechMs: number): number {
         return patientSpeechMs > 0 ? patientSpeechMs / 1000 : 1;
     }
 
@@ -148,7 +148,7 @@ export class PatientMatcher {
         weight: number,
         isConfirmed: boolean,
     ): Promise<Patient> {
-        const displayRank = await this.patientRepository.getNextDisplayRankOf();
+        const displayRank = await this.patientRepository.getNextDisplayRank();
 
         return this.patientRepository.persist(
             new Patient({

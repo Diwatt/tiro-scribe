@@ -68,6 +68,6 @@ export class LiveRecordingCutter {
     }
 
     public getCoveredMs(): number {
-        return AudioFormat.getDurationMsOf(this.nbCoveredSamples);
+        return AudioFormat.getDurationMs(this.nbCoveredSamples);
     }
 }

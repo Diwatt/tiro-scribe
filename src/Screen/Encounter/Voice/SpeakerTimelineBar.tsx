@@ -15,13 +15,13 @@ interface Props {
  * Measured facts only - the app never interprets them. */
 export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
-    const getColorOf = (speaker: Speaker): string => (speaker === Speaker.Therapist ? PaperInk.LINE_STRONG : PaperInk.ACCENT_DEEP);
+    const getColor = (speaker: Speaker): string => (speaker === Speaker.Therapist ? PaperInk.LINE_STRONG : PaperInk.ACCENT_DEEP);
     if (timeline.isEmpty()) {
         return null;
     }
 
     const therapistShare = timeline.patientShare === null ? null : 1 - timeline.patientShare;
-    const visibleSpans = timeline.spans.filter((span) => timeline.getWidthPercentOf(span) > 0);
+    const visibleSpans = timeline.spans.filter((span) => timeline.getWidthPercent(span) > 0);
 
     return (
         <View style={STYLES.section}>
@@ -34,9 +34,9 @@ export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | nul
                             style={[
                                 STYLES.span,
                                 {
-                                    backgroundColor: getColorOf(span.speaker),
-                                    left: `${timeline.getLeftPercentOf(span)}%`,
-                                    width: `${timeline.getWidthPercentOf(span)}%`,
+                                    backgroundColor: getColor(span.speaker),
+                                    left: `${timeline.getLeftPercent(span)}%`,
+                                    width: `${timeline.getWidthPercent(span)}%`,
                                 },
                             ]}
                         />
@@ -44,13 +44,13 @@ export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | nul
                 </View>
             )}
             <SpeakerTalkRow
-                color={getColorOf(Speaker.Patient)}
+                color={getColor(Speaker.Patient)}
                 label={LL.encounter.patient()}
                 share={timeline.patientShare}
                 talk={timeline.patient}
             />
             <SpeakerTalkRow
-                color={getColorOf(Speaker.Therapist)}
+                color={getColor(Speaker.Therapist)}
                 label={LL.encounter.you()}
                 share={therapistShare}
                 talk={timeline.therapist}

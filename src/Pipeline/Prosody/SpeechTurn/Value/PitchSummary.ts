@@ -23,21 +23,21 @@ export class PitchSummary {
         if (nbFrames === 0) {
             return new PitchSummary(0, 0, 0, 0);
         }
-        const voicedHz = PitchSummary.getVoicedHzOf(estimates);
+        const voicedHz = PitchSummary.getVoicedHz(estimates);
         if (voicedHz.length === 0) {
             return new PitchSummary(nbFrames, 0, 0, 0);
         }
-        const medianHz = Statistics.getMedianOf(voicedHz);
+        const medianHz = Statistics.getMedian(voicedHz);
 
         return new PitchSummary(
             nbFrames,
             voicedHz.length / nbFrames,
             medianHz,
-            PitchSummary.getDispersionOf(voicedHz, medianHz),
+            PitchSummary.getDispersion(voicedHz, medianHz),
         );
     }
 
-    private static getDispersionOf(voicedHz: readonly number[], medianHz: number): number {
+    private static getDispersion(voicedHz: readonly number[], medianHz: number): number {
         let sumOfSquares = 0;
         for (const hz of voicedHz) {
             const semitones = PitchSummary.SEMITONES_PER_OCTAVE * Math.log2(hz / medianHz);
@@ -47,7 +47,7 @@ export class PitchSummary {
         return Math.sqrt(sumOfSquares / voicedHz.length);
     }
 
-    private static getVoicedHzOf(estimates: readonly PitchEstimate[]): number[] {
+    private static getVoicedHz(estimates: readonly PitchEstimate[]): number[] {
         return estimates
             .filter((estimate) => estimate.hz > 0)
             .map((estimate) => estimate.hz);

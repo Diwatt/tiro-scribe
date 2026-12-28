@@ -15,12 +15,12 @@ export class PatientRepository extends AbstractRepository<Patient> {
     }
 
     /** The effective display rank of every patient: persisted on new rows, creation order for legacy rows. */
-    public static getCreationRanksOf(patients: readonly Patient[]): Map<string, number> {
+    public static getCreationRanks(patients: readonly Patient[]): Map<string, number> {
         const takenRanks = new Set(patients.map((patient) => patient.getDisplayRank()));
         const ranks = new Map<string, number>();
         patients.forEach((patient, index) => {
             const persistedRank = patient.getDisplayRank();
-            const rank = persistedRank > 0 ? persistedRank : PatientRepository.getFreeRankFromOf(takenRanks, index + 1);
+            const rank = persistedRank > 0 ? persistedRank : PatientRepository.getFreeRankFrom(takenRanks, index + 1);
             takenRanks.add(rank);
             ranks.set(patient.getUuid(), rank);
         });
@@ -29,15 +29,15 @@ export class PatientRepository extends AbstractRepository<Patient> {
     }
 
     /** The patient's 1-based creation rank, null when the uuid is unknown. */
-    public async getCreationRankOf(patientUuid: string): Promise<number | null> {
+    public async getCreationRank(patientUuid: string): Promise<number | null> {
         const patients = await this.findAllInCreationOrder();
 
-        return PatientRepository.getCreationRanksOf(patients).get(patientUuid) ?? null;
+        return PatientRepository.getCreationRanks(patients).get(patientUuid) ?? null;
     }
 
     /** The next monotone display rank: deleting a provisional patient never renumbers the others. */
-    public async getNextDisplayRankOf(): Promise<number> {
-        const ranks = PatientRepository.getCreationRanksOf(await this.findAllInCreationOrder());
+    public async getNextDisplayRank(): Promise<number> {
+        const ranks = PatientRepository.getCreationRanks(await this.findAllInCreationOrder());
         let maxRank = 0;
         for (const rank of ranks.values()) {
             maxRank = Math.max(maxRank, rank);
@@ -63,7 +63,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
         floor: number,
         limit = 2,
     ): Promise<PatientCandidate[]> {
-        return PatientRepository.getCandidatesOf(await this.findAll(), biocode, floor, limit);
+        return PatientRepository.getCandidates(await this.findAll(), biocode, floor, limit);
     }
 
     /** Whether a confirmed compatible patient already exists: the first app subject is confirmed without asking. */
@@ -120,7 +120,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
         await this.getEntityManager().refresh(patient);
     }
 
-    private static getFreeRankFromOf(takenRanks: ReadonlySet<number>, startingRank: number): number {
+    private static getFreeRankFrom(takenRanks: ReadonlySet<number>, startingRank: number): number {
         let rank = startingRank;
         while (takenRanks.has(rank)) {
             rank += 1;
@@ -129,7 +129,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
         return rank;
     }
 
-    private static getCandidatesOf(
+    private static getCandidates(
         patients: readonly Patient[],
         biocode: Biocode,
         floor: number,
@@ -143,7 +143,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
             if (!PatientRepository.isComparablePatient(patient, biocode)) {
                 continue;
             }
-            const similarity = VectorMath.getCosineOf(biocode.getVector(), patient.getBiocode());
+            const similarity = VectorMath.getCosine(biocode.getVector(), patient.getBiocode());
             if (similarity >= floor) {
                 candidates.push(new PatientCandidate(patient, similarity));
             }

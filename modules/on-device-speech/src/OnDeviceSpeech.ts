@@ -167,7 +167,7 @@ export class OnDeviceSpeech {
         }
     }
 
-    private static getExceptionOf(payload: unknown): SpeechException {
+    private static getException(payload: unknown): SpeechException {
         try {
             const failure = SpeechFailure.fromNative(payload);
 
@@ -182,7 +182,7 @@ export class OnDeviceSpeech {
         return Promise.all([
             this.nativeModule.subscribe(NativeOnDeviceSpeech.END_EVENT, () => completeRun(null)),
             this.nativeModule.subscribe(NativeOnDeviceSpeech.ERROR_EVENT, (payload) => {
-                completeRun(OnDeviceSpeech.getExceptionOf(payload));
+                completeRun(OnDeviceSpeech.getException(payload));
             }),
         ]);
     }

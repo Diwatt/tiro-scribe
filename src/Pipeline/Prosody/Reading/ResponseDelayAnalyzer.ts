@@ -12,19 +12,19 @@ import type { VoiceActivityTrace } from '../Quality/Value/VoiceActivityTrace';
  */
 export class ResponseDelayAnalyzer {
     public analyze(mergedTurns: readonly MergedTurn[], trace: VoiceActivityTrace): ResponseDelaySummary | null {
-        const delays = this.getDelaysOf(mergedTurns, trace);
+        const delays = this.getDelays(mergedTurns, trace);
         if (delays.length === 0) {
             return null;
         }
 
         return new ResponseDelaySummary(
-            Statistics.getMedianOf(delays),
-            Statistics.getPercentileOf(delays, 90),
+            Statistics.getMedian(delays),
+            Statistics.getPercentile(delays, 90),
             delays.length,
         );
     }
 
-    private getDelaysOf(mergedTurns: readonly MergedTurn[], trace: VoiceActivityTrace): number[] {
+    private getDelays(mergedTurns: readonly MergedTurn[], trace: VoiceActivityTrace): number[] {
         const delays: number[] = [];
         for (let index = 1; index < mergedTurns.length; index++) {
             const previous = mergedTurns[index - 1] as MergedTurn;

@@ -121,7 +121,7 @@ export class VadPitchSmokeState {
     ): Promise<void> {
         const estimates = await this.estimateTonePitch(pitch, config, toneHz);
         const voicedHz = estimates.filter((estimate) => estimate.hz > 0).map((estimate) => estimate.hz);
-        const medianHz = Statistics.getMedianOf(voicedHz);
+        const medianHz = Statistics.getMedian(voicedHz);
         const relativeError = Math.abs(medianHz - toneHz) / toneHz;
         const summary = `target ${toneHz} Hz, measured ${medianHz.toFixed(2)} Hz over ${estimates.length} frames`;
         const isPassed = voicedHz.length > 0 && relativeError <= VadPitchSmokeState.TONE_TOLERANCE;

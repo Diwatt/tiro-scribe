@@ -86,7 +86,7 @@ const makeHarness = (items: QueueItem[], options: { isScenarioRunning?: boolean;
         read: jest.fn(async () => ({
             rejected: [{ kind: 'pitch', value: 999, durationMs: 0 }],
             nbExcludedTurns: 4,
-            getValueOf: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,
+            getValue: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,
         })),
     };
     const runner = new StepByStepRunner(

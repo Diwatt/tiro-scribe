@@ -115,11 +115,11 @@ describe('VoiceIdentificationLoader', () => {
         const encounter = makeEncounter();
         const snapshot = await makeLoader({ encounter, summary: FULL_SUMMARY }).load('enc-1');
 
-        expect(snapshot.encounterTitle).toBe(screenFormatter.getTitleOf(encounter.getCreatedAt()));
-        expect(snapshot.durationLabel).toBe(screenFormatter.getDurationOf(1_800_000));
+        expect(snapshot.encounterTitle).toBe(screenFormatter.getTitle(encounter.getCreatedAt()));
+        expect(snapshot.durationLabel).toBe(screenFormatter.getDuration(1_800_000));
         expect(snapshot.summaryParagraphs).toEqual(['First paragraph.', 'Second paragraph.']);
         expect(snapshot.patientUuid).toBe(PROVISIONAL.uuid);
-        expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonymOf(2));
+        expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonym(2));
         expect(snapshot.closestPatientId).toBe(CONFIRMED.uuid);
         expect(snapshot.closestPatientName).toBe('The wolf man');
         expect(snapshot.isProvisional).toBe(true);
@@ -133,7 +133,7 @@ describe('VoiceIdentificationLoader', () => {
 
         const snapshot = await loader.load('enc-1');
 
-        expect(snapshot.closestPatientName).toBe(patientFormatter.getPseudonymOf(1));
+        expect(snapshot.closestPatientName).toBe(patientFormatter.getPseudonym(1));
     });
 
     it('falls back to the transcript opening words without a complete summary', async () => {
@@ -187,6 +187,6 @@ describe('VoiceIdentificationLoader', () => {
 
         expect(snapshot.isProvisional).toBe(false);
         expect(snapshot.patientUuid).toBe(UNNAMED_CONFIRMED.uuid);
-        expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonymOf(1));
+        expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonym(1));
     });
 });

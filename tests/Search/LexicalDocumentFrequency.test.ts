@@ -9,22 +9,22 @@ describe(LexicalDocumentFrequency, () => {
             new LexicalTermOccurrence('chunk-d', 'le', 1),
         ]);
 
-        expect(frequency.getInverseDocumentFrequencyOf('mere')).toBeGreaterThan(
-            frequency.getInverseDocumentFrequencyOf('le'),
+        expect(frequency.getInverseDocumentFrequency('mere')).toBeGreaterThan(
+            frequency.getInverseDocumentFrequency('le'),
         );
     });
 
     it('treats a token absent from the occurrences as the rarest one', () => {
         const frequency = new LexicalDocumentFrequency([new LexicalTermOccurrence('chunk-a', 'mere', 1)]);
 
-        expect(frequency.getInverseDocumentFrequencyOf('inconnu')).toBeGreaterThan(
-            frequency.getInverseDocumentFrequencyOf('mere'),
+        expect(frequency.getInverseDocumentFrequency('inconnu')).toBeGreaterThan(
+            frequency.getInverseDocumentFrequency('mere'),
         );
     });
 
     it('answers a finite positive frequency for an empty corpus', () => {
         const frequency = new LexicalDocumentFrequency([]);
 
-        expect(frequency.getInverseDocumentFrequencyOf('mere')).toBeGreaterThan(0);
+        expect(frequency.getInverseDocumentFrequency('mere')).toBeGreaterThan(0);
     });
 });

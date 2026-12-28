@@ -27,7 +27,7 @@ export class ParakeetTranscriber {
             if (tokenId === undefined || frameIndex === undefined || !this.isTextToken(tokenId)) {
                 continue;
             }
-            tokenPieces.push(this.tokenizer.getPieceOf(tokenId));
+            tokenPieces.push(this.tokenizer.getPiece(tokenId));
             tokenFrames.push(frameIndex);
         }
         const result = this.dsp.buildAsrTurns(tokenPieces, tokenFrames);

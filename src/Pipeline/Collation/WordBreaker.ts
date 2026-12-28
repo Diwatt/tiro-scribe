@@ -29,18 +29,18 @@ export class WordBreaker {
         return matches === null ? 0 : matches.length;
     }
 
-    public getWordsOf(text: string, sourceId: string, sourceWord: SpeechWord | null): ComparedWord[] {
+    public getWords(text: string, sourceId: string, sourceWord: SpeechWord | null): ComparedWord[] {
         const matches = text.match(WordBreaker.WORD_PATTERN);
         if (matches === null) {
             return [];
         }
 
         return matches.map(
-            (matched) => new ComparedWord(matched, WordBreaker.getNormalizedOf(matched), sourceId, sourceWord),
+            (matched) => new ComparedWord(matched, WordBreaker.getNormalized(matched), sourceId, sourceWord),
         );
     }
 
-    private static getNormalizedOf(text: string): string {
+    private static getNormalized(text: string): string {
         return text.normalize('NFD').replace(WordBreaker.DIACRITICS_PATTERN, '').toLowerCase();
     }
 }

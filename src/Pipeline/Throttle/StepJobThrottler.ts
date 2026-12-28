@@ -84,7 +84,7 @@ export class StepJobThrottler {
             this.telemetry.logCoolingRecheck(this.coolingRecheck, nextCoolingRecheck, decision);
             this.coolingRecheck = nextCoolingRecheck;
         }
-        const remainingCooldownMs = this.getRemainingCooldownMsOf(ruling.isCooldownWaived);
+        const remainingCooldownMs = this.getRemainingCooldownMs(ruling.isCooldownWaived);
         const permission = await this.decidePermission(requirements, decision, deviceState, remainingCooldownMs);
         this.telemetry.logPermission(permission, deviceState, decision, remainingCooldownMs);
 
@@ -230,7 +230,7 @@ export class StepJobThrottler {
         return this.reserveGranted(requirements, decision, deviceState);
     }
 
-    private getRemainingCooldownMsOf(isCooldownWaived: boolean): number {
+    private getRemainingCooldownMs(isCooldownWaived: boolean): number {
         if (isCooldownWaived) {
             return 0;
         }

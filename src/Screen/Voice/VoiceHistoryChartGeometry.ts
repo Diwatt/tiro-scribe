@@ -28,12 +28,12 @@ export class VoiceHistoryChartGeometry {
         const maxValue = Math.max(...candidates);
         const span = maxValue - minValue;
         const padding = span > 0 ? span * 0.15 : 1;
-        const axisValue = measure.getAxisValueOf(minValue, maxValue);
+        const axisValue = measure.getAxisValue(minValue, maxValue);
 
         return new VoiceHistoryChartGeometry(minValue - padding, maxValue + padding, axisValue);
     }
 
-    public getXOf(index: number, nbPoints: number, width: number): number {
+    public getX(index: number, nbPoints: number, width: number): number {
         if (nbPoints <= 1) {
             return width / 2;
         }
@@ -42,7 +42,7 @@ export class VoiceHistoryChartGeometry {
         return VoiceHistoryChartGeometry.PADDING + (index * usable) / (nbPoints - 1);
     }
 
-    public getYOf(value: number, height: number): number {
+    public getY(value: number, height: number): number {
         const span = this.max - this.min;
         const usable = height - VoiceHistoryChartGeometry.PADDING * 2;
 

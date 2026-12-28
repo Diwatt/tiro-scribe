@@ -104,7 +104,7 @@ export class VoiceWording {
     };
 
     public static formatValue(kind: ProsodyMeasureKind, value: number, locale: string): string {
-        return DecimalLabel.format(value, locale, VoiceWording.getRequiredOf(VoiceWording.FRACTION_DIGITS, kind));
+        return DecimalLabel.format(value, locale, VoiceWording.getRequired(VoiceWording.FRACTION_DIGITS, kind));
     }
 
     public static getAspectName(Ll: TranslationFunctions, aspect: VoiceAspect): string {
@@ -112,11 +112,11 @@ export class VoiceWording {
     }
 
     public static getDefinition(Ll: TranslationFunctions, kind: ProsodyMeasureKind): string {
-        return VoiceWording.getRequiredOf(VoiceWording.DEFINITIONS, kind)(Ll);
+        return VoiceWording.getRequired(VoiceWording.DEFINITIONS, kind)(Ll);
     }
 
     /** The opening of the Voice tab: stable with its body, one change, two named together, or the strongest plus the rest. */
-    public static getHeadlineOf(Ll: TranslationFunctions, changes: readonly VoiceChange[]): VoiceHeadline {
+    public static getHeadline(Ll: TranslationFunctions, changes: readonly VoiceChange[]): VoiceHeadline {
         const [strongest, second] = changes;
         if (strongest === undefined) {
             return new VoiceHeadline(Ll.voiceTab.stableTitle(), Ll.voiceTab.stableBody(), true);
@@ -147,7 +147,7 @@ export class VoiceWording {
     }
 
     public static getMeasureName(Ll: TranslationFunctions, kind: ProsodyMeasureKind): string {
-        return VoiceWording.getRequiredOf(VoiceWording.NAMES, kind)(Ll);
+        return VoiceWording.getRequired(VoiceWording.NAMES, kind)(Ll);
     }
 
     public static getSince(Ll: TranslationFunctions, nbEncounters: number): string {
@@ -157,14 +157,14 @@ export class VoiceWording {
     public static getTitle(Ll: TranslationFunctions, kind: ProsodyMeasureKind, direction: ShiftDirection): string {
         const titles = direction === ShiftDirection.Up ? VoiceWording.TITLES_UP : VoiceWording.TITLES_DOWN;
 
-        return VoiceWording.getRequiredOf(titles, kind)(Ll);
+        return VoiceWording.getRequired(titles, kind)(Ll);
     }
 
     public static getUnit(Ll: TranslationFunctions, kind: ProsodyMeasureKind): string {
-        return VoiceWording.getRequiredOf(VoiceWording.UNITS, kind)(Ll);
+        return VoiceWording.getRequired(VoiceWording.UNITS, kind)(Ll);
     }
 
-    private static getRequiredOf<TEntry>(
+    private static getRequired<TEntry>(
         record: Readonly<Partial<Record<ProsodyMeasureKind, TEntry>>>,
         kind: ProsodyMeasureKind,
     ): TEntry {
@@ -183,7 +183,7 @@ export class VoiceWording {
     ): string {
         const headlines = direction === ShiftDirection.Up ? VoiceWording.HEADLINES_UP : VoiceWording.HEADLINES_DOWN;
 
-        return VoiceWording.getRequiredOf(headlines, kind)(Ll);
+        return VoiceWording.getRequired(headlines, kind)(Ll);
     }
 
     private static lowerFirst(text: string): string {

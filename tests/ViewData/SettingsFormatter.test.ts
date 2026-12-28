@@ -14,68 +14,68 @@ const localized = (label: (translation: TranslationFunctions) => string): string
 
 describe('SettingsFormatter', () => {
     it('takes the first letter of the first two words as initials', () => {
-        expect(display.getInitialsOf('  marie claire Dupont ')).toBe('MC');
+        expect(display.getInitials('  marie claire Dupont ')).toBe('MC');
     });
 
     it('has no initials without a name', () => {
-        expect(display.getInitialsOf(null)).toBe('');
+        expect(display.getInitials(null)).toBe('');
     });
 
     it('names a practice language in the app locale', () => {
-        expect(display.getLanguageLabelOf('fr')).toBe(localized((translation) => translation.languageName.fr()));
+        expect(display.getLanguageLabel('fr')).toBe(localized((translation) => translation.languageName.fr()));
     });
 
     it('keeps an undeclared language tag as is', () => {
-        expect(display.getLanguageLabelOf('pt-BR')).toBe('pt-BR');
+        expect(display.getLanguageLabel('pt-BR')).toBe('pt-BR');
     });
 
     it('joins email and language in the profile detail', () => {
         const language = localized((translation) => translation.languageName.en());
 
-        expect(display.getProfileDetailOf('v@tiro.dev', 'en')).toBe(`v@tiro.dev · ${language}`);
+        expect(display.getProfileDetail('v@tiro.dev', 'en')).toBe(`v@tiro.dev · ${language}`);
     });
 
     it('drops an empty email from the profile detail', () => {
-        expect(display.getProfileDetailOf('', 'en')).toBe(localized((translation) => translation.languageName.en()));
+        expect(display.getProfileDetail('', 'en')).toBe(localized((translation) => translation.languageName.en()));
     });
 
     it('names the master password alone without a biometry slot', () => {
-        expect(display.getSecurityLabelOf(false)).toBe(
+        expect(display.getSecurityLabel(false)).toBe(
             localized((translation) => translation.settingsHome.securityPassword()),
         );
     });
 
     it('names the master password and Face ID with a biometry slot', () => {
-        expect(display.getSecurityLabelOf(true)).toBe(
+        expect(display.getSecurityLabel(true)).toBe(
             localized((translation) => translation.settingsHome.securityPasswordAndBiometry()),
         );
     });
 
     it('names the charging timing', () => {
-        expect(display.getProcessingLabelOf(TranscriptionTiming.Charging)).toBe(
+        expect(display.getProcessingLabel(TranscriptionTiming.Charging)).toBe(
             localized((translation) => translation.processingPage.charging()),
         );
     });
 
     it('names the charging-at-night timing', () => {
-        expect(display.getProcessingLabelOf(TranscriptionTiming.ChargingAtNight)).toBe(
+        expect(display.getProcessingLabel(TranscriptionTiming.ChargingAtNight)).toBe(
             localized((translation) => translation.processingPage.night()),
         );
     });
 
     it('names the as-soon-as-possible timing', () => {
-        expect(display.getProcessingLabelOf(TranscriptionTiming.AsSoonAsPossible)).toBe(
+        expect(display.getProcessingLabel(TranscriptionTiming.AsSoonAsPossible)).toBe(
             localized((translation) => translation.processingPage.asap()),
         );
     });
 
     it('converts a percentage into the progress bar ratio', () => {
-        expect(display.getProgressRatioOf(42)).toBe(0.42);
-        expect(display.getProgressRatioOf(100)).toBe(1);
+        expect(display.getProgressRatio(42)).toBe(0.42);
+        expect(display.getProgressRatio(100)).toBe(1);
     });
 
     it('labels a size below one gigabyte in megabytes', () => {
-        expect(display.getSizeLabelOf(42_400_000)).toBe(
+        expect(display.getSizeLabel(42_400_000)).toBe(
             localized((translation) => translation.settingsHome.sizeMegabytes({ size: '42' })),
         );
     });
@@ -90,11 +90,11 @@ describe('SettingsFormatter', () => {
             }),
         );
 
-        expect(display.getSizeLabelOf(1_500_000_000)).toBe(expected);
+        expect(display.getSizeLabel(1_500_000_000)).toBe(expected);
     });
 
     it('slices the usage bar into models, encrypted audio and database', () => {
-        const shares = display.getSharesOf(new StorageFootprint(3_000_000, 2_000_000, 800_000_000));
+        const shares = display.getShares(new StorageFootprint(3_000_000, 2_000_000, 800_000_000));
 
         expect(shares.map((share) => share.label)).toEqual([
             localized((translation) => translation.storagePage.models()),

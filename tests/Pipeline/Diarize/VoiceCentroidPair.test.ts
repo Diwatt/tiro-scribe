@@ -13,15 +13,15 @@ describe(VoiceCentroidPair, () => {
     it('places each voiceprint on its own side', () => {
         const centroids = VoiceCentroidPair.of([vectorOf([1, 0]), vectorOf([0, 1])]);
 
-        expect(centroids?.getClusterOf(vectorOf([1, 0.05]))).toBe(centroids?.getClusterOf(vectorOf([1, 0])));
-        expect(centroids?.getClusterOf(vectorOf([0.05, 1]))).toBe(centroids?.getClusterOf(vectorOf([0, 1])));
+        expect(centroids?.getCluster(vectorOf([1, 0.05]))).toBe(centroids?.getCluster(vectorOf([1, 0])));
+        expect(centroids?.getCluster(vectorOf([0.05, 1]))).toBe(centroids?.getCluster(vectorOf([0, 1])));
     });
 
     it('exposes the centroid of each cluster', () => {
         const centroids = VoiceCentroidPair.of([vectorOf([1, 0]), vectorOf([0, 1])]);
-        const cluster = centroids?.getClusterOf(vectorOf([1, 0]));
+        const cluster = centroids?.getCluster(vectorOf([1, 0]));
 
-        expect(centroids?.getCentroidOf(cluster as never).getCosineOf(vectorOf([1, 0]))).toBeCloseTo(1);
+        expect(centroids?.getCentroid(cluster as never).getCosine(vectorOf([1, 0]))).toBeCloseTo(1);
     });
 
     it('returns null below two voiceprints', () => {

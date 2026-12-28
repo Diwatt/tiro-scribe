@@ -31,7 +31,7 @@ export class WhisperDecoder {
     ) {
         this.nextTokenStep = DecoderStepBuffer.create(
             contract.nbMemorySlots,
-            WhisperDecoder.getSizeOf(contract.scoresShape),
+            WhisperDecoder.getSize(contract.scoresShape),
         );
         const createdTensors: ExecuTorchTensor[] = [];
         try {
@@ -108,7 +108,7 @@ export class WhisperDecoder {
         this.scoresTensor.dispose();
     }
 
-    private static getSizeOf(shape: readonly number[]): number {
+    private static getSize(shape: readonly number[]): number {
         return shape.reduce((product, size) => product * size, 1);
     }
 }

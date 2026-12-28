@@ -138,19 +138,19 @@ describe('EncounterProsodyReader', () => {
         const reading = analyzer().read(encounterOf(10_000), rows, turns, trace);
 
         // Median pitch reads the merged histograms (20 frames in bin 0, 20 in bin 40): the middle lands in bin 0.
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBeCloseTo(51.5, 1);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBeCloseTo(51.5, 1);
         expect(reading.voiceRegistries).not.toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBe(3);
-        expect(reading.getValueOf(ProsodyMeasureKind.PitchRangeSemitones)).toBeCloseTo(20.3, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBe(4);
-        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
-        expect(reading.getValueOf(ProsodyMeasureKind.ArticulationRate)).toBeCloseTo(16 / 9, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.PauseRatio)).toBeCloseTo((2_500 / 7_000) * 100, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPauseDuration)).toBe(2.5);
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeCloseTo(60 / 7, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBe(0.5);
-        expect(reading.getValueOf(ProsodyMeasureKind.TalkTime)).toBeCloseTo((7_000 / 9_000) * 100, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(7);
+        expect(reading.getValue(ProsodyMeasureKind.PitchVariability)).toBe(3);
+        expect(reading.getValue(ProsodyMeasureKind.PitchRangeSemitones)).toBeCloseTo(20.3, 6);
+        expect(reading.getValue(ProsodyMeasureKind.IntensityVariability)).toBe(4);
+        expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+        expect(reading.getValue(ProsodyMeasureKind.ArticulationRate)).toBeCloseTo(16 / 9, 6);
+        expect(reading.getValue(ProsodyMeasureKind.PauseRatio)).toBeCloseTo((2_500 / 7_000) * 100, 6);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPauseDuration)).toBe(2.5);
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBeCloseTo(60 / 7, 6);
+        expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBe(0.5);
+        expect(reading.getValue(ProsodyMeasureKind.TalkTime)).toBeCloseTo((7_000 / 9_000) * 100, 6);
+        expect(reading.getValue(ProsodyMeasureKind.TurnLength)).toBe(7);
         expect(reading.rejected).toEqual([]);
         expect(reading.responseDelay).toEqual(expect.objectContaining({ medianMs: 500, p90Ms: 500, nbSamples: 1 }));
         expect(reading.spokenMs).toBe(7_000);
@@ -184,17 +184,17 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(5_000), rows, turns, traceOf());
 
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.PitchRangeSemitones)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.ArticulationRate)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.PauseRatio)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPauseDuration)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(5);
-        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.PitchVariability)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.PitchRangeSemitones)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.IntensityVariability)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.ArticulationRate)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.PauseRatio)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.MedianPauseDuration)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.TurnLength)).toBe(5);
+        expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBeNull();
         expect(reading.hasSufficientVoicedCoverage).toBe(false);
         expect(reading.pitch.values).toEqual([]);
         expect(reading.intensity.values).toEqual([]);
@@ -212,7 +212,7 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(9_000), rows, turns, trace);
 
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPauseDuration)).toBe(1);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPauseDuration)).toBe(1);
     });
 
     it('measures no exchange measure without a patient turn', () => {
@@ -220,12 +220,12 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(2_000), [], turns, traceOf());
 
-        expect(reading.getValueOf(ProsodyMeasureKind.TalkTime)).toBe(0);
-        expect(reading.getValueOf(ProsodyMeasureKind.TurnLength)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.ArticulationRate)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.TalkTime)).toBe(0);
+        expect(reading.getValue(ProsodyMeasureKind.TurnLength)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.ArticulationRate)).toBeNull();
         expect(reading.spokenMs).toBe(0);
         expect(reading.nbPatientTurns).toBe(0);
         expect(reading.hasSufficientVoicedCoverage).toBe(false);
@@ -277,13 +277,13 @@ describe('EncounterProsodyReader', () => {
             }),
             expect.objectContaining({ kind: RejectedMeasureKind.Pause, value: 32, durationMs: 32_000, time: '0:02' }),
         ]);
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(50);
-        expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBe(1);
-        expect(reading.getValueOf(ProsodyMeasureKind.ArticulationRate)).toBeNull();
-        expect(reading.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBe(1.5);
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBe(0);
-        expect(reading.getValueOf(ProsodyMeasureKind.PauseRatio)).toBe(0);
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPauseDuration)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBe(50);
+        expect(reading.getValue(ProsodyMeasureKind.PitchVariability)).toBe(1);
+        expect(reading.getValue(ProsodyMeasureKind.ArticulationRate)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.IntensityVariability)).toBe(1.5);
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBe(0);
+        expect(reading.getValue(ProsodyMeasureKind.PauseRatio)).toBe(0);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPauseDuration)).toBeNull();
     });
 
     it('rejects an octave error around the encounter median and weights the variability by voiced frames', () => {
@@ -302,8 +302,8 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(61_000), rows, turns, traceOf());
 
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(200);
-        expect(reading.getValueOf(ProsodyMeasureKind.PitchVariability)).toBeCloseTo(
+        expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBe(200);
+        expect(reading.getValue(ProsodyMeasureKind.PitchVariability)).toBeCloseTo(
             (10 * 1 + 20 * 2 + 70 * 3) / 100,
             6,
         );
@@ -320,10 +320,10 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(40_000), rows, turns, trace);
 
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeCloseTo(1 / (40 / 60), 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.ArticulationRate)).toBeCloseTo(5 / 3, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.PauseRatio)).toBeCloseTo((32_000 / 35_000) * 100, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPauseDuration)).toBe(16);
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBeCloseTo(1 / (40 / 60), 6);
+        expect(reading.getValue(ProsodyMeasureKind.ArticulationRate)).toBeCloseTo(5 / 3, 6);
+        expect(reading.getValue(ProsodyMeasureKind.PauseRatio)).toBeCloseTo((32_000 / 35_000) * 100, 6);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPauseDuration)).toBe(16);
         expect(reading.rejected).toEqual([]);
     });
 
@@ -334,10 +334,10 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(31_000), rows, turns, trace);
 
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBeCloseTo(60 / 31, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.ArticulationRate)).toBe(5);
-        expect(reading.getValueOf(ProsodyMeasureKind.PauseRatio)).toBeCloseTo((30_000 / 31_000) * 100, 6);
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPauseDuration)).toBe(30);
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBeCloseTo(60 / 31, 6);
+        expect(reading.getValue(ProsodyMeasureKind.ArticulationRate)).toBe(5);
+        expect(reading.getValue(ProsodyMeasureKind.PauseRatio)).toBeCloseTo((30_000 / 31_000) * 100, 6);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPauseDuration)).toBe(30);
         expect(reading.rejected).toEqual([]);
     });
 
@@ -352,14 +352,14 @@ describe('EncounterProsodyReader', () => {
         const swapped = [turnOf('turn-1', 0, 1_000, 'therapist'), turnOf('turn-2', 1_000, 3_000, 'patient')];
         const after = analyzer().read(encounterOf(3_000), rows, swapped, traceOf());
 
-        expect(before.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(150);
-        expect(after.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(250);
-        expect(before.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(1);
-        expect(after.getValueOf(ProsodyMeasureKind.TurnLength)).toBe(2);
-        expect(before.getValueOf(ProsodyMeasureKind.IntensityVariability)).toBe(3);
-        expect(before.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(-10);
-        expect(after.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
-        expect(after.getValueOf(ProsodyMeasureKind.TalkTime)).toBeCloseTo((2_000 / 3_000) * 100, 6);
+        expect(before.getValue(ProsodyMeasureKind.MedianPitch)).toBe(150);
+        expect(after.getValue(ProsodyMeasureKind.MedianPitch)).toBe(250);
+        expect(before.getValue(ProsodyMeasureKind.TurnLength)).toBe(1);
+        expect(after.getValue(ProsodyMeasureKind.TurnLength)).toBe(2);
+        expect(before.getValue(ProsodyMeasureKind.IntensityVariability)).toBe(3);
+        expect(before.getValue(ProsodyMeasureKind.RelativeIntensity)).toBe(-10);
+        expect(after.getValue(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+        expect(after.getValue(ProsodyMeasureKind.TalkTime)).toBeCloseTo((2_000 / 3_000) * 100, 6);
     });
 
     it('anchors the response delay on the voice activity trace, median and p90 kept', () => {
@@ -385,7 +385,7 @@ describe('EncounterProsodyReader', () => {
         expect(reading.responseDelay).toEqual(
             expect.objectContaining({ medianMs: 300, p90Ms: 380, nbSamples: 3 }),
         );
-        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBe(0.3);
+        expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBe(0.3);
     });
 
     it('resists a 50 ms whisper jitter biting on the therapist voiced run', () => {
@@ -398,9 +398,9 @@ describe('EncounterProsodyReader', () => {
         const reading = analyzer().read(encounterOf(5_000), [], turns, trace);
 
         expect(reading.responseDelay).toEqual(expect.objectContaining({ medianMs: 50, nbSamples: 1 }));
-        expect(reading.getValueOf(ProsodyMeasureKind.ResponseDelay)).toBe(0.05);
-        expect(reading.getValueOf(ProsodyMeasureKind.LongPauses)).toBe(0);
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPauseDuration)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBe(0.05);
+        expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBe(0);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPauseDuration)).toBeNull();
     });
 
     it('reads the version from the first row that carries one when a therapist intensity-only row comes first', () => {
@@ -434,7 +434,7 @@ describe('EncounterProsodyReader', () => {
 
         expect(reading.dspVersion).toBe(ProsodyStep.DSP_VERSION);
         expect(reading.modelVersion).toBe('1.0.0');
-        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+        expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
     });
 
     it('keeps the relative intensity absent without a valid therapist turn', () => {
@@ -443,7 +443,7 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(1_000), rows, turns, traceOf());
 
-        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
+        expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
     });
 
     it('weights the therapist intensity by duration when its row carries no pitch frame', () => {
@@ -460,7 +460,7 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(4_000), rows, turns, traceOf());
 
-        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+        expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
     });
 
     it('weights the relative intensity by voiced frames so a silent turn does not drag it down', () => {
@@ -477,7 +477,7 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(3_000), rows, turns, traceOf());
 
-        expect(reading.getValueOf(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
+        expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
     });
 
     it('excludes doubtful, unattributed and unconfident turns and counts them', () => {
@@ -496,7 +496,7 @@ describe('EncounterProsodyReader', () => {
 
         expect(reading.nbExcludedTurns).toBe(2);
         expect(reading.nbPatientTurns).toBe(1);
-        expect(reading.getValueOf(ProsodyMeasureKind.MedianPitch)).toBe(200);
+        expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBe(200);
         expect(reading.rejected).toEqual([]);
     });
 

@@ -13,22 +13,22 @@ export class SummaryBlockBudget {
     ) {}
 
     /** The line cost of one turn: its text plus the speaker prefix and newline. */
-    public getLineCostOf(turn: SpeechTurn): number {
+    public getLineCost(turn: SpeechTurn): number {
         return turn.text.length + this.lineOverheadChars;
     }
 
     /** Prefix sums of the line costs: the range [from, to) costs prefixCosts[to] - prefixCosts[from]. */
-    public getPrefixCostsOf(turns: readonly SpeechTurn[]): number[] {
+    public getPrefixCosts(turns: readonly SpeechTurn[]): number[] {
         const prefixCosts: number[] = [0];
         for (const turn of turns) {
-            prefixCosts.push(prefixCosts[prefixCosts.length - 1] + this.getLineCostOf(turn));
+            prefixCosts.push(prefixCosts[prefixCosts.length - 1] + this.getLineCost(turn));
         }
 
         return prefixCosts;
     }
 
     /** The line cost of the turns [from, to). */
-    public getRangeCostOf(prefixCosts: readonly number[], from: number, to: number): number {
+    public getRangeCost(prefixCosts: readonly number[], from: number, to: number): number {
         return prefixCosts[to] - prefixCosts[from];
     }
 
@@ -41,6 +41,6 @@ export class SummaryBlockBudget {
     ): boolean {
         const durationMs = turns[to - 1].endTime - turns[from].startTime;
 
-        return this.getRangeCostOf(prefixCosts, from, to) <= this.maxChars && durationMs <= this.maxDurationMs;
+        return this.getRangeCost(prefixCosts, from, to) <= this.maxChars && durationMs <= this.maxDurationMs;
     }
 }

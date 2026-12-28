@@ -19,7 +19,7 @@ export class EncounterTimelineMeasurer {
             maxEndMs = Math.max(maxEndMs, turn.endTime);
         }
         const durationMs = Math.max(encounter.getTotalDuration(), maxEndMs);
-        const spokenMs = Statistics.getSumOf(
+        const spokenMs = Statistics.getSum(
             patientTurns.map((turn) => Math.max(0, turn.endTime - turn.startTime)),
         );
 

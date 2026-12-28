@@ -73,7 +73,7 @@ export class SegmentingStep implements Step {
         return this.asrSegmentRepository.existsAtIndex(encounterId, 0);
     }
 
-    public async getPersistedCursorOf(_encounter: Encounter): Promise<number> {
+    public async getPersistedCursor(_encounter: Encounter): Promise<number> {
         return 0;
     }
 
@@ -102,7 +102,7 @@ export class SegmentingStep implements Step {
         // packed over the runs already persisted; the next segment index is
         // the count the encounter already carries, never the phrase cursor
         const nbExistingSegments = await this.asrSegmentRepository.countForEncounter(encounterId);
-        const segments = this.getPackedAsrWindowsOf(phrases.slice(cursor)).map((window, offset) =>
+        const segments = this.getPackedAsrWindows(phrases.slice(cursor)).map((window, offset) =>
             AsrSegment.create(encounterId, nbExistingSegments + offset, window.startMs, window.endMs),
         );
         await this.asrSegmentRepository.persistMany(segments); // the worker checkpoints the cursor after the job
@@ -151,7 +151,7 @@ export class SegmentingStep implements Step {
                     nbPhrases,
                     segments.length,
                     Math.min(...durationsMs),
-                    Statistics.getMedianOf(durationsMs),
+                    Statistics.getMedian(durationsMs),
                     Math.max(...durationsMs),
                     nbShortInterior,
                 ),
@@ -161,11 +161,11 @@ export class SegmentingStep implements Step {
     /** Packs consecutive runs into contiguous [first start, last end] windows:
      * a run joins only under MAX_MERGEABLE_GAP_MS and the active max window;
      * a persisted run longer than the phrase cap is split under that window. */
-    private getPackedAsrWindowsOf(phrases: readonly SpokenPhrase[]): PackedAsrWindow[] {
+    private getPackedAsrWindows(phrases: readonly SpokenPhrase[]): PackedAsrWindow[] {
         const profile = this.getProfile();
         const windows: PackedAsrWindow[] = [];
         for (const phrase of phrases) {
-            for (const candidate of this.getCandidateWindowsOf(phrase, profile)) {
+            for (const candidate of this.getCandidateWindows(phrase, profile)) {
                 const openWindow = windows[windows.length - 1];
                 const isMergeable =
                     openWindow != null &&
@@ -183,7 +183,7 @@ export class SegmentingStep implements Step {
     }
 
     /** Equal contiguous parts under the packing cap when the run outgrew the active phrase cap. */
-    private getCandidateWindowsOf(phrase: SpokenPhrase, profile: AsrEngineProfile): readonly PackedAsrWindow[] {
+    private getCandidateWindows(phrase: SpokenPhrase, profile: AsrEngineProfile): readonly PackedAsrWindow[] {
         const startMs = phrase.getStartMs();
         const endMs = phrase.getEndMs();
         const durationMs = endMs - startMs;
@@ -205,7 +205,7 @@ export class SegmentingStep implements Step {
     }
 
     private getProfile(): AsrEngineProfile {
-        return AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+        return AsrEngineProfile.getProfile(this.asrEngineSetting.getKind());
     }
 }
 

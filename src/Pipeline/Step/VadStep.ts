@@ -87,7 +87,7 @@ export class VadStep implements Step {
 
     /** The audio the live pass already cut and persisted during the capture:
      * the offline pass replays only what comes after it. */
-    public async getPersistedCursorOf(encounter: Encounter): Promise<number> {
+    public async getPersistedCursor(encounter: Encounter): Promise<number> {
         return encounter.getLiveVadCoveredMs();
     }
 
@@ -191,7 +191,7 @@ export class VadStep implements Step {
     /** The cutter policy follows the active ASR profile at pass time: a
      * DevConsole engine switch reopens the cut with the new phrase cap. */
     protected createCutterPolicy(): AudioCutterPolicy {
-        const profile = AsrEngineProfile.getOf(this.asrEngineSetting.getKind());
+        const profile = AsrEngineProfile.getProfile(this.asrEngineSetting.getKind());
 
         return AudioCutterPolicy.createForAsr(
             profile.maxRunMs,
@@ -213,7 +213,7 @@ export class VadStep implements Step {
                 vad,
                 this.sampleConverter,
                 cutterPolicy,
-                this.getEncryptedPathOf(encounter),
+                this.getEncryptedPath(encounter),
             );
             this.recordingCutEncounterId = encounter.getUuid();
             this.recordingCutMaxRunMs = cutterPolicy.maxRunMs;
@@ -231,7 +231,7 @@ export class VadStep implements Step {
         return encounter;
     }
 
-    private getEncryptedPathOf(encounter: Encounter): string {
+    private getEncryptedPath(encounter: Encounter): string {
         const encryptedPath = encounter.getEncryptedAudioPaths()[0];
         if (encryptedPath == null || encryptedPath === '') {
             throw new PipelineException(`The encounter ${encounter.getUuid()} carries no encrypted audio path`);

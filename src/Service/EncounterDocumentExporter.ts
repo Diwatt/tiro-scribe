@@ -28,13 +28,13 @@ export class EncounterDocumentExporter {
         private readonly logger: AppLogger,
     ) {}
 
-    public getDocumentHtmlOf(
+    public getDocumentHtml(
         encounter: Encounter,
         transcription: Transcription | null,
         summary: EncounterSummary | null,
         options: EncounterExportOptions,
     ): string {
-        const body = this.getSectionsOf(encounter, transcription, summary, options)
+        const body = this.getSections(encounter, transcription, summary, options)
             .map(
                 (section) =>
                     `<section><h1>${this.escapeHtml(section.title)}</h1><div class="body">${this.escapeHtml(section.body)}</div></section>`,
@@ -44,13 +44,13 @@ export class EncounterDocumentExporter {
         return `<!DOCTYPE html><html><head><meta charset="utf-8" /><style>body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#2B2E32;font-size:13pt;line-height:1.5;margin:32px}h1{font-size:15pt;margin:0 0 10px}.body{white-space:pre-wrap;margin-bottom:26px}</style></head><body>${body}</body></html>`;
     }
 
-    public getDocumentTextOf(
+    public getDocumentText(
         encounter: Encounter,
         transcription: Transcription | null,
         summary: EncounterSummary | null,
         options: EncounterExportOptions,
     ): string {
-        const sections = this.getSectionsOf(encounter, transcription, summary, options);
+        const sections = this.getSections(encounter, transcription, summary, options);
         if (sections.length === 0) {
             return '';
         }
@@ -58,7 +58,7 @@ export class EncounterDocumentExporter {
         return `${sections.map((section) => `${section.title}\n\n${section.body}`).join('\n\n\n')}\n`;
     }
 
-    public getFileNameOf(encounter: Encounter, options: EncounterExportOptions): string {
+    public getFileName(encounter: Encounter, options: EncounterExportOptions): string {
         const date = encounter.getCreatedAt().local().format(EncounterDocumentExporter.FILE_DATE_FORMAT);
 
         return `${EncounterDocumentExporter.FILE_PREFIX}-${date}.${options.getFileExtension()}`;
@@ -76,7 +76,7 @@ export class EncounterDocumentExporter {
         }
         const file = await this.writeFile(encounter, transcription, summary, options);
         try {
-            await Sharing.shareAsync(file.uri, this.getSharingOptionsOf(options.format));
+            await Sharing.shareAsync(file.uri, this.getSharingOptions(options.format));
         } finally {
             FileEraser.eraseIfPresent(file);
         }
@@ -104,17 +104,17 @@ export class EncounterDocumentExporter {
             .replace(/"/g, '&quot;');
     }
 
-    private getMetadataBodyOf(encounter: Encounter, transcription: Transcription | null): string {
+    private getMetadataBody(encounter: Encounter, transcription: Transcription | null): string {
         const translation = this.translationFunctions();
         const lines = [
             translation.exportDocument.date({
                 value: encounter.getCreatedAt().local().format(translation.exportDocument.dateFormat()),
             }),
             translation.exportDocument.duration({
-                value: this.screenFormatter.getDurationOf(encounter.getTotalDuration()),
+                value: this.screenFormatter.getDuration(encounter.getTotalDuration()),
             }),
         ];
-        const model = this.getModelLabelOf(transcription);
+        const model = this.getModelLabel(transcription);
         if (model !== null) {
             lines.push(translation.exportDocument.model({ value: model }));
         }
@@ -122,7 +122,7 @@ export class EncounterDocumentExporter {
         return lines.join('\n');
     }
 
-    private getModelLabelOf(transcription: Transcription | null): string | null {
+    private getModelLabel(transcription: Transcription | null): string | null {
         if (transcription === null) {
             return null;
         }
@@ -135,7 +135,7 @@ export class EncounterDocumentExporter {
         return version.length === 0 ? name : `${name} ${version}`;
     }
 
-    private getSectionsOf(
+    private getSections(
         encounter: Encounter,
         transcription: Transcription | null,
         summary: EncounterSummary | null,
@@ -144,13 +144,13 @@ export class EncounterDocumentExporter {
         const translation = this.translationFunctions();
         const sections: EncounterDocumentSection[] = [];
         if (options.hasTranscript) {
-            const body = this.getTranscriptBodyOf(transcription);
+            const body = this.getTranscriptBody(transcription);
             if (body !== null) {
                 sections.push(new EncounterDocumentSection(translation.exportDocument.transcript(), body));
             }
         }
         if (options.hasSummary) {
-            const body = this.getSummaryBodyOf(summary);
+            const body = this.getSummaryBody(summary);
             if (body !== null) {
                 sections.push(new EncounterDocumentSection(translation.exportDocument.summary(), body));
             }
@@ -159,7 +159,7 @@ export class EncounterDocumentExporter {
             sections.push(
                 new EncounterDocumentSection(
                     translation.exportDocument.metadata(),
-                    this.getMetadataBodyOf(encounter, transcription),
+                    this.getMetadataBody(encounter, transcription),
                 ),
             );
         }
@@ -167,7 +167,7 @@ export class EncounterDocumentExporter {
         return sections;
     }
 
-    private getSharingOptionsOf(format: EncounterExportFormat): Sharing.SharingOptions {
+    private getSharingOptions(format: EncounterExportFormat): Sharing.SharingOptions {
         if (format === EncounterExportFormat.Pdf) {
             return {
                 // biome-ignore lint/style/useNamingConvention: <third party>
@@ -183,7 +183,7 @@ export class EncounterDocumentExporter {
         };
     }
 
-    private getSummaryBodyOf(summary: EncounterSummary | null): string | null {
+    private getSummaryBody(summary: EncounterSummary | null): string | null {
         if (summary === null || !summary.isComplete) {
             return null;
         }
@@ -192,11 +192,11 @@ export class EncounterDocumentExporter {
         return text.length === 0 ? null : text;
     }
 
-    private getTranscriptBodyOf(transcription: Transcription | null): string | null {
+    private getTranscriptBody(transcription: Transcription | null): string | null {
         if (transcription === null) {
             return null;
         }
-        const lines = this.screenFormatter.getLinesOf(transcription.getSpeechTurns());
+        const lines = this.screenFormatter.getLines(transcription.getSpeechTurns());
         if (lines.length === 0) {
             return null;
         }
@@ -220,16 +220,16 @@ export class EncounterDocumentExporter {
         summary: EncounterSummary | null,
         options: EncounterExportOptions,
     ): Promise<File> {
-        const fileName = this.getFileNameOf(encounter, options);
+        const fileName = this.getFileName(encounter, options);
         if (options.format === EncounterExportFormat.Text) {
             const file = new File(Paths.cache, fileName);
             file.create({ overwrite: true });
-            await file.write(this.getDocumentTextOf(encounter, transcription, summary, options));
+            await file.write(this.getDocumentText(encounter, transcription, summary, options));
 
             return file;
         }
         const printed = await Print.printToFileAsync({
-            html: this.getDocumentHtmlOf(encounter, transcription, summary, options),
+            html: this.getDocumentHtml(encounter, transcription, summary, options),
         });
         const printedFile = new File(printed.uri);
         const target = new File(Paths.cache, fileName);

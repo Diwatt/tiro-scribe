@@ -21,13 +21,13 @@ export class TrackSignal {
     public static measure(track: Track, alignment: WordAlignment, windowWords: readonly SpeechWord[]): TrackSignal {
         return new TrackSignal(
             track.sourceId,
-            TrackSignal.getAgreementOf(alignment),
-            TrackSignal.getCoverageOf(alignment),
-            TrackSignal.getMeanConfidenceOf(windowWords, track),
+            TrackSignal.getAgreement(alignment),
+            TrackSignal.getCoverage(alignment),
+            TrackSignal.getMeanConfidence(windowWords, track),
         );
     }
 
-    private static getAgreementOf(alignment: WordAlignment): TurnAgreement {
+    private static getAgreement(alignment: WordAlignment): TurnAgreement {
         if (!alignment.hasTrackWords()) {
             return TurnAgreement.ReferenceOnly;
         }
@@ -38,7 +38,7 @@ export class TrackSignal {
         return TurnAgreement.Divergent;
     }
 
-    private static getCoverageOf(alignment: WordAlignment): number | null {
+    private static getCoverage(alignment: WordAlignment): number | null {
         if (!alignment.hasTrackWords() || alignment.matches.length === 0) {
             return null;
         }
@@ -46,7 +46,7 @@ export class TrackSignal {
         return alignment.nbMatched / alignment.matches.length;
     }
 
-    private static getMeanConfidenceOf(windowWords: readonly SpeechWord[], track: Track): number | null {
+    private static getMeanConfidence(windowWords: readonly SpeechWord[], track: Track): number | null {
         if (track.mode !== TrackMode.Complete || windowWords.length === 0) {
             return null;
         }

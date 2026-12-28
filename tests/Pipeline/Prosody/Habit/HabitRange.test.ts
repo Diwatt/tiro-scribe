@@ -29,16 +29,16 @@ describe('HabitRange', () => {
                     : HabitRange.MARGIN_MULTIPLIER_BY_SAMPLE_COUNT[N];
 
             expect(range).not.toBeNull();
-            expect(range?.typicalSpread).toBeCloseTo(1.4826 * Statistics.getMadOf(values), 6);
+            expect(range?.typicalSpread).toBeCloseTo(1.4826 * Statistics.getMad(values), 6);
             expect((range?.high ?? 0) - (range?.median ?? 0)).toBeCloseTo(
-                (expectedWidthK as number) * 1.4826 * Statistics.getMadOf(values),
+                (expectedWidthK as number) * 1.4826 * Statistics.getMad(values),
                 6,
             );
         }
         const wide = Array.from({ length: 12 }, (_, index) => 10 + index * 2);
         const wideRange = HabitRange.of(wide);
         expect((wideRange?.high ?? 0) - (wideRange?.median ?? 0)).toBeCloseTo(
-            3.7 * 1.4826 * Statistics.getMadOf(wide),
+            3.7 * 1.4826 * Statistics.getMad(wide),
             6,
         );
     });
@@ -94,10 +94,10 @@ describe('HabitRange', () => {
     it('exposes the robust z-score against the band scale', () => {
         const range = new HabitRange(10, 20, 15, 2.5);
 
-        expect(range.getRobustZScoreOf(15)).toBe(0);
-        expect(range.getRobustZScoreOf(20)).toBe(2);
-        expect(range.getRobustZScoreOf(10)).toBe(-2);
-        expect(new HabitRange(10, 20, 15, 0).getRobustZScoreOf(25)).toBe(0);
+        expect(range.getRobustZScore(15)).toBe(0);
+        expect(range.getRobustZScore(20)).toBe(2);
+        expect(range.getRobustZScore(10)).toBe(-2);
+        expect(new HabitRange(10, 20, 15, 0).getRobustZScore(25)).toBe(0);
     });
 
     it('measures the excess above, below and inside the band', () => {
@@ -115,9 +115,9 @@ describe('HabitRange', () => {
     it('tells the shift direction and whether a value is out on one side', () => {
         const range = new HabitRange(10, 20, 15, 2.5);
 
-        expect(range.getShiftDirectionOf(60)).toBe(ShiftDirection.Up);
-        expect(range.getShiftDirectionOf(0)).toBe(ShiftDirection.Down);
-        expect(range.getShiftDirectionOf(15)).toBeNull();
+        expect(range.getShiftDirection(60)).toBe(ShiftDirection.Up);
+        expect(range.getShiftDirection(0)).toBe(ShiftDirection.Down);
+        expect(range.getShiftDirection(15)).toBeNull();
         expect(range.isOutOnSide(60, ShiftDirection.Up)).toBe(true);
         expect(range.isOutOnSide(0, ShiftDirection.Up)).toBe(false);
         expect(range.isOutOnSide(0, ShiftDirection.Down)).toBe(true);

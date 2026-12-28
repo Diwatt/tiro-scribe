@@ -41,7 +41,7 @@ export class TurnVoiceprints {
         return new TurnVoiceprints(vectorsByIndex);
     }
 
-    public getVectorOf(index: number): VoiceVector | undefined {
+    public getVector(index: number): VoiceVector | undefined {
         return this.vectorsByIndex.get(index);
     }
 

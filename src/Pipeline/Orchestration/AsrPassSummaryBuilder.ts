@@ -103,7 +103,7 @@ export class AsrPassSummaryBuilder {
         }
         let longSegmentMedianRtf: number | null = null;
         if (passTotal.longRtfs.length > 0) {
-            longSegmentMedianRtf = Statistics.getMedianOf(passTotal.longRtfs);
+            longSegmentMedianRtf = Statistics.getMedian(passTotal.longRtfs);
         }
 
         return new PassSummaryTuningEvent(

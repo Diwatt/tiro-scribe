@@ -665,8 +665,8 @@ describe('EncounterRepository provisional confirmation', () => {
         expect(storedTarget?.getBiocode()[1]).toBeCloseTo(0.948683, 5);
         expect(storedTarget?.getBiocodeWeight()).toBe(4);
         expect(storedProvisional).toBeNull();
-        expect(await patientRepository.getCreationRankOf('patient-first')).toBe(1);
-        expect(await patientRepository.getCreationRankOf('patient-target')).toBe(2);
+        expect(await patientRepository.getCreationRank('patient-first')).toBe(1);
+        expect(await patientRepository.getCreationRank('patient-target')).toBe(2);
         await orm.close(true);
     });
 
@@ -786,7 +786,7 @@ describe('EncounterRepository shared identity coherence', () => {
         await orm.em.flush();
         // the shared entity manager caches the sibling and the patient, as the screens do
         expect((await encounterRepository.findOne({ uuid: 'enc-sibling' }))?.getPatientId()).toBe('patient-1');
-        expect(await patientRepository.getCreationRankOf('patient-1')).toBe(1);
+        expect(await patientRepository.getCreationRank('patient-1')).toBe(1);
         const newEncounter = await encounterRepository.findOne({ uuid: 'enc-new' });
 
         await new PatientMatcher(patientRepository, encounterRepository, makeLogger()).attachMatchingPatient(
@@ -799,7 +799,7 @@ describe('EncounterRepository shared identity coherence', () => {
         const attached = await encounterRepository.findOne({ uuid: 'enc-new' });
         expect(sibling?.getPatientId()).toBe('patient-1');
         expect(attached?.getPatientId()).toBe('patient-1');
-        expect(await patientRepository.getCreationRankOf('patient-1')).toBe(1);
+        expect(await patientRepository.getCreationRank('patient-1')).toBe(1);
         await orm.close(true);
     });
 
@@ -840,7 +840,7 @@ describe('EncounterRepository shared identity coherence', () => {
         const moved = await encounterRepository.findOne({ uuid: 'enc-provisional' });
         expect(sibling?.getPatientId()).toBe('patient-1');
         expect(moved?.getPatientId()).toBe('patient-1');
-        expect(await patientRepository.getCreationRankOf('patient-1')).toBe(1);
+        expect(await patientRepository.getCreationRank('patient-1')).toBe(1);
         await orm.close(true);
     });
 });

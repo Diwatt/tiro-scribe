@@ -25,7 +25,7 @@ describe('VoicePeriodicityMeasurer', () => {
         };
         const samples = new Float32Array([0.25, -0.5, 0.75]);
 
-        const value = await measurer().getVoicePeriodicityDbOf(samples, [true, false]);
+        const value = await measurer().getVoicePeriodicityDb(samples, [true, false]);
 
         expect(value).toBe(12.5);
         const [forwardedSamples, sampleRateHz, hasVoicedFrame] = mockDsp.measureVoicePeriodicityDb.mock.calls[0];
@@ -40,7 +40,7 @@ describe('VoicePeriodicityMeasurer', () => {
             measureHighFrequencyEnergyRatioDb: jest.fn(),
         };
 
-        const value = await measurer().getVoicePeriodicityDbOf(new Float32Array([0.1]), [false, false]);
+        const value = await measurer().getVoicePeriodicityDb(new Float32Array([0.1]), [false, false]);
 
         expect(value).toBeNull();
         expect(mockDsp.measureVoicePeriodicityDb.mock.calls[0][2]).toBe(false);
@@ -52,7 +52,7 @@ describe('VoicePeriodicityMeasurer', () => {
             measureHighFrequencyEnergyRatioDb: jest.fn(),
         };
 
-        await expect(measurer().getVoicePeriodicityDbOf(new Float32Array([0.1]), [true])).rejects.toThrow(
+        await expect(measurer().getVoicePeriodicityDb(new Float32Array([0.1]), [true])).rejects.toThrow(
             'native failure',
         );
     });

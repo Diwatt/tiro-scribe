@@ -85,7 +85,7 @@ function makeDeviceStatus(availableBytes: readonly number[]): DeviceStatus {
 
 function makeCollatedTranscript(): CollatedTranscript {
     return {
-        getCountOf: (agreement: TurnAgreement): number => (agreement === TurnAgreement.Divergent ? 1 : 0),
+        getCount: (agreement: TurnAgreement): number => (agreement === TurnAgreement.Divergent ? 1 : 0),
         locale: 'fr-FR',
         referenceSourceId: 'whisper-large-v3-turbo-int8',
         tracks: [new Track('speech-transcriber', TrackMode.Partial, [])],

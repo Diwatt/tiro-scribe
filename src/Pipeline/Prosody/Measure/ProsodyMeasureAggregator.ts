@@ -46,8 +46,8 @@ export class ProsodyMeasureAggregator {
         if (samples.length === 0) {
             return;
         }
-        const totalSyllables = Statistics.getSumOf(samples.map((sample) => sample.nbSyllables));
-        const totalPhonationMs = Statistics.getSumOf(samples.map((sample) => sample.phonationMs));
+        const totalSyllables = Statistics.getSum(samples.map((sample) => sample.nbSyllables));
+        const totalPhonationMs = Statistics.getSum(samples.map((sample) => sample.phonationMs));
         if (totalPhonationMs <= 0) {
             return;
         }
@@ -61,7 +61,7 @@ export class ProsodyMeasureAggregator {
         }
         values.set(
             ProsodyMeasureKind.IntensityVariability,
-            Statistics.getWeightedAverageOf(
+            Statistics.getWeightedAverage(
                 measuredTurns.map((turn) => turn.row.getIntensityDispersionDb()),
                 measuredTurns.map((turn) => turn.getVoicedFrameWeight()),
             ),
@@ -76,7 +76,7 @@ export class ProsodyMeasureAggregator {
         }
         values.set(
             ProsodyMeasureKind.HighFrequencyEnergyRatio,
-            Statistics.getWeightedAverageOf(
+            Statistics.getWeightedAverage(
                 measuredTurns.map((turn) => turn.row.getHighFrequencyEnergyRatioDb() as number),
                 measuredTurns.map((turn) => turn.getVoicedFrameWeight()),
             ),
@@ -91,7 +91,7 @@ export class ProsodyMeasureAggregator {
         }
         values.set(
             ProsodyMeasureKind.VoicePeriodicity,
-            ProsodyMeasureAggregator.getMedianWeightedByVoicedFramesOf(
+            ProsodyMeasureAggregator.getMedianWeightedByVoicedFrames(
                 measuredTurns.map((turn) => turn.row.getVoicePeriodicityDb() as number),
                 measuredTurns.map((turn) => turn.getVoicedFrameWeight()),
             ),
@@ -99,11 +99,11 @@ export class ProsodyMeasureAggregator {
     }
 
     // Middle value once ranked, each turn counting for its voiced frames: a long turn outweighs a short one.
-    private static getMedianWeightedByVoicedFramesOf(values: readonly number[], weights: readonly number[]): number {
+    private static getMedianWeightedByVoicedFrames(values: readonly number[], weights: readonly number[]): number {
         const pairs = values.map((value, index) => ({ value, weight: weights[index] ?? 0 })).sort((a, b) => a.value - b.value);
         const totalWeight = pairs.reduce((sum, pair) => sum + pair.weight, 0);
         if (totalWeight <= 0) {
-            return Statistics.getMedianOf(values);
+            return Statistics.getMedian(values);
         }
         let cumulative = 0;
         for (const pair of pairs) {
@@ -135,15 +135,15 @@ export class ProsodyMeasureAggregator {
             return;
         }
         const patientMergedTurns = input.mergedTurns.filter((mergedTurn) => mergedTurn.isRetainedPatient());
-        const phonationMs = Statistics.getSumOf(
+        const phonationMs = Statistics.getSum(
             patientMergedTurns.map((mergedTurn) => trace.getVoicedMsIn(mergedTurn.startTime, mergedTurn.endTime)),
         );
         const realPauses = input.pauses.filter((pause) => this.policy.isRealPause(pause.getDurationMs()));
-        const pauseTotalMs = Statistics.getSumOf(realPauses.map((pause) => pause.getDurationMs()));
+        const pauseTotalMs = Statistics.getSum(realPauses.map((pause) => pause.getDurationMs()));
         if (realPauses.length > 0) {
             values.set(
                 ProsodyMeasureKind.MedianPauseDuration,
-                Statistics.getMedianOf(realPauses.map((pause) => pause.getDurationMs())) / 1000,
+                Statistics.getMedian(realPauses.map((pause) => pause.getDurationMs())) / 1000,
             );
         }
         const totalMs = phonationMs + pauseTotalMs;
@@ -175,15 +175,15 @@ export class ProsodyMeasureAggregator {
         // legacy rows without a histogram fall back to the median of the per-turn medians.
         const medianPitchHz =
             PitchHistogram.mergeHistograms(pitchTurns.map((turn) => turn.row.getPitchHistogram()))?.getMedianHz() ??
-            Statistics.getMedianOf(pitchTurns.map((turn) => turn.row.getMedianPitchHz()));
+            Statistics.getMedian(pitchTurns.map((turn) => turn.row.getMedianPitchHz()));
         values.set(ProsodyMeasureKind.MedianPitch, medianPitchHz);
         const weights = pitchTurns.map((turn) => turn.getVoicedFrameWeight());
-        if (Statistics.getSumOf(weights) <= 0) {
+        if (Statistics.getSum(weights) <= 0) {
             return;
         }
         values.set(
             ProsodyMeasureKind.PitchVariability,
-            Statistics.getWeightedAverageOf(
+            Statistics.getWeightedAverage(
                 pitchTurns.map((turn) => turn.row.getPitchDispersionSemitones()),
                 weights,
             ),
@@ -195,8 +195,8 @@ export class ProsodyMeasureAggregator {
         patientTurns: readonly ProsodyTurn[],
         therapistTurns: readonly ProsodyTurn[],
     ): void {
-        const patientLevel = this.getVoicedIntensityLevelOf(patientTurns);
-        const therapistLevel = this.getVoicedIntensityLevelOf(therapistTurns);
+        const patientLevel = this.getVoicedIntensityLevel(patientTurns);
+        const therapistLevel = this.getVoicedIntensityLevel(therapistTurns);
         if (patientLevel === null || therapistLevel === null) {
             return;
         }
@@ -234,22 +234,22 @@ export class ProsodyMeasureAggregator {
         if (patientMergedTurns.length === 0) {
             return;
         }
-        const spokenMs = Statistics.getSumOf(patientMergedTurns.map((mergedTurn) => mergedTurn.getDurationMs()));
+        const spokenMs = Statistics.getSum(patientMergedTurns.map((mergedTurn) => mergedTurn.getDurationMs()));
         values.set(ProsodyMeasureKind.TurnLength, spokenMs / patientMergedTurns.length / 1000);
     }
 
 
-    private getVoicedIntensityLevelOf(prosodyTurns: readonly ProsodyTurn[]): number | null {
+    private getVoicedIntensityLevel(prosodyTurns: readonly ProsodyTurn[]): number | null {
         const intensityTurns = prosodyTurns.filter((turn) => turn.isVoiced() || turn.isIntensityOnly());
         if (intensityTurns.length === 0) {
             return null;
         }
         const weights = intensityTurns.map((turn) => turn.getIntensityWeight());
-        if (Statistics.getSumOf(weights) <= 0) {
+        if (Statistics.getSum(weights) <= 0) {
             return null;
         }
 
-        return Statistics.getWeightedAverageOf(
+        return Statistics.getWeightedAverage(
             intensityTurns.map((turn) => turn.row.getAverageIntensityDbfs()),
             weights,
         );

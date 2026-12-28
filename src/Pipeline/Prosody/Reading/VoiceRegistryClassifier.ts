@@ -24,7 +24,7 @@ export class VoiceRegistryClassifier {
         const periodicityValues: number[] = [];
         const periodicityWeights: number[] = [];
         for (const unit of units) {
-            const registry = this.getRegistryOf(unit);
+            const registry = this.getRegistry(unit);
             if (registry === null) {
                 nbExcludedTurns += 1;
                 continue;
@@ -47,7 +47,7 @@ export class VoiceRegistryClassifier {
         const percentOf = (registry: VoiceRegistry): number =>
             ((phonationByRegistry.get(registry) ?? 0) / totalPhonationMs) * 100;
         const medianPeriodicity =
-            periodicityValues.length > 0 ? Statistics.getWeightedMedianOf(periodicityValues, periodicityWeights) : null;
+            periodicityValues.length > 0 ? Statistics.getWeightedMedian(periodicityValues, periodicityWeights) : null;
 
         return new VoiceRegistryDistribution(
             percentOf(VoiceRegistry.Fluent),
@@ -63,7 +63,7 @@ export class VoiceRegistryClassifier {
     }
 
     /** One turn's register, or null when the turn is excluded (too short, or no syllable count). */
-    private getRegistryOf(unit: VoiceRegistryUnitInput): VoiceRegistry | null {
+    private getRegistry(unit: VoiceRegistryUnitInput): VoiceRegistry | null {
         const articulationRate = unit.getArticulationRate();
         if (unit.phonationMs < this.policy.minRegistryPhonationMs || articulationRate === null) {
             return null;
@@ -71,7 +71,7 @@ export class VoiceRegistryClassifier {
         if (unit.pitchVariabilitySt === null) {
             return VoiceRegistry.Mixed;
         }
-        const pauseRatio = this.getPauseRatioOf(unit);
+        const pauseRatio = this.getPauseRatio(unit);
         if (pauseRatio >= this.policy.fragmentedPauseRatio) {
             return VoiceRegistry.Fragmented;
         }
@@ -93,7 +93,7 @@ export class VoiceRegistryClassifier {
     }
 
     /** Share of the turn spent in real pauses (over 200 ms, at most 30 s) over phonation plus those pauses. */
-    private getPauseRatioOf(unit: VoiceRegistryUnitInput): number {
+    private getPauseRatio(unit: VoiceRegistryUnitInput): number {
         let pauseMs = 0;
         for (const durationMs of unit.pauseDurationsMs) {
             if (this.policy.isRealPause(durationMs)) {

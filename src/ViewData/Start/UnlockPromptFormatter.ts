@@ -12,7 +12,7 @@ import { UnlockPromptView } from './UnlockPromptView';
 export class UnlockPromptFormatter {
     public constructor(private readonly localization: Localization) {}
 
-    public getOf(
+    public getView(
         hasBiometricSlot: boolean,
         biometricKind: BiometricKind,
         isPasswordRevealed: boolean,
@@ -22,10 +22,10 @@ export class UnlockPromptFormatter {
             return new UnlockPromptView(true, false, Ll.unlockVault.submit(), false);
         }
 
-        return new UnlockPromptView(false, true, this.getBiometricLabelOf(Ll, biometricKind), true);
+        return new UnlockPromptView(false, true, this.getBiometricLabel(Ll, biometricKind), true);
     }
 
-    private getBiometricLabelOf(Ll: TranslationFunctions, biometricKind: BiometricKind): string {
+    private getBiometricLabel(Ll: TranslationFunctions, biometricKind: BiometricKind): string {
         switch (biometricKind) {
             case BiometricKind.FaceId:
                 return Ll.unlock.withFaceId();

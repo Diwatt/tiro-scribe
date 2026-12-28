@@ -27,14 +27,14 @@ export class SpeakerTimeline {
     /** Attributes one job: majority speaker over its interval, zero loss. */
     public attribute(timedText: TimedText): TextAttribution {
         if (this.phraseSpeakers.length === 0) {
-            return this.getUnmeasuredTextOf(timedText);
+            return this.getUnmeasuredText(timedText);
         }
         if (timedText.endMs - timedText.startMs <= 0) {
-            return this.getAttributedTextOf(timedText, this.getCoveringPhrase(timedText.startMs));
+            return this.getAttributedText(timedText, this.getCoveringPhrase(timedText.startMs));
         }
-        const majority = this.getMajorityOf(timedText);
+        const majority = this.getMajority(timedText);
         if (majority === null) {
-            return this.getAttributedTextOf(timedText, this.getNearestPhrase(timedText.startMs));
+            return this.getAttributedText(timedText, this.getNearestPhrase(timedText.startMs));
         }
 
         return new TextAttribution(
@@ -45,7 +45,7 @@ export class SpeakerTimeline {
         );
     }
 
-    private getAttributedTextOf(timedText: TimedText, phraseSpeaker: PhraseAttribution): TextAttribution {
+    private getAttributedText(timedText: TimedText, phraseSpeaker: PhraseAttribution): TextAttribution {
         return new TextAttribution(
             timedText,
             phraseSpeaker.speakerLabel,
@@ -71,7 +71,7 @@ export class SpeakerTimeline {
         return this.phraseSpeakers[this.phraseSpeakers.length - 1] as PhraseAttribution;
     }
 
-    private getMajorityOf(timedText: TimedText): MajorityVoice | null {
+    private getMajority(timedText: TimedText): MajorityVoice | null {
         const vote = new SpeakerVote();
         for (const phraseSpeaker of this.phraseSpeakers) {
             vote.add(phraseSpeaker, timedText);
@@ -98,7 +98,7 @@ export class SpeakerTimeline {
     }
 
     /** No voice was measured: the job keeps its bounds with a zero confidence. */
-    private getUnmeasuredTextOf(timedText: TimedText): TextAttribution {
+    private getUnmeasuredText(timedText: TimedText): TextAttribution {
         return new TextAttribution(timedText, '', 0);
     }
 

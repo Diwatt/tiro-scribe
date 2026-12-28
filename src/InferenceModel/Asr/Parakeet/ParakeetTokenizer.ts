@@ -48,7 +48,7 @@ export class ParakeetTokenizer {
         return new ParakeetTokenizer(pieceById, specialIds);
     }
 
-    public getPieceOf(tokenId: number): string {
+    public getPiece(tokenId: number): string {
         const piece = this.pieceById[tokenId];
         if (piece === undefined) {
             throw new AsrException(`Parakeet vocabulary has no token for id ${tokenId}`);

@@ -56,8 +56,8 @@ describe(TurnSelection, () => {
             const vectors = selectionOf(turns, phrases).getVectors();
 
             expect(vectors).toHaveLength(2);
-            expect(vectors[0]?.getCosineOf(VoiceVector.fromValues(THERAPIST_VECTOR))).toBeCloseTo(1, 5);
-            expect(vectors[1]?.getCosineOf(VoiceVector.fromValues(PATIENT_VECTOR))).toBeCloseTo(1, 5);
+            expect(vectors[0]?.getCosine(VoiceVector.fromValues(THERAPIST_VECTOR))).toBeCloseTo(1, 5);
+            expect(vectors[1]?.getCosine(VoiceVector.fromValues(PATIENT_VECTOR))).toBeCloseTo(1, 5);
         });
     });
 
@@ -98,7 +98,7 @@ describe(TurnSelection, () => {
         it('moves a turn sitting in the wrong cluster to that cluster voice', () => {
             const selection = buildSplit();
             const centroids = VoiceCentroidPair.of(selection.getVectors()) as VoiceCentroidPair;
-            const therapistCluster = centroids.getClusterOf(VoiceVector.fromValues(THERAPIST_VECTOR));
+            const therapistCluster = centroids.getCluster(VoiceVector.fromValues(THERAPIST_VECTOR));
 
             const revised = selection.relabel(centroids, therapistCluster);
 
@@ -109,7 +109,7 @@ describe(TurnSelection, () => {
         it('leaves a turn already carrying its cluster voice out of the revision', () => {
             const selection = buildSplit();
             const centroids = VoiceCentroidPair.of(selection.getVectors()) as VoiceCentroidPair;
-            const therapistCluster = centroids.getClusterOf(VoiceVector.fromValues(THERAPIST_VECTOR));
+            const therapistCluster = centroids.getCluster(VoiceVector.fromValues(THERAPIST_VECTOR));
 
             const revised = selection.relabel(centroids, therapistCluster);
 
@@ -121,7 +121,7 @@ describe(TurnSelection, () => {
             const selection = buildSplit();
             const centroids = VoiceCentroidPair.of(selection.getVectors()) as VoiceCentroidPair;
             const therapistCluster =
-                centroids.getClusterOf(VoiceVector.fromValues(THERAPIST_VECTOR)) === VoiceCluster.First
+                centroids.getCluster(VoiceVector.fromValues(THERAPIST_VECTOR)) === VoiceCluster.First
                     ? VoiceCluster.Second
                     : VoiceCluster.First;
 

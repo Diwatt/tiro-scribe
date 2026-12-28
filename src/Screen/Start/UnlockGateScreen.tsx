@@ -23,7 +23,7 @@ import { UnlockPromptFormatter } from '@/ViewData';
 export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.Element {
     const { LL } = useLocalization();
     const unlock = Container.get(UnlockState);
-    const view = Container.get(UnlockPromptFormatter).getOf(
+    const view = Container.get(UnlockPromptFormatter).getView(
         unlock.hasBiometricSlot.get(),
         Container.get(BiometricKindReader).read(),
         unlock.isPasswordRevealed.get(),

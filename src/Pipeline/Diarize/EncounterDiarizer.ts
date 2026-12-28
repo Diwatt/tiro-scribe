@@ -61,7 +61,7 @@ export class EncounterDiarizer {
 
         return new DiarizationResult(
             attributed,
-            this.getPatientBiocodeOf(replay, calibration, voiceReference.patientRotation),
+            this.getPatientBiocode(replay, calibration, voiceReference.patientRotation),
             replay.voiceprints,
         );
     }
@@ -81,13 +81,13 @@ export class EncounterDiarizer {
      * voted patient, rotated by the projection key, with their mean
      * confidence. Null when no phrase both measured a patient voice and
      * cleared the gates. */
-    private getPatientBiocodeOf(
+    private getPatientBiocode(
         replay: ReplayReading,
         calibration: DiarizationCalibration,
         patientRotation: ProjectionMatrix,
     ): Biocode | null {
-        const patientPhrases = this.getPatientPhrasesOf(replay, calibration);
-        const centroid = VoiceSplitter.getNormalizedMeanOf(patientPhrases.map((phrase) => phrase.vector));
+        const patientPhrases = this.getPatientPhrases(replay, calibration);
+        const centroid = VoiceSplitter.getNormalizedMean(patientPhrases.map((phrase) => phrase.vector));
         if (centroid === null) {
             return null;
         }
@@ -102,7 +102,7 @@ export class EncounterDiarizer {
 
     /** The phrases that vote for the patient fingerprint: labeled patient,
      * long enough, and a confident split win. */
-    private getPatientPhrasesOf(replay: ReplayReading, calibration: DiarizationCalibration): PatientPhrase[] {
+    private getPatientPhrases(replay: ReplayReading, calibration: DiarizationCalibration): PatientPhrase[] {
         const { voiceprints, split, voiceLabels } = replay;
         const phrases: PatientPhrase[] = [];
         voiceprints.forEach((voiceprint, index) => {

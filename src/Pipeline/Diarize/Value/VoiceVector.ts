@@ -23,7 +23,7 @@ export class VoiceVector {
         return VoiceVector.fromValues(sums);
     }
 
-    public getCosineOf(other: VoiceVector): number {
+    public getCosine(other: VoiceVector): number {
         return this.values.reduce((sum, value, dimension) => sum + value * (other.values[dimension] ?? 0), 0);
     }
 }
