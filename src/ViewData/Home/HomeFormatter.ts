@@ -13,6 +13,8 @@ import { RecordHeroReading } from './RecordHeroReading';
  * download panel above the record hero and the blocked or active record card.
  */
 export class HomeFormatter {
+    public static readonly BYTES_PER_GIGABYTE = 1024 ** 3;
+
     public constructor(
         private readonly localization: Localization,
         private readonly settingsFormatter: SettingsFormatter,
@@ -61,6 +63,14 @@ export class HomeFormatter {
                     models.retry(),
                 );
         }
+    }
+
+    /** The home's free-storage line, floored to whole gigabytes: the display
+     * never promises more room than the device holds. */
+    public getFreeSpace(availableDiskBytes: number): string {
+        return this.translationFunctions().homeScreen.freeSpace({
+            size: Math.floor(availableDiskBytes / HomeFormatter.BYTES_PER_GIGABYTE),
+        });
     }
 
     public getRecordHero(summary: ModelInstallSummary, freeSpace: string | null): RecordHeroReading {

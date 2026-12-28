@@ -1,5 +1,4 @@
 import { Speaker } from '@/Components';
-import { EncounterPreviewSource } from '@/ViewData/Encounter/EncounterPreviewSource';
 import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import { TurnCueKind } from '@/ViewData/Encounter/TurnCue';
@@ -150,46 +149,12 @@ describe('EncounterScreenFormatter', () => {
         expect(lines[0].isUncertain).toBe(false);
     });
 
-    it('shows the recent list date with the time so same-day benchs tell apart', () => {
-        const preview = display.getPreview(
-            new EncounterPreviewSource(ENCOUNTER_UUID, dayjs('2026-11-04T10:30:00'), 'Opening words.'),
-            dayjs('2026-12-27T12:00:00'),
-        );
-
-        expect(preview.when).toContain('10:30');
-    });
-
-    it('reads the recent list date as day and month, never the repeated weekday', () => {
-        const preview = display.getPreview(
-            new EncounterPreviewSource(ENCOUNTER_UUID, dayjs('2026-11-04T10:30:00'), 'Opening words.'),
-            dayjs('2026-12-27T12:00:00'),
-        );
-
-        expect(preview.when).toBe(`4 Nov · 10:30`);
-    });
-
-    it('adds the year when the encounter is not from the current year', () => {
-        const preview = display.getPreview(
-            new EncounterPreviewSource(ENCOUNTER_UUID, dayjs('2025-11-04T10:30:00'), 'Older encounter.'),
-            dayjs('2026-12-27T12:00:00'),
-        );
-
-        expect(preview.when).toBe('4 Nov 2025 · 10:30');
-    });
-
     it('formats a stored UTC dayjs in the reader local clock, not raw UTC', () => {
         const createdAt = dayjs.utc('2026-11-04T10:30:00.000Z');
         // Derived from the runner's clock: no fixed timezone, yet raw UTC leaks off-UTC.
         const expectedLocalTime = createdAt.local().format('HH:mm');
 
-        const title = display.getTitle(createdAt);
-        const preview = display.getPreview(
-            new EncounterPreviewSource(ENCOUNTER_UUID, createdAt, 'Local clock check.'),
-            dayjs('2026-12-27T12:00:00'),
-        );
-
-        expect(title).toContain(expectedLocalTime);
-        expect(preview.when).toContain(expectedLocalTime);
+        expect(display.getTitle(createdAt)).toContain(expectedLocalTime);
     });
 
     it('reads a legacy plain turn without missing-field errors and without a doubt mark', () => {
@@ -205,18 +170,6 @@ describe('EncounterScreenFormatter', () => {
 
         expect(lines[0].speaker).toBe(Speaker.Patient);
         expect(lines[0].isUncertain).toBe(false);
-    });
-
-    it('builds the speaker timeline with the binary speaker mapping', () => {
-        const timeline = display.getSpeakerTimeline(
-            [makeSpeechTurn('therapist', 60_000, 'You speak.'), makeSpeechTurn('unattributed', 120_000, 'The patient speaks.')],
-            3_120_000,
-        );
-
-        expect(timeline.therapist.nbTurns).toBe(1);
-        expect(timeline.patient.nbTurns).toBe(1);
-        expect(timeline.patientShare).toBe(0.5);
-        expect(timeline.isEmpty()).toBe(false);
     });
 
     it('maps the clinical summary paragraphs and completion state', () => {
@@ -246,8 +199,7 @@ describe('EncounterScreenFormatter', () => {
         expect(display.getSummary(null)).toBeNull();
     });
 
-    it('titles the fiche from the encounter creation date, patient and duration read from the locale', () => {
-        expect(display.getPatientName()).toBe('Subject');
+    it('titles the fiche from the encounter creation date and duration read from the locale', () => {
         expect(display.getTitle(makeEncounter().getCreatedAt())).toBe(
             makeEncounter().getCreatedAt().local().format('dddd D MMM · HH:mm'),
         );
@@ -260,46 +212,6 @@ describe('EncounterScreenFormatter', () => {
         expect(french.encounterScreen.titleFormat()).toBe('dddd D MMM · HH:mm');
     });
 
-    it('names the patient from its creation rank pseudonym', () => {
-        expect(display.getPatientName(3)).toBe(
-            localized((translation) => translation.patientList.pseudonym({ number: 3 })),
-        );
-    });
-
-    it('names the patient from its memorable label when set', () => {
-        expect(display.getPatientName(3, 'The Wolf Man')).toBe('The Wolf Man');
-    });
-
-    it('falls back to the pseudonym when the memorable label is blank', () => {
-        expect(display.getPatientName(3, '   ')).toBe(
-            localized((translation) => translation.patientList.pseudonym({ number: 3 })),
-        );
-    });
-
-    it('names the preview subject from its creation rank', () => {
-        const preview = display.getPreview(
-            new EncounterPreviewSource('uuid-1', dayjs.utc('2026-11-04T10:30:00.000Z'), 'Words.', 3, null, 'patient-3'),
-            dayjs('2026-12-27T12:00:00'),
-        );
-
-        expect(preview.patientName).toBe(
-            localized((translation) => translation.patientList.pseudonym({ number: 3 })),
-        );
-        expect(preview.getInitial()).toBe('3');
-        expect(preview.patientKey).toBe('patient-3');
-    });
-
-    it('prefers the memorable label on a preview row and keeps the stable colour key', () => {
-        const preview = display.getPreview(
-            new EncounterPreviewSource('uuid-1', dayjs.utc('2026-11-04T10:30:00.000Z'), 'Words.', 3, 'The Wolf Man', 'patient-3'),
-            dayjs('2026-12-27T12:00:00'),
-        );
-
-        expect(preview.patientName).toBe('The Wolf Man');
-        expect(preview.getInitial()).toBe('M');
-        expect(preview.patientKey).toBe('patient-3');
-    });
-
     it('surfaces the neutral recovery notice on an interrupted capture', () => {
         expect(display.getRecoveryNotice(RecoveryStatus.Interrupted)).toBe(
             localized((translation) => translation.encounterScreen.recoveredRecordingNotice()),
@@ -310,32 +222,9 @@ describe('EncounterScreenFormatter', () => {
         expect(display.getRecoveryNotice(null)).toBeNull();
     });
 
-    it('the transcript empty state says no speech was detected', () => {
-        expect(display.getNoSpeechNotice()).toBe(
-            localized((translation) => translation.encounterScreen.noSpeechDetected()),
-        );
-    });
-
-    it('builds a home preview row from the encounter identity, date and excerpt', () => {
-        const preview = display.getPreview(
-            new EncounterPreviewSource('uuid-1', dayjs('2026-11-04T10:30:00'), 'Back on the week'),
-            dayjs('2026-12-27T12:00:00'),
-        );
-
-        expect(preview.id).toBe('uuid-1');
-        expect(preview.patientName).toBe('Subject');
-        expect(preview.when).toBe('4 Nov · 10:30');
-        expect(preview.excerpt).toBe('Back on the week');
-        expect(preview.getInitial()).toBe('S');
-    });
-
     it('formats the fiche rank caption from the locale and hides it while no patient is attached', () => {
         expect(display.getRank(3)).toBe(localized((translation) => translation.encounter.nth({ rank: 3 })));
         expect(display.getRank(null)).toBeNull();
-    });
-
-    it('formats the free-storage line from floored whole gigabytes', () => {
-        expect(display.getFreeSpace(43 * 1024 ** 3 + 512 * 1024 ** 2)).toBe('43 GB free');
     });
 
     it('hides the timing legend when no line carries a cue', () => {

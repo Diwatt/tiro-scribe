@@ -26,9 +26,9 @@ import { Localization } from '@/Localization';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
 import type { SystemDeviceStateReader } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
-import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
+import { HomeFormatter } from '@/ViewData/Home/HomeFormatter';
 import { PatientSummary } from '@/ViewData/Patient/PatientSummary';
+import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';
 import type { HomeState } from '@/State/Home/HomeState';
 import type { PatientListState } from '@/State/Patient/PatientListState';
 import { PreEncounterState } from '@/State/Encounter/PreEncounterState';
@@ -37,7 +37,7 @@ dayjs.extend(utc);
 
 const localization = new Localization();
 const ll = localization.getLL();
-const display = new EncounterScreenFormatter(localization, new TurnTimingResolver());
+const display = new HomeFormatter(localization, new SettingsFormatter(localization));
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 

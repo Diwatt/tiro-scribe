@@ -11,15 +11,21 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter, EncounterSummary, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
+import { EncounterPreviewFormatter } from '@/ViewData/Encounter/EncounterPreviewFormatter';
 import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
+import { PatientFormatter } from '@/ViewData/Patient/PatientFormatter';
 import { HomeSubjectPromptKind } from '@/State/Home/Value/HomeSubjectPromptKind';
 import { HomeSubjectPromptLoader } from '@/State/Home/HomeSubjectPromptLoader';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new EncounterScreenFormatter(localization, new TurnTimingResolver());
+const patientFormatter = new PatientFormatter(
+    localization,
+    new EncounterScreenFormatter(localization, new TurnTimingResolver()),
+);
+const previewFormatter = new EncounterPreviewFormatter(localization, patientFormatter);
 const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
 
 const CONFIRMED_FIRST = new Patient({
@@ -73,7 +79,7 @@ const makeLoader = (options: LoaderOptions = {}): HomeSubjectPromptLoader => {
             options.failing === true ? jest.fn(fail) : jest.fn(async () => [...patients]),
     } as unknown as PatientRepository;
 
-    return new HomeSubjectPromptLoader(repository, patientRepository, display, logger);
+    return new HomeSubjectPromptLoader(repository, patientRepository, previewFormatter, patientFormatter, logger);
 };
 
 const makeEncounter = (uuid: string, patientId: string | null, createdAt: string, suggestedPatientId: string | null = null) =>
@@ -97,7 +103,7 @@ describe('HomeSubjectPromptLoader', () => {
 
         expect(prompt?.kind).toBe(HomeSubjectPromptKind.NewVoice);
         expect(prompt?.encounterId).toBe('enc-prov');
-        expect(prompt?.dateLabel).toBe(display.getPreviewDate(encounter.getCreatedAt()));
+        expect(prompt?.dateLabel).toBe(previewFormatter.getPreviewDate(encounter.getCreatedAt()));
         expect(prompt?.excerpt).toBe('The first line.');
         expect(prompt?.closestPatientName).toBeNull();
     });
@@ -137,7 +143,7 @@ describe('HomeSubjectPromptLoader', () => {
 
         const prompt = await loader.load();
 
-        expect(prompt?.closestPatientName).toBe(display.getPatientName(1));
+        expect(prompt?.closestPatientName).toBe(patientFormatter.getDisplayName(1));
     });
 
     it('prefers the memorable label of the closest subject', async () => {

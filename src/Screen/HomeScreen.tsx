@@ -8,7 +8,7 @@ import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { HomeState } from '@/State/Home/HomeState';
 import { QueueState } from '@/State/Queue/QueueState';
-import { EncounterScreenFormatter, HomeFormatter, QueueFormatter } from '@/ViewData';
+import { HomeFormatter, QueueFormatter } from '@/ViewData';
 import { EncountersHomeScreen } from './Encounter/Home/EncountersHomeScreen';
 
 export const Home = observer((): React.JSX.Element => {
@@ -49,7 +49,7 @@ export const Home = observer((): React.JSX.Element => {
     const subjectPrompt = homeState.subjectPrompt.get();
     let freeSpace: string | null = null;
     if (availableDiskBytes !== null) {
-        freeSpace = Container.get(EncounterScreenFormatter).getFreeSpace(availableDiskBytes);
+        freeSpace = homeFormatter.getFreeSpace(availableDiskBytes);
     }
     const installSummary = homeState.getInstallSummary();
     const installPanel = homeFormatter.getDownloadPanel(installSummary);

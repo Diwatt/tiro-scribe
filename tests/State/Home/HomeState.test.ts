@@ -26,8 +26,10 @@ import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Instal
 import { DeviceState, PipelineLifecycle, SystemDeviceStateReader, ThermalStatus } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
+import { EncounterPreviewFormatter } from '@/ViewData/Encounter/EncounterPreviewFormatter';
 import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
+import { PatientFormatter } from '@/ViewData/Patient/PatientFormatter';
 import { ModelInstallStatus } from '@/ViewData/Models/ModelInstallStatus';
 import { ModelsFormatter } from '@/ViewData/Models/ModelsFormatter';
 import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';
@@ -40,6 +42,19 @@ import { HomeState } from '@/State/Home/HomeState';
 import { createTestOrm } from '../../helpers/mikroOrm';
 
 dayjs.extend(utc);
+
+const makeHomeFormatters = (): {
+    patientFormatter: PatientFormatter;
+    previewFormatter: EncounterPreviewFormatter;
+} => {
+    const formatterLocalization = new Localization();
+    const patientFormatter = new PatientFormatter(
+        formatterLocalization,
+        new EncounterScreenFormatter(formatterLocalization, new TurnTimingResolver()),
+    );
+
+    return { patientFormatter, previewFormatter: new EncounterPreviewFormatter(formatterLocalization, patientFormatter) };
+};
 
 // The WifiVerifier arrives injected as a stub: the two expo ESM modules stay
 // outside these tests, which exercise only the home reads and the download authorizer.
@@ -166,20 +181,18 @@ describe('HomeState', () => {
                 return () => {};
             }),
         } as unknown as PipelineLifecycle;
+        const { patientFormatter, previewFormatter } = makeHomeFormatters();
         homeState = new HomeState(
             logger,
             appRouter,
             installer,
             authorizer,
-            new EncounterPreviewLoader(
-                encounterRepository,
-                patientRepository,
-                new EncounterScreenFormatter(new Localization(), new TurnTimingResolver()),
-            ),
+            new EncounterPreviewLoader(encounterRepository, patientRepository, previewFormatter),
             new HomeSubjectPromptLoader(
                 encounterRepository,
                 patientRepository,
-                new EncounterScreenFormatter(new Localization(), new TurnTimingResolver()),
+                previewFormatter,
+                patientFormatter,
                 makeLogger(),
             ),
             lifecycle,
@@ -387,7 +400,7 @@ describe('HomeState', () => {
             new EncounterPreviewLoader(
                 encounterRepository,
                 patientRepository,
-                new EncounterScreenFormatter(new Localization(), new TurnTimingResolver()),
+                makeHomeFormatters().previewFormatter,
             ),
             failingLoader,
             {

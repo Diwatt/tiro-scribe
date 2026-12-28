@@ -1,4 +1,5 @@
 export { EncounterPreview } from './Encounter/EncounterPreview';
+export { EncounterPreviewFormatter } from './Encounter/EncounterPreviewFormatter';
 export { EncounterPreviewSource } from './Encounter/EncounterPreviewSource';
 export { EncounterScreenFormatter } from './Encounter/EncounterScreenFormatter';
 export { EncounterSummaryFormatter } from './Encounter/EncounterSummaryFormatter';

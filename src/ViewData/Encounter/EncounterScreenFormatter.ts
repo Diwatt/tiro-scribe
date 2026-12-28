@@ -8,11 +8,7 @@ import type { EncounterSummary } from '@/Entity';
 import { RecoveryStatus, SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { EncounterPreview } from './EncounterPreview';
-import type { EncounterPreviewSource } from './EncounterPreviewSource';
 import { EncounterSummaryFormatter } from './EncounterSummaryFormatter';
-import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
-
 import { TranscriptLine } from './TranscriptLine';
 import { TurnCueKind } from './TurnCue';
 import { TurnTiming } from './TurnTiming';
@@ -36,7 +32,6 @@ export class EncounterScreenFormatter {
     /** [TO BE CALIBRATED ON DEVICE] the mean token probability the decoder
      * measured: a broken loop already forces 0.2 at the source. */
     public static readonly UNCERTAIN_TRANSCRIPTION_BELOW = 0.6;
-    public static readonly BYTES_PER_GIGABYTE = 1024 ** 3;
 
     public constructor(
         private readonly localization: Localization,
@@ -49,34 +44,10 @@ export class EncounterScreenFormatter {
         return createdAt.local().format(this.translationFunctions().encounterScreen.titleFormat());
     }
 
-    /** The displayed name of the subject: its memorable label when set, the
-     * pseudonym at this 1-based creation rank otherwise, or the generic subject
-     * label while the fiche carries no attributed patient. */
-    public getPatientName(patientRank: number | null = null, memorableLabel: string | null = null): string {
-        const translation = this.translationFunctions();
-        if (patientRank === null) {
-            return translation.encounterScreen.defaultPatientName();
-        }
-        const label = (memorableLabel ?? '').trim();
-        if (label !== '') {
-            return label;
-        }
-
-        return translation.patientList.pseudonym({ number: patientRank });
-    }
-
     /** The readable fiche duration ('52 min'). */
     public getDuration(totalDurationMs: number): string {
         return this.translationFunctions().encounterScreen.durationMinutes({
             nb: this.getMinutes(dayjs.duration(totalDurationMs)),
-        });
-    }
-
-    /** The home's free-storage line, floored to whole gigabytes: the display
-     * never promises more room than the device holds. */
-    public getFreeSpace(availableDiskBytes: number): string {
-        return this.translationFunctions().homeScreen.freeSpace({
-            size: Math.floor(availableDiskBytes / EncounterScreenFormatter.BYTES_PER_GIGABYTE),
         });
     }
 
@@ -98,8 +69,6 @@ export class EncounterScreenFormatter {
         });
     }
 
-    /** The speaking-time facts of the fiche: runs, per-speaker talk and the
-     * patient's share, read from the stored turns. */
     /** The legend of the timing cues the lines actually carry: only the kinds
      * shown, and nothing when the transcript has no cue at all. */
     public getTimingNote(lines: readonly TranscriptLine[]): string | null {
@@ -119,10 +88,6 @@ export class EncounterScreenFormatter {
         return cues.length === 0 ? null : screen.timingNote({ cues: cues.join(', ') });
     }
 
-    public getSpeakerTimeline(speechTurns: readonly SpeechTurn[], totalDurationMs: number): SpeakerTalkTimeline {
-        return SpeakerTalkTimeline.of(speechTurns, totalDurationMs);
-    }
-
     /** The fiche's rank caption ('3ᵉ séance'), null while no patient is
      * attached so the caption row stays empty. */
     public getRank(rank: number | null): string | null {
@@ -139,13 +104,8 @@ export class EncounterScreenFormatter {
         if (summary === null) {
             return null;
         }
-        const paragraphs = summary
-            .getText()
-            .split(/\n\n+/)
-            .map((paragraph) => paragraph.trim())
-            .filter((paragraph) => paragraph !== '');
 
-        return new EncounterSummaryFormatter(paragraphs, summary.isComplete, summary.getBlocks().length);
+        return EncounterSummaryFormatter.fromSummary(summary);
     }
 
     /** The neutral interruption notice of the fiche, null when the capture
@@ -156,36 +116,6 @@ export class EncounterScreenFormatter {
         }
 
         return this.translationFunctions().encounterScreen.recoveredRecordingNotice();
-    }
-
-    /** The transcript's empty-state wording: a finished session that carried
-     * no speech says so instead of showing a blank transcript. */
-    public getNoSpeechNotice(): string {
-        return this.translationFunctions().encounterScreen.noSpeechDetected();
-    }
-
-    /** The home row date: day and month with the time ('4 Nov · 17:00'), plus the
-     * year when the encounter is not from the current year. */
-    public getPreviewDate(createdAt: Dayjs, now: Dayjs = dayjs()): string {
-        const home = this.translationFunctions().homeScreen;
-        const local = createdAt.local();
-        const format = local.year() === now.local().year() ? home.recentDateFormat() : home.recentDateFormatOtherYear();
-
-        return local.format(format);
-    }
-
-    /** One row of the home's recent list: the subject's displayed name (label
-     * or pseudonym, generic without a patient), the date and the transcript's
-     * opening words as the excerpt. */
-    public getPreview(source: EncounterPreviewSource, now: Dayjs = dayjs()): EncounterPreview {
-        return new EncounterPreview(
-            source.uuid,
-            this.getPatientName(source.patientRank, source.memorableLabel),
-            this.getPreviewDate(source.createdAt, now),
-            source.excerpt,
-            0,
-            source.patientKey ?? '',
-        );
     }
 
     private translationFunctions(): TranslationFunctions {

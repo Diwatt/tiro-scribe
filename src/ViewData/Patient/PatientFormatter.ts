@@ -58,8 +58,12 @@ export class PatientFormatter {
     }
 
     /** The displayed name of a subject: its memorable label when the therapist
-     * gave one, the numbered pseudonym of its creation rank otherwise. */
-    public getDisplayName(rank: number, memorableLabel: string | null = null): string {
+     * gave one, the numbered pseudonym of its creation rank otherwise, or the
+     * generic subject label while no subject is attached. */
+    public getDisplayName(rank: number | null, memorableLabel: string | null = null): string {
+        if (rank === null) {
+            return this.translationFunctions().encounterScreen.defaultPatientName();
+        }
         const trimmed = (memorableLabel ?? '').trim();
         if (trimmed !== '') {
             return trimmed;

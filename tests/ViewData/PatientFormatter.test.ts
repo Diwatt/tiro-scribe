@@ -88,6 +88,12 @@ describe('PatientFormatter', () => {
         expect(display.getDisplayName(3, null)).toBe(display.getPseudonym(3));
     });
 
+    it('falls back to the generic subject label while no subject is attached', () => {
+        expect(display.getDisplayName(null, 'The Wolf Man')).toBe(
+            localized((translation) => translation.encounterScreen.defaultPatientName()),
+        );
+    });
+
     it('maps an earlier encounter to a sheet row', () => {
         const row = display.getRow(OLDEST, 'Opening words');
 

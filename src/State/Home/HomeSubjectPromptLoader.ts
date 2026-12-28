@@ -2,7 +2,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter, EncounterSummary, Patient } from '@/Entity';
 import { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenFormatter } from '@/ViewData';
+import { EncounterPreviewFormatter, EncounterSummaryFormatter, PatientFormatter } from '@/ViewData';
 import { HomeSubjectPrompt } from './Value/HomeSubjectPrompt';
 import { HomeSubjectPromptKind } from './Value/HomeSubjectPromptKind';
 
@@ -15,7 +15,8 @@ export class HomeSubjectPromptLoader {
     public constructor(
         private readonly encounterRepository: EncounterRepository,
         private readonly patientRepository: PatientRepository,
-        private readonly screenFormatter: EncounterScreenFormatter,
+        private readonly previewFormatter: EncounterPreviewFormatter,
+        private readonly patientFormatter: PatientFormatter,
         private readonly logger: AppLogger,
     ) {}
 
@@ -56,7 +57,7 @@ export class HomeSubjectPromptLoader {
             return new HomeSubjectPrompt(
                 HomeSubjectPromptKind.NewVoice,
                 encounter.getUuid(),
-                this.screenFormatter.getPreviewDate(encounter.getCreatedAt()),
+                this.previewFormatter.getPreviewDate(encounter.getCreatedAt()),
                 excerpt,
                 this.getClosestName(encounter, patientId, patientsById, ranks),
             );
@@ -84,7 +85,7 @@ export class HomeSubjectPromptLoader {
             return null;
         }
 
-        return this.screenFormatter.getPatientName(rank, suggested.getMemorableLabel());
+        return this.patientFormatter.getDisplayName(rank, suggested.getMemorableLabel());
     }
 
     /** The first subject of the app, once its first summary is complete and it has no label yet. */
@@ -107,7 +108,7 @@ export class HomeSubjectPromptLoader {
         return new HomeSubjectPrompt(
             HomeSubjectPromptKind.FirstName,
             firstEncounter.getUuid(),
-            this.screenFormatter.getPreviewDate(firstEncounter.getCreatedAt()),
+            this.previewFormatter.getPreviewDate(firstEncounter.getCreatedAt()),
             excerpt,
         );
     }
@@ -127,7 +128,7 @@ export class HomeSubjectPromptLoader {
     }
 
     private getSummaryFirstLine(summary: EncounterSummary): string {
-        const paragraphs = this.screenFormatter.getSummary(summary)?.paragraphs ?? [];
+        const paragraphs = EncounterSummaryFormatter.fromSummary(summary).paragraphs;
         const firstParagraph = paragraphs[0];
         if (firstParagraph === undefined) {
             return '';
@@ -143,7 +144,8 @@ Container.register(
         new HomeSubjectPromptLoader(
             Container.get(EncounterRepository),
             Container.get(PatientRepository),
-            Container.get(EncounterScreenFormatter),
+            Container.get(EncounterPreviewFormatter),
+            Container.get(PatientFormatter),
             Container.get(AppLogger),
         ),
 );

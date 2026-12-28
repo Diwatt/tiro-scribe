@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { Encounter, Patient } from '@/Entity';
 import { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenFormatter, PatientFormatter } from '@/ViewData';
+import { EncounterScreenFormatter, EncounterSummaryFormatter, PatientFormatter } from '@/ViewData';
 import { VoiceIdentificationClosest } from './Value/VoiceIdentificationClosest';
 import { VoiceIdentificationSnapshot } from './Value/VoiceIdentificationSnapshot';
 
@@ -77,7 +77,7 @@ export class VoiceIdentificationLoader {
     private async getSummaryParagraphs(encounter: Encounter): Promise<readonly string[]> {
         const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
         if (summary?.isSummarized()) {
-            const paragraphs = this.screenFormatter.getSummary(summary)?.paragraphs ?? [];
+            const paragraphs = EncounterSummaryFormatter.fromSummary(summary).paragraphs;
             if (paragraphs.length > 0) {
                 return paragraphs;
             }

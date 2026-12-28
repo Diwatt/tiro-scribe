@@ -1,3 +1,5 @@
+import type { EncounterSummary } from '@/Entity';
+
 /** The clinical summary as the fiche displays it: its paragraphs, and how far
  * the map/merge persisted it. */
 export class EncounterSummaryFormatter {
@@ -6,6 +8,16 @@ export class EncounterSummaryFormatter {
         public readonly isComplete: boolean,
         public readonly nbBlocks: number,
     ) {}
+
+    public static fromSummary(summary: EncounterSummary): EncounterSummaryFormatter {
+        const paragraphs = summary
+            .getText()
+            .split(/\n\n+/)
+            .map((paragraph) => paragraph.trim())
+            .filter((paragraph) => paragraph !== '');
+
+        return new EncounterSummaryFormatter(paragraphs, summary.isComplete, summary.getBlocks().length);
+    }
 
     public hasParagraphs(): boolean {
         return this.paragraphs.length > 0;

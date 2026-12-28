@@ -10,14 +10,20 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
+import { EncounterPreviewFormatter } from '@/ViewData/Encounter/EncounterPreviewFormatter';
 import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
+import { PatientFormatter } from '@/ViewData/Patient/PatientFormatter';
 import { EncounterPreviewLoader } from '@/State/Encounter/EncounterPreviewLoader';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new EncounterScreenFormatter(localization, new TurnTimingResolver());
+const patientFormatter = new PatientFormatter(
+    localization,
+    new EncounterScreenFormatter(localization, new TurnTimingResolver()),
+);
+const display = new EncounterPreviewFormatter(localization, patientFormatter);
 
 const PATIENT_OLD = new Patient({ uuid: 'patient-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
 const PATIENT_NEW = new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z') });
@@ -67,7 +73,7 @@ describe('EncounterPreviewLoader.loadRecent', () => {
 
         expect(findRecent).toHaveBeenCalledWith(5);
         expect(previews.map((preview) => preview.id)).toEqual(['enc-assigned', 'enc-none', 'enc-unknown']);
-        expect(previews[0].patientName).toBe(display.getPatientName(2));
+        expect(previews[0].patientName).toBe(patientFormatter.getDisplayName(2));
         expect(previews[0].excerpt).toBe('Opening words.');
     });
 
@@ -76,7 +82,7 @@ describe('EncounterPreviewLoader.loadRecent', () => {
 
         const previews = await loader.loadRecent(5);
 
-        expect(previews[1].patientName).toBe(display.getPatientName(null));
+        expect(previews[1].patientName).toBe(patientFormatter.getDisplayName(null));
         expect(previews[1].excerpt).toBe('');
     });
 
@@ -85,7 +91,7 @@ describe('EncounterPreviewLoader.loadRecent', () => {
 
         const previews = await loader.loadRecent(5);
 
-        expect(previews[2].patientName).toBe(display.getPatientName(null));
+        expect(previews[2].patientName).toBe(patientFormatter.getDisplayName(null));
     });
 });
 
@@ -108,7 +114,7 @@ describe('EncounterPreviewLoader display ranks', () => {
 
         const previews = await loader.loadRecent(1);
 
-        expect(previews[0].patientName).toBe(display.getPatientName(3));
+        expect(previews[0].patientName).toBe(patientFormatter.getDisplayName(3));
     });
 });
 

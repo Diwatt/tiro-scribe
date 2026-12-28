@@ -95,6 +95,12 @@ describe('HomeFormatter.getDownloadPanel', () => {
     });
 });
 
+describe('HomeFormatter.getFreeSpace', () => {
+    it('formats the free-storage line from floored whole gigabytes', () => {
+        expect(formatter.getFreeSpace(43 * 1024 ** 3 + 512 * 1024 ** 2)).toBe('43 GB free');
+    });
+});
+
 describe('HomeFormatter.getRecordHero', () => {
     it('starts the encounter with the base detail when the free space is unknown', () => {
         const hero = formatter.getRecordHero(summaryOf(ModelInstallStatus.Ready), null);

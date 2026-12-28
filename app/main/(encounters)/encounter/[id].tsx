@@ -1,7 +1,3 @@
-/**
- * Encounter screen – the fiche for one encounter; param: id.
- */
-
 import { observer } from '@legendapp/state/react';
 import { useLocalSearchParams } from 'expo-router';
 import type React from 'react';
@@ -11,17 +7,28 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { EncounterProcessingStatusKind, type ProsodyMeasureKind } from '@/Pipeline';
-import { EncounterScreenFormatter, EncounterTab, VoiceHistoryFormatter, VoiceReadingBuilder } from '@/ViewData';
 import { EncounterScreen } from '@/Screen/Encounter/Detail/EncounterScreen';
 import { LoadFailureScreen } from '@/Screen/LoadFailureScreen';
 import { EncounterScreenState } from '@/State/Encounter/EncounterScreenState';
 import { PaperInk } from '@/theme/PaperInk';
+import {
+    EncounterScreenFormatter,
+    EncounterTab,
+    PatientFormatter,
+    SpeakerTalkTimeline,
+    VoiceHistoryFormatter,
+    VoiceReadingBuilder,
+} from '@/ViewData';
 
+/**
+ * Encounter screen – the fiche for one encounter; param: id.
+ */
 function EncounterRoute(): React.JSX.Element {
     const { LL } = useLocalization();
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterScreenState);
     const display = Container.get(EncounterScreenFormatter);
+    const patientFormatter = Container.get(PatientFormatter);
     const voiceHistoryFormatter = Container.get(VoiceHistoryFormatter);
     const voiceReadingBuilder = Container.get(VoiceReadingBuilder);
     const snapshot = state.snapshot$.get();
@@ -60,7 +67,7 @@ function EncounterRoute(): React.JSX.Element {
     }
 
     const lines = display.getLines(snapshot.speechTurns);
-    const patientName = display.getPatientName(snapshot.patientRank, snapshot.patientMemorableLabel);
+    const patientName = patientFormatter.getDisplayName(snapshot.patientRank, snapshot.patientMemorableLabel);
     const voiceHistory =
         snapshot.voiceHistory === null ? null : voiceHistoryFormatter.getView(patientName, snapshot.voiceHistory);
     const patientId = snapshot.encounter?.getPatientId() ?? null;
@@ -74,7 +81,7 @@ function EncounterRoute(): React.JSX.Element {
             rank={display.getRank(snapshot.rank)}
             lines={lines}
             timingNote={display.getTimingNote(lines)}
-            timeline={display.getSpeakerTimeline(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
+            timeline={SpeakerTalkTimeline.of(snapshot.speechTurns, snapshot.encounter?.getTotalDuration() ?? 0)}
             voice={voiceReadingBuilder.build(
                 snapshot.prosody,
                 snapshot.queueStatus !== EncounterProcessingStatusKind.Transcribed,
