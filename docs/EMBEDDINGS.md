@@ -5,12 +5,13 @@ r'cefdWQ223> **Mis à jour le 28/12/2026.** Spécification du jalon J6 de la V1.
 > le comparatif de notes. Ordre du pipeline : `docs/V1_ROADMAP.md` § 3. Confidentialité :
 > `docs/app_design_architecture.md` § 3 et § 7.
 >
-> **Statut : étapes 1 à 3 livrées.** Le jeu d'évaluation et l'arbitrage desktop fp32
+> **Statut : étapes 1 à 5 livrées.** Le jeu d'évaluation et l'arbitrage desktop fp32
 > (§ 10 étape 1, hors dépôt), la capability `embedding` (`createTextEmbedder`, modèle
-> `PARAPHRASE_MULTILINGUAL_MINILM_L12_V2` en attente de déploiement backend) et le stockage
-> `TranscriptChunk` + `transcript_search_tokens` + `PatientChunkVectorLoader` sont en place. `EncounterSummaryStep`
-> (J6 1/2) reste livré ; étapes 4 à 8 (chunker, indexation, recherche hybride, synthèses)
-> restent à faire.
+> `PARAPHRASE_MULTILINGUAL_MINILM_L12_V2` en attente de déploiement backend), le stockage
+> `TranscriptChunk` + `transcript_search_tokens` + `PatientChunkVectorLoader`, le chunker
+> (`TranscriptChunker`), l'indexation (`EmbeddingIndexStep`) et la recherche hybride RRF
+> (`TranscriptSearch`) sont en place. `EncounterSummaryStep` (J6 1/2) reste livré ; les
+> étapes 6 à 8 (timeline DevConsole, résumé comparé, synthèse longitudinale) restent à faire.
 
 Conventions : **[VÉRIFIÉ]** = présent dans le code ou mesuré · **[CIBLE]** = décision
 de conception · **[À MESURER]** = hypothèse à trancher par bench.
@@ -139,9 +140,10 @@ const TranscriptChunkSchema = defineEntity({
   même cycle de vie que le transcript.
 - `dimension` + `modelName` / `modelVersion` = traçabilité et détection des vecteurs
   **stale** (modèle changé → re-embed).
-- Index sur `encounterId`. Toute modification d'une table existante passe par une
-  **migration versionnée** (règle M0) ; une table neuve peut utiliser la synchronisation
-  additive.
+- Index sur `encounterId`. Clé unique `(encounterId, speechTurnStartIndex, startMs)` : un
+  rejeu du chunker met à jour la même ligne, y compris quand un tour long est découpé en
+  plusieurs chunks. Toute modification d'une table existante passe par une **migration
+  versionnée** (règle M0) ; une table neuve peut utiliser la synchronisation additive.
 - La base est **SQLCipher** : transcriptions, résumés, vecteurs et tokens de recherche
   chiffrés sur disque, clair uniquement en RAM quand l'app est déverrouillée.
 
@@ -182,19 +184,31 @@ résultats.
 
 `TranscriptChunkRepository extends AbstractRepository` :
 
-- `persistBatch(chunks)` — upsert par (encounterId, speechTurnStartIndex) + rebuild des
-  `transcript_search_tokens` du chunk dans la même unité d'écriture ;
+- `persistBatch(chunks)` — upsert par (encounterId, speechTurnStartIndex, startMs) + rebuild
+  des `transcript_search_tokens` du chunk dans la même unité d'écriture ;
 - `deleteForEncounter(encounterId)` — supprime chunks et tokens ;
-- `searchLexical(query, { patientId?, encounterIds?, speakerLabel?, limit? })` —
-  exact + phonétique, multi-patients par défaut, résultat `{ chunk, hasExactMatch }` ;
-- `searchTopK(queryVector, { encounterIds?, speakerLabel?, topK = 12 })` ;
-- `searchEvolution(queryVector, { patientId, speakerLabel, perEncounterK = 3,
-  minSimilarity })` — k passages **par encounter**, ordre chronologique.
+- `findByFilter(speakerLabel?, modelName?)` / `findByEncounter(encounterId)` — lecture par portée, filtres optionnels ;
+- `searchLexical(query, { patientId?, encounterIds?, speakerLabel?, limit?, languageTag? })`
+  — exact + phonétique, multi-patients par défaut, résultat `{ chunk, hasExactMatch }`.
 
-**Ingestion** : `EmbeddingIndexStep`, après `EncounterSummaryStep`, sous `ModelCache`
-(`embedding` seul, `asr` et `llm` déchargés). Encounter transcrit → chunker
-mono-locuteur → batch embed → persist + tokenisation. Reprise = checkpoint par encounter ;
-présence de chunks avec `modelName` courant = déjà fait (idempotent).
+**Ingestion** : `EmbeddingIndexStep`, déclaré après `EncounterSummaryStep` et dépendant de
+`SpeakerAttribution`, sous `ModelCache` (`embedding` seul, `asr` et `llm` déchargés).
+Encounter transcrit → `TranscriptChunker` mono-locuteur → batch embed → persist +
+tokenisation. Reprise = checkpoint par encounter ; présence de chunks avec `modelName`
+courant = déjà fait (idempotent). Modèle `embedding` absent : l'étape ne réserve aucun job
+(best-effort, la séance n'échoue pas) et rejoue quand le modèle est installé.
+
+**Recherche hybride** (`TranscriptSearch`) :
+
+- `searchTopK(query, { topK = 12, patientId?, encounterIds?, speakerLabel?, languageTag? })`
+  — voie dense (produit scalaire des vecteurs L2-normalisés) + voie lexicale fusionnées par
+  RRF (`k = 60`), multi-patients par défaut ; chaque hit porte `isExactMatch`,
+  `denseSimilarity`, `rrfScore` et les métadonnées de navigation ; le résultat porte le
+  nombre total de passages et de séances.
+- `searchEvolution(query, { patientId, speakerLabel?, minSimilarity = 0.42 })` — séances du
+  sujet en ordre chronologique, présence décidée **au cosinus dense seul** (jamais au RRF),
+  séances sous le seuil ou non indexées renvoyées explicitement comme absentes, compteurs
+  `indexedEncounterCount` / `totalEncounterCount`.
 
 ## 7. Recherche hybride
 
@@ -269,19 +283,21 @@ Compare le transcrit de la séance à la prise de notes du praticien :
 | 1 | **Jeu d'évaluation** (20–30 questions annotées, dont diarisation fausse) puis arbitrage des candidats RNE sur desktop fp32 — **livré hors dépôt** | recall@k → `PARAPHRASE_MULTILINGUAL_MINILM_L12_V2` retenu |
 | 2 | Capability `embedding` : catalogue + config + `createTextEmbedder` — **livré** | parité device ≥ 0,99 · top-k stable (gate device encore à mesurer) |
 | 3 | Entité `TranscriptChunk` + `TranscriptSearchToken` + repository + `PatientChunkVectorLoader` — **livré** | round-trip BLOB et recherche exacte/phonétique couverts par Jest (`sql.js`) ; à confirmer sur SQLCipher device |
-| 4 | `TranscriptChunker` + `EmbeddingIndexStep` | bench RTF sur `psycho_tcc_16k.wav` |
-| 5 | Hybride dense + lexical (RRF) | gain recall@k mesuré vs dense seul |
+| 4 | `TranscriptChunker` + `EmbeddingIndexStep` — **livré** | bench RTF sur `psycho_tcc_16k.wav` (encore à mesurer) |
+| 5 | Hybride dense + lexical (RRF) — **livré** (`TranscriptSearch`) | gain recall@k mesuré vs dense seul (encore à mesurer) |
 | 6 | Recherche (2 modes) + timeline DevConsole | « évolution sur N séances » correcte |
 | 7 | `EncounterSummaryStep` Map-Reduce + résumé comparé | citations vérifiées · contexte ≤ 4 096 |
 | 8 | Synthèse longitudinale bout-en-bout | critère clinique + **avis MDR** avant livraison |
 
-**Où en est le plan** : étapes 1 à 3 **livrées** (1 hors dépôt, 2 et 3 dans `src/InferenceModel/Embedding`,
+**Où en est le plan** : étapes 1 à 5 **livrées** (1 hors dépôt, 2 et 3 dans `src/InferenceModel/Embedding`,
 `src/Entity/TranscriptChunk.ts`, `src/Entity/TranscriptSearchToken.ts`,
-`src/Repository/TranscriptChunkRepository.ts` et `src/Service/PatientChunkVectorLoader.ts`) ;
-le **résumé de séance** (`EncounterSummaryStep`, Map-Reduce par blocs) est livré ; les étapes
-4 à 6, le résumé comparé et l'étape 8 restent à faire. La recherche lexicale exacte +
-phonétique est couverte par Jest (`sql.js`) ; le round-trip BLOB réel sur SQLCipher device
-reste à confirmer avec le gate de parité de l'étape 2.
+`src/Repository/TranscriptChunkRepository.ts` et `src/Service/PatientChunkVectorLoader.ts` ;
+4 dans `src/Pipeline/Chunking/TranscriptChunker.ts` et `src/Pipeline/Step/EmbeddingIndexStep.ts` ;
+5 dans `src/Retrieval/TranscriptSearch.ts`) ; le **résumé de séance**
+(`EncounterSummaryStep`, Map-Reduce par blocs) est livré ; l'étape 6 (timeline DevConsole),
+le résumé comparé et l'étape 8 restent à faire. La recherche lexicale exacte + phonétique et
+l'hybride RRF sont couverts par Jest (`sql.js`) ; le round-trip BLOB réel sur SQLCipher device
+et le bench RTF de l'indexation restent à confirmer avec les gates des étapes 2 et 4.
 
 ## 11. Points ouverts
 
