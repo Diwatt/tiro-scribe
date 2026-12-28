@@ -63,6 +63,10 @@ class SecureRecorderModule(
   // session. The gates refuse to wire it on a non-debuggable app.
   internal var captureSourceOverride: ((String) -> CaptureSource)? = null
 
+  private val voiceLevelEmitter = VoiceLevelEmitter { levelDbfs ->
+    sendEvent("onVoiceLevelChanged", mapOf("levelDbfs" to levelDbfs))
+  }
+
   internal var sessionFactory: SessionFactory = SessionFactory { sessionId, outputFile, keyManager, captureSourceFactory, audioConfig, onLimitReached ->
     Session(
       sessionId = sessionId,
@@ -91,7 +95,15 @@ class SecureRecorderModule(
   override fun definition() = ModuleDefinition {
     Name("SecureRecorder")
 
-    Events("onRecordingStatusChanged")
+    Events("onRecordingStatusChanged", "onVoiceLevelChanged")
+
+    OnCreate {
+      voiceLevelEmitter.startObserving(context)
+    }
+
+    OnDestroy {
+      voiceLevelEmitter.stopObserving()
+    }
 
     AsyncFunction("start") { sessionId: String ->
       start(sessionId)
@@ -247,6 +259,7 @@ class SecureRecorderModule(
         audioConfig = audioConfig,
         onLimitReached = onLimitReached
       )
+      session.onVoiceLevel = { dbfs -> voiceLevelEmitter.emit(dbfs) }
 
       // Start session
       val filePath = session.start(keyAlias)

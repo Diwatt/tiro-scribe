@@ -18,7 +18,7 @@ import AVFoundation
  * - Explicitly removes existing file before recording (FileManager.removeItem)
  * - cleanup() has no try-catch (simpler cleanup, errors are non-critical)
  */
-class Session {
+class Session: SessionProtocol {
   private let keyManager: KeyManagerProtocol
   private let captureSourceFactory: (String) throws -> CaptureSource
   private let audioConfig: AudioConfig
@@ -33,13 +33,15 @@ class Session {
   private var pipeline: Pipeline?
   private var recordingJob: Task<Void, Never>?
   
-  internal let recordingTimer = RecordingTimer()
+  internal let recordingTimer: RecordingTimerProtocol = RecordingTimer()
   
   /// The live pcm absorber on this session's capture bytes: activated by the
   /// JS live pcm stream, fed by the Pipeline whether activated or not (the
   /// sample counter must stay aligned with the encrypted file from the very
   /// first capture sample).
   internal let livePcmAbsorber = LivePcmAbsorber()
+
+  internal var onVoiceLevel: (Double) -> Void = { _ in }
   
   internal init(
     sessionId: String,
@@ -135,7 +137,8 @@ class Session {
       onError: { [weak self] message in
         self?.eventHandler.onError(message: message)
       },
-      livePcmAbsorber: livePcmAbsorber
+      livePcmAbsorber: livePcmAbsorber,
+      onVoiceLevel: onVoiceLevel
     )
     
     guard let pipelineRef = pipeline else {

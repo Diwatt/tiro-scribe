@@ -23,7 +23,9 @@ class Pipeline {
   private let recordingTimer: RecordingTimerProtocol
   private let onLimitReached: (StopReason) -> Void
   private let onError: (String) -> Void
-  private let livePcmAbsorber: LivePcmAbsorber?
+  private let livePcmAbsorber: LivePcmAbsorber
+  private let onVoiceLevel: (Double) -> Void
+  private let voiceLevelMeter: VoiceLevelMeter
   
   internal init(
     captureSource: CaptureSource,
@@ -34,7 +36,8 @@ class Pipeline {
     recordingTimer: RecordingTimerProtocol,
     onLimitReached: @escaping (StopReason) -> Void,
     onError: @escaping (String) -> Void,
-    livePcmAbsorber: LivePcmAbsorber? = nil
+    livePcmAbsorber: LivePcmAbsorber,
+    onVoiceLevel: @escaping (Double) -> Void
   ) {
     self.captureSource = captureSource
     self.encryptionStream = encryptionStream
@@ -45,6 +48,8 @@ class Pipeline {
     self.onLimitReached = onLimitReached
     self.onError = onError
     self.livePcmAbsorber = livePcmAbsorber
+    self.onVoiceLevel = onVoiceLevel
+    self.voiceLevelMeter = VoiceLevelMeter(sampleRate: Int(audioConfig.sampleRate))
   }
   
   /**
@@ -59,50 +64,60 @@ class Pipeline {
 
     var iteration = 0
 
-    while recordingTimer.isActive && !Task.isCancelled {
+    while isRecordingActive() {
       iteration += 1
-      // SECURITY: Check all limits
-      let limits = limiter.getLimits()
-
-      // Check duration limit
-      let elapsedTime = recordingTimer.getElapsedTime()
-      if isLimitExceeded(limits: limits, isType: { if case .duration = $0 { return true }; return false }, value: elapsedTime) {
-        print("[SecureRecorder][Pipeline] limit reached after \(iteration) iterations, elapsed=\(elapsedTime)ms")
+      if !checkLimits(iteration: iteration) {
         return
       }
-
-      // Check file size limit
-      if let fileSize = try? FileManager.default.attributesOfItem(atPath: outputFile.path)[.size] as? Int64 {
-        if isLimitExceeded(limits: limits, isType: { if case .fileSize = $0 { return true }; return false }, value: fileSize) {
-          print("[SecureRecorder][Pipeline] file size limit reached after \(iteration) iterations, size=\(fileSize)")
-          return
-        }
-      }
-
-      // Read audio data from the capture source (isomorphic: matches Android captureSource.read())
       let bytesRead = captureSource.read(buffer, offset: 0, size: audioConfig.bufferSize)
-
-      if bytesRead > 0 {
-        // Convert buffer to Data for encryption
-        let dataToWrite = Data(bytes: buffer, count: bytesRead)
-
-        // The absorber sees the plaintext before the sealed write and never
-        // blocks it: a lagging consumer only marks gaps on its own copy.
-        livePcmAbsorber?.absorb(bytes: dataToWrite)
-
-        // Encrypt and write
-        do {
-          try encryptionStream.write(data: dataToWrite)
-        } catch {
-          onError("Error encrypting audio data: \(error.localizedDescription)")
-          return
-        }
-      } else if bytesRead < 0 {
-        // Error reading from AudioRecord
+      if bytesRead < 0 {
         onError("AudioRecord read error: \(bytesRead)")
         return
       }
+      if bytesRead > 0 && !handleCapturedAudio(buffer, bytesRead: bytesRead) {
+        return
+      }
       // bytesRead == 0 means no data available (non-blocking), continue loop
+    }
+  }
+
+  private func isRecordingActive() -> Bool {
+    return recordingTimer.isActive && !Task.isCancelled
+  }
+
+  private func checkLimits(iteration: Int) -> Bool {
+    let limits = limiter.getLimits()
+
+    let elapsedTime = recordingTimer.getElapsedTime()
+    if isLimitExceeded(limits: limits, isType: { if case .duration = $0 { return true }; return false }, value: elapsedTime) {
+      print("[SecureRecorder][Pipeline] limit reached after \(iteration) iterations, elapsed=\(elapsedTime)ms")
+      return false
+    }
+
+    if let fileSize = try? FileManager.default.attributesOfItem(atPath: outputFile.path)[.size] as? Int64 {
+      if isLimitExceeded(limits: limits, isType: { if case .fileSize = $0 { return true }; return false }, value: fileSize) {
+        print("[SecureRecorder][Pipeline] file size limit reached after \(iteration) iterations, size=\(fileSize)")
+        return false
+      }
+    }
+
+    return true
+  }
+
+  private func handleCapturedAudio(_ buffer: UnsafeMutablePointer<UInt8>, bytesRead: Int) -> Bool {
+    let dataToWrite = Data(bytes: buffer, count: bytesRead)
+    // The absorber sees the plaintext before the sealed write and never
+    // blocks it: a lagging consumer only marks gaps on its own copy.
+    livePcmAbsorber.absorb(bytes: dataToWrite)
+    // Only the level number leaves the meter: samples stay in the loop.
+    voiceLevelMeter.measure(buffer, count: bytesRead, onLevelDbfs: onVoiceLevel)
+
+    do {
+      try encryptionStream.write(data: dataToWrite)
+      return true
+    } catch {
+      onError("Error encrypting audio data: \(error.localizedDescription)")
+      return false
     }
   }
   

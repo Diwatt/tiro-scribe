@@ -241,7 +241,9 @@ class PipelineTests: XCTestCase {
       },
       onError: { [weak self] message in
         self?.errorMessage = message
-      }
+      },
+      livePcmAbsorber: LivePcmAbsorber(),
+      onVoiceLevel: { _ in }
     )
   }
 }

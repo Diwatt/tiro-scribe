@@ -10,5 +10,5 @@ export { RecorderState } from './RecorderState';
 export { SecureRecorder, SecureRecorder as default } from './SecureRecorder';
 export type { DecryptedChunk, RecordingStatus } from './SecureRecorderModule';
 export { StopReason } from './StopReason';
-export type { RecordedAudio, SecureRecorderError } from './Type';
+export type { RecordedAudio, SecureRecorderError, VoiceLevelEvent } from './Type';
 export type { LivePcmChunk } from './Type/LivePcmChunk';

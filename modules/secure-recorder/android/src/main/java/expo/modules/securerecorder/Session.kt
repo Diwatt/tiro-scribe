@@ -58,6 +58,8 @@ internal class Session(
    * first capture sample). */
   override val livePcmAbsorber = LivePcmAbsorber()
 
+  override var onVoiceLevel: (Double) -> Unit = {}
+
   override val recordingTimer = RecordingTimer()
 
   /**
@@ -125,7 +127,8 @@ internal class Session(
       onError = { message ->
         eventHandler.onError(message)
       },
-      livePcmAbsorber = livePcmAbsorber
+      livePcmAbsorber = livePcmAbsorber,
+      onVoiceLevel = onVoiceLevel
     )
 
     // Start recording coroutine

@@ -27,46 +27,71 @@ internal class Pipeline(
   private val recordingTimer: RecordingTimerInterface,
   private val onLimitReached: suspend (StopReason) -> Unit,
   private val onError: (String) -> Unit,
-  private val livePcmAbsorber: LivePcmAbsorber? = null
+  private val livePcmAbsorber: LivePcmAbsorber,
+  private val onVoiceLevel: (Double) -> Unit
 ) {
+  private val voiceLevelMeter: VoiceLevelMeter = VoiceLevelMeter(audioConfig.sampleRate)
+
   internal suspend fun process() {
     val buffer = ByteArray(audioConfig.bufferSize)
     var iteration = 0
 
     try {
-      while (currentCoroutineContext().isActive && recordingTimer.isActive) {
+      while (isRecordingActive()) {
         iteration++
-        // SECURITY: Check all limits
-        val limits = limiter.getLimits()
-        
-        // Check duration limit
-        val elapsedTime = recordingTimer.getElapsedTime()
-        if (isLimitExceeded<Limit.Duration>(limits, elapsedTime)) {
-          Log.d("SecureRecorder", "Pipeline limit reached after $iteration iterations, elapsed=$elapsedTime")
+        if (!checkLimits(iteration)) {
           return
         }
-        
-        // Check file size limit
-        val fileSize = outputFile.length()
-        if (isLimitExceeded<Limit.FileSize>(limits, fileSize)) {
-          Log.d("SecureRecorder", "Pipeline file size limit reached after $iteration iterations, size=$fileSize")
-          return
-        }
-        
         val bytesRead = captureSource.read(buffer, 0, buffer.size)
-        if (bytesRead > 0) {
-          val dataToWrite = buffer.copyOfRange(0, bytesRead)
-          // The absorber sees the plaintext before the sealed write and never
-          // blocks it: a lagging consumer only marks gaps on its own copy.
-          livePcmAbsorber?.absorb(dataToWrite)
-          encryptionStream.write(dataToWrite)
-        } else if (bytesRead < 0) {
+        if (bytesRead < 0) {
           onError("AudioRecord read error: $bytesRead")
+          return
+        }
+        if (bytesRead > 0 && !handleCapturedAudio(buffer, bytesRead)) {
           return
         }
       }
     } catch (e: Exception) {
       onError("Exception in recording pipeline: ${e.message}")
+    }
+  }
+
+  private suspend fun isRecordingActive(): Boolean {
+    return currentCoroutineContext().isActive && recordingTimer.isActive
+  }
+
+  private suspend fun checkLimits(iteration: Int): Boolean {
+    val limits = limiter.getLimits()
+
+    val elapsedTime = recordingTimer.getElapsedTime()
+    if (isLimitExceeded<Limit.Duration>(limits, elapsedTime)) {
+      Log.d("SecureRecorder", "Pipeline limit reached after $iteration iterations, elapsed=$elapsedTime")
+      return false
+    }
+
+    val fileSize = outputFile.length()
+    if (isLimitExceeded<Limit.FileSize>(limits, fileSize)) {
+      Log.d("SecureRecorder", "Pipeline file size limit reached after $iteration iterations, size=$fileSize")
+      return false
+    }
+
+    return true
+  }
+
+  private fun handleCapturedAudio(buffer: ByteArray, bytesRead: Int): Boolean {
+    val dataToWrite = buffer.copyOfRange(0, bytesRead)
+    // The absorber sees the plaintext before the sealed write and never
+    // blocks it: a lagging consumer only marks gaps on its own copy.
+    livePcmAbsorber.absorb(dataToWrite)
+    // Only the level number leaves the meter: samples stay in the loop.
+    voiceLevelMeter.measure(buffer, bytesRead, onVoiceLevel)
+
+    return try {
+      encryptionStream.write(dataToWrite)
+      true
+    } catch (e: Exception) {
+      onError("Error encrypting audio data: ${e.message}")
+      false
     }
   }
   

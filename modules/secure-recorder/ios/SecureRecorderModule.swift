@@ -31,12 +31,28 @@ public class SecureRecorderModule: Module {
   private lazy var keyManager: KeyManager = { KeyManager() }()
   private lazy var audioConfig: AudioConfig = { AudioConfig() }()
   private lazy var audioRecorder: AudioRecorder = { AudioRecorder(audioConfig: audioConfig) }()
-  private var currentSession: Session?
+  private var currentSession: SessionProtocol?
   // Dev-only branch point: written by SyntheticMicrophoneInstaller only, read
   // by the production start below so a dev build replays a WAV file through
   // the exact production session. The runtime gates refuse to wire it on a
   // non-debuggable app.
   internal var captureSourceOverride: ((String) throws -> CaptureSource)? = nil
+
+  internal var sessionFactory: SessionFactory = SessionFactory {
+    sessionId, outputFile, keyManager, captureSourceFactory, audioConfig, onLimitReached in
+    return Session(
+      sessionId: sessionId,
+      outputFile: outputFile,
+      keyManager: keyManager,
+      captureSourceFactory: captureSourceFactory,
+      audioConfig: audioConfig,
+      onLimitReached: onLimitReached
+    )
+  }
+
+  private lazy var voiceLevelEmitter: VoiceLevelEmitter = VoiceLevelEmitter { [weak self] levelDbfs in
+    self?.sendEvent("onVoiceLevelChanged", ["levelDbfs": levelDbfs])
+  }
   // v2 alias: the envelope design wraps a per-file data key under this KEK,
   // so the key material itself is regenerated, not migrated.
   private let keyAlias = "secure_recorder_kek_v2"
@@ -50,11 +66,19 @@ public class SecureRecorderModule: Module {
   /// The absorber of the last ended session, kept readable so the consumer
   /// pulls its pending lots through after stop() cleared currentSession.
   private var endedLivePcmAbsorber: LivePcmAbsorber?
-  
+
   public func definition() -> ModuleDefinition {
     Name("SecureRecorder")
     
-    Events("onRecordingStatusChanged")
+    Events("onRecordingStatusChanged", "onVoiceLevelChanged")
+
+    OnCreate {
+      self.voiceLevelEmitter.startObserving()
+    }
+
+    OnDestroy {
+      self.voiceLevelEmitter.stopObserving()
+    }
     
     AsyncFunction("start") { (sessionId: String) -> String in
       return try await self.start(sessionId: sessionId)
@@ -169,7 +193,7 @@ public class SecureRecorderModule: Module {
     }
     sendEvent("onRecordingStatusChanged", eventData)
   }
-  
+
   private func cleanupSession() {
     if let session = currentSession {
       session.cleanup()
@@ -222,7 +246,7 @@ public class SecureRecorderModule: Module {
       let captureSourceFactory = captureSourceOverride ?? { (_: String) throws -> CaptureSource in
         MicrophoneCaptureSource(record: try self.audioRecorder.start(), audioRecorder: self.audioRecorder)
       }
-      let session = Session(
+      let session = sessionFactory.create(
         sessionId: sessionId,
         outputFile: fileURL,
         keyManager: keyManager,
@@ -230,6 +254,7 @@ public class SecureRecorderModule: Module {
         audioConfig: audioConfig,
         onLimitReached: onLimitReached
       )
+      session.onVoiceLevel = { [weak self] dbfs in self?.voiceLevelEmitter.emit(levelDbfs: dbfs) }
       
       // Start session
       let filePath = try session.start(keyAlias: keyAlias)

@@ -64,6 +64,19 @@ class PipelineTest {
   }
 
   @Test
+  fun `process returns immediately when the timer is inactive`() = runBlocking {
+    every { mockRecordingTimer.isActive } returns false
+
+    createPipeline().process()
+
+    verify(exactly = 0) { mockLimiter.getLimits() }
+    verify(exactly = 0) { mockRecordingTimer.getElapsedTime() }
+    verify(exactly = 0) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 0) { mockEncryptionStream.write(any<ByteArray>()) }
+    assertNull(errorMessage)
+  }
+
+  @Test
   fun `process reads audio and stops when the timer deactivates`() = runBlocking {
     every { mockRecordingTimer.isActive } returnsMany listOf(true, false)
     every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
@@ -128,6 +141,19 @@ class PipelineTest {
   }
 
   @Test
+  fun `process continues when the file size check fails`() = runBlocking {
+    outputFile.delete()
+    every { mockRecordingTimer.isActive } returnsMany listOf(true, false)
+    every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 0
+
+    createPipeline().process()
+
+    verify(exactly = 1) { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) }
+    verify(exactly = 0) { mockEncryptionStream.write(any<ByteArray>()) }
+    assertNull(errorMessage)
+  }
+
+  @Test
   fun `process writes the audio buffer content to the encryption stream`() = runBlocking {
     every { mockRecordingTimer.isActive } returnsMany listOf(true, false)
     every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
@@ -164,6 +190,18 @@ class PipelineTest {
   }
 
   @Test
+  fun `process reports an error when the encryption write throws`() = runBlocking {
+    every { mockRecordingTimer.isActive } returnsMany listOf(true, false)
+    every { mockCaptureSource.read(any<ByteArray>(), any<Int>(), any<Int>()) } returns 512
+    every { mockEncryptionStream.write(any()) } throws RuntimeException("boom")
+
+    createPipeline().process()
+
+    assertEquals("Error encrypting audio data: boom", errorMessage)
+    verify(exactly = 1) { mockEncryptionStream.write(any<ByteArray>()) }
+  }
+
+  @Test
   fun `process reports an error when the pipeline throws`() = runBlocking {
     every { mockRecordingTimer.isActive } returns true
     every { mockLimiter.getLimits() } throws RuntimeException("boom")
@@ -182,7 +220,9 @@ class PipelineTest {
       limiter = mockLimiter,
       recordingTimer = mockRecordingTimer,
       onLimitReached = { reason -> limitReachedReason = reason },
-      onError = { message -> errorMessage = message }
+      onError = { message -> errorMessage = message },
+      livePcmAbsorber = LivePcmAbsorber(),
+      onVoiceLevel = {}
     )
   }
 }

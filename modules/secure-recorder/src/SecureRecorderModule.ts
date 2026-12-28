@@ -1,7 +1,7 @@
 import type { DecryptedChunk, NativeSecureRecorderModule, RecordedAudio, RecordingStatus } from './Type';
 import type { LivePcmChunk } from './Type/LivePcmChunk';
 
-export type { DecryptedChunk, RecordedAudio, RecordingStatus } from './Type';
+export type { DecryptedChunk, RecordedAudio, RecordingStatus, VoiceLevelEvent } from './Type';
 
 class NativeSecureRecorder implements NativeSecureRecorderModule {
     private _nativeModule: NativeSecureRecorderModule | null = null;

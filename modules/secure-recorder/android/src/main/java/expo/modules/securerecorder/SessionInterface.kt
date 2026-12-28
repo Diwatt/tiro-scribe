@@ -8,6 +8,8 @@ internal interface SessionInterface {
 
   val livePcmAbsorber: LivePcmAbsorber
 
+  var onVoiceLevel: (Double) -> Unit
+
   fun start(keyAlias: String): String
 
   fun pause(): Session.RecordedAudio

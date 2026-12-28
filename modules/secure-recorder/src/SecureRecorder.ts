@@ -7,7 +7,13 @@ import { PermissionManager } from './PermissionManager';
 import { RecordedFile } from './RecordedFile';
 import { RecorderState } from './RecorderState';
 import { type RecordedAudio, type RecordingStatus, SecureRecorderModule } from './SecureRecorderModule';
-import type { EventEmitter, NativeRecorderModule, SecureRecorderError, StatusChangeEvent } from './Type';
+import type {
+    EventEmitter,
+    NativeRecorderModule,
+    SecureRecorderError,
+    StatusChangeEvent,
+    VoiceLevelEvent,
+} from './Type';
 
 // Re-export for convenience
 export type { DecryptedChunk } from './SecureRecorderModule';
@@ -38,12 +44,17 @@ export type { DecryptedChunk } from './SecureRecorderModule';
  */
 export class SecureRecorder {
     private readonly errorNormalizer = new ErrorNormalizer();
-    private eventSubscription: EventSubscription | null = null;
+    private readonly subscriptions: EventSubscription[] = [];
     private readonly _sessionId: string;
     private _state: RecorderState = RecorderState.Inactive;
     private _filePath: string | null = null;
 
-    private static permissionManager: PermissionManager | null = null;
+    // Built once: the permission callback lazy-imports expo-audio so module
+    // evaluation never initializes expo-audio before the native registry is ready.
+    private static readonly permissionManager = new PermissionManager(SecureRecorderModule, async () => {
+        const { requestRecordingPermissionsAsync } = await import('expo-audio');
+        return await requestRecordingPermissionsAsync();
+    });
 
     /**
      * Event handler called when recording status changes.
@@ -56,6 +67,12 @@ export class SecureRecorder {
      * Similar to MediaRecorder.onerror.
      */
     public onerror: ((error: SecureRecorderError) => void) | null = null;
+
+    /**
+     * Event handler called with the microphone RMS level in dBFS (~30 Hz).
+     * Only the level number is emitted - never audio samples.
+     */
+    public onlevelchange: ((event: VoiceLevelEvent) => void) | null = null;
 
     /**
      * Creates a new SecureRecorder instance.
@@ -93,14 +110,20 @@ export class SecureRecorder {
      * ```
      */
     public async initialize(): Promise<void> {
-        // Subscribe to native status changes (async since addListener is now async)
-        if (this.eventSubscription === null) {
-            this.eventSubscription = (await this.eventEmitter.addListener(
+        if (this.subscriptions.length === 0) {
+            const statusSubscription = await this.eventEmitter.addListener(
                 'onRecordingStatusChanged',
                 (status: RecordingStatus) => {
                     this.updateStateFromStatus(status);
                 },
-            )) as EventSubscription;
+            );
+            const voiceLevelSubscription = await this.eventEmitter.addListener(
+                'onVoiceLevelChanged',
+                (event: VoiceLevelEvent) => {
+                    this.onlevelchange?.(event);
+                },
+            );
+            this.subscriptions.push(statusSubscription, voiceLevelSubscription);
         }
 
         await this.syncState();
@@ -247,10 +270,10 @@ export class SecureRecorder {
      * Call this when the recorder instance is no longer needed.
      */
     public dispose(): void {
-        if (this.eventSubscription) {
-            this.eventSubscription.remove();
-            this.eventSubscription = null;
+        for (const subscription of this.subscriptions) {
+            subscription.remove();
         }
+        this.subscriptions.length = 0;
     }
 
     /**
@@ -258,7 +281,7 @@ export class SecureRecorder {
      * Static utility method (like MediaDevices.getUserMedia).
      */
     public static async hasPermission(): Promise<boolean> {
-        return await (await SecureRecorder.getPermissionManager()).hasPermission();
+        return await SecureRecorder.permissionManager.hasPermission();
     }
 
     /**
@@ -270,7 +293,7 @@ export class SecureRecorder {
      * @throws {SecureRecorderError} If permission request fails
      */
     public static async requestPermission(): Promise<boolean> {
-        return await (await SecureRecorder.getPermissionManager()).requestPermission();
+        return await SecureRecorder.permissionManager.requestPermission();
     }
 
     /**
@@ -404,8 +427,8 @@ export class SecureRecorder {
         this._filePath = status.filePath;
 
         // Fire status change event if state changed
-        if (previousState !== this._state && this.onstatuschange) {
-            this.onstatuschange({
+        if (previousState !== this._state) {
+            this.onstatuschange?.({
                 state: this._state,
                 sessionId: this._sessionId,
                 filePath: this._filePath,
@@ -415,25 +438,10 @@ export class SecureRecorder {
     }
 
     private handleError(error: SecureRecorderError): void {
-        if (this.onerror) {
-            this.onerror(error);
-        }
+        this.onerror?.(error);
     }
 
     private createError(code: ErrorCode, message: string, details?: unknown): SecureRecorderError {
         return this.errorNormalizer.createError(code, message, details);
-    }
-
-    // Static factory for PermissionManager (for backward compatibility)
-    // Lazy-imports expo-audio to prevent PlatformConstants TurboModule crash
-    // during module evaluation (the static import chain forces expo-audio to
-    // initialize before the native module registry is ready).
-    private static async getPermissionManager(): Promise<PermissionManager> {
-        SecureRecorder.permissionManager ??= new PermissionManager(SecureRecorderModule, async () => {
-            const { requestRecordingPermissionsAsync } = await import('expo-audio');
-            return await requestRecordingPermissionsAsync();
-        });
-
-        return SecureRecorder.permissionManager;
     }
 }
