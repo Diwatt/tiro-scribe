@@ -13,9 +13,9 @@ import type { AppRouter } from '@/Core/AppRouter';
 import { Encounter, EncounterSummary, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
-import { PatientDisplay, PatientStatus, PatientSummary } from '@/ViewData';
+import { PatientFormatter, PatientStatus, PatientSummary } from '@/ViewData';
 import type { PatientListState } from '@/State/Patient/PatientListState';
 import { VoiceIdentificationLoader } from '@/State/Voice/VoiceIdentificationLoader';
 import { VoiceIdentificationState } from '@/State/Voice/VoiceIdentificationState';
@@ -23,8 +23,8 @@ import { VoiceIdentificationState } from '@/State/Voice/VoiceIdentificationState
 dayjs.extend(utc);
 
 const localization = new Localization();
-const screenDisplay = new EncounterScreenDisplay(localization, new TurnTimingResolver());
-const patientDisplay = new PatientDisplay(localization, screenDisplay);
+const screenFormatter = new EncounterScreenFormatter(localization, new TurnTimingResolver());
+const patientFormatter = new PatientFormatter(localization, screenFormatter);
 
 const CONFIRMED = new Patient({
     uuid: 'patient-confirmed',
@@ -125,8 +125,8 @@ const makeState = (options: StateOptions = {}): StateMocks => {
     const loader = new VoiceIdentificationLoader(
         encounterRepository as unknown as EncounterRepository,
         patientRepository as unknown as PatientRepository,
-        screenDisplay,
-        patientDisplay,
+        screenFormatter,
+        patientFormatter,
     );
     const state = new VoiceIdentificationState(
         logger,
@@ -201,10 +201,10 @@ describe('VoiceIdentificationState', () => {
             await state.load('enc-1');
 
             const snapshot = state.snapshot$.get();
-            expect(snapshot.encounterTitle).toBe(screenDisplay.getTitleOf(encounter.getCreatedAt()));
-            expect(snapshot.durationLabel).toBe(screenDisplay.getDurationOf(1_800_000));
+            expect(snapshot.encounterTitle).toBe(screenFormatter.getTitleOf(encounter.getCreatedAt()));
+            expect(snapshot.durationLabel).toBe(screenFormatter.getDurationOf(1_800_000));
             expect(snapshot.summaryParagraphs).toEqual(['First paragraph.', 'Second paragraph.']);
-            expect(snapshot.pseudonym).toBe(patientDisplay.getPseudonymOf(2));
+            expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonymOf(2));
             expect(snapshot.closestPatientId).toBe(CONFIRMED.uuid);
             expect(snapshot.closestPatientName).toBe('The wolf man');
             expect(snapshot.isProvisional).toBe(true);

@@ -1,6 +1,6 @@
 import { Speaker } from '@/Components';
 import { EncounterPreviewSource } from '@/ViewData/Encounter/EncounterPreviewSource';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import { TurnCueKind } from '@/ViewData/Encounter/TurnCue';
 import type { TranslationFunctions } from '@/Localization';
@@ -9,7 +9,7 @@ import { Encounter, EncounterSummary, RecoveryStatus, SpeechTurn, SummaryBlock }
 import dayjs from 'dayjs';
 
 const localization = new Localization();
-const display = new EncounterScreenDisplay(localization, new TurnTimingResolver());
+const display = new EncounterScreenFormatter(localization, new TurnTimingResolver());
 
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
 
@@ -34,7 +34,7 @@ const localized = (label: (translation: TranslationFunctions) => string): string
     return label(localization.getTranslationFunctions(localization.getLocale()));
 };
 
-describe('EncounterScreenDisplay', () => {
+describe('EncounterScreenFormatter', () => {
     it('maps a therapist speech turn to a Speaker.Therapist line with a mm:ss time', () => {
         const lines = display.getLinesOf([makeSpeechTurn('therapist', 134_000, 'How has the week been?')]);
 

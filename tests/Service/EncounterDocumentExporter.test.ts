@@ -75,7 +75,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter, EncounterSummary, SpeechTurn, Transcription } from '@/Entity';
 import { SharingUnavailableException } from '@/Exception';
 import { Localization } from '@/Localization';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import { EncounterDocumentExporter } from '@/Service/EncounterDocumentExporter';
 import { EncounterExportFormat, EncounterExportOptions } from '@/Service/Value/EncounterExportOptions';
@@ -86,7 +86,7 @@ type MockEntry = { uri: string; name: string; content?: string };
 const mockFiles = (FileSystem as unknown as { __mockFiles: Map<string, MockEntry> }).__mockFiles;
 
 const localization = new Localization();
-const display = new EncounterScreenDisplay(localization, new TurnTimingResolver());
+const display = new EncounterScreenFormatter(localization, new TurnTimingResolver());
 const ll = localization.getTranslationFunctions(localization.getLocale());
 const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
 const exporter = new EncounterDocumentExporter(localization, display, logger);

@@ -6,7 +6,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { EncounterScreenDisplay } from '../Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '../Encounter/EncounterScreenFormatter';
 import { EncounterRow } from './EncounterRow';
 import { PatientStatus } from './PatientStatus';
 import { PatientSummary } from './PatientSummary';
@@ -14,14 +14,14 @@ import { PatientSummary } from './PatientSummary';
 dayjs.extend(relativeTime);
 
 /**
- * PatientDisplay - the patients wording: no name exists on the device, so a
+ * PatientFormatter - the patients wording: no name exists on the device, so a
  * patient reads as a numbered pseudonym (its creation rank); dates, encounter
  * counts and durations follow the app locale.
  */
-export class PatientDisplay {
+export class PatientFormatter {
     public constructor(
         private readonly localization: Localization,
-        private readonly encounterScreenDisplay: EncounterScreenDisplay,
+        private readonly encounterScreenFormatter: EncounterScreenFormatter,
     ) {}
 
     /** The ago label of the last encounter ('3 days ago'). */
@@ -43,10 +43,10 @@ export class PatientDisplay {
 
         return [
             new Fact(patientSheet.firstEncounter(), this.getSheetDateOf(firstEncounter.getCreatedAt())),
-            new Fact(patientSheet.total(), this.encounterScreenDisplay.getDurationOf(totalDurationMs)),
+            new Fact(patientSheet.total(), this.encounterScreenFormatter.getDurationOf(totalDurationMs)),
             new Fact(
                 patientSheet.average(),
-                this.encounterScreenDisplay.getDurationOf(totalDurationMs / encountersNewestFirst.length),
+                this.encounterScreenFormatter.getDurationOf(totalDurationMs / encountersNewestFirst.length),
             ),
         ];
     }
@@ -85,7 +85,7 @@ export class PatientDisplay {
         return new EncounterRow(
             encounter.getUuid(),
             this.getSheetDateOf(encounter.getCreatedAt()),
-            this.encounterScreenDisplay.getDurationOf(encounter.getTotalDuration()),
+            this.encounterScreenFormatter.getDurationOf(encounter.getTotalDuration()),
             excerpt,
         );
     }
@@ -128,7 +128,7 @@ export class PatientDisplay {
 
     /** The last encounter's heading, in the encounter fiche's wording. */
     public getTitleOf(encounter: Encounter): string {
-        return this.encounterScreenDisplay.getTitleOf(encounter.getCreatedAt());
+        return this.encounterScreenFormatter.getTitleOf(encounter.getCreatedAt());
     }
 
     /** The stored dayjs reads in UTC (DayjsType): the sheet's dates are the
@@ -143,6 +143,6 @@ export class PatientDisplay {
 }
 
 Container.register(
-    PatientDisplay,
-    () => new PatientDisplay(Container.get(Localization), Container.get(EncounterScreenDisplay)),
+    PatientFormatter,
+    () => new PatientFormatter(Container.get(Localization), Container.get(EncounterScreenFormatter)),
 );

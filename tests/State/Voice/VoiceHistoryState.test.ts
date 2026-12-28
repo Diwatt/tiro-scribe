@@ -20,20 +20,20 @@ import {
 } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
-import { PatientDisplay } from '@/ViewData/Patient/PatientDisplay';
-import { VoiceHistoryDisplay } from '@/ViewData/Voice/VoiceHistoryDisplay';
+import { PatientFormatter } from '@/ViewData/Patient/PatientFormatter';
+import { VoiceHistoryFormatter } from '@/ViewData/Voice/VoiceHistoryFormatter';
 import { VoiceHistoryState } from '@/State/Voice/VoiceHistoryState';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const patientDisplay = new PatientDisplay(
+const patientFormatter = new PatientFormatter(
     localization,
-    new EncounterScreenDisplay(localization, new TurnTimingResolver()),
+    new EncounterScreenFormatter(localization, new TurnTimingResolver()),
 );
-const voiceHistoryDisplay = new VoiceHistoryDisplay(localization);
+const voiceHistoryFormatter = new VoiceHistoryFormatter(localization);
 
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
@@ -84,8 +84,8 @@ const makeState = (options: {
         patientRepository as unknown as PatientRepository,
         encounterRepository as unknown as EncounterRepository,
         voiceHistoryLoader as unknown as VoiceHistoryLoader,
-        patientDisplay,
-        voiceHistoryDisplay,
+        patientFormatter,
+        voiceHistoryFormatter,
     );
 
     return { state, logger, patientRepository, encounterRepository, voiceHistoryLoader };
@@ -107,7 +107,7 @@ describe('VoiceHistoryState', () => {
         const snapshot = state.snapshot$.get();
         expect(snapshot.isLoading).toBe(false);
         expect(snapshot.error).toBeNull();
-        expect(snapshot.view?.title).toBe(patientDisplay.getPseudonymOf(2));
+        expect(snapshot.view?.title).toBe(patientFormatter.getPseudonymOf(2));
         expect(snapshot.view?.measures.map((measure) => measure.kind)).toEqual([ProsodyMeasureKind.MedianPitch]);
         expect(voiceHistoryLoader.load).toHaveBeenCalledWith(
             ENCOUNTER_NEW,

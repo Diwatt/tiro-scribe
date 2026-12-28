@@ -6,12 +6,12 @@ import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState
 import { Localization } from '@/Localization';
 import { ModelGroupKey } from '@/ViewData/Models/ModelGroupKey';
 import { ModelRowState } from '@/ViewData/Models/ModelRow';
-import { ModelsDisplay } from '@/ViewData/Models/ModelsDisplay';
-import { SettingsDisplay } from '@/ViewData/Settings/SettingsDisplay';
+import { ModelsFormatter } from '@/ViewData/Models/ModelsFormatter';
+import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';
 
 const localization = new Localization();
-const settingsDisplay = new SettingsDisplay(localization);
-const display = new ModelsDisplay(localization, settingsDisplay);
+const settingsFormatter = new SettingsFormatter(localization);
+const display = new ModelsFormatter(localization, settingsFormatter);
 const ll = localization.getLL();
 
 const makeConfig = (capability: string, id: string, sizeBytes: number): ModelConfig => ({
@@ -45,23 +45,23 @@ const allCompleted = (): ModelDownload[] => [
     makeDownload('llm', 'gemma-4-e2b', 5_000_000, DownloadState.Completed, 100),
 ];
 
-describe('ModelsDisplay.getCapabilitiesOf', () => {
+describe('ModelsFormatter.getCapabilitiesOf', () => {
     it('groups every installer capability into its row', () => {
-        const covered = ModelsDisplay.GROUPS.flatMap((group) => ModelsDisplay.getCapabilitiesOf(group));
+        const covered = ModelsFormatter.GROUPS.flatMap((group) => ModelsFormatter.getCapabilitiesOf(group));
 
         expect(covered).toEqual([...Installer.CAPABILITIES]);
-        expect(ModelsDisplay.getCapabilitiesOf(ModelGroupKey.VoiceDetection)).toEqual(['vad', 'pitch']);
-        expect(ModelsDisplay.getCapabilitiesOf(ModelGroupKey.VoiceRecognition)).toEqual(['speaker_id']);
-        expect(ModelsDisplay.getCapabilitiesOf(ModelGroupKey.Transcription)).toEqual(['asr']);
-        expect(ModelsDisplay.getCapabilitiesOf(ModelGroupKey.Summary)).toEqual(['llm']);
+        expect(ModelsFormatter.getCapabilitiesOf(ModelGroupKey.VoiceDetection)).toEqual(['vad', 'pitch']);
+        expect(ModelsFormatter.getCapabilitiesOf(ModelGroupKey.VoiceRecognition)).toEqual(['speaker_id']);
+        expect(ModelsFormatter.getCapabilitiesOf(ModelGroupKey.Transcription)).toEqual(['asr']);
+        expect(ModelsFormatter.getCapabilitiesOf(ModelGroupKey.Summary)).toEqual(['llm']);
     });
 });
 
-describe('ModelsDisplay.getRowsOf', () => {
+describe('ModelsFormatter.getRowsOf', () => {
     it('returns four pending rows when no download is known', () => {
         const rows = display.getRowsOf([]);
 
-        expect(rows.map((row) => row.key)).toEqual(ModelsDisplay.GROUPS);
+        expect(rows.map((row) => row.key)).toEqual(ModelsFormatter.GROUPS);
         expect(rows.every((row) => row.state === ModelRowState.Pending)).toBe(true);
         expect(rows.every((row) => row.stateLabel === ll.models.waiting())).toBe(true);
         expect(rows.every((row) => row.progress === 0)).toBe(true);
@@ -79,12 +79,12 @@ describe('ModelsDisplay.getRowsOf', () => {
             ll.models.summary(),
         ]);
         expect(rows[0].detail).toBe('silero-vad-v6.3 · crepe-tiny');
-        expect(rows[0].sizeLabel).toBe(settingsDisplay.getSizeLabelOf(3_000_000));
+        expect(rows[0].sizeLabel).toBe(settingsFormatter.getSizeLabelOf(3_000_000));
         expect(rows[0].state).toBe(ModelRowState.Ready);
         expect(rows[0].stateLabel).toBe(ll.models.ready());
         expect(rows[0].progress).toBe(1);
         expect(rows[3].detail).toBe('gemma-4-e2b');
-        expect(rows[3].sizeLabel).toBe(settingsDisplay.getSizeLabelOf(5_000_000));
+        expect(rows[3].sizeLabel).toBe(settingsFormatter.getSizeLabelOf(5_000_000));
     });
 
     it('weights the group progress by the real file sizes', () => {
@@ -136,7 +136,7 @@ describe('ModelsDisplay.getRowsOf', () => {
     });
 });
 
-describe('ModelsDisplay.getWifiLabelOf', () => {
+describe('ModelsFormatter.getWifiLabelOf', () => {
     it('is null while no catalogue size is known', () => {
         expect(display.getWifiLabelOf([])).toBeNull();
     });
@@ -151,14 +151,14 @@ describe('ModelsDisplay.getWifiLabelOf', () => {
 
         expect(label).toBe(
             ll.models.wifiProgress({
-                downloaded: settingsDisplay.getSizeLabelOf(2_000_000),
-                total: settingsDisplay.getSizeLabelOf(3_000_000),
+                downloaded: settingsFormatter.getSizeLabelOf(2_000_000),
+                total: settingsFormatter.getSizeLabelOf(3_000_000),
             }),
         );
     });
 });
 
-describe('ModelsDisplay.getStorageRowsOf', () => {
+describe('ModelsFormatter.getStorageRowsOf', () => {
     it('returns no row while no download is known', () => {
         expect(display.getStorageRowsOf([])).toEqual([]);
     });
@@ -172,10 +172,10 @@ describe('ModelsDisplay.getStorageRowsOf', () => {
             ll.storagePage.voice(),
         ]);
         expect(rows[0].detail).toBe('parakeet-ultra-int8');
-        expect(rows[0].value).toBe(settingsDisplay.getSizeLabelOf(4_000_000));
+        expect(rows[0].value).toBe(settingsFormatter.getSizeLabelOf(4_000_000));
         expect(rows[1].detail).toBe('gemma-4-e2b');
-        expect(rows[1].value).toBe(settingsDisplay.getSizeLabelOf(5_000_000));
+        expect(rows[1].value).toBe(settingsFormatter.getSizeLabelOf(5_000_000));
         expect(rows[2].detail).toBe('silero-vad-v6.3 · crepe-tiny · voxceleb-campp-250f-pte');
-        expect(rows[2].value).toBe(settingsDisplay.getSizeLabelOf(6_000_000));
+        expect(rows[2].value).toBe(settingsFormatter.getSizeLabelOf(6_000_000));
     });
 });

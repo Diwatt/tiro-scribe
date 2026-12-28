@@ -11,7 +11,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
 import { EncounterProcessingStatusKind, type ProsodyMeasureKind } from '@/Pipeline';
-import { EncounterScreenDisplay, EncounterTab, VoiceHistoryDisplay, VoiceReadingBuilder } from '@/ViewData';
+import { EncounterScreenFormatter, EncounterTab, VoiceHistoryFormatter, VoiceReadingBuilder } from '@/ViewData';
 import { EncounterScreen } from '@/Screen/Encounter/Detail/EncounterScreen';
 import { LoadFailureScreen } from '@/Screen/LoadFailureScreen';
 import { EncounterScreenState } from '@/State/Encounter/EncounterScreenState';
@@ -21,8 +21,8 @@ function EncounterRoute(): React.JSX.Element {
     const { LL } = useLocalization();
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterScreenState);
-    const display = Container.get(EncounterScreenDisplay);
-    const voiceHistoryDisplay = Container.get(VoiceHistoryDisplay);
+    const display = Container.get(EncounterScreenFormatter);
+    const voiceHistoryFormatter = Container.get(VoiceHistoryFormatter);
     const voiceReadingBuilder = Container.get(VoiceReadingBuilder);
     const snapshot = state.snapshot$.get();
     const [selectedTab, setSelectedTab] = useState<EncounterTab>(EncounterTab.Transcript);
@@ -62,7 +62,7 @@ function EncounterRoute(): React.JSX.Element {
     const lines = display.getLinesOf(snapshot.speechTurns);
     const patientName = display.getPatientName(snapshot.patientRank, snapshot.patientMemorableLabel);
     const voiceHistory =
-        snapshot.voiceHistory === null ? null : voiceHistoryDisplay.getViewOf(patientName, snapshot.voiceHistory);
+        snapshot.voiceHistory === null ? null : voiceHistoryFormatter.getViewOf(patientName, snapshot.voiceHistory);
     const patientId = snapshot.encounter?.getPatientId() ?? null;
 
     return (

@@ -35,8 +35,8 @@ import type { PatientRepository } from '@/Repository/PatientRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import {
     AnalysisStageBuilder,
-    EncounterScreenDisplay,
-    PatientDisplay,
+    EncounterScreenFormatter,
+    PatientFormatter,
     PatientStatus,
     PatientSummary,
     StageState,
@@ -56,8 +56,8 @@ const ENCOUNTER_UUID = 'enc-1';
 const DURATION_MS = 3_120_000;
 const localization = new Localization();
 const ll = localization.getLL();
-const encounterDisplay = new EncounterScreenDisplay(localization, new TurnTimingResolver());
-const patientDisplay = new PatientDisplay(localization, encounterDisplay);
+const encounterFormatter = new EncounterScreenFormatter(localization, new TurnTimingResolver());
+const patientFormatter = new PatientFormatter(localization, encounterFormatter);
 const stageBuilder = new AnalysisStageBuilder(localization);
 
 const makeLogger = (): AppLogger =>
@@ -199,8 +199,8 @@ const makeState = (options: {
         queueItemRepository as unknown as QueueItemRepository,
         asrSegmentRepository as unknown as AsrSegmentRepository,
         patientRepository as unknown as PatientRepository,
-        encounterDisplay,
-        patientDisplay,
+        encounterFormatter,
+        patientFormatter,
         stageBuilder,
         stepGraph as unknown as StepGraph,
         encryptedAudioPresence as unknown as EncryptedAudioPresence,
@@ -244,7 +244,7 @@ describe('EncounterAnalysisState.load', () => {
         expect(snapshot.error).toBeNull();
         const encounter = makeEncounter();
         expect(snapshot.encounterLabel).toBe(
-            `${encounterDisplay.getTitleOf(encounter.getCreatedAt())} · ${encounterDisplay.getDurationOf(DURATION_MS)}`,
+            `${encounterFormatter.getTitleOf(encounter.getCreatedAt())} · ${encounterFormatter.getDurationOf(DURATION_MS)}`,
         );
         expect(snapshot.stages.map((stage) => stage.title)).toEqual([
             ll.queue.voice(),
@@ -264,7 +264,7 @@ describe('EncounterAnalysisState.load', () => {
         ]);
         expect(snapshot.stages[2].detail).toBe(ll.analysis.speakersDetail());
         expect(snapshot.stages[3].detail).toBe(ll.analysis.destroyedDetail());
-        expect(snapshot.stages[4].detail).toBe(patientDisplay.getPseudonymOf(3));
+        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonymOf(3));
         expect(snapshot.stages[5].detail).toBe(ll.analysis.summaryDetail());
         expect(snapshot.status).toBeNull();
     });
@@ -420,7 +420,7 @@ describe('EncounterAnalysisState live updates', () => {
         await tick();
 
         expect(state.snapshot$.get().stages[4].state).toBe(StageState.Done);
-        expect(state.snapshot$.get().stages[4].detail).toBe(patientDisplay.getPseudonymOf(3));
+        expect(state.snapshot$.get().stages[4].detail).toBe(patientFormatter.getPseudonymOf(3));
     });
 
     it('stops following the queue once disposed', async () => {
@@ -574,7 +574,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
         expect(snapshot.stages[4].detail).toBe(ll.analysis.recognitionAsk());
         expect(snapshot.subjectConfirmation?.provisionalPatientId).toBe('patient-a');
         expect(snapshot.subjectConfirmation?.closestPatientId).toBe('patient-closest');
-        expect(snapshot.subjectConfirmation?.closestPatientName).toBe(patientDisplay.getPseudonymOf(2));
+        expect(snapshot.subjectConfirmation?.closestPatientName).toBe(patientFormatter.getPseudonymOf(2));
         expect(snapshot.subjectConfirmation?.hasClosestPatient()).toBe(true);
     });
 
@@ -618,7 +618,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
         const snapshot = state.snapshot$.get();
         expect(snapshot.subjectConfirmation).toBeNull();
         expect(snapshot.stages[4].state).toBe(StageState.Done);
-        expect(snapshot.stages[4].detail).toBe(patientDisplay.getPseudonymOf(4));
+        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonymOf(4));
     });
 
     it('assigns the encounter to the suggested patient and refreshes to the target pseudonym', async () => {
@@ -634,7 +634,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
         const snapshot = state.snapshot$.get();
         expect(snapshot.subjectConfirmation).toBeNull();
         expect(snapshot.stages[4].state).toBe(StageState.Done);
-        expect(snapshot.stages[4].detail).toBe(patientDisplay.getPseudonymOf(2));
+        expect(snapshot.stages[4].detail).toBe(patientFormatter.getPseudonymOf(2));
     });
 
     it('assigns the encounter to a chosen patient and closes the selector', async () => {

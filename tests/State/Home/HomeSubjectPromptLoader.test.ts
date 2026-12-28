@@ -11,7 +11,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter, EncounterSummary, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import { HomeSubjectPromptKind } from '@/State/Home/Value/HomeSubjectPromptKind';
 import { HomeSubjectPromptLoader } from '@/State/Home/HomeSubjectPromptLoader';
@@ -19,7 +19,7 @@ import { HomeSubjectPromptLoader } from '@/State/Home/HomeSubjectPromptLoader';
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new EncounterScreenDisplay(localization, new TurnTimingResolver());
+const display = new EncounterScreenFormatter(localization, new TurnTimingResolver());
 const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
 
 const CONFIRMED_FIRST = new Patient({

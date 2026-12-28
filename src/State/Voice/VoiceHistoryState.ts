@@ -13,7 +13,7 @@ import {
 } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
-import { PatientDisplay, VoiceHistoryDisplay, type VoiceHistoryView } from '@/ViewData';
+import { PatientFormatter, VoiceHistoryFormatter, type VoiceHistoryView } from '@/ViewData';
 import { VoiceHistorySnapshot } from './Value/VoiceHistorySnapshot';
 
 /**
@@ -30,8 +30,8 @@ export class VoiceHistoryState {
         private readonly patientRepository: PatientRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly voiceHistoryLoader: VoiceHistoryLoader,
-        private readonly patientDisplay: PatientDisplay,
-        private readonly voiceHistoryDisplay: VoiceHistoryDisplay,
+        private readonly patientFormatter: PatientFormatter,
+        private readonly voiceHistoryFormatter: VoiceHistoryFormatter,
     ) {}
 
     public async load(patientUuid: string, referenceEncounterUuid?: string): Promise<void> {
@@ -52,7 +52,7 @@ export class VoiceHistoryState {
         const patientName = await this.getPatientNameOf(patientUuid);
         const history = await this.getHistoryOf(patientUuid, referenceEncounterUuid);
 
-        return this.voiceHistoryDisplay.getViewOf(patientName, history);
+        return this.voiceHistoryFormatter.getViewOf(patientName, history);
     }
 
     private async getHistoryOf(patientUuid: string, referenceEncounterUuid?: string): Promise<VoiceHistory> {
@@ -73,7 +73,7 @@ export class VoiceHistoryState {
         }
         const rank = PatientRepository.getCreationRanksOf(patients).get(patientUuid) ?? 1;
 
-        return this.patientDisplay.getDisplayNameOf(rank, patient.getMemorableLabel());
+        return this.patientFormatter.getDisplayNameOf(rank, patient.getMemorableLabel());
     }
 
     private static getReferenceOf(encounters: readonly Encounter[], encounterUuid?: string): Encounter | null {
@@ -102,7 +102,7 @@ Container.register(
             Container.get(PatientRepository),
             Container.get(EncounterRepository),
             Container.get(VoiceHistoryLoader),
-            Container.get(PatientDisplay),
-            Container.get(VoiceHistoryDisplay),
+            Container.get(PatientFormatter),
+            Container.get(VoiceHistoryFormatter),
         ),
 );

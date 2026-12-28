@@ -32,8 +32,8 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelDownloadProgress';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
-import { ModelGroupKey, ModelsDisplay } from '@/ViewData';
-import { SettingsDisplay } from '@/ViewData/Settings/SettingsDisplay';
+import { ModelGroupKey, ModelsFormatter } from '@/ViewData';
+import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';
 import type { HomeState } from '@/State/Home/HomeState';
 import { ModelsScreenState } from '@/State/Models/ModelsScreenState';
 
@@ -75,14 +75,14 @@ const makeState = () => {
     const downloader = { retryDownload: jest.fn(async (): Promise<void> => {}) };
     const installer = { getTotalDownloadSizeMB: jest.fn(async (): Promise<number> => 900) };
     const logger = makeLogger();
-    const modelsDisplay = new ModelsDisplay(localization, new SettingsDisplay(localization));
+    const modelsFormatter = new ModelsFormatter(localization, new SettingsFormatter(localization));
     const state = new ModelsScreenState(
         homeState as unknown as HomeState,
         downloader as unknown as Downloader,
         installer as unknown as Installer,
         localization,
         logger,
-        modelsDisplay,
+        modelsFormatter,
     );
 
     const setDownloads = (downloads: ModelDownload[]): void => {
@@ -113,7 +113,7 @@ describe('ModelsScreenState.getStorageRows', () => {
 
     it('fills the storage rows with the real model names and sizes', () => {
         const { state, setDownloads } = makeState();
-        const settingsDisplay = new SettingsDisplay(localization);
+        const settingsFormatter = new SettingsFormatter(localization);
         setDownloads([
             makeDownload('vad', DownloadState.Completed),
             makeDownload('pitch', DownloadState.Completed),
@@ -130,10 +130,10 @@ describe('ModelsScreenState.getStorageRows', () => {
             ll.storagePage.voice(),
         ]);
         expect(rows[0].detail).toBe('asr-model');
-        expect(rows[0].value).toBe(settingsDisplay.getSizeLabelOf(1_000_000));
+        expect(rows[0].value).toBe(settingsFormatter.getSizeLabelOf(1_000_000));
         expect(rows[1].detail).toBe('llm-model');
         expect(rows[2].detail).toBe('vad-model · pitch-model · speaker_id-model');
-        expect(rows[2].value).toBe(settingsDisplay.getSizeLabelOf(3_000_000));
+        expect(rows[2].value).toBe(settingsFormatter.getSizeLabelOf(3_000_000));
     });
 });
 

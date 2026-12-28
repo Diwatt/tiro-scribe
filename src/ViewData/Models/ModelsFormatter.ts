@@ -3,16 +3,16 @@ import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { SettingsDisplay } from '../Settings/SettingsDisplay';
+import { SettingsFormatter } from '../Settings/SettingsFormatter';
 import { ModelGroupKey } from './ModelGroupKey';
 import { ModelRow, ModelRowState } from './ModelRow';
 import { ModelStorageRow } from './ModelStorageRow';
 
 /**
- * ModelsDisplay - the models wording and row models: four capability groups fed
+ * ModelsFormatter - the models wording and row models: four capability groups fed
  * by the real download list and the catalogue sizes, plus the storage rows.
  */
-export class ModelsDisplay {
+export class ModelsFormatter {
     public static readonly GROUPS: readonly ModelGroupKey[] = [
         ModelGroupKey.VoiceDetection,
         ModelGroupKey.VoiceRecognition,
@@ -22,7 +22,7 @@ export class ModelsDisplay {
 
     public constructor(
         private readonly localization: Localization,
-        private readonly settingsDisplay: SettingsDisplay,
+        private readonly settingsFormatter: SettingsFormatter,
     ) {}
 
     /** The catalogue capabilities one row groups. */
@@ -41,7 +41,7 @@ export class ModelsDisplay {
 
     /** The four rows in display order, pending when no download is known yet. */
     public getRowsOf(downloads: readonly ModelDownload[]): ModelRow[] {
-        return ModelsDisplay.GROUPS.map((group) => this.getRowOf(group, downloads));
+        return ModelsFormatter.GROUPS.map((group) => this.getRowOf(group, downloads));
     }
 
     /** The three installed-model rows of the storage screen, empty while no download is known. */
@@ -61,18 +61,18 @@ export class ModelsDisplay {
 
     /** 'On Wi-Fi · 412 MB of 680 MB' from the real downloaded and catalogue bytes, null while nothing is known. */
     public getWifiLabelOf(downloads: readonly ModelDownload[]): string | null {
-        const totalBytes = ModelsDisplay.getTotalBytesOf(downloads);
+        const totalBytes = ModelsFormatter.getTotalBytesOf(downloads);
         if (totalBytes <= 0) {
             return null;
         }
         const downloadedBytes = downloads.reduce(
-            (sum, download) => sum + ModelsDisplay.getDownloadedBytesOf(download),
+            (sum, download) => sum + ModelsFormatter.getDownloadedBytesOf(download),
             0,
         );
 
         return this.translationFunctions().models.wifiProgress({
-            downloaded: this.settingsDisplay.getSizeLabelOf(downloadedBytes),
-            total: this.settingsDisplay.getSizeLabelOf(totalBytes),
+            downloaded: this.settingsFormatter.getSizeLabelOf(downloadedBytes),
+            total: this.settingsFormatter.getSizeLabelOf(totalBytes),
         });
     }
 
@@ -81,13 +81,13 @@ export class ModelsDisplay {
     }
 
     private getDownloadsOf(groups: readonly ModelGroupKey[], downloads: readonly ModelDownload[]): ModelDownload[] {
-        const capabilities = groups.flatMap((group) => ModelsDisplay.getCapabilitiesOf(group));
+        const capabilities = groups.flatMap((group) => ModelsFormatter.getCapabilitiesOf(group));
 
         return downloads.filter((download) => capabilities.includes(download.capability));
     }
 
     private static getDownloadedBytesOf(download: ModelDownload): number {
-        const totalBytes = ModelsDisplay.getSizeOf(download);
+        const totalBytes = ModelsFormatter.getSizeOf(download);
         const state = download.getState();
         if (state === DownloadState.Completed) {
             return totalBytes;
@@ -103,10 +103,10 @@ export class ModelsDisplay {
 
     private getRowOf(group: ModelGroupKey, downloads: readonly ModelDownload[]): ModelRow {
         const groupDownloads = this.getDownloadsOf([group], downloads);
-        const state = ModelsDisplay.getStateOf(groupDownloads);
-        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsDisplay.getSizeOf(download), 0);
+        const state = ModelsFormatter.getStateOf(groupDownloads);
+        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsFormatter.getSizeOf(download), 0);
         const downloadedBytes = groupDownloads.reduce(
-            (sum, download) => sum + ModelsDisplay.getDownloadedBytesOf(download),
+            (sum, download) => sum + ModelsFormatter.getDownloadedBytesOf(download),
             0,
         );
         const progress = state === ModelRowState.Ready ? 1 : totalBytes > 0 ? downloadedBytes / totalBytes : 0;
@@ -118,7 +118,7 @@ export class ModelsDisplay {
             state,
             this.getStateLabelOf(state, progress),
             progress,
-            totalBytes > 0 ? this.settingsDisplay.getSizeLabelOf(totalBytes) : '',
+            totalBytes > 0 ? this.settingsFormatter.getSizeLabelOf(totalBytes) : '',
         );
     }
 
@@ -130,7 +130,7 @@ export class ModelsDisplay {
         if (downloads.length === 0) {
             return ModelRowState.Pending;
         }
-        if (downloads.some((download) => ModelsDisplay.isFailedState(download.getState()))) {
+        if (downloads.some((download) => ModelsFormatter.isFailedState(download.getState()))) {
             return ModelRowState.Failed;
         }
         if (downloads.every((download) => download.getState() === DownloadState.Completed)) {
@@ -163,17 +163,17 @@ export class ModelsDisplay {
         downloads: readonly ModelDownload[],
     ): ModelStorageRow {
         const groupDownloads = this.getDownloadsOf(groups, downloads);
-        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsDisplay.getSizeOf(download), 0);
+        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsFormatter.getSizeOf(download), 0);
 
         return new ModelStorageRow(
             title,
             this.getDetailOf(groupDownloads),
-            totalBytes > 0 ? this.settingsDisplay.getSizeLabelOf(totalBytes) : '',
+            totalBytes > 0 ? this.settingsFormatter.getSizeLabelOf(totalBytes) : '',
         );
     }
 
     private static getTotalBytesOf(downloads: readonly ModelDownload[]): number {
-        return downloads.reduce((sum, download) => sum + ModelsDisplay.getSizeOf(download), 0);
+        return downloads.reduce((sum, download) => sum + ModelsFormatter.getSizeOf(download), 0);
     }
 
     private getTitleOf(group: ModelGroupKey): string {
@@ -199,4 +199,4 @@ export class ModelsDisplay {
     }
 }
 
-Container.register(ModelsDisplay, () => new ModelsDisplay(Container.get(Localization), Container.get(SettingsDisplay)));
+Container.register(ModelsFormatter, () => new ModelsFormatter(Container.get(Localization), Container.get(SettingsFormatter)));

@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
-import { SettingsDisplay } from '@/ViewData';
+import { SettingsFormatter } from '@/ViewData';
 import { VoicePageScreen } from '@/Screen/Setting/VoicePageScreen';
 import { VoiceState } from '@/State/Onboarding/VoiceState';
 import { SettingsVoiceState } from '@/State/Settings/SettingsVoiceState';
@@ -11,7 +11,7 @@ import { SettingsVoiceState } from '@/State/Settings/SettingsVoiceState';
 /** Settings voice route: dumb view over the recalibration flow state. */
 export const SettingsVoiceRoute = observer(function SettingsVoiceRoute(): React.JSX.Element {
     const router = useRouter();
-    const settingsDisplay = Container.get(SettingsDisplay);
+    const settingsFormatter = Container.get(SettingsFormatter);
     const settingsVoice = Container.get(SettingsVoiceState);
     const voice = Container.get(VoiceState);
     const status = voice.getCalibrationStatus();
@@ -29,7 +29,7 @@ export const SettingsVoiceRoute = observer(function SettingsVoiceRoute(): React.
         <VoicePageScreen
             status={status}
             speakerModelProgress={voice.speakerModelProgress.get()}
-            speakerModelProgressRatio={settingsDisplay.getProgressRatioOf(voice.speakerModelProgress.get())}
+            speakerModelProgressRatio={settingsFormatter.getProgressRatioOf(voice.speakerModelProgress.get())}
             isDone={voice.isCalibrated.get()}
             isMicrophoneOnBluetooth={voice.isMicrophoneOnBluetooth()}
             error={voice.error.get()}

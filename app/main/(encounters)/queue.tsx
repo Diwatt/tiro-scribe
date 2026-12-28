@@ -6,13 +6,13 @@ import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { QueueDisplay } from '@/ViewData';
+import { QueueFormatter } from '@/ViewData';
 import { QueueScreen } from '@/Screen/Encounter/Queue/QueueScreen';
 import { HomeState } from '@/State/Home/HomeState';
 import { QueueState } from '@/State/Queue/QueueState';
 
 function QueueRoute(): React.JSX.Element {
-    const display = Container.get(QueueDisplay);
+    const display = Container.get(QueueFormatter);
     const snapshot = Container.get(QueueState).snapshot$.get();
     const appRouter = Container.get(AppRouter);
     const runningUuid = snapshot.running?.encounter.getUuid() ?? null;

@@ -10,7 +10,7 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
-import { VoiceHistoryDisplay } from '@/ViewData/Voice/VoiceHistoryDisplay';
+import { VoiceHistoryFormatter } from '@/ViewData/Voice/VoiceHistoryFormatter';
 import { VoiceHistoryScreen } from '@/Screen/Voice/VoiceHistoryScreen';
 
 const EXPANDABLE = new Set([
@@ -25,7 +25,7 @@ dayjs.extend(utc);
 
 const localization = new Localization();
 const LL = localization.getLL();
-const display = new VoiceHistoryDisplay(localization);
+const display = new VoiceHistoryFormatter(localization);
 
 const pointOf = (
     encounterId: string,
@@ -42,7 +42,7 @@ const pointOf = (
         options.isCurrentEncounter ?? false,
     );
 
-const viewOf = (series: VoiceHistorySeries[], status: HabitStatus): ReturnType<VoiceHistoryDisplay['getViewOf']> =>
+const viewOf = (series: VoiceHistorySeries[], status: HabitStatus): ReturnType<VoiceHistoryFormatter['getViewOf']> =>
     display.getViewOf(
         'Sujet 2',
         new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current'),

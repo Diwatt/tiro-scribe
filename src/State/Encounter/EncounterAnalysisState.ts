@@ -24,8 +24,8 @@ import {
     AnalysisStageBuilder,
     AnalysisStatus,
     AnalysisStatusKind,
-    EncounterScreenDisplay,
-    PatientDisplay,
+    EncounterScreenFormatter,
+    PatientFormatter,
     PatientStatus,
     type PatientSummary,
     StageState,
@@ -79,8 +79,8 @@ export class EncounterAnalysisState {
         private readonly queueItemRepository: QueueItemRepository,
         private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly patientRepository: PatientRepository,
-        private readonly encounterScreenDisplay: EncounterScreenDisplay,
-        private readonly patientDisplay: PatientDisplay,
+        private readonly encounterScreenFormatter: EncounterScreenFormatter,
+        private readonly patientFormatter: PatientFormatter,
         private readonly stageBuilder: AnalysisStageBuilder,
         private readonly stepGraph: StepGraph,
         private readonly encryptedAudioPresence: EncryptedAudioPresence,
@@ -222,7 +222,7 @@ export class EncounterAnalysisState {
     }
 
     private getEncounterLabelOf(encounter: Encounter): string {
-        return `${this.encounterScreenDisplay.getTitleOf(encounter.getCreatedAt())} · ${this.encounterScreenDisplay.getDurationOf(encounter.getTotalDuration())}`;
+        return `${this.encounterScreenFormatter.getTitleOf(encounter.getCreatedAt())} · ${this.encounterScreenFormatter.getDurationOf(encounter.getTotalDuration())}`;
     }
 
     private getQueuedEncounterOf(snapshot: QueueSnapshot, encounterUuid: string): QueuedEncounterProgress | null {
@@ -287,7 +287,7 @@ export class EncounterAnalysisState {
 
         return new AnalysisStage(
             analysis.recognition(),
-            this.patientDisplay.getDisplayNameOf(this.patientRank, this.patientMemorableLabel),
+            this.patientFormatter.getDisplayNameOf(this.patientRank, this.patientMemorableLabel),
             StageState.Done,
         );
     }
@@ -317,7 +317,7 @@ export class EncounterAnalysisState {
         return new EncounterAnalysisConfirmation(
             provisionalPatientId,
             suggestedPatientId,
-            this.patientDisplay.getDisplayNameOf(suggestedRank, suggestedPatient.getMemorableLabel()),
+            this.patientFormatter.getDisplayNameOf(suggestedRank, suggestedPatient.getMemorableLabel()),
         );
     }
 
@@ -424,8 +424,8 @@ Container.register(
             Container.get(QueueItemRepository),
             Container.get(AsrSegmentRepository),
             Container.get(PatientRepository),
-            Container.get(EncounterScreenDisplay),
-            Container.get(PatientDisplay),
+            Container.get(EncounterScreenFormatter),
+            Container.get(PatientFormatter),
             Container.get(AnalysisStageBuilder),
             Container.get(StepGraph),
             Container.get(EncryptedAudioPresence),

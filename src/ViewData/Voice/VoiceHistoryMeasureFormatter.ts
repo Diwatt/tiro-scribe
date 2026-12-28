@@ -1,14 +1,14 @@
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceHistoryPointDisplay } from './VoiceHistoryPointDisplay';
+import type { VoiceHistoryPointFormatter } from './VoiceHistoryPointFormatter';
 
 /** One measure's voice history as the screens read it: the points, the habit
  * band and the encounters that stay out of it. */
-export class VoiceHistoryMeasureDisplay {
+export class VoiceHistoryMeasureFormatter {
     public constructor(
         public readonly kind: ProsodyMeasureKind,
         public readonly name: string,
         public readonly unit: string,
-        public readonly points: readonly VoiceHistoryPointDisplay[],
+        public readonly points: readonly VoiceHistoryPointFormatter[],
         public readonly habitLow: number | null,
         public readonly habitHigh: number | null,
         public readonly habitRangeLabel: string | null,
@@ -17,7 +17,7 @@ export class VoiceHistoryMeasureDisplay {
         public readonly lastDateLabel: string,
     ) {}
 
-    public getExcludedPoints(): readonly VoiceHistoryPointDisplay[] {
+    public getExcludedPoints(): readonly VoiceHistoryPointFormatter[] {
         return this.points.filter((point) => point.isExcluded);
     }
 
@@ -30,13 +30,13 @@ export class VoiceHistoryMeasureDisplay {
         return (minValue + maxValue) / 2;
     }
 
-    public getLatestComparablePoint(): VoiceHistoryPointDisplay | null {
+    public getLatestComparablePoint(): VoiceHistoryPointFormatter | null {
         const comparable = this.points.filter((point) => !point.isExcluded && point.value !== null);
 
         return comparable[comparable.length - 1] ?? null;
     }
 
-    public getPlottedPoints(): readonly VoiceHistoryPointDisplay[] {
+    public getPlottedPoints(): readonly VoiceHistoryPointFormatter[] {
         return this.points.filter((point) => point.value !== null);
     }
 

@@ -26,7 +26,7 @@ import { ConnectionKind, type NetworkStateReader } from '@/InferenceModel/Instal
 import { DeviceState, PipelineLifecycle, SystemDeviceStateReader, ThermalStatus } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import { Localization } from '@/Localization';
 import type { DiskSpaceReader } from '@/Service/DiskSpaceReader';
@@ -118,12 +118,12 @@ describe('HomeState', () => {
             new EncounterPreviewLoader(
                 encounterRepository,
                 patientRepository,
-                new EncounterScreenDisplay(new Localization(), new TurnTimingResolver()),
+                new EncounterScreenFormatter(new Localization(), new TurnTimingResolver()),
             ),
             new HomeSubjectPromptLoader(
                 encounterRepository,
                 patientRepository,
-                new EncounterScreenDisplay(new Localization(), new TurnTimingResolver()),
+                new EncounterScreenFormatter(new Localization(), new TurnTimingResolver()),
                 makeLogger(),
             ),
             lifecycle,
@@ -308,7 +308,7 @@ describe('HomeState', () => {
             new EncounterPreviewLoader(
                 encounterRepository,
                 patientRepository,
-                new EncounterScreenDisplay(new Localization(), new TurnTimingResolver()),
+                new EncounterScreenFormatter(new Localization(), new TurnTimingResolver()),
             ),
             failingLoader,
             {

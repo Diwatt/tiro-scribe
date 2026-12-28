@@ -7,7 +7,7 @@ import type { EncounterSummary } from '@/Entity';
 import { Localization } from '@/Localization';
 import { SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { EncounterScreenDisplay, type PatientSummary } from '@/ViewData';
+import { EncounterScreenFormatter, type PatientSummary } from '@/ViewData';
 import { HomeState } from '@/State/Home/HomeState';
 import { PatientListState } from '../Patient/PatientListState';
 
@@ -29,7 +29,7 @@ export class PreEncounterState {
         private readonly patientList: PatientListState,
         private readonly encounterRepository: EncounterRepository,
         private readonly homeState: HomeState,
-        private readonly screenDisplay: EncounterScreenDisplay,
+        private readonly screenFormatter: EncounterScreenFormatter,
         private readonly deviceStateReader: SystemDeviceStateReader,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
@@ -150,7 +150,7 @@ export class PreEncounterState {
             return null;
         }
 
-        return this.screenDisplay.getFreeSpaceOf(availableDiskBytes);
+        return this.screenFormatter.getFreeSpaceOf(availableDiskBytes);
     }
 
     private async refreshChecks(): Promise<void> {
@@ -204,7 +204,7 @@ Container.register(
             Container.get(PatientListState),
             Container.get(EncounterRepository),
             Container.get(HomeState),
-            Container.get(EncounterScreenDisplay),
+            Container.get(EncounterScreenFormatter),
             Container.get(SystemDeviceStateReader),
             Container.get(Localization),
             Container.get(AppLogger),

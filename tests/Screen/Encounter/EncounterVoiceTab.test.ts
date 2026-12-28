@@ -16,7 +16,7 @@ import {
     VoiceAspect,
     VoiceChange,
     VoiceGapLevel,
-    VoiceHistoryDisplay,
+    VoiceHistoryFormatter,
     VoiceSessionCurves,
 } from '@/ViewData';
 import { EncounterVoiceTab } from '@/Screen/Encounter/Detail/EncounterVoiceTab';
@@ -27,7 +27,7 @@ import { VoiceHistoryLink } from '@/Screen/Encounter/Voice/VoiceHistoryLink';
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new VoiceHistoryDisplay(localization);
+const display = new VoiceHistoryFormatter(localization);
 
 const EMPTY_TRACK = new ProsodyTrack([], 0, 1);
 const curves = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30);

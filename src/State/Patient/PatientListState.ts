@@ -4,7 +4,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import { EncounterRepository, PatientRepository, QueueItemRepository } from '@/Repository';
-import { PatientDisplay, type PatientSummary } from '@/ViewData';
+import { PatientFormatter, type PatientSummary } from '@/ViewData';
 
 /**
  * PatientListState - the patients tab: every patient the diarization
@@ -18,7 +18,7 @@ export class PatientListState {
         private readonly patientRepository: PatientRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
-        private readonly patientDisplay: PatientDisplay,
+        private readonly patientFormatter: PatientFormatter,
         private readonly logger: AppLogger,
     ) {}
 
@@ -45,7 +45,7 @@ export class PatientListState {
                 const encounters = encountersByPatient.get(patient.getUuid()) ?? [];
                 const isAnalysing = encounters.some((encounter) => unfinishedEncounterIds.has(encounter.getUuid()));
 
-                return this.patientDisplay.getSummaryOf(
+                return this.patientFormatter.getSummaryOf(
                     patient.getUuid(),
                     creationRanks.get(patient.getUuid()) ?? 1,
                     encounters,
@@ -93,7 +93,7 @@ Container.register(
             Container.get(PatientRepository),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
-            Container.get(PatientDisplay),
+            Container.get(PatientFormatter),
             Container.get(AppLogger),
         ),
 );

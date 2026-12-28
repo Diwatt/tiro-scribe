@@ -3,7 +3,7 @@ import { EncounterProcessingStatusKind, type EncounterProsodyComparison, type Vo
 
 /** Dataclass holding the observable snapshot of {@link EncounterScreenState}:
  * the domain data the fiche displays, never a screen model (the wording and
- * screen mapping live in EncounterScreenDisplay). */
+ * screen mapping live in EncounterScreenFormatter). */
 export class EncounterScreenSnapshot {
     public constructor(
         public readonly encounter: Encounter | null,

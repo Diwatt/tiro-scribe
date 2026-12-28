@@ -8,7 +8,7 @@ import { StepKey } from '@/Entity/StepKey';
 import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
 import { QueueItemRepository, TherapistRepository } from '@/Repository';
-import { SettingsDisplay, type StorageShare } from '@/ViewData';
+import { SettingsFormatter, type StorageShare } from '@/ViewData';
 import { Database } from '@/Database/Database';
 import { Localization } from '@/Localization';
 import { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
@@ -44,7 +44,7 @@ export class SettingsState {
         private readonly therapistRepository: TherapistRepository,
         private readonly databaseKeyfile: DatabaseKeyfileStore,
         private readonly storageFootprintReader: StorageFootprintReader,
-        private readonly settingsDisplay: SettingsDisplay,
+        private readonly settingsFormatter: SettingsFormatter,
         private readonly appRouter: AppRouter,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly logger: AppLogger,
@@ -143,10 +143,10 @@ export class SettingsState {
                 return;
             }
             this.email.set(therapist.getEmail());
-            this.initials.set(this.settingsDisplay.getInitialsOf(therapist.getName()));
-            this.languageLabel.set(this.settingsDisplay.getLanguageLabelOf(therapist.getDefaultLanguageTag()));
+            this.initials.set(this.settingsFormatter.getInitialsOf(therapist.getName()));
+            this.languageLabel.set(this.settingsFormatter.getLanguageLabelOf(therapist.getDefaultLanguageTag()));
             this.profileDetail.set(
-                this.settingsDisplay.getProfileDetailOf(therapist.getEmail(), therapist.getDefaultLanguageTag()),
+                this.settingsFormatter.getProfileDetailOf(therapist.getEmail(), therapist.getDefaultLanguageTag()),
             );
         } catch (error: unknown) {
             this.logger.warn('[SettingsState] profile load failed', { message: ErrorMessage.describe(error) });
@@ -227,7 +227,7 @@ export class SettingsState {
             const hasBiometry =
                 (await this.databaseKeyfile.exists()) && (await this.databaseKeyfile.read()).slots.biometry !== undefined;
             this.isBiometricOn.set(hasBiometry);
-            this.securityValue.set(this.settingsDisplay.getSecurityLabelOf(hasBiometry));
+            this.securityValue.set(this.settingsFormatter.getSecurityLabelOf(hasBiometry));
         } catch (error: unknown) {
             this.logger.warn('[SettingsState] security load failed', { message: ErrorMessage.describe(error) });
         }
@@ -236,8 +236,8 @@ export class SettingsState {
     private async loadStorage(): Promise<void> {
         try {
             const storageFootprint = await this.storageFootprintReader.measure();
-            this.storageValue.set(this.settingsDisplay.getSizeLabelOf(storageFootprint.getTotalBytes()));
-            this.storageShares.set(this.settingsDisplay.getSharesOf(storageFootprint));
+            this.storageValue.set(this.settingsFormatter.getSizeLabelOf(storageFootprint.getTotalBytes()));
+            this.storageShares.set(this.settingsFormatter.getSharesOf(storageFootprint));
         } catch (error: unknown) {
             this.logger.warn('[SettingsState] storage load failed', { message: ErrorMessage.describe(error) });
         }
@@ -252,7 +252,7 @@ Container.register(
             Container.get(TherapistRepository),
             Container.get(DatabaseKeyfileStore),
             Container.get(StorageFootprintReader),
-            Container.get(SettingsDisplay),
+            Container.get(SettingsFormatter),
             Container.get(AppRouter),
             Container.get(QueueItemRepository),
             Container.get(AppLogger),

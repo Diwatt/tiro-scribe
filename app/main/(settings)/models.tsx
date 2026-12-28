@@ -10,13 +10,13 @@ import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { ModelsDisplay } from '@/ViewData';
+import { ModelsFormatter } from '@/ViewData';
 import { ModelsScreen } from '@/Screen/ModelsScreen';
 import { ModelsScreenState } from '@/State/Models/ModelsScreenState';
 
 const ModelsRoute = observer(function ModelsRoute(): React.JSX.Element {
     const state = Container.get(ModelsScreenState);
-    const display = Container.get(ModelsDisplay);
+    const display = Container.get(ModelsFormatter);
     const downloads = state.getDownloads();
 
     useFocusEffect(

@@ -11,7 +11,7 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '../../src/Pipeline';
-import { VoiceHistoryDisplay } from '../../src/ViewData/Voice/VoiceHistoryDisplay';
+import { VoiceHistoryFormatter } from '../../src/ViewData/Voice/VoiceHistoryFormatter';
 import { LoadFailureScreen } from '../../src/Screen/LoadFailureScreen';
 import { VoiceHistoryScreen } from '../../src/Screen/Voice/VoiceHistoryScreen';
 
@@ -19,7 +19,7 @@ dayjs.extend(utc);
 
 const localization = new Localization();
 const LL = localization.getLL();
-const display = new VoiceHistoryDisplay(localization);
+const display = new VoiceHistoryFormatter(localization);
 
 const pointOf = (
     encounterId: string,

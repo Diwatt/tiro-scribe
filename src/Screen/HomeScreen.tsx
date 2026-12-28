@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { EncounterScreenDisplay, QueueDisplay } from '@/ViewData';
+import { EncounterScreenFormatter, QueueFormatter } from '@/ViewData';
 import { HomeState } from '@/State/Home/HomeState';
 import { QueueState } from '@/State/Queue/QueueState';
 import { EncountersHomeScreen } from './Encounter/Home/EncountersHomeScreen';
@@ -15,7 +15,7 @@ export const Home = observer((): React.JSX.Element => {
     const { LL, locale } = useLocalization();
     const homeState = Container.get(HomeState);
     const queueSnapshot = Container.get(QueueState).snapshot$.get();
-    const queueDisplay = Container.get(QueueDisplay);
+    const queueFormatter = Container.get(QueueFormatter);
     const availableDiskBytes = homeState.availableDiskBytes.get();
     const modelDownloadProgress = homeState.downloadProgress.get();
     const isDownloading = modelDownloadProgress.isDownloading$.get();
@@ -45,15 +45,15 @@ export const Home = observer((): React.JSX.Element => {
     const runningPercent = queueSnapshot.running?.progress.getPercent() ?? null;
     let runningDetail: string | null = null;
     if (queueSnapshot.running !== null) {
-        runningDetail = queueDisplay.getRunningDetailOf(queueSnapshot.running);
+        runningDetail = queueFormatter.getRunningDetailOf(queueSnapshot.running);
     }
-    const runningTitle = queueDisplay.getRunningTitleOf(queueSnapshot, isCharging);
+    const runningTitle = queueFormatter.getRunningTitleOf(queueSnapshot, isCharging);
     const nbWaitingEncounters = queueSnapshot.waiting.length;
     const recentEncounters = homeState.recentEncounters.get();
     const subjectPrompt = homeState.subjectPrompt.get();
     let freeSpace: string | null = null;
     if (availableDiskBytes !== null) {
-        freeSpace = Container.get(EncounterScreenDisplay).getFreeSpaceOf(availableDiskBytes);
+        freeSpace = Container.get(EncounterScreenFormatter).getFreeSpaceOf(availableDiskBytes);
     }
     const isSetupNeeded = setupBannerVisible && !isDownloading;
     let downloadLabel: string | null = null;

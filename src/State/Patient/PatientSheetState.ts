@@ -7,7 +7,7 @@ import type { Encounter } from '@/Entity';
 import { PatientNotFoundException } from '@/Exception';
 import { type Clock, SystemClock } from '@/Pipeline';
 import { EncounterRepository, PatientRepository } from '@/Repository';
-import { type EncounterRow, PatientDisplay } from '@/ViewData';
+import { type EncounterRow, PatientFormatter } from '@/ViewData';
 import { PatientSheetSnapshot } from './Value/PatientSheetSnapshot';
 
 /**
@@ -21,7 +21,7 @@ export class PatientSheetState {
     public constructor(
         private readonly patientRepository: PatientRepository,
         private readonly encounterRepository: EncounterRepository,
-        private readonly patientDisplay: PatientDisplay,
+        private readonly patientFormatter: PatientFormatter,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
     ) {}
@@ -41,14 +41,14 @@ export class PatientSheetState {
             const lastSummary = lastEncounter === undefined ? '' : await this.getSummaryOf(lastEncounter.getUuid());
             this.snapshot$.set(
                 new PatientSheetSnapshot(
-                    this.patientDisplay.getDisplayNameOf(rank, patient.getMemorableLabel()),
+                    this.patientFormatter.getDisplayNameOf(rank, patient.getMemorableLabel()),
                     encounters.length,
-                    this.patientDisplay.getFactsOf(encounters),
+                    this.patientFormatter.getFactsOf(encounters),
                     lastEncounter?.getUuid() ?? null,
                     lastEncounter === undefined
                         ? ''
-                        : this.patientDisplay.getAgoOf(lastEncounter.getCreatedAt(), dayjs(this.clock.now())),
-                    lastEncounter === undefined ? '' : this.patientDisplay.getTitleOf(lastEncounter),
+                        : this.patientFormatter.getAgoOf(lastEncounter.getCreatedAt(), dayjs(this.clock.now())),
+                    lastEncounter === undefined ? '' : this.patientFormatter.getTitleOf(lastEncounter),
                     lastSummary,
                     previous,
                     false,
@@ -76,7 +76,7 @@ export class PatientSheetState {
         const rows: EncounterRow[] = [];
         for (const encounter of encounters) {
             const transcription = await this.encounterRepository.findTranscription(encounter);
-            rows.push(this.patientDisplay.getRowOf(encounter, transcription?.getSpeechTurns()[0]?.text ?? ''));
+            rows.push(this.patientFormatter.getRowOf(encounter, transcription?.getSpeechTurns()[0]?.text ?? ''));
         }
 
         return rows;
@@ -89,7 +89,7 @@ Container.register(
         new PatientSheetState(
             Container.get(PatientRepository),
             Container.get(EncounterRepository),
-            Container.get(PatientDisplay),
+            Container.get(PatientFormatter),
             Container.get(SystemClock),
             Container.get(AppLogger),
         ),

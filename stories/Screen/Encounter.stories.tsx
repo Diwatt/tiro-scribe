@@ -10,7 +10,7 @@ import { EncountersHomeScreen } from '../../src/Screen/Encounter/Home/Encounters
 import { ProsodyMeasureKind } from '../../src/Pipeline';
 import {
     EncounterTab,
-    EncounterSummaryDisplay,
+    EncounterSummaryFormatter,
     QueuedEncounter,
     QueueStatus,
     QueueStatusKind,
@@ -112,17 +112,17 @@ export const Saved: Story = {
 interface ScreenStoryProps {
     initialTab: EncounterTab;
     voice: VoiceReading;
-    summary?: EncounterSummaryDisplay | null;
+    summary?: EncounterSummaryFormatter | null;
     initialVoiceKind?: ProsodyMeasureKind | null;
 }
 
-const SUMMARY = new EncounterSummaryDisplay(
+const SUMMARY = new EncounterSummaryFormatter(
     ['The patient has slept badly for three weeks.', 'The workload has grown heavier and sleep followed.'],
     true,
     2,
 );
 
-const IN_PROGRESS_SUMMARY = new EncounterSummaryDisplay(['The patient has slept badly.'], false, 1);
+const IN_PROGRESS_SUMMARY = new EncounterSummaryFormatter(['The patient has slept badly.'], false, 1);
 
 function ScreenStory({ initialTab, voice, summary = null, initialVoiceKind = null }: ScreenStoryProps): React.JSX.Element {
     const [tab, setTab] = useState(initialTab);

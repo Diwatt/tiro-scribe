@@ -5,19 +5,19 @@ import { Localization } from '@/Localization';
 import { type EncounterProgress, WaitReason } from '@/Pipeline';
 import type { QueuedEncounterProgress } from '@/State/Queue/Value/QueuedEncounterProgress';
 import type { QueueSnapshot } from '@/State/Queue/Value/QueueSnapshot';
-import { EncounterScreenDisplay } from '../Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '../Encounter/EncounterScreenFormatter';
 import { AnalysisStageBuilder } from './AnalysisStageBuilder';
 import { QueuedEncounter } from './QueuedEncounter';
 import { QueueStatus, QueueStatusKind } from './QueueStatus';
 import { RunningEncounter } from './RunningEncounter';
 
 /**
- * QueueDisplay – the transcription queue's presentation: it translates the
+ * QueueFormatter – the transcription queue's presentation: it translates the
  * queued encounters and their step progress into the home tile and the
  * queue screen models. The pipeline steps fold into the stages the
  * therapist reads: voice detection and its segment plan read as one stage.
  */
-export class QueueDisplay {
+export class QueueFormatter {
     public static readonly CHARGER_REASONS: readonly WaitReason[] = [
         WaitReason.BatteryLow,
         WaitReason.BatteryReservedForRecording,
@@ -35,7 +35,7 @@ export class QueueDisplay {
 
     public constructor(
         private readonly localization: Localization,
-        private readonly encounterScreenDisplay: EncounterScreenDisplay,
+        private readonly encounterScreenFormatter: EncounterScreenFormatter,
         private readonly stageBuilder: AnalysisStageBuilder,
     ) {}
 
@@ -51,13 +51,13 @@ export class QueueDisplay {
 
     public getRunningEncounterOf(queuedEncounter: QueuedEncounterProgress): RunningEncounter {
         const stages = this.stageBuilder.getStagesOf(queuedEncounter.progress, queuedEncounter.runningStep);
-        const runningStageSteps = QueueDisplay.STAGE_STEPS.find(
+        const runningStageSteps = QueueFormatter.STAGE_STEPS.find(
             (steps) => queuedEncounter.runningStep !== null && steps.includes(queuedEncounter.runningStep),
         );
 
         return RunningEncounter.create(
-            this.encounterScreenDisplay.getTitleOf(queuedEncounter.encounter.getCreatedAt()),
-            this.encounterScreenDisplay.getDurationOf(queuedEncounter.encounter.getTotalDuration()),
+            this.encounterScreenFormatter.getTitleOf(queuedEncounter.encounter.getCreatedAt()),
+            this.encounterScreenFormatter.getDurationOf(queuedEncounter.encounter.getTotalDuration()),
             stages,
             runningStageSteps === undefined
                 ? 0
@@ -90,10 +90,10 @@ export class QueueDisplay {
         if (snapshot.isWaitingForRetry()) {
             return new QueueStatus(QueueStatusKind.Retrying, queue.retrying(), queue.retryingDetail());
         }
-        if (snapshot.waitReason !== null && QueueDisplay.COOLING_REASONS.includes(snapshot.waitReason)) {
+        if (snapshot.waitReason !== null && QueueFormatter.COOLING_REASONS.includes(snapshot.waitReason)) {
             return new QueueStatus(QueueStatusKind.CoolingDown, queue.coolingDown(), queue.coolingDownDetail());
         }
-        if (snapshot.waitReason !== null && QueueDisplay.CHARGER_REASONS.includes(snapshot.waitReason) && !isCharging) {
+        if (snapshot.waitReason !== null && QueueFormatter.CHARGER_REASONS.includes(snapshot.waitReason) && !isCharging) {
             return new QueueStatus(
                 QueueStatusKind.WaitingForCharge,
                 queue.waitingForCharge(),
@@ -116,8 +116,8 @@ export class QueueDisplay {
             (queuedEncounter) =>
                 new QueuedEncounter(
                     queuedEncounter.encounter.getUuid(),
-                    this.encounterScreenDisplay.getTitleOf(queuedEncounter.encounter.getCreatedAt()),
-                    `${this.encounterScreenDisplay.getDurationOf(queuedEncounter.encounter.getTotalDuration())} · ${translationFunctions.queue.pending()}`,
+                    this.encounterScreenFormatter.getTitleOf(queuedEncounter.encounter.getCreatedAt()),
+                    `${this.encounterScreenFormatter.getDurationOf(queuedEncounter.encounter.getTotalDuration())} · ${translationFunctions.queue.pending()}`,
                     this.getInterruptedPercentOf(queuedEncounter.progress),
                 ),
         );
@@ -137,11 +137,11 @@ export class QueueDisplay {
 }
 
 Container.register(
-    QueueDisplay,
+    QueueFormatter,
     () =>
-        new QueueDisplay(
+        new QueueFormatter(
             Container.get(Localization),
-            Container.get(EncounterScreenDisplay),
+            Container.get(EncounterScreenFormatter),
             Container.get(AnalysisStageBuilder),
         ),
 );
