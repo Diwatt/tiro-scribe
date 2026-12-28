@@ -4,17 +4,17 @@ Document de passation. État du code : branche `dev`, commit `516a84da`, le 27/1
 
 **Statut au 27/12/2026 : les parties 1, 2 (§2.1 à §2.6) et 3 sont livrées** (PR #4 à #12 pour §2.1–§2.5 et §3, vérifiées sur iPad Pro le 27/12 ; §2.6 et les derniers correctifs P1 sur la branche `feat/voice-identification`). Ce document reste la spécification de référence de ce qui est en place.
 
-**Au 28/12/2026, restent à coder : §2.8 et §2.9.** Liste de tous les cadres et ordre conseillé : 1.4.
+**Au 28/12/2026, §2.8 est livré pour son périmètre pré-MDR (champ de question, passages, évolution) ; il reste à coder : §2.9.** Liste de tous les cadres et ordre conseillé : 1.4.
 
 - Partie 1 : le branchement de **tous** les écrans, un par un — livrée.
-- Partie 2 : les écrans à brancher — §2.1 à §2.7 et §2.10 livrés (2.6 : Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique ; 2.7 : cercle de voix et niveau du micro ; 2.10 : rouvrir le coffre avec le kit).
+- Partie 2 : les écrans à brancher — §2.1 à §2.8 et §2.10 livrés (2.6 : Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique ; 2.7 : cercle de voix et niveau du micro ; 2.8 : interrogations des séances, pré-MDR ; 2.10 : rouvrir le coffre avec le kit).
 - Partie 3 : les corrections des écrans déjà branchés — livrée ; les deux P1 restants (date des listes §3.1, coffre §3.5) sont corrigés.
 
 Les trois défauts les plus graves relevés avant ces lots — les repères de temps du transcript n'arrivaient jamais, une séance sans sujet devenait inaccessible, tous les sujets portaient le même nom sur l'accueil et la séance — sont corrigés (3.1).
 
 **Encore ouverts** :
 
-- la recherche sémantique (2.8) et les notes comparées à la séance (2.9), dessinées mais pas codées (J6) ;
+- les notes comparées à la séance (2.9), dessinées mais pas codées ; les thèmes automatiques de G4 (2.8) restent en attente d'avis MDR ;
 - la durée restante et le bouton « Reprendre » sur `QueueScreen` (3.2) ;
 - le masquage des noms propres dans `ExportSheet` (2.2) ;
 - « Quand dans la séance » (3.3) ;
@@ -30,7 +30,7 @@ Les trois défauts les plus graves relevés avant ces lots — les repères de t
 | §2.5 Sa voix au fil des séances | Livré (PR #12) — `VoiceHistoryLoader`, `app/main/(encounters)/voice-history/[id].tsx` | — |
 | §2.6 Identification et nommage | Livré — `app/main/(encounters)/identify/[encounterId].tsx`, `VoiceIdentificationState`, `HomeSubjectPromptLoader`, `PseudonymSuggester` | — |
 | §2.7 Cercle de voix (enregistrement) | Livré — `RecordingStage`, `VoiceLevelTracker`, `VoiceLevelCircle`, événement `onVoiceLevelChanged` natif | vérifications sur appareil (seuils, autonomie, deux voix) |
-| §2.8 Interroger les séances d'un sujet | **À coder** — dessiné le 28/12/2026 | tout, dépend de J6 |
+| §2.8 Interroger les séances d'un sujet | Livré (pré-MDR) — `app/main/(subjects)/subject-search/[id].tsx`, `SubjectSearchState`, `SubjectAskFormatter`, `SubjectPassageFormatter`, `SubjectEvolutionFormatter`, `SubjectNoticeFormatter`, `EmbeddingIndexPreparer` | thèmes de G4 en attente d'avis MDR (champ seul livré) |
 | §2.9 Notes et comparaison | **À coder** — dessiné le 28/12/2026 | tout, dépend de J6 |
 | §2.10 Rouvrir avec le kit | Livré — `app/(boot)/kit-code.tsx`, `app/(boot)/kit-new-password.tsx`, `app/(boot)/kit-missing.tsx`, `KitRecoveryState` | — |
 | §3 Écarts | Livré (PR #4 à #11), P1 dates et coffre sur `feat/voice-identification` | 3.2, « Quand dans la séance » (3.3) |
@@ -175,12 +175,12 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 | F7 | Vos notes et la séance | `notes/NotesCompared` | **À coder** | 2.9 |
 | F7 | Vos notes et la séance — autres cas | `notes/NotesStates` | **À coder** | 2.9 |
 | G1 | Sujets | `v1/Subjects` | Intégré | — |
-| G2 | Fiche d’un sujet | `v1/Subject` | Intégré, reste : rangée « Interroger ses séances » | 2.8 |
+| G2 | Fiche d’un sujet | `v1/Subject` | Intégré, rangée « Interroger ses séances » livrée | — |
 | G3 | Sa voix au fil des séances | `prosody/CSubjectVoice` | Intégré | — |
-| G4 | Interroger ses séances | `search/SubjectInsights` | **À coder** | 2.8 |
-| G4 | Interroger ses séances — autres cas | `search/SearchStates` | **À coder** | 2.8 |
-| G5 | Réponse à une question | `search/SubjectAsk` | **À coder** | 2.8 |
-| G6 | Évolution d’un thème | `search/SubjectEvolution` | **À coder** | 2.8 |
+| G4 | Interroger ses séances | `search/SubjectInsights` | Livré (pré-MDR : champ seul) | thèmes en attente MDR |
+| G4 | Interroger ses séances — autres cas | `search/SearchStates` | Livré | — |
+| G5 | Réponse à une question | `search/SubjectAsk` | Livré | — |
+| G6 | Évolution d’un thème | `search/SubjectEvolution` | Livré | — |
 | H1 | Réglages | `v1/Settings` | Intégré | — |
 | H2 | Votre profil | `v1/SettingsProfile` | Intégré | — |
 | H3 | Sécurité | `v1/Security` | Intégré | — |
@@ -192,7 +192,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 ## 2. Écrans dessinés, branchés ou à coder
 
-**Statut (28/12/2026) : §2.1 à §2.7 et §2.10 livrés** (PR #4 à #12, `feat/voice-identification`, `feat/unlock-recovery-kit`) ; **§2.8 et §2.9 à faire**.
+**Statut (28/12/2026) : §2.1 à §2.8 et §2.10 livrés** (PR #4 à #12, `feat/voice-identification`, `feat/unlock-recovery-kit`, J6) ; **§2.9 à faire**, thèmes automatiques de §2.8 en attente d'avis MDR.
 
 ### 2.1 Avant la séance
 
@@ -225,7 +225,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 |---|---|---|
 | Liste des sujets | existe | `PatientListState.patients` |
 | « La dernière fois » | existe, à lire | `EncounterRepository.findByPatient` puis `findEncounterSummary`. Afficher seulement si `isComplete` ; prendre le premier paragraphe, sur 3 lignes |
-| Espace libre | existe | `HomeState.availableDiskBytes`, `EncounterScreenFormatter.getFreeSpace` |
+| Espace libre | existe | `HomeState.availableDiskBytes`, `HomeFormatter.getFreeSpace` |
 | Batterie | existe | `SystemDeviceStateReader.read().batteryLevel`, entre 0 et 1, ou `null` : dans ce cas, pas de pastille |
 | Lier la séance au sujet | livré | `EncounterRecorder.start(patientId)` pose `patientId` sur la séance avant `persist` ; `PatientMatcher` respecte un sujet attribué |
 | « Micro calme » | n'existe pas | Ne pas l'afficher. `MicrophoneRouteReader` peut servir plus tard à signaler un micro Bluetooth |
@@ -644,7 +644,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 
 ### 2.8 Interroger les séances d'un sujet
 
-**Statut (28/12/2026) : dessiné, à coder avec J6** ([EMBEDDINGS.md](EMBEDDINGS.md) § 7).
+**Statut (28/12/2026) : livré pour le périmètre pré-MDR** — `app/main/(subjects)/subject-search/[id].tsx`, `SubjectSearchState`, `SubjectAskFormatter`, `SubjectPassageFormatter`, `SubjectEvolutionFormatter`, `SubjectNoticeFormatter`, `EmbeddingIndexPreparer` ; recherche hybride `TranscriptSearch` ([EMBEDDINGS.md](EMBEDDINGS.md) § 7). Les thèmes automatiques de G4 restent en attente d'avis MDR : le champ de question libre est livré seul.
 
 | Cadre | Maquette | Rôle |
 |---|---|---|
@@ -677,14 +677,14 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 
 « il », « sa » : le genre du sujet n'est pas connu. Les questions d'exemple livrées doivent rester neutres, par exemple « Quand a-t-on parlé du travail ? ».
 
-**À décider avant de coder.** D'où viennent les thèmes de G4 : des résumés persistés (synthèse longitudinale) ou d'une liste choisie par le thérapeute. Proposition : les résumés persistés. Cette synthèse demande un avis MDR avant livraison ; sans lui, livrer G4 avec le champ seul.
+**À décider avant de coder.** D'où viennent les thèmes de G4 : des résumés persistés (synthèse longitudinale) ou d'une liste choisie par le thérapeute. Proposition : les résumés persistés. Cette synthèse demande un avis MDR avant livraison ; sans lui, livrer G4 avec le champ seul (fait : champ libre et deux exemples appuyables, barres de thèmes non livrées).
 
 **Terminé quand**
 
-- [ ] Une question ponctuelle et une question d'évolution donnent chacune leur écran.
-- [ ] Chaque passage s'ouvre au bon endroit de la transcription.
-- [ ] Une séance sans le thème apparaît comme absente, jamais masquée.
-- [ ] Les quatre autres cas ont leur story et leur test.
+- [x] Une question ponctuelle et une question d'évolution donnent chacune leur écran.
+- [x] Chaque passage s'ouvre au bon endroit de la transcription.
+- [x] Une séance sans le thème apparaît comme absente, jamais masquée.
+- [x] Les quatre autres cas ont leur story et leur test.
 
 ### 2.9 Vos notes et la séance
 
@@ -782,7 +782,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 | P1 | **Les repères de temps n'apparaissent jamais** : délai de réponse, silences, paroles superposées, débit, pauses dans le texte. `getLines` passe toujours `TurnTiming.NONE` ; seuls les exemples de Storybook en montrent. Pourtant l'écran affiche la légende « Repères de temps : … » | Calculer délais, silences et superpositions à partir de `startTime` et `endTime` des prises de parole, dans une classe de `ViewData/`. Débit et pauses dans le texte : plus tard, s'ils sont disponibles par prise de parole. D'ici là, masquer la légende et n'y citer que ce qui est affiché | `EncounterScreenFormatter.getLines`, `EncounterTranscriptTab.tsx` |
 | P1 | **Une séance sans sujet devient inaccessible.** L'accueil ne montre que les 5 dernières et l'onglet Sujets seulement celles qui ont un sujet. Une séance sans voix de sujet reconnue disparaît après 5 autres | Ajouter une liste complète des séances, ouverte par « Tout voir » à côté de « Récentes ». Maquette : `app/EncounterList`, avec les rangées de l'accueil | `HomeState`, `RecentEncounterPanel.tsx` |
 | P1 | L'accueil ne relit ses séances récentes qu'à son premier affichage et à la fin d'un traitement. Une séance qui vient d'être enregistrée peut donc y manquer | Relire à chaque retour sur l'onglet, comme `PatientTabScreen` | `HomeScreen.tsx`, `HomeState` |
-| P1 | L'accueil et la séance affichent « Sujet » pour tout le monde, donc la même lettre et la même couleur. L'onglet Sujets affiche « Sujet 3 » | Afficher le pseudonyme du sujet partout, avec `PatientFormatter.getPseudonym(rang)`. Ce rang est l'ordre de création du sujet, pas le numéro de séance. Sans sujet attribué, garder le libellé générique | `HomeState`, `EncounterScreenState`, `EncounterScreenFormatter.getPatientName` |
+| P1 | L'accueil et la séance affichent « Sujet » pour tout le monde, donc la même lettre et la même couleur. L'onglet Sujets affiche « Sujet 3 » | Afficher le pseudonyme du sujet partout, avec `PatientFormatter.getPseudonym(rang)`. Ce rang est l'ordre de création du sujet, pas le numéro de séance. Sans sujet attribué, garder le libellé générique | `HomeState`, `EncounterScreenState`, `PatientFormatter.getDisplayName` |
 | Fait | La barre « Temps de parole » est à l'encre (`56ce01c4`) | Rien à corriger | `Encounter/Voice/SpeakerTimelineBar.tsx` |
 | P1 | « Rechercher » et « Exporter » sont visibles sans effet | Exporter : voir 2.2. Rechercher : masquer, aucun écran n'est dessiné | `EncounterScreen.tsx` |
 | P1 | « Trier » (Sujets) et « … » (fiche) sont sans effet | Masquer | `PatientListScreen.tsx`, `PatientSheetScreen.tsx` |
@@ -797,7 +797,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 | P3 | Titre « Mercredi 4 novembre · 10:30 » | « Mercredi 4 nov. · 10:30 » | `encounterScreen.titleFormat` |
 | P3 | Le filet d'un repère notable est presque invisible (`OCHRE_SOFT`) | `OCHRE_LINE` | `Layout/CueDivider.tsx` |
 | P3 | Carte d'accueil : 4 entre les deux textes | 6 | `Home/RecordHero.tsx` |
-| **P1, corrigé** | « Toutes les séances » et « Récentes » affichaient « mercredi · 17:00 » sans la date : deux mercredis sont impossibles à distinguer | Jour et mois, « 4 nov. · 17:00 » (`D MMM · HH:mm`), et l'année si ce n'est pas l'année en cours. Corrigé : `EncounterScreenFormatter.getPreviewDate`, `homeScreen.recentDateFormat` / `recentDateFormatOtherYear` | `homeScreen.recentDateFormat` (`fr.ts`, `en.ts`), `EncounterScreenFormatter.getPreviewDate` |
+| **P1, corrigé** | « Toutes les séances » et « Récentes » affichaient « mercredi · 17:00 » sans la date : deux mercredis sont impossibles à distinguer | Jour et mois, « 4 nov. · 17:00 » (`D MMM · HH:mm`), et l'année si ce n'est pas l'année en cours. Corrigé : `EncounterPreviewFormatter.getPreviewDate`, `homeScreen.recentDateFormat` / `recentDateFormatOtherYear` | `homeScreen.recentDateFormat` (`fr.ts`, `en.ts`), `EncounterPreviewFormatter.getPreviewDate` |
 
 ### 3.2 « À transcrire »
 
