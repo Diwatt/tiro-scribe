@@ -4,17 +4,16 @@ Document de passation. État du code : branche `dev`, commit `516a84da`, le 27/1
 
 **Statut au 27/12/2026 : les parties 1, 2 (§2.1 à §2.6) et 3 sont livrées** (PR #4 à #12 pour §2.1–§2.5 et §3, vérifiées sur iPad Pro le 27/12 ; §2.6 et les derniers correctifs P1 sur la branche `feat/voice-identification`). Ce document reste la spécification de référence de ce qui est en place.
 
-**Au 28/12/2026, restent à coder : §2.7 à §2.9.** Liste de tous les cadres et ordre conseillé : 1.4.
+**Au 28/12/2026, restent à coder : §2.8 et §2.9.** Liste de tous les cadres et ordre conseillé : 1.4.
 
 - Partie 1 : le branchement de **tous** les écrans, un par un — livrée.
-- Partie 2 : les écrans à brancher — §2.1 à §2.6 et §2.10 livrés (2.6 : Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique ; 2.10 : rouvrir le coffre avec le kit).
+- Partie 2 : les écrans à brancher — §2.1 à §2.7 et §2.10 livrés (2.6 : Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique ; 2.7 : cercle de voix et niveau du micro ; 2.10 : rouvrir le coffre avec le kit).
 - Partie 3 : les corrections des écrans déjà branchés — livrée ; les deux P1 restants (date des listes §3.1, coffre §3.5) sont corrigés.
 
 Les trois défauts les plus graves relevés avant ces lots — les repères de temps du transcript n'arrivaient jamais, une séance sans sujet devenait inaccessible, tous les sujets portaient le même nom sur l'accueil et la séance — sont corrigés (3.1).
 
 **Encore ouverts** :
 
-- le cercle de voix sur l'écran d'enregistrement, dessiné mais pas codé (2.7) ;
 - la recherche sémantique (2.8) et les notes comparées à la séance (2.9), dessinées mais pas codées (J6) ;
 - la durée restante et le bouton « Reprendre » sur `QueueScreen` (3.2) ;
 - le masquage des noms propres dans `ExportSheet` (2.2) ;
@@ -30,7 +29,7 @@ Les trois défauts les plus graves relevés avant ces lots — les repères de t
 | §2.4 Modèles | Livré — `app/main/(settings)/models.tsx`, `ModelsScreenState` ; blocage de l'enregistrement et textes d'installation (28/12) | — |
 | §2.5 Sa voix au fil des séances | Livré (PR #12) — `VoiceHistoryLoader`, `app/main/(encounters)/voice-history/[id].tsx` | — |
 | §2.6 Identification et nommage | Livré — `app/main/(encounters)/identify/[encounterId].tsx`, `VoiceIdentificationState`, `HomeSubjectPromptLoader`, `PseudonymSuggester` | — |
-| §2.7 Cercle de voix (enregistrement) | **À coder** — dessin retenu le 28/12/2026 | tout, dont le niveau du micro côté natif |
+| §2.7 Cercle de voix (enregistrement) | Livré — `RecordingStage`, `VoiceLevelTracker`, `VoiceLevelCircle`, événement `onVoiceLevelChanged` natif | vérifications sur appareil (seuils, autonomie, deux voix) |
 | §2.8 Interroger les séances d'un sujet | **À coder** — dessiné le 28/12/2026 | tout, dépend de J6 |
 | §2.9 Notes et comparaison | **À coder** — dessiné le 28/12/2026 | tout, dépend de J6 |
 | §2.10 Rouvrir avec le kit | Livré — `app/(boot)/kit-code.tsx`, `app/(boot)/kit-new-password.tsx`, `app/(boot)/kit-missing.tsx`, `KitRecoveryState` | — |
@@ -126,8 +125,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 **Ordre conseillé pour ce qui reste**
 
-1. Cercle de voix (2.7).
-2. Recherche sémantique (2.8), puis notes et comparaison (2.9) : avec J6, après l'avis MDR pour les thèmes et la comparaison.
+1. Recherche sémantique (2.8), puis notes et comparaison (2.9) : avec J6, après l'avis MDR pour les thèmes et la comparaison.
 
 | N° | Écran | Cadre | État | Section |
 |---|---|---|---|---|
@@ -157,7 +155,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 | C2 | Toutes les séances | `app/EncounterList` | Intégré | — |
 | D1 | Avant la séance | `design/PreSession` | Intégré, reste : « Ne pas déranger », pas dessiné | 2.1 |
 | D1 | Avant la séance — choisir le sujet | `app/SubjectPickerBefore` | Intégré | — |
-| D2 | Enregistrement | `record/CircleTry` | **À coder** | 2.7 |
+| D2 | Enregistrement | `record/CircleTry` | Intégré | 2.7 |
 | D3 | Séance enregistrée | `v1/SessionSaved` | Intégré | — |
 | E1 | À transcrire — en attente de la charge | `app/QueueWaiting` | Intégré | — |
 | E1 | À transcrire — en cours | `design/Queue` | Intégré, reste : durée restante et « Reprendre », pas dessinés | 3.2 |
@@ -194,7 +192,7 @@ Relevé du 28/12/2026. « Intégré » reprend les statuts de ce document, sans 
 
 ## 2. Écrans dessinés, branchés ou à coder
 
-**Statut (28/12/2026) : §2.1 à §2.6 et §2.10 livrés** (PR #4 à #12, `feat/voice-identification`, `feat/unlock-recovery-kit`) ; **§2.7 à §2.9 à faire**.
+**Statut (28/12/2026) : §2.1 à §2.7 et §2.10 livrés** (PR #4 à #12, `feat/voice-identification`, `feat/unlock-recovery-kit`) ; **§2.8 et §2.9 à faire**.
 
 ### 2.1 Avant la séance
 
@@ -562,7 +560,7 @@ Précisions apportées par les maquettes :
 
 ### 2.7 Enregistrement : cercle de voix et niveau du micro
 
-**Statut (28/12/2026) : dessin retenu, à coder.**
+**Statut (28/12/2026) : livré** — événement natif `onVoiceLevelChanged` (`VoiceLevelMeter` Kotlin/Swift), `VoiceLevelTracker`, `VoiceLevelFormatter`, `VoiceLevelCircle`, `VoiceLevelScaleRing`, `VoiceLevelIndicator`, `RecordingStage`. Restent à vérifier sur appareil : seuils, tenue à deux voix et autonomie.
 
 **But.** Voir d'un coup d'œil que le micro entend la voix, et si elle est **un peu faible**. Aujourd'hui, les trois cercles de `RecordingStage` sont fixes : rien ne montre le niveau.
 
@@ -641,7 +639,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 - [ ] À deux personnes, à des distances différentes, la lecture n'alterne pas.
 - [ ] Une minute de silence ne déclenche aucun message.
 - [ ] Les seuils ont été vérifiés sur un iPhone ou iPad et sur un Android.
-- [ ] Chaque niveau, chaque seuil et la règle des 2 s ont leur test.
+- [x] Chaque niveau, chaque seuil et la règle des 2 s ont leur test.
 - [ ] L'autonomie sur une séance d'une heure, écran allumé, a été comparée avant et après.
 
 ### 2.8 Interroger les séances d'un sujet
