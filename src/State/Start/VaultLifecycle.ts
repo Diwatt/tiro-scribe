@@ -1,9 +1,3 @@
-/**
- * VaultLifecycle – Owns the vault files' lifecycle on disk: classifies what
- * lies there (coherent vault, one of the two orphans, nothing), creates the
- * fresh vault, wipes an orphaned one (cf. docs/AUTH_GATED_BOOT.md).
- */
-
 import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
@@ -25,6 +19,11 @@ export enum VaultFileState {
     KeyfileOrphan = 'keyfile_orphan',
 }
 
+/**
+ * VaultLifecycle – Owns the vault files' lifecycle on disk: classifies what
+ * lies there (coherent vault, one of the two orphans, nothing), creates the
+ * fresh vault, wipes an orphaned one (cf. docs/AUTH_GATED_BOOT.md).
+ */
 export class VaultLifecycle {
     public constructor(
         private readonly keyfile: DatabaseKeyfileStore,

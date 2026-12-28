@@ -1,11 +1,10 @@
+import { z } from 'zod';
+import { RecoveryCode } from '@/Security';
+
 /**
  * RestoreSchema – Zod schemas, inferred types, and default form data for the vault restore form.
  * The recovery code format is owned by RecoveryCode (alphabet, length, canonicalization).
  */
-
-import { z } from 'zod';
-import { RecoveryCode } from '@/Security';
-
 export class RestoreSchema {
     public static readonly defaults: z.infer<typeof RestoreSchema.form> = {
         recoveryCode: '',
