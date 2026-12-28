@@ -43,6 +43,7 @@ const makeSecureRecorder = (): SecureRecorder =>
         stop: jest.fn(async (): Promise<RecordedAudio> => ({ filePath: '/audio/session.dat', measuredDurationMs: 5000 })),
         dispose: jest.fn(),
         filePath: '/audio/session.dat',
+        onlevelchange: null,
     }) as unknown as SecureRecorder;
 
 const makeEncounterRepository = (): EncounterRepository =>
@@ -208,5 +209,23 @@ describe('EncounterRecorder', () => {
         recorder.cleanup();
 
         expect(recordingStatus.isRecordingInProgress()).toBe(false);
+    });
+
+    it('forwards the native voice levels to its subscribers', async () => {
+        const listener = jest.fn();
+        recorder.onVoiceLevel(listener);
+        await recorder.start();
+
+        secureRecorder.onlevelchange?.({ levelDbfs: -26 });
+
+        expect(listener).toHaveBeenCalledWith(-26);
+    });
+
+    it('detaches the voice level handler on dispose', async () => {
+        await recorder.start();
+
+        recorder.cleanup();
+
+        expect(secureRecorder.onlevelchange).toBeNull();
     });
 });

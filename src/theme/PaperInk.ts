@@ -52,6 +52,13 @@ export class PaperInk {
     public static readonly TEXT_READING = '#33363A';
     public static readonly TEXT_SOFT = '#6E7378';
     public static readonly TRACK = '#E4E1DD';
+    public static readonly VOICE_DASH = '#F2F0EE';
+    public static readonly VOICE_IDEAL = '#7FA393';
+    public static readonly VOICE_SCALE_LABEL = '#96918C';
+    public static readonly VOICE_SILENCE = '#706C68';
+    public static readonly VOICE_STRONG = '#B8826F';
+    public static readonly VOICE_TITLE = '#E2DFDB';
+    public static readonly VOICE_WEAK = '#B09B66';
     public static readonly WHITE = '#FFFFFF';
     public static readonly YOU = '#5A4C99';
     public static readonly YOU_INK = '#4B3F80';

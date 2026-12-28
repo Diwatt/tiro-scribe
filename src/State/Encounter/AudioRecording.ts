@@ -4,8 +4,11 @@ import duration from 'dayjs/plugin/duration';
 import { RecorderState } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { Event } from '@/Core/Event';
 import { RecordingPermissionException } from '@/Exception';
 import { EncounterRecorder } from '@/Service/EncounterRecorder';
+import { VoiceLevel } from '@/ViewData';
+import { VoiceLevelTracker } from './VoiceLevelTracker';
 
 dayjs.extend(duration);
 
@@ -30,6 +33,10 @@ export class AudioRecording {
     public readonly isPaused: Observable<boolean> = observable(false);
     /** True when the platform refused the microphone: the screen offers the system settings link. */
     public readonly isPermissionDenied: Observable<boolean> = observable(false);
+    /** Stable microphone reading shown by the recording circles. */
+    public readonly voiceLevel: Observable<VoiceLevel> = observable(VoiceLevel.Unavailable);
+    /** 0-to-1 disc motion target emitted at the level cadence, about 30 Hz. */
+    public readonly voiceMotion: Event<number> = new Event<number>();
 
     public readonly isRecording$: ObservableComputed<boolean>;
     public readonly formattedDuration$: ObservableComputed<string>;
@@ -38,11 +45,14 @@ export class AudioRecording {
     private durationIntervalId: ReturnType<typeof setInterval> | null = null;
     private recordingStartTime: number | null = null;
     private accumulatedDuration = 0;
+    private lastEmittedMotionRatio: number | null = null;
+    private readonly voiceLevelTracker = new VoiceLevelTracker();
 
     public constructor(
         private readonly recorder: EncounterRecorder,
         private readonly logger: AppLogger,
     ) {
+        this.recorder.onVoiceLevel((levelDbfs) => this.acceptVoiceLevel(levelDbfs));
         this.isRecording$ = computed(() => {
             return this.state.get() === RecorderState.Recording;
         });
@@ -70,6 +80,7 @@ export class AudioRecording {
     public async start(patientId?: string): Promise<void> {
         this.logger.debug('▶️ [AudioRecording] start called');
         this.isPermissionDenied.set(false);
+        this.resetVoiceLevel();
 
         try {
             const encounterUuid = await this.recorder.start(patientId);
@@ -109,6 +120,8 @@ export class AudioRecording {
             await this.recorder.pause();
             this.stopDurationTicker();
             this.isPaused.set(true);
+            this.publishVoiceLevel(this.voiceLevelTracker.setPaused(true));
+            this.emitVoiceMotion(0);
 
             this.logger.debug('📝 [AudioRecording] Recording paused', {
                 durationMs: this.durationMs.get(),
@@ -133,6 +146,8 @@ export class AudioRecording {
             const filePath = await this.recorder.resume();
             this.filePath.set(filePath);
             this.isPaused.set(false);
+            this.publishVoiceLevel(this.voiceLevelTracker.setPaused(false));
+            this.emitVoiceMotion(0);
 
             this.startDurationTicker();
 
@@ -161,6 +176,7 @@ export class AudioRecording {
             this.filePath.set(filePath);
             this.durationMs.set(0);
             this.accumulatedDuration = 0;
+            this.resetVoiceLevel();
 
             this.logger.debug('📝 [AudioRecording] Recording stopped', {
                 filePath,
@@ -177,6 +193,7 @@ export class AudioRecording {
             this.state.set(RecorderState.Stopped);
             this.isPaused.set(false);
             this.stopDurationTicker();
+            this.resetVoiceLevel();
             return this.filePath.get();
         }
     }
@@ -193,6 +210,36 @@ export class AudioRecording {
         this.isPaused.set(false);
         this.isPermissionDenied.set(false);
         this.accumulatedDuration = 0;
+        this.resetVoiceLevel();
+    }
+
+    private acceptVoiceLevel(levelDbfs: number): void {
+        if (this.state.get() !== RecorderState.Recording || this.isPaused.get()) {
+            return;
+        }
+        this.publishVoiceLevel(this.voiceLevelTracker.accept(levelDbfs, Date.now()));
+        this.emitVoiceMotion(this.voiceLevelTracker.getMotionRatio());
+    }
+
+    private emitVoiceMotion(ratio: number): void {
+        if (this.lastEmittedMotionRatio === ratio) {
+            return;
+        }
+        this.lastEmittedMotionRatio = ratio;
+        this.voiceMotion.emit(ratio);
+    }
+
+    private publishVoiceLevel(level: VoiceLevel): void {
+        if (this.voiceLevel.get() !== level) {
+            this.voiceLevel.set(level);
+        }
+    }
+
+    private resetVoiceLevel(): void {
+        this.voiceLevelTracker.reset();
+        this.voiceLevel.set(VoiceLevel.Unavailable);
+        this.lastEmittedMotionRatio = null;
+        this.emitVoiceMotion(0);
     }
 
     private static formatDuration(durationMs: number): string {

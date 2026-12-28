@@ -1,7 +1,8 @@
-import type { SecureRecorder } from 'secure-recorder';
+import type { SecureRecorder, VoiceLevelEvent } from 'secure-recorder';
 import { SecureRecorder as SecureRecorderModule } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { Event } from '@/Core/Event';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/EncounterStatus';
 import type { Therapist } from '@/Entity/Therapist';
@@ -32,6 +33,7 @@ export class EncounterRecorder {
     private encounter: Encounter | null = null;
     private secureRecorder: SecureRecorder | null = null;
     private therapist: Therapist | null = null;
+    private readonly voiceLevelEvent = new Event<number>();
 
     public constructor(
         private readonly encounterRepository: EncounterRepository,
@@ -64,6 +66,7 @@ export class EncounterRecorder {
 
             const sessionId = encounter.getSessionId();
             const recorder = this.secureRecorderFactory(sessionId);
+            recorder.onlevelchange = (event: VoiceLevelEvent) => this.voiceLevelEvent.emit(event.levelDbfs);
 
             await recorder.initialize();
             // Prepared before the capture opens: the very first capture sample
@@ -98,6 +101,11 @@ export class EncounterRecorder {
             this.recordingStatus.markRecordingStopped();
             throw error;
         }
+    }
+
+    /** Subscribes to the microphone RMS level in dBFS (~30 Hz). */
+    public onVoiceLevel(listener: (levelDbfs: number) => void): () => void {
+        return this.voiceLevelEvent.subscribe(listener);
     }
 
     public async getFilePath(): Promise<string> {
@@ -235,6 +243,7 @@ export class EncounterRecorder {
 
     private disposeRecorder(): void {
         if (this.secureRecorder) {
+            this.secureRecorder.onlevelchange = null;
             this.secureRecorder.dispose();
             this.secureRecorder = null;
         }

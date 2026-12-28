@@ -9,6 +9,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { RecordingPermissionException } from '@/Exception';
 import type { EncounterRecorder } from '@/Service/EncounterRecorder';
 import { AudioRecording } from '@/State/Encounter/AudioRecording';
+import { VoiceLevel } from '@/ViewData';
 
 const mockLogger = {
     debug: jest.fn(),
@@ -17,6 +18,8 @@ const mockLogger = {
     warn: jest.fn(),
 } as unknown as AppLogger;
 
+let voiceLevelListener: ((levelDbfs: number) => void) | null = null;
+
 const recorderMock = {
     start: jest.fn(),
     getFilePath: jest.fn(),
@@ -24,6 +27,13 @@ const recorderMock = {
     resume: jest.fn(),
     stop: jest.fn(),
     cleanup: jest.fn(),
+    onVoiceLevel: jest.fn((listener: (levelDbfs: number) => void) => {
+        voiceLevelListener = listener;
+
+        return () => {
+            voiceLevelListener = null;
+        };
+    }),
 };
 
 const builtStates: AudioRecording[] = [];
@@ -41,6 +51,7 @@ describe('AudioRecording', () => {
             state.cleanup();
         }
         builtStates.length = 0;
+        voiceLevelListener = null;
     });
     describe('isSessionOpen$', () => {
         it('is closed on a fresh state', () => {
@@ -183,6 +194,110 @@ describe('AudioRecording', () => {
             state.cleanup();
 
             expect(state.isPermissionDenied.get()).toBe(false);
+        });
+    });
+
+    describe('voice level', () => {
+        let nowMs = 0;
+
+        const feedSpeech = (dbfs: number, durationMs: number): void => {
+            for (let elapsedMs = 0; elapsedMs <= durationMs; elapsedMs += 33) {
+                nowMs += 33;
+                voiceLevelListener?.(dbfs);
+            }
+        };
+
+        beforeEach(() => {
+            nowMs = 1_000_000;
+            jest.spyOn(Date, 'now').mockImplementation(() => nowMs);
+            recorderMock.start.mockResolvedValue('encounter-uuid');
+            recorderMock.getFilePath.mockResolvedValue('/recordings/encounter.dat');
+            recorderMock.pause.mockResolvedValue(undefined);
+            recorderMock.resume.mockResolvedValue('/recordings/encounter.dat');
+            recorderMock.stop.mockResolvedValue('/recordings/encounter.dat');
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        it('starts with the level unavailable', () => {
+            const state = buildState();
+
+            expect(state.voiceLevel.get()).toBe(VoiceLevel.Unavailable);
+        });
+
+        it('reaches the ideal level after one second of speech', async () => {
+            const state = buildState();
+            await state.start();
+
+            feedSpeech(-20, 1100);
+
+            expect(state.voiceLevel.get()).toBe(VoiceLevel.Ideal);
+        });
+
+        it('emits a non-zero motion ratio while speech is present', async () => {
+            const state = buildState();
+            await state.start();
+            const ratios: number[] = [];
+            state.voiceMotion.subscribe((ratio) => ratios.push(ratio));
+
+            feedSpeech(-20, 300);
+
+            expect(ratios.some((ratio) => ratio > 0)).toBe(true);
+        });
+
+        it('ignores levels received before the recording started', () => {
+            const state = buildState();
+
+            feedSpeech(-20, 2000);
+
+            expect(state.voiceLevel.get()).toBe(VoiceLevel.Unavailable);
+        });
+
+        it('switches to paused and ignores levels while paused', async () => {
+            const state = buildState();
+            await state.start();
+            feedSpeech(-20, 1100);
+
+            await state.pause();
+            feedSpeech(-20, 1500);
+
+            expect(state.voiceLevel.get()).toBe(VoiceLevel.Paused);
+        });
+
+        it('returns to silence on resume after a measurement', async () => {
+            const state = buildState();
+            await state.start();
+            feedSpeech(-20, 1100);
+            await state.pause();
+
+            await state.resume();
+
+            expect(state.voiceLevel.get()).toBe(VoiceLevel.Silence);
+        });
+
+        it('resets to unavailable on stop and emits a zero motion', async () => {
+            const state = buildState();
+            await state.start();
+            const ratios: number[] = [];
+            state.voiceMotion.subscribe((ratio) => ratios.push(ratio));
+            feedSpeech(-20, 1100);
+
+            await state.stop();
+
+            expect(state.voiceLevel.get()).toBe(VoiceLevel.Unavailable);
+            expect(ratios[ratios.length - 1]).toBe(0);
+        });
+
+        it('resets to unavailable on cleanup', async () => {
+            const state = buildState();
+            await state.start();
+            feedSpeech(-20, 1100);
+
+            state.cleanup();
+
+            expect(state.voiceLevel.get()).toBe(VoiceLevel.Unavailable);
         });
     });
 });
