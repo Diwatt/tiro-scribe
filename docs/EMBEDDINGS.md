@@ -1,14 +1,16 @@
 # J6 — Mémoire clinique, RAG local et synthèse
 
-> **Mis à jour le 27/12/2026.** Spécification du jalon J6 de la V1. Entité « embeddings »
+r'cefdWQ223> **Mis à jour le 28/12/2026.** Spécification du jalon J6 de la V1. Entité « embeddings »
 > historique : le fichier garde son nom, le périmètre couvre la recherche, les résumés et
 > le comparatif de notes. Ordre du pipeline : `docs/V1_ROADMAP.md` § 3. Confidentialité :
 > `docs/app_design_architecture.md` § 3 et § 7.
 >
-> **Statut : spec validée — implémentation non démarrée.** Le résumé de séance (J6 1/2,
-> `EncounterSummaryStep`, `encounter-summary@2.2.0`) est livré ; les embeddings, la
-> recherche hybride, les synthèses multi-séances et le résumé comparé restent à faire.
-> Chantier suivant : `docs/V1_ROADMAP.md` § 8 (rang 3).
+> **Statut : étapes 1 à 3 livrées.** Le jeu d'évaluation et l'arbitrage desktop fp32
+> (§ 10 étape 1, hors dépôt), la capability `embedding` (`createTextEmbedder`, modèle
+> `PARAPHRASE_MULTILINGUAL_MINILM_L12_V2` en attente de déploiement backend) et le stockage
+> `TranscriptChunk` + `transcript_search_tokens` + `PatientChunkVectorLoader` sont en place. `EncounterSummaryStep`
+> (J6 1/2) reste livré ; étapes 4 à 8 (chunker, indexation, recherche hybride, synthèses)
+> restent à faire.
 
 Conventions : **[VÉRIFIÉ]** = présent dans le code ou mesuré · **[CIBLE]** = décision
 de conception · **[À MESURER]** = hypothèse à trancher par bench.
@@ -25,8 +27,9 @@ de conception · **[À MESURER]** = hypothèse à trancher par bench.
 | **Résumé comparé** | « Compare le transcrit avec mes notes » | écarts strictement factuels : éléments évoqués non notés, et inversement |
 
 Garde-fou commun : le LLM **ne parle jamais directement à la base**. Il ne génère pas
-de SQL. Le kNN, FTS5 et la fusion sont déterministes (notre code) ; le LLM ne reçoit
-que les passages sélectionnés et ne peut pas halluciner un accès au-delà.
+de SQL. Le kNN, la recherche lexicale (tokens exacts + codes phonétiques) et la fusion
+sont déterministes (notre code) ; le LLM ne reçoit que les passages sélectionnés et ne
+peut pas halluciner un accès au-delà.
 
 Aucune interprétation clinique : chaque affirmation d'un résumé pointe vers un passage
 horodaté, **vérifié côté code** (le passage cité existe et figure dans le contexte
@@ -45,9 +48,13 @@ disponibles sont :
 | `DISTILUSE_BASE_MULTILINGUAL_CASED_V2` | 512 | 50+ | `XNNPACK_8DA4W` | plus lourd, à mesurer |
 | `LFM2_5_EMBEDDING_350M` | — | multilingue | `XNNPACK_8DA4W` | recherche asymétrique `query:` / `document:` ; taille à vérifier |
 
-**L'arbitrage se fait sur notre jeu d'évaluation (recall@k, § 7), pas sur les
-benchmarks publics.** Si `multilingual-e5-small` reste le meilleur choix, il devient un
-export maison au même titre que Whisper turbo.
+**Arbitrage desktop fp32 (étape 1, livré)** : sur le jeu recall@k synthétique (20–30 questions
+annotées, hors dépôt), **le modèle retenu est
+`PARAPHRASE_MULTILINGUAL_MINILM_L12_V2`** (384 dims, ~121 MiB de bundle RNE : encoder
+109 667 328 o + tokenizer 17 082 987 o, plus le `config.yaml` de 132 o). Le seuil de rejet cosinus fp32 mesuré est **0,4220** (9 séances
+« thème présent » / 7 « absent », 16/16), **à recalibrer sur device** après quantification.
+`multilingual-e5-small` (384 dims, préfixe `query: ` / `passage: `) reste la référence
+étalon ; son export maison n'est pas retenu.
 
 **Contrat d'usage** : suivre la fiche du modèle retenu — pooling et normalisation L2
 **intégrés au `.pte`**, préfixe `query: ` sur la requête uniquement si le modèle
@@ -68,6 +75,14 @@ nécessaire** avec ce runner ; il ne reste utile que pour un export maison hors 
 **Gate de parité** : la quantification modifie les vecteurs. Gate = **cosinus ≥ 0,99
 vs fp32** ET **stabilité du classement** (même top-k que fp32 sur le jeu d'évaluation).
 
+**Périmètre livré (étape 2)** : `EmbeddingModel` porte la capability `embedding` (rôles
+`encoder`, `tokenizer`, `config`), `TextEmbedderRunner` vérifie dimension (384) et norme L2
+(`NORM_TOLERANCE = 0,001`) avant de rendre un vecteur. `embedding` est **à la demande et hors
+`Installer.CAPABILITIES`** tant que le backend réel ne sert pas le modèle : le blocage
+d'enregistrement § 2.4 n'est pas impacté. Le `config.yaml` du bundle (132 o) reste à
+déployer côté backend : l'entrée catalogue mocks porte un hash placeholder jusqu'à ce
+déploiement.
+
 ## 4. Chunking des transcripts
 
 Un **chunk = un locuteur** (coupure systématique au changement de locuteur), puis
@@ -83,13 +98,20 @@ borné par : durée ≤ ~45 s **ou** ~400 mots.
 - Ordre de grandeur : séance de 4 h ≈ 400–800 chunks.
 
 Répartition : **dense** = synonymes et paraphrases (« maman », « ma mère ») ; **lexical**
-= termes exacts (noms propres, médicaments, erreurs d'ASR sur les noms).
+= tokens exacts (noms propres, médicaments, formes singulier/pluriel via l'inflecteur
+français) et **codes
+phonétiques** (`double-metaphone`, code primaire du token normalisé : `maire`/`mère`,
+`Sandrine`/`Sandrinne`, `Chloé`/`Cloé`).
+Un match phonétique seul pèse moitié moins qu'un match exact, chaque terme est pondéré
+par son IDF léger dans les occurrences remontées, et le résultat porte `hasExactMatch`
+(badge « Mot exact » dès qu'un token exact a matché, même en présence d'un proche
+phonétique).
 
 ## 5. Stockage SQLCipher
 
 SQLite n'a pas de type vecteur : le vecteur est un **BLOB float32 little-endian**
-(`Uint8ArrayType` MikroORM, repli `p.json<number[]>()`), dans une entité
-`TranscriptChunk` :
+type MikroORM natif `uint8array` (`p.type('uint8array')`, écrit un `Buffer` et relit
+un `Uint8Array`), dans une entité `TranscriptChunk` :
 
 ```ts
 const TranscriptChunkSchema = defineEntity({
@@ -105,7 +127,7 @@ const TranscriptChunkSchema = defineEntity({
         speechTurnStartIndex: p.int(),
         speechTurnEndIndex: p.int(),
         /** float32 LE, L2-normalisé — dot = cosinus. */
-        embedding: p.type(Uint8ArrayType),
+        embedding: p.type('uint8array'),
         dimension: p.int(),
         modelName: p.string().length(64),
         modelVersion: p.string().length(16),
@@ -120,8 +142,8 @@ const TranscriptChunkSchema = defineEntity({
 - Index sur `encounterId`. Toute modification d'une table existante passe par une
   **migration versionnée** (règle M0) ; une table neuve peut utiliser la synchronisation
   additive.
-- La base est **SQLCipher** : transcriptions, résumés, vecteurs et index FTS5 chiffrés
-  sur disque, clair uniquement en RAM quand l'app est déverrouillée.
+- La base est **SQLCipher** : transcriptions, résumés, vecteurs et tokens de recherche
+  chiffrés sur disque, clair uniquement en RAM quand l'app est déverrouillée.
 
 ### Pas de `sqlite-vec`
 
@@ -130,28 +152,48 @@ par `patient_id` : `Float32Array`, produit scalaire. À l'échelle de quelques c
 de séances (< 10⁴ vecteurs) c'est **< 5 ms**. `sqlite-vec` reste hors V1 : il ajoute une
 option de build native et ne résout pas un problème que nous avons.
 
-`ChunkVectorCache` : les vecteurs d'un patient sont chargés **une fois par session de
-recherche**, invalidés à l'écriture.
+`PatientChunkVectorLoader` : les vecteurs d'un patient sont chargés **une fois par session
+de recherche**, invalidés à l'écriture et à la fermeture du coffre.
 
-### FTS5
+### Recherche lexicale : `transcript_search_tokens`
 
-Recherche lexicale sur `text`, activée par défaut dans expo-sqlite (`enableFTS: true`).
-FTS5 n'a **pas de racinisation française** native : `unicode61` + `remove_diacritics`
-au minimum ; une lemmatisation FR reste hors V1.
+Pas de table virtuelle FTS5 (non modélisable par MikroORM, et absente du `sql.js` des
+tests) : chaque chunk est tokenisé à l'ingestion en une vraie table SQLite
+`transcript_search_tokens` (entité `TranscriptSearchToken`) :
+
+- `chunkId` (cascade delete avec le chunk), `encounterId`, `patientId` (nullable),
+  `speakerLabel` (16) ;
+- `token` (minuscules, diacritiques retirés, longueur ≥ 2), `phoneticCode`
+  (`double-metaphone` 2.0.1, code primaire du token normalisé, borné à 16 caractères ;
+  le code alternatif n'est pas stocké), `termCount` (occurrences du token dans le chunk) ;
+- index B-Tree sur `token`, `phoneticCode`, `chunkId`, `(patientId, token)`,
+  `(patientId, phoneticCode)`.
+
+La recherche est **multi-patients par défaut** (`patientId` optionnel) ; `patientId`,
+`speakerLabel` et `encounterIds` restreignent la requête quand ils sont fournis. Les
+matches exacts (`token` ou sa forme singulier/pluriel via les inflecteurs en/fr/es
+portés de Symfony String, `FrenchInflector` par défaut) pèsent `1`, les matches
+phonétiques seuls `0,5`, multipliés par le `termCount` et l'IDF léger du token calculé
+sur les occurrences remontées (`log(1 + (N − df + 0,5) / (df + 0,5))`, sans liste de
+stop-words). Aucune dépendance FTS5 : les tests Jest (`sql.js`) exercent les vrais
+résultats.
 
 ## 6. Repository et ingestion
 
 `TranscriptChunkRepository extends AbstractRepository` :
 
-- `persistBatch(chunks)` — upsert par (encounterId, speechTurnStartIndex) + index FTS ;
-- `deleteForEncounter(encounterId)` ;
+- `persistBatch(chunks)` — upsert par (encounterId, speechTurnStartIndex) + rebuild des
+  `transcript_search_tokens` du chunk dans la même unité d'écriture ;
+- `deleteForEncounter(encounterId)` — supprime chunks et tokens ;
+- `searchLexical(query, { patientId?, encounterIds?, speakerLabel?, limit? })` —
+  exact + phonétique, multi-patients par défaut, résultat `{ chunk, hasExactMatch }` ;
 - `searchTopK(queryVector, { encounterIds?, speakerLabel?, topK = 12 })` ;
 - `searchEvolution(queryVector, { patientId, speakerLabel, perEncounterK = 3,
   minSimilarity })` — k passages **par encounter**, ordre chronologique.
 
 **Ingestion** : `EmbeddingIndexStep`, après `EncounterSummaryStep`, sous `ModelCache`
 (`embedding` seul, `asr` et `llm` déchargés). Encounter transcrit → chunker
-mono-locuteur → batch embed → persist + index FTS. Reprise = checkpoint par encounter ;
+mono-locuteur → batch embed → persist + tokenisation. Reprise = checkpoint par encounter ;
 présence de chunks avec `modelName` courant = déjà fait (idempotent).
 
 ## 7. Recherche hybride
@@ -163,11 +205,11 @@ Deux modes distincts :
    séances ? » — top-k **par séance**, chronologique, séances sans correspondance
    signalées (« thème absent cette séance »).
 
-**Hybride dense + lexical** : FTS5 fusionné au kNN par **RRF (Reciprocal Rank
-Fusion)**. Le seuil « séance sans thème » s'applique **au cosinus dense seul** : les
-scores RRF ne sont pas calibrés. Le lexical (FTS5) restera juste quand le NER cohérent
-remplacera personnes et lieux par leurs alias par patient (`{PERSONNE_1}`, `{LIEU_1}` —
-§ 7 ci-dessous).
+**Hybride dense + lexical** : recherche exacte/phonétique fusionnée au kNN par **RRF
+(Reciprocal Rank Fusion)**. Le seuil « séance sans thème » s'applique **au cosinus dense
+seul** : les scores RRF ne sont pas calibrés. Le lexical restera juste quand le NER
+cohérent remplacera personnes et lieux par leurs alias par patient (`{PERSONNE_1}`,
+`{LIEU_1}` — § 7 ci-dessous).
 
 **Jeu d'évaluation** : 20–30 questions annotées sur les fixtures (thèmes, personnes,
 symptômes) avec les chunks attendus → **recall@k**. Inclure des cas où la diarisation
@@ -179,11 +221,12 @@ naturel de `searchEvolution` — un thème suivi de séance en séance, avec des
 correspondance à signaler — et le support du jeu d'évaluation recall@k.
 
 **Couplage futur avec le NER cohérent par patient** (`docs/V1_ROADMAP.md` § 8, chantier 4) :
-dans les chunks embeddés et l'index FTS5, les entités PII sont remplacées par des alias
-stables par patient (`{PERSONNE_1}`, `{LIEU_1}`…). Les alias restent **trouvables en
-FTS5** et comparables d'une séance à l'autre (un nom réel recherché est résolu en alias
-via `PatientEntityAlias`, puis `{PERSONNE_1}` est interrogé), sans qu'un nom réel ne soit
-recopié dans un résumé ou une synthèse. Le jeu recall@k se construit sur les alias.
+dans les chunks embeddés et les tokens de recherche, les entités PII sont remplacées par
+des alias stables par patient (`{PERSONNE_1}`, `{LIEU_1}`…). Les alias restent
+**trouvables par les tokens exacts et phonétiques** et comparables d'une séance à l'autre
+(un nom réel recherché est résolu en alias via `PatientEntityAlias`, puis `{PERSONNE_1}`
+est interrogé), sans qu'un nom réel ne soit recopié dans un résumé ou une synthèse. Le
+jeu recall@k se construit sur les alias.
 
 ## 8. Résumés et contexte long
 
@@ -212,8 +255,9 @@ Compare le transcrit de la séance à la prise de notes du praticien :
 
 ## 9. Confidentialité
 
-- Les embeddings sont **aussi sensibles que le transcript** : jamais synchronisés,
-  jamais loggués (compteurs seulement), cascade delete avec l'encounter.
+- Les embeddings et les tokens de recherche sont **aussi sensibles que le transcript** :
+  jamais synchronisés, jamais loggués (compteurs seulement), cascade delete avec le chunk
+  et l'encounter.
 - Base SQLCipher : aucune donnée de séance en clair sur disque.
 - Sauvegardes cloud : exclure le fichier DB **et** la clé des backups iCloud/Android.
 - Le contenu des prompts et des résumés ne sort jamais du téléphone.
@@ -222,21 +266,30 @@ Compare le transcrit de la séance à la prise de notes du praticien :
 
 | # | Étape | Gate |
 |---|---|---|
-| 1 | **Jeu d'évaluation** (20–30 questions annotées, dont diarisation fausse) puis arbitrage des candidats RNE sur desktop fp32 | recall@k → **modèle retenu avant tout export** |
-| 2 | Capability `embedding` : catalogue + config + `createTextEmbedder` | parité device ≥ 0,99 · top-k stable |
-| 3 | Entité `TranscriptChunk` + FTS + repository + `ChunkVectorCache` | round-trip BLOB sur SQLCipher |
+| 1 | **Jeu d'évaluation** (20–30 questions annotées, dont diarisation fausse) puis arbitrage des candidats RNE sur desktop fp32 — **livré hors dépôt** | recall@k → `PARAPHRASE_MULTILINGUAL_MINILM_L12_V2` retenu |
+| 2 | Capability `embedding` : catalogue + config + `createTextEmbedder` — **livré** | parité device ≥ 0,99 · top-k stable (gate device encore à mesurer) |
+| 3 | Entité `TranscriptChunk` + `TranscriptSearchToken` + repository + `PatientChunkVectorLoader` — **livré** | round-trip BLOB et recherche exacte/phonétique couverts par Jest (`sql.js`) ; à confirmer sur SQLCipher device |
 | 4 | `TranscriptChunker` + `EmbeddingIndexStep` | bench RTF sur `psycho_tcc_16k.wav` |
-| 5 | Hybride FTS5 + RRF | gain recall@k mesuré vs dense seul |
+| 5 | Hybride dense + lexical (RRF) | gain recall@k mesuré vs dense seul |
 | 6 | Recherche (2 modes) + timeline DevConsole | « évolution sur N séances » correcte |
 | 7 | `EncounterSummaryStep` Map-Reduce + résumé comparé | citations vérifiées · contexte ≤ 4 096 |
 | 8 | Synthèse longitudinale bout-en-bout | critère clinique + **avis MDR** avant livraison |
 
-**Où en est le plan** : étape 7, le **résumé de séance** (`EncounterSummaryStep`, Map-Reduce par blocs, à la demande depuis la séance) est **livré** ; le résumé comparé et les étapes 1 à 6 et 8 restent à faire.
+**Où en est le plan** : étapes 1 à 3 **livrées** (1 hors dépôt, 2 et 3 dans `src/InferenceModel/Embedding`,
+`src/Entity/TranscriptChunk.ts`, `src/Entity/TranscriptSearchToken.ts`,
+`src/Repository/TranscriptChunkRepository.ts` et `src/Service/PatientChunkVectorLoader.ts`) ;
+le **résumé de séance** (`EncounterSummaryStep`, Map-Reduce par blocs) est livré ; les étapes
+4 à 6, le résumé comparé et l'étape 8 restent à faire. La recherche lexicale exacte +
+phonétique est couverte par Jest (`sql.js`) ; le round-trip BLOB réel sur SQLCipher device
+reste à confirmer avec le gate de parité de l'étape 2.
 
 ## 11. Points ouverts
 
-1. **Modèle d'embedding** : MiniLM multilingue vs distiluse vs LFM 2.5 350M ; e5-small
-   seulement par export maison.
+1. ~~**Modèle d'embedding** : MiniLM multilingue vs distiluse vs LFM 2.5 350M ; e5-small
+   seulement par export maison.~~ **Tranché (28/12)** : `PARAPHRASE_MULTILINGUAL_MINILM_L12_V2`
+   (384 dims). Seuil fp32 **0,4220** calibré sur 16 cas, **à recalibrer sur device** ; le
+   filtre `speakerLabel` reste **optionnel** (sur 4 cas de diarisation fausse, filtrer `P`
+   ramène le recall à 0 : le filtre hérite des erreurs de `speaker_id`).
 2. **Taille des blocs** du Map-Reduce (~10 min) et budget de tokens par bloc.
 3. **Stockage des résumés** : entité dédiée vs JSON sur `Encounter` ; versionnement du
    prompt.
