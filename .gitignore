@@ -1,5 +1,5 @@
 # OSX
-.DS_Store
+**/.DS_Store
 # Expo
 .expo/
 !.expo/README.md
@@ -171,4 +171,3 @@ expo-main/
 .rnstorybook/
 nohup.out
 repomix-output.xml
-/LICENCE

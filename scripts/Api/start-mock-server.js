@@ -52,13 +52,17 @@ function generateDbJson() {
     try {
         // Read mock files
         const inferenceModels = JSON.parse(fs.readFileSync(path.join(MOCKS_DIR, 'inference-models.json'), 'utf8'));
+        const modelsBaseUrl = process.env.MOCK_MODELS_BASE_URL ?? 'https://models.example.invalid';
+        const resolvedInferenceModels = JSON.parse(
+            JSON.stringify(inferenceModels).replaceAll('https://models.example.invalid', modelsBaseUrl),
+        );
         const qualifications = JSON.parse(fs.readFileSync(path.join(MOCKS_DIR, 'qualifications.json'), 'utf8'));
         const therapyMethods = JSON.parse(fs.readFileSync(path.join(MOCKS_DIR, 'therapy-methods.json'), 'utf8'));
         const languages = JSON.parse(fs.readFileSync(path.join(MOCKS_DIR, 'languages.json'), 'utf8'));
 
         // Create db.json structure
         const db = {
-            'inference-models': inferenceModels,
+            'inference-models': resolvedInferenceModels,
             'profile-attributes': {
                 qualifications,
                 therapyMethods,
