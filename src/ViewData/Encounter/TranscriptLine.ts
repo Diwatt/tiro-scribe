@@ -15,6 +15,7 @@ export class TranscriptLine {
         public readonly time: string,
         public readonly timing = TurnTiming.NONE,
         public readonly isUncertain = false,
+        public readonly startMs = 0,
     ) {}
 
     public get text(): string {
@@ -32,6 +33,7 @@ export class TranscriptLine {
         time: string,
         timing = TurnTiming.NONE,
         isUncertain = false,
+        startMs = 0,
     ): TranscriptLine {
         return new TranscriptLine(
             id,
@@ -41,6 +43,7 @@ export class TranscriptLine {
             time,
             timing,
             isUncertain,
+            startMs,
         );
     }
 

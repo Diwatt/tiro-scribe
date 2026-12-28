@@ -1,15 +1,10 @@
 import type React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { type LayoutChangeEvent, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { CueDivider, Text, TranscriptEntry } from '@/Components';
 import { useLocalization } from '@/Localization';
-import {
-    DecimalLabel,
-    type SpeakerTalkTimeline,
-    TranscriptLine,
-    type TurnCue,
-    TurnCueKind,
-} from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
+import { DecimalLabel, type SpeakerTalkTimeline, TranscriptLine, type TurnCue, TurnCueKind } from '@/ViewData';
 import { SpeakerTimelineBar } from '../Voice/SpeakerTimelineBar';
 import { TurnAccessory } from '../Voice/TurnAccessory';
 import { TurnSegments } from '../Voice/TurnSegments';
@@ -18,11 +13,43 @@ interface Props {
     lines: readonly TranscriptLine[];
     timeline: SpeakerTalkTimeline;
     timingNote: string | null;
+    focusLineId?: string | null;
+    scrollRef?: React.RefObject<ScrollViewInstance | null>;
 }
 
 /** Transcript with timing cues only: response delays, long silences, overlaps and out-of-range pace. */
-export function EncounterTranscriptTab({ lines, timeline, timingNote }: Props): React.JSX.Element {
+export function EncounterTranscriptTab({
+    lines,
+    timeline,
+    timingNote,
+    focusLineId = null,
+    scrollRef,
+}: Props): React.JSX.Element {
     const { LL, locale } = useLocalization();
+    const listOffsetRef = useRef<number | null>(null);
+    const lineOffsetsRef = useRef<Record<string, number>>({});
+    const scrolledFocusIdRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        scrolledFocusIdRef.current = null;
+    }, []);
+
+    const scrollToFocusedLine = (): void => {
+        if (focusLineId === null || scrollRef?.current == null) {
+            return;
+        }
+        if (scrolledFocusIdRef.current === focusLineId) {
+            return;
+        }
+        const listOffset = listOffsetRef.current;
+        const lineOffset = lineOffsetsRef.current[focusLineId];
+        if (listOffset === null || lineOffset === undefined) {
+            return;
+        }
+        scrolledFocusIdRef.current = focusLineId;
+        scrollRef.current.scrollTo({ y: Math.max(0, listOffset + lineOffset - 12), animated: true });
+    };
+
     const cueLabel = (cue: TurnCue): string => {
         const seconds = DecimalLabel.formatSeconds(cue.durationMs, locale);
         switch (cue.kind) {
@@ -35,17 +62,31 @@ export function EncounterTranscriptTab({ lines, timeline, timingNote }: Props): 
         }
     };
 
+    const handleListLayout = (event: LayoutChangeEvent): void => {
+        listOffsetRef.current = event.nativeEvent.layout.y;
+        scrollToFocusedLine();
+    };
+
+    const handleLineLayout = (lineId: string, event: LayoutChangeEvent): void => {
+        lineOffsetsRef.current[lineId] = event.nativeEvent.layout.y;
+        scrollToFocusedLine();
+    };
 
     return (
-        <View style={STYLES.list}>
+        <View style={STYLES.list} onLayout={handleListLayout}>
             <SpeakerTimelineBar timeline={timeline} />
             {timingNote === null ? null : <Text style={STYLES.note}>{timingNote}</Text>}
             {lines.length === 0 ? <Text style={STYLES.empty}>{LL.encounterScreen.noSpeechDetected()}</Text> : null}
             {lines.map((line, index) => {
                 const { cue, pace, isInterrupted } = line.timing;
+                const isFocused = line.id === focusLineId;
 
                 return (
-                    <View key={line.id}>
+                    <View
+                        key={line.id}
+                        onLayout={(event) => handleLineLayout(line.id, event)}
+                        style={isFocused ? STYLES.focused : undefined}
+                    >
                         {cue ? (
                             <CueDivider
                                 label={cueLabel(cue)}
@@ -78,6 +119,13 @@ const STYLES = StyleSheet.create({
         textAlign: 'center',
         paddingVertical: 28,
         paddingHorizontal: 6,
+    },
+    focused: {
+        marginHorizontal: -6,
+        paddingHorizontal: 6,
+        paddingVertical: 6,
+        borderRadius: 12,
+        backgroundColor: PaperInk.OCHRE_WASH,
     },
     list: { paddingTop: 2 },
     note: { fontSize: 12, lineHeight: 17, color: PaperInk.TEXT_MUTED, paddingHorizontal: 6, marginBottom: 14 },

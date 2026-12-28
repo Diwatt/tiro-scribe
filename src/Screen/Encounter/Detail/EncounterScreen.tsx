@@ -1,9 +1,16 @@
 import { Share } from 'lucide-react-native';
 import type React from 'react';
+import { useRef } from 'react';
+import type { ScrollViewInstance } from 'react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
+import { Metric } from '@/theme/Metric';
+import { PaperInk } from '@/theme/PaperInk';
+import { SubjectColor } from '@/theme/SubjectColor';
+import { Tone } from '@/theme/Tone';
+import { TypeScale } from '@/theme/TypeScale';
 import {
     type EncounterSummaryFormatter,
     EncounterTab,
@@ -13,11 +20,6 @@ import {
     type VoiceReading,
     VoiceReadingVerdict,
 } from '@/ViewData';
-import { Metric } from '@/theme/Metric';
-import { PaperInk } from '@/theme/PaperInk';
-import { SubjectColor } from '@/theme/SubjectColor';
-import { Tone } from '@/theme/Tone';
-import { TypeScale } from '@/theme/TypeScale';
 import { EncounterSummaryTab } from './EncounterSummaryTab';
 import { EncounterTranscriptTab } from './EncounterTranscriptTab';
 import { EncounterVoiceTab } from './EncounterVoiceTab';
@@ -41,6 +43,7 @@ interface Props {
     recoveryNotice?: string | null;
     onGenerateSummary?: () => void;
     selectedTab: EncounterTab;
+    focusLineId?: string | null;
     onSelectTab?: (tab: EncounterTab) => void;
     onBack?: () => void;
     onExport?: () => void;
@@ -49,13 +52,14 @@ interface Props {
 /** One encounter: transcript with timing cues, the voice against the patient's habit, and the summary. */
 export function EncounterScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
+    const scrollRef = useRef<ScrollViewInstance>(null);
     const nbChanges = props.voice.verdict === VoiceReadingVerdict.Compared ? props.voice.changes.length : 0;
     const subjectColor = SubjectColor.of(props.patientKey);
     const subjectInitial = props.patientName.trim().split(' ').pop()?.charAt(0).toUpperCase() ?? '';
     const banner = nbChanges === 1 ? LL.voiceTab.bannerOne() : LL.voiceTab.bannerMany({ count: nbChanges });
 
     return (
-        <ScreenFrame>
+        <ScreenFrame scrollRef={scrollRef}>
             <NavigationBar
                 backLabel={LL.homeScreen.title()}
                 onBack={props.onBack}
@@ -113,6 +117,8 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                         lines={props.lines}
                         timeline={props.timeline}
                         timingNote={props.timingNote}
+                        focusLineId={props.focusLineId ?? null}
+                        scrollRef={scrollRef}
                     />
                 </View>
             ) : props.selectedTab === EncounterTab.Voice ? (

@@ -1,6 +1,6 @@
 import type React from 'react';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
@@ -11,6 +11,7 @@ interface Props {
     hasTabBar?: boolean;
     isScrollable?: boolean;
     footer?: ReactNode;
+    scrollRef?: React.Ref<ScrollViewInstance>;
 }
 
 /** Paper-colored screen with safe-area padding, optional scroll and a pinned footer. */
@@ -20,6 +21,7 @@ export function ScreenFrame({
     hasTabBar = false,
     isScrollable = true,
     footer,
+    scrollRef,
 }: Props): React.JSX.Element {
     const insets = useSafeAreaInsets();
     const bottom = hasTabBar ? Metric.TAB_BAR_CLEARANCE : insets.bottom + 24;
@@ -28,7 +30,7 @@ export function ScreenFrame({
     return (
         <View style={[STYLES.root, { backgroundColor: background }]}>
             {isScrollable ? (
-                <ScrollView contentContainerStyle={content} showsVerticalScrollIndicator={false}>
+                <ScrollView ref={scrollRef} contentContainerStyle={content} showsVerticalScrollIndicator={false}>
                     {children}
                 </ScrollView>
             ) : (

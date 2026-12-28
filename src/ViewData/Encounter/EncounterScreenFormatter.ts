@@ -51,6 +51,22 @@ export class EncounterScreenFormatter {
         });
     }
 
+    /** The last line starting at or before the passage time; a NaN time (an
+     * absent or unreadable route parameter) has no focus. */
+    public getFocusLineId(lines: readonly TranscriptLine[], startMs: number): string | null {
+        if (lines.length === 0 || Number.isNaN(startMs)) {
+            return null;
+        }
+        let focusLine = lines[0] as TranscriptLine;
+        for (const line of lines) {
+            if (line.startMs <= startMs && line.startMs >= focusLine.startMs) {
+                focusLine = line;
+            }
+        }
+
+        return focusLine.id;
+    }
+
     public getLines(speechTurns: readonly SpeechTurn[]): readonly TranscriptLine[] {
         const timings = this.turnTimingResolver.resolve(speechTurns);
 
@@ -65,6 +81,7 @@ export class EncounterScreenFormatter {
                 this.formatTurnTime(speechTurn.startTime),
                 timings.get(speechTurn.id) ?? TurnTiming.NONE,
                 this.isUncertain(speechTurn),
+                speechTurn.startTime,
             );
         });
     }

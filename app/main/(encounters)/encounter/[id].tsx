@@ -25,7 +25,7 @@ import {
  */
 function EncounterRoute(): React.JSX.Element {
     const { LL } = useLocalization();
-    const { id } = useLocalSearchParams<{ id?: string }>();
+    const { id, focusStartMs } = useLocalSearchParams<{ id?: string; focusStartMs?: string }>();
     const state = Container.get(EncounterScreenState);
     const display = Container.get(EncounterScreenFormatter);
     const patientFormatter = Container.get(PatientFormatter);
@@ -67,6 +67,8 @@ function EncounterRoute(): React.JSX.Element {
     }
 
     const lines = display.getLines(snapshot.speechTurns);
+    // Number() turns an absent or unreadable parameter into NaN: no focus line.
+    const focusLineId = display.getFocusLineId(lines, Number(focusStartMs));
     const patientName = patientFormatter.getDisplayName(snapshot.patientRank, snapshot.patientMemorableLabel);
     const voiceHistory =
         snapshot.voiceHistory === null ? null : voiceHistoryFormatter.getView(patientName, snapshot.voiceHistory);
@@ -106,6 +108,7 @@ function EncounterRoute(): React.JSX.Element {
                 snapshot.encounter === null ? null : display.getRecoveryNotice(snapshot.encounter.getRecoveryStatus())
             }
             selectedTab={selectedTab}
+            focusLineId={focusLineId}
             onSelectTab={(tab) => {
                 setSelectedVoiceKind(null);
                 setSelectedTab(tab);

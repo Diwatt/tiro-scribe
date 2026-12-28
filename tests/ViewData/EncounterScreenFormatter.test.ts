@@ -263,4 +263,43 @@ describe('EncounterScreenFormatter', () => {
 
         expect(display.getTimingNote(lines)).toBe('Timing cues: response delay, silences over 2 s, overlaps.');
     });
+
+    it('carries the turn start time on every transcript line', () => {
+        const lines = display.getLines([
+            makeSpeechTurn('therapist', 134_000, 'First turn.'),
+            makeSpeechTurn('patient', 161_000, 'Second turn.'),
+        ]);
+
+        expect(lines[0].startMs).toBe(134_000);
+        expect(lines[1].startMs).toBe(161_000);
+    });
+
+    it('focuses the last line starting at or before the passage time', () => {
+        const lines = display.getLines([
+            makeSpeechTurn('therapist', 134_000, 'First turn.'),
+            makeSpeechTurn('patient', 161_000, 'Second turn.'),
+            makeSpeechTurn('patient', 190_000, 'Third turn.'),
+        ]);
+
+        expect(display.getFocusLineId(lines, 170_000)).toBe('turn-161000');
+    });
+
+    it('focuses the first line when the passage time precedes the transcript', () => {
+        const lines = display.getLines([
+            makeSpeechTurn('therapist', 134_000, 'First turn.'),
+            makeSpeechTurn('patient', 161_000, 'Second turn.'),
+        ]);
+
+        expect(display.getFocusLineId(lines, 10_000)).toBe('turn-134000');
+    });
+
+    it('returns no focus line on an empty transcript', () => {
+        expect(display.getFocusLineId([], 10_000)).toBeNull();
+    });
+
+    it('returns no focus line when the passage time is not a number', () => {
+        const lines = display.getLines([makeSpeechTurn('therapist', 134_000, 'First turn.')]);
+
+        expect(display.getFocusLineId(lines, Number.NaN)).toBeNull();
+    });
 });
