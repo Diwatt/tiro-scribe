@@ -1,11 +1,9 @@
 # Roadmap V1 — J4, J5, J6 et transverse
 
 > **Mis à jour le 27/12/2026** (`dev` `516a84da`). Document de pilotage de la V1. Les
-> tâches ouvertes restent dans `TODO.md` ; les mesures J1-J3 dans `docs/LIVE_PIPELINE.md` ;
-> les invariants d'architecture dans `docs/app_design_architecture.md`. Spécifications
-> détaillées : `docs/plan-prosodie-j5.md` (J5), `docs/EMBEDDINGS.md` (J6),
-> `docs/COOLING.md` et `docs/plan-compute-budget.md` (Throttle). UI V1 : `docs/DESIGN.md`
-> (§2.6 = prochain écran).
+> mesures J1-J3 dans `docs/LIVE_PIPELINE.md` ; les invariants d'architecture dans
+> `docs/app_design_architecture.md`. Spécifications détaillées : `docs/EMBEDDINGS.md` (J6)
+> et `docs/COOLING.md` (Throttle). UI V1 : `docs/DESIGN.md` (§2.6 = prochain écran).
 >
 > **État au 27/12/2026** : J1 à J5 livrés, socle LLM J4.0 livré, résumé de séance livré
 > (J6 1/2), UI V1 complète (`DESIGN.md` §1, §2.1–§2.5, §3), `PatientMatcher` v2 calibré.
@@ -27,10 +25,10 @@ de conception à implémenter · **[À MESURER]** = hypothèse à trancher par b
 | **Lot B — offline-first** | Catalogue local `Documents/models/catalog/` (`CatalogCache`, `ModelConfigResolver`, `ModelIntegrity`, `Downloader`) ; pipeline VAD + SODA + Whisper + diarisation + attribution + destruction audio. | Run complet **100 % mode avion** sur Pixel 10a. |
 | **Collation branchée** | `EncounterCollator` calcule la collation et le delta J4 à la demande sur les tours attribués + `speech_track_statements`. Pas de `StepKey.Collation`, pas de table redondante. | `EncounterExport` DevConsole ; `src/Pipeline/Collation/`. |
 | **J4.0 — socle LLM ExecuTorch** | `createLLMRunner` (RNE 1.0.0, API impérative ; génération sur worker natif via `executeAsync`), `LlmChatTemplate`, catalogue `llm` (Gemma 4 E2B `8da4w`). Arbitrage des locuteurs abandonné (pivot acoustique CAM++, `601bdcfe`). | `src/InferenceModel/Llm/` ; `tests/InferenceModel/Llm/`. |
-| **J5 — prosodie** | `ProsodyStep` (CREPE + DSP `tiro-dsp`), métriques par tour, comparaison à l'habitude du patient, onglet Voix ; `VoiceHistoryLoader` et écran « Sa voix au fil des séances » (PR #12). | `docs/plan-prosodie-j5.md` ; `docs/prosody-missing.md` (§3 à §8 ouverts). |
+| **J5 — prosodie** | `ProsodyStep` (CREPE + DSP `tiro-dsp`), métriques par tour, comparaison à l'habitude du patient, onglet Voix ; `VoiceHistoryLoader` et écran « Sa voix au fil des séances » (PR #12). | `src/Pipeline/Prosody/` ; écarts §3 à §8 ouverts. |
 | **J6 (1/2) — résumé de séance** | `EncounterSummaryStep` (`encounter-summary@2.2.0`), Map-Reduce par blocs, à la demande depuis la séance (`requestSummaryNow`), onglet Résumé, mini-résumé de la fiche sujet, export. | `src/Pipeline/Step/EncounterSummaryStep.ts` ; `tests/Pipeline/Step/EncounterSummaryStep.test.ts`. |
 | **UI V1 complète** | `docs/DESIGN.md` §1, §2.1–§2.5 et §3 : avant la séance, export, suivi de l'analyse + confirmation du sujet, modèles, historique vocal, déverrouillage biométrie-first. | PR #4 à #12 ; vérifié sur iPad Pro le 27/12. |
-| **PatientMatcher v2** | CAM++ 250f (`speaker-campp@1.2.0`), seuils calibrés **0,82 / 0,15 / 0,55 / 0,05**, biocode cumulé pondéré L2 par poids de parole (`Patient.mergeBiocode`), `biocodeModelVersion` versionné, confirmation en zone grise (`isConfirmed`, `suggestedPatientId`), `reassignPatientAndPruneProvisional`. | PR #3 et #9 ; revalidation terrain sur 10–20 séances même salle / même micro à faire (`TODO.md`). |
+| **PatientMatcher v2** | CAM++ 250f (`speaker-campp@1.2.0`), seuils calibrés **0,82 / 0,15 / 0,55 / 0,05**, biocode cumulé pondéré L2 par poids de parole (`Patient.mergeBiocode`), `biocodeModelVersion` versionné, confirmation en zone grise (`isConfirmed`, `suggestedPatientId`), `reassignPatientAndPruneProvisional`. | PR #3 et #9 ; revalidation terrain sur 10–20 séances même salle / même micro à faire. |
 | **Modèles et moteur** | Silero VAD v6.3, CAM++ `campp-250f`, CREPE seuil voisé 0,5 + DSP `tiro-dsp` 2.2.0 ; Whisper turbo `8da8w-v2` par défaut, moteur Parakeet-ultra derrière le contrat `AsrEngine` (bascule DevConsole) ; Throttle AIMD + télémétrie JSONL. | `src/Api/mocks/inference-models.json` ; commits du 19 au 27/12. |
 
 ---
@@ -161,15 +159,12 @@ L'ordre ci-dessous remplace le graphe J1-J3 de `LIVE_PIPELINE.md` § 2.
 
 ## 5. J5 — Prosodie et psychiatrie computationnelle
 
-Spécification complète : `docs/plan-prosodie-j5.md`.
-
 **Statut (27/12/2026)** : J5 est implémenté et le lot §2.5 de `DESIGN.md` est livré
 (PR #12) — `ProsodyStep` mesure pitch, articulation et pauses par tour, la comparaison à
 l'habitude, l'onglet Voix et l'écran « Sa voix au fil des séances » sont en place ;
 `VoiceHistoryLoader` expose la série complète par sujet (date, valeur, bande d'habitude,
-raison d'exclusion). Restent ouverts : les écarts suivis dans `docs/prosody-missing.md`
-(§3 à §8 ; les points 1 et 2 sont soldés) et les lots 2/4 de la refonte J5.2-R (simulation
-d'habitude, banc split-half — `docs/archive/plan_de_refonte_prosodie_baseline_j5_2_r.md`).
+raison d'exclusion). Restent ouverts : les écarts §3 à §8 (les points 1 et 2 sont soldés)
+et les lots 2/4 de la refonte J5.2-R (simulation d'habitude, banc split-half).
 
 - **Positionnement clinique strict** : aide à l'observation, marqueurs acoustiques et
   temporels objectifs ; **aucun diagnostic ni étiquetage psychiatrique automatisé**.

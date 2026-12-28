@@ -46,7 +46,7 @@ Les trois défauts les plus graves relevés avant ces lots — les repères de t
 - **Aucune commande sans effet.** Un bouton, un interrupteur ou une promesse n'apparaît que s'il fonctionne. Sinon on le masque.
 - Pas d'Incognito, pas de sauvegarde serveur, pas de compte en ligne.
 - Le rouge est réservé à l'enregistrement. Exception déjà en place : les encarts d'erreur (`Tone.Danger`), et l'effacement définitif du coffre (3.5).
-- `AGENTS.md` s'applique : tests, `Localization/`, `pnpm run naming:check`, et aucun commit sans accord explicite.
+- Tests, `Localization/`, `pnpm run naming:check` restent obligatoires, et aucun commit sans accord explicite.
 
 ### Jetons à utiliser
 
@@ -353,7 +353,7 @@ Un sujet garde la même couleur partout, avant et après son nommage : la couleu
 **Ce qui manquait, et qui est comblé**
 
 - `PatientHabitHistoryLoader` compare **une** séance à son passé et ne rend que les séances comparables ; `VoiceHistoryLoader` ajoute la série complète (date, valeur, bande d'habitude, raison d'exclusion).
-- C'est le point 2 de [prosody-missing.md](prosody-missing.md), soldé par `32bd4f91` ; « Ses dernières séances » (3.3) lit la même série.
+- Ce point est soldé par `32bd4f91` ; « Ses dernières séances » (3.3) lit la même série.
 
 ### 2.6 Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique (*« L'homme aux loups »*)
 
@@ -536,7 +536,7 @@ Précisions apportées par les maquettes :
 
 ## 3. Écrans déjà branchés : écarts
 
-**Statut (27/12/2026) : livré** — les écarts ci-dessous sont corrigés (PR #4 à #11, plus la date des listes §3.1 et le coffre §3.5 sur `feat/voice-identification`), sauf les points signalés dans §3.2 et §3.3, et le suivi `docs/prosody-missing.md` (points 3 à 8).
+**Statut (27/12/2026) : livré** — les écarts ci-dessous sont corrigés (PR #4 à #11, plus la date des listes §3.1 et le coffre §3.5 sur `feat/voice-identification`), sauf les points signalés dans §3.2 et §3.3, et le suivi des points 3 à 8.
 
 **P1** = faux, trompeur ou sans effet. **P2** = visible. **P3** = finition.
 
@@ -572,7 +572,7 @@ Précisions apportées par les maquettes :
 
 ### 3.3 Onglet Voix
 
-**Livré** : registres de parole retirés (`b8ad904b`), phrase des deux changements et coche verte (`6bafa9a3`), courbes « Ses dernières séances » (PR #12). **Reste ouvert** : « Quand dans la séance » (point 3 de [prosody-missing.md](prosody-missing.md)).
+**Livré** : registres de parole retirés (`b8ad904b`), phrase des deux changements et coche verte (`6bafa9a3`), courbes « Ses dernières séances » (PR #12). **Reste ouvert** : « Quand dans la séance » (point 3).
 
 | P | Constat | Correction attendue |
 |---|---|---|
@@ -580,7 +580,7 @@ Précisions apportées par les maquettes :
 | P2 | Titre : un changement, puis « et 1 autre changement » | Avec deux changements, les nommer dans une phrase : « Une voix plus aiguë, et plus de longues pauses. » À partir de trois, garder la forme actuelle |
 | P2 | Rien ne change : phrase seule | Ajouter la coche verte et « Hauteur, pauses, volume et échanges dans son habitude. » |
 | P2 | Détail : « Ses dernières séances » en barrette | Courbe à points de la maquette, quand la série existe (2.5) |
-| P3 | « Quand dans la séance » absent | Attend les moments de la séance, point 3 de [prosody-missing.md](prosody-missing.md) |
+| P3 | « Quand dans la séance » absent | Attend les moments de la séance (point 3) |
 
 ### 3.4 Réglages
 
