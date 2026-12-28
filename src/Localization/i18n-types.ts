@@ -398,7 +398,7 @@ type RootTranslation = {
         progress: RequiredParams<'current' | 'total'>;
         /** Create your vault */
         title: string;
-        /** Used to secure, back up and restore your encounters. Stays on this phone. */
+        /** Used to protect your encounters. Stays on this phone. */
         subtitle: string;
         /** Encounter languages */
         languages: string;
@@ -544,7 +544,7 @@ type RootTranslation = {
         emptyChargeBody: string;
         /** Read it back */
         emptyReadTitle: string;
-        /** Transcript, your notes and a mini summary on demand. */
+        /** Transcript, voice and mini summary. */
         emptyReadBody: string;
         /** {count} out of habit */
         outOfHabit: RequiredParams<'count'>;
@@ -944,7 +944,7 @@ type RootTranslation = {
         account: string;
         /** Email */
         email: string;
-        /** Used to secure and restore your vault. Stays on this phone. */
+        /** Used to protect your vault. Stays on this phone. */
         footnote: string;
     };
     securityPage: {
@@ -1762,7 +1762,7 @@ export type TranslationFunctions = {
         progress: (arg: { current: unknown; total: unknown }) => LocalizedString;
         /** Create your vault */
         title: () => LocalizedString;
-        /** Used to secure, back up and restore your encounters. Stays on this phone. */
+        /** Used to protect your encounters. Stays on this phone. */
         subtitle: () => LocalizedString;
         /** Encounter languages */
         languages: () => LocalizedString;
@@ -1908,7 +1908,7 @@ export type TranslationFunctions = {
         emptyChargeBody: () => LocalizedString;
         /** Read it back */
         emptyReadTitle: () => LocalizedString;
-        /** Transcript, your notes and a mini summary on demand. */
+        /** Transcript, voice and mini summary. */
         emptyReadBody: () => LocalizedString;
         /** {count} out of habit */
         outOfHabit: (arg: { count: unknown }) => LocalizedString;
@@ -2296,7 +2296,7 @@ export type TranslationFunctions = {
         account: () => LocalizedString;
         /** Email */
         email: () => LocalizedString;
-        /** Used to secure and restore your vault. Stays on this phone. */
+        /** Used to protect your vault. Stays on this phone. */
         footnote: () => LocalizedString;
     };
     securityPage: {
