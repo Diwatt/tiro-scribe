@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { NextTokenRuleInput, TimestampGrammar, TimestampsMode, WhisperModelSetting } from '@/InferenceModel/Asr';
 
-const FIXTURE_PATH = path.join(__dirname, '..', '..', '..', '..', 'tools', 'fixtures', 'grammar_states_v3.json');
+const FIXTURE_PATH = path.join(__dirname, '..', 'fixtures', 'grammar_states_v3.json');
 const MODEL_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
 
 type ExportedState = [number, number, number, number, number];
