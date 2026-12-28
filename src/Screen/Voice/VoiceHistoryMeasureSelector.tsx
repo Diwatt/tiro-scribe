@@ -3,12 +3,12 @@ import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceHistoryMeasureDisplay } from '@/ViewData';
+import type { VoiceHistoryMeasureFormatter } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    measures: readonly VoiceHistoryMeasureDisplay[];
+    measures: readonly VoiceHistoryMeasureFormatter[];
     selectedKind: ProsodyMeasureKind | null;
     onSelectKind?: (kind: ProsodyMeasureKind) => void;
 }

@@ -1,5 +1,5 @@
 /** One plotted point of a patient's voice history, in the app wording. */
-export class VoiceHistoryPointDisplay {
+export class VoiceHistoryPointFormatter {
     public constructor(
         public readonly encounterId: string,
         public readonly dateLabel: string,

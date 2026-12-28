@@ -5,30 +5,34 @@ import { BiometricKind } from './BiometricKind';
 import { UnlockPromptView } from './UnlockPromptView';
 
 /**
- * UnlockPromptDisplay - the unlock gate wording: with a biometric slot the
+ * UnlockPromptFormatter - the unlock gate wording: with a biometric slot the
  * fingerprint/Face ID button leads and the master password sits behind a link;
  * without one the password field shows directly.
  */
-export class UnlockPromptDisplay {
+export class UnlockPromptFormatter {
     public constructor(private readonly localization: Localization) {}
 
-    public getOf(hasBiometricSlot: boolean, biometricKind: BiometricKind, isPasswordRevealed: boolean): UnlockPromptView {
-        const LL = this.translationFunctions();
+    public getOf(
+        hasBiometricSlot: boolean,
+        biometricKind: BiometricKind,
+        isPasswordRevealed: boolean,
+    ): UnlockPromptView {
+        const Ll = this.translationFunctions();
         if (!hasBiometricSlot || isPasswordRevealed) {
-            return new UnlockPromptView(true, false, LL.unlockVault.submit(), false);
+            return new UnlockPromptView(true, false, Ll.unlockVault.submit(), false);
         }
 
-        return new UnlockPromptView(false, true, this.getBiometricLabelOf(LL, biometricKind), true);
+        return new UnlockPromptView(false, true, this.getBiometricLabelOf(Ll, biometricKind), true);
     }
 
-    private getBiometricLabelOf(LL: TranslationFunctions, biometricKind: BiometricKind): string {
+    private getBiometricLabelOf(Ll: TranslationFunctions, biometricKind: BiometricKind): string {
         switch (biometricKind) {
             case BiometricKind.FaceId:
-                return LL.unlock.withFaceId();
+                return Ll.unlock.withFaceId();
             case BiometricKind.TouchId:
-                return LL.unlock.withTouchId();
+                return Ll.unlock.withTouchId();
             case BiometricKind.Biometrics:
-                return LL.unlock.withBiometrics();
+                return Ll.unlock.withBiometrics();
         }
     }
 
@@ -37,4 +41,4 @@ export class UnlockPromptDisplay {
     }
 }
 
-Container.register(UnlockPromptDisplay, () => new UnlockPromptDisplay(Container.get(Localization)));
+Container.register(UnlockPromptFormatter, () => new UnlockPromptFormatter(Container.get(Localization)));

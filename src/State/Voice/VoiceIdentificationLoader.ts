@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { Encounter, Patient } from '@/Entity';
 import { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenDisplay, PatientDisplay } from '@/ViewData';
+import { EncounterScreenFormatter, PatientFormatter } from '@/ViewData';
 import { VoiceIdentificationClosest } from './Value/VoiceIdentificationClosest';
 import { VoiceIdentificationSnapshot } from './Value/VoiceIdentificationSnapshot';
 
@@ -15,8 +15,8 @@ export class VoiceIdentificationLoader {
     public constructor(
         private readonly encounterRepository: EncounterRepository,
         private readonly patientRepository: PatientRepository,
-        private readonly screenDisplay: EncounterScreenDisplay,
-        private readonly patientDisplay: PatientDisplay,
+        private readonly screenFormatter: EncounterScreenFormatter,
+        private readonly patientFormatter: PatientFormatter,
     ) {}
 
     public async load(encounterUuid: string): Promise<VoiceIdentificationSnapshot> {
@@ -40,13 +40,13 @@ export class VoiceIdentificationLoader {
         const paragraphs = await this.getSummaryParagraphsOf(encounter);
 
         return new VoiceIdentificationSnapshot(
-            this.screenDisplay.getTitleOf(encounter.getCreatedAt()),
-            this.screenDisplay.getDurationOf(encounter.getTotalDuration()),
+            this.screenFormatter.getTitleOf(encounter.getCreatedAt()),
+            this.screenFormatter.getDurationOf(encounter.getTotalDuration()),
             paragraphs,
             patientId,
             closest?.patientId ?? null,
             closest?.patientName ?? null,
-            this.patientDisplay.getPseudonymOf(ranks.get(patientId) ?? 1),
+            this.patientFormatter.getPseudonymOf(ranks.get(patientId) ?? 1),
             !patient.getIsConfirmed(),
         );
     }
@@ -69,7 +69,7 @@ export class VoiceIdentificationLoader {
 
         return new VoiceIdentificationClosest(
             suggestedPatientId,
-            this.patientDisplay.getDisplayNameOf(rank, suggested.getMemorableLabel()),
+            this.patientFormatter.getDisplayNameOf(rank, suggested.getMemorableLabel()),
         );
     }
 
@@ -77,7 +77,7 @@ export class VoiceIdentificationLoader {
     private async getSummaryParagraphsOf(encounter: Encounter): Promise<readonly string[]> {
         const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
         if (summary?.isSummarized()) {
-            const paragraphs = this.screenDisplay.getSummaryOf(summary)?.paragraphs ?? [];
+            const paragraphs = this.screenFormatter.getSummaryOf(summary)?.paragraphs ?? [];
             if (paragraphs.length > 0) {
                 return paragraphs;
             }
@@ -95,7 +95,7 @@ Container.register(
         new VoiceIdentificationLoader(
             Container.get(EncounterRepository),
             Container.get(PatientRepository),
-            Container.get(EncounterScreenDisplay),
-            Container.get(PatientDisplay),
+            Container.get(EncounterScreenFormatter),
+            Container.get(PatientFormatter),
         ),
 );

@@ -2,13 +2,13 @@ import type React from 'react';
 import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
-import type { VoiceHistoryMeasureDisplay, VoiceHistoryPointDisplay } from '@/ViewData';
+import type { VoiceHistoryMeasureFormatter, VoiceHistoryPointFormatter } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceHistoryChartGeometry } from './VoiceHistoryChartGeometry';
 import { VoiceHistoryDot } from './VoiceHistoryDot';
 
 interface Props {
-    measure: VoiceHistoryMeasureDisplay;
+    measure: VoiceHistoryMeasureFormatter;
     label: string;
     height?: number;
 }
@@ -50,7 +50,7 @@ export function VoiceHistoryChart({ measure, label, height = 150 }: Props): Reac
                         stroke={PaperInk.LINE}
                         strokeWidth={1}
                     />
-                    {measure.points.map((point: VoiceHistoryPointDisplay, index: number) => (
+                    {measure.points.map((point: VoiceHistoryPointFormatter, index: number) => (
                         <VoiceHistoryDot
                             key={point.encounterId}
                             point={point}

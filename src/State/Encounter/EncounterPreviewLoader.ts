@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import { EncounterRepository, PatientRepository } from '@/Repository';
-import { type EncounterPreview, EncounterPreviewSource, EncounterScreenDisplay } from '@/ViewData';
+import { type EncounterPreview, EncounterPreviewSource, EncounterScreenFormatter } from '@/ViewData';
 
 /**
  * EncounterPreviewLoader - reads encounters into the home's preview rows: the
@@ -13,7 +13,7 @@ export class EncounterPreviewLoader {
     public constructor(
         private readonly encounterRepository: EncounterRepository,
         private readonly patientRepository: PatientRepository,
-        private readonly screenDisplay: EncounterScreenDisplay,
+        private readonly screenFormatter: EncounterScreenFormatter,
     ) {}
 
     public async loadAll(): Promise<EncounterPreview[]> {
@@ -42,7 +42,7 @@ export class EncounterPreviewLoader {
                 patient?.getMemorableLabel() ?? null,
                 patientId,
             );
-            previews.push(this.screenDisplay.getPreviewOf(source));
+            previews.push(this.screenFormatter.getPreviewOf(source));
         }
 
         return previews;
@@ -55,6 +55,6 @@ Container.register(
         new EncounterPreviewLoader(
             Container.get(EncounterRepository),
             Container.get(PatientRepository),
-            Container.get(EncounterScreenDisplay),
+            Container.get(EncounterScreenFormatter),
         ),
 );

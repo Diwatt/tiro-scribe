@@ -24,7 +24,7 @@ import { EncounterScreenSnapshot } from './Value/EncounterScreenSnapshot';
  * EncounterScreenState – ViewModel for the encounter fiche: loads the
  * Encounter, its Transcription, its prosody report and the queue state from the local database
  * and exposes the domain data to the screen. The wording and the domain-to-
- * screen mapping live in EncounterScreenDisplay, not here.
+ * screen mapping live in EncounterScreenFormatter, not here.
  */
 export class EncounterScreenState {
     // Starts as loading: the fiche has no content until the first load resolves.

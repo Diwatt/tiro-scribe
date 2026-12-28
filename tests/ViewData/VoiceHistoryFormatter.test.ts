@@ -11,12 +11,12 @@ import {
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { DecimalLabel } from '@/ViewData';
-import { VoiceHistoryDisplay } from '@/ViewData/Voice/VoiceHistoryDisplay';
+import { VoiceHistoryFormatter } from '@/ViewData/Voice/VoiceHistoryFormatter';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new VoiceHistoryDisplay(localization);
+const display = new VoiceHistoryFormatter(localization);
 const LL = localization.getLL();
 const locale = localization.getLocale();
 
@@ -49,7 +49,7 @@ const historyOf = (
 ): VoiceHistory =>
     new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current');
 
-describe('VoiceHistoryDisplay', () => {
+describe('VoiceHistoryFormatter', () => {
     it('builds the heading, subtitle and headline from the history', () => {
         const points = [
             pointOf('enc-1', '2026-09-02T10:00:00Z', 154),

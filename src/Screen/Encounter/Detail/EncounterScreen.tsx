@@ -5,7 +5,7 @@ import { NavigationBar, RoundIconButton, ScreenFrame, SegmentedControl, Tag, Tex
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
 import {
-    type EncounterSummaryDisplay,
+    type EncounterSummaryFormatter,
     EncounterTab,
     type SpeakerTalkTimeline,
     type TranscriptLine,
@@ -37,7 +37,7 @@ interface Props {
     onSelectVoiceChange?: (kind: ProsodyMeasureKind) => void;
     onCloseVoiceChange?: () => void;
     onOpenVoiceHistory?: () => void;
-    summary: EncounterSummaryDisplay | null;
+    summary: EncounterSummaryFormatter | null;
     recoveryNotice?: string | null;
     onGenerateSummary?: () => void;
     selectedTab: EncounterTab;

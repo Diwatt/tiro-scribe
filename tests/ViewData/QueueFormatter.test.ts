@@ -6,19 +6,19 @@ import { QueueItemStatus } from '@/Entity/QueueItemStatus';
 import { StepKey } from '@/Entity/StepKey';
 import { Localization } from '@/Localization';
 import { EncounterProgress, WaitReason } from '@/Pipeline';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import { AnalysisStageBuilder } from '@/ViewData/Queue/AnalysisStageBuilder';
-import { QueueDisplay } from '@/ViewData/Queue/QueueDisplay';
+import { QueueFormatter } from '@/ViewData/Queue/QueueFormatter';
 import { QueueStatusKind } from '@/ViewData/Queue/QueueStatus';
 import { StageState } from '@/ViewData/Queue/StageState';
 import { QueueSnapshot } from '@/State/Queue/Value/QueueSnapshot';
 import { QueuedEncounterProgress } from '@/State/Queue/Value/QueuedEncounterProgress';
 
 const localization = new Localization();
-const display = new QueueDisplay(
+const display = new QueueFormatter(
     localization,
-    new EncounterScreenDisplay(localization, new TurnTimingResolver()),
+    new EncounterScreenFormatter(localization, new TurnTimingResolver()),
     new AnalysisStageBuilder(localization),
 );
 
@@ -49,7 +49,7 @@ const queueWithText = (textOffset: number, status = QueueItemStatus.Pending): Qu
     makeItem(StepKey.SpeakerAttribution, CursorUnit.ClipIndex, 0),
 ];
 
-describe('QueueDisplay', () => {
+describe('QueueFormatter', () => {
     it('details the running encounter with the stage of its running step', () => {
         expect(display.getRunningDetailOf(makeQueued(fullQueue(), StepKey.Asr))).toBe('Text');
     });
@@ -133,7 +133,7 @@ describe('QueueDisplay', () => {
             expect(status?.isActive()).toBe(true);
         });
 
-        it.each(QueueDisplay.CHARGER_REASONS)('waits for the charger on %s', (reason) => {
+        it.each(QueueFormatter.CHARGER_REASONS)('waits for the charger on %s', (reason) => {
             const status = display.getStatusOf(new QueueSnapshot(null, [waiting], reason), false);
 
             expect(status?.kind).toBe(QueueStatusKind.WaitingForCharge);
@@ -146,7 +146,7 @@ describe('QueueDisplay', () => {
             expect(display.getStatusOf(snapshot, true)?.kind).toBe(QueueStatusKind.Queued);
         });
 
-        it.each(QueueDisplay.COOLING_REASONS)('cools down on %s', (reason) => {
+        it.each(QueueFormatter.COOLING_REASONS)('cools down on %s', (reason) => {
             expect(display.getStatusOf(new QueueSnapshot(running, [], reason), true)?.kind).toBe(
                 QueueStatusKind.CoolingDown,
             );
@@ -186,7 +186,7 @@ describe('QueueDisplay', () => {
             expect(display.getRunningTitleOf(new QueueSnapshot(running, []), true)).toBe(`Running · ${percent}%`);
         });
 
-        it.each(QueueDisplay.CHARGER_REASONS)('reads paused while waiting for the charger (%s)', (reason) => {
+        it.each(QueueFormatter.CHARGER_REASONS)('reads paused while waiting for the charger (%s)', (reason) => {
             expect(display.getRunningTitleOf(new QueueSnapshot(running, [], reason), false)).toBe(
                 `Paused · ${percent}%`,
             );
@@ -198,7 +198,7 @@ describe('QueueDisplay', () => {
             expect(display.getRunningTitleOf(snapshot, true)).toBe(`Paused · ${percent}%`);
         });
 
-        it.each(QueueDisplay.COOLING_REASONS)('reads paused while cooling down (%s)', (reason) => {
+        it.each(QueueFormatter.COOLING_REASONS)('reads paused while cooling down (%s)', (reason) => {
             expect(display.getRunningTitleOf(new QueueSnapshot(running, [], reason), true)).toBe(
                 `Paused · ${percent}%`,
             );

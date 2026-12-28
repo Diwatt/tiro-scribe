@@ -8,7 +8,7 @@ import type { Encounter, EncounterSummary, Transcription } from '@/Entity';
 import { SharingUnavailableException } from '@/Exception';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { EncounterScreenDisplay } from '@/ViewData';
+import { EncounterScreenFormatter } from '@/ViewData';
 import { EncounterDocumentSection } from './Value/EncounterDocumentSection';
 import { EncounterExportFormat, type EncounterExportOptions } from './Value/EncounterExportOptions';
 
@@ -24,7 +24,7 @@ export class EncounterDocumentExporter {
 
     public constructor(
         private readonly localization: Localization,
-        private readonly screenDisplay: EncounterScreenDisplay,
+        private readonly screenFormatter: EncounterScreenFormatter,
         private readonly logger: AppLogger,
     ) {}
 
@@ -111,7 +111,7 @@ export class EncounterDocumentExporter {
                 value: encounter.getCreatedAt().local().format(translation.exportDocument.dateFormat()),
             }),
             translation.exportDocument.duration({
-                value: this.screenDisplay.getDurationOf(encounter.getTotalDuration()),
+                value: this.screenFormatter.getDurationOf(encounter.getTotalDuration()),
             }),
         ];
         const model = this.getModelLabelOf(transcription);
@@ -196,7 +196,7 @@ export class EncounterDocumentExporter {
         if (transcription === null) {
             return null;
         }
-        const lines = this.screenDisplay.getLinesOf(transcription.getSpeechTurns());
+        const lines = this.screenFormatter.getLinesOf(transcription.getSpeechTurns());
         if (lines.length === 0) {
             return null;
         }
@@ -245,7 +245,7 @@ Container.register(
     () =>
         new EncounterDocumentExporter(
             Container.get(Localization),
-            Container.get(EncounterScreenDisplay),
+            Container.get(EncounterScreenFormatter),
             Container.get(AppLogger),
         ),
 );

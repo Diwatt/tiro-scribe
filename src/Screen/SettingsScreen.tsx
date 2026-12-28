@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
-import { SettingsDisplay } from '@/ViewData';
+import { SettingsFormatter } from '@/ViewData';
 import { SettingsState } from '@/State/Settings/SettingsState';
 import { SettingsHomeScreen } from './Setting/SettingsHomeScreen';
 
@@ -12,7 +12,7 @@ import { SettingsHomeScreen } from './Setting/SettingsHomeScreen';
 export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Element {
     const router = useRouter();
     const settings = Container.get(SettingsState);
-    const settingsDisplay = Container.get(SettingsDisplay);
+    const settingsFormatter = Container.get(SettingsFormatter);
     const processingTiming = settings.processingTiming.get();
 
     useFocusEffect(
@@ -27,7 +27,7 @@ export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Elem
             profileDetail={settings.profileDetail.get()}
             securityValue={settings.securityValue.get()}
             storageValue={settings.storageValue.get()}
-            processingValue={processingTiming === null ? '' : settingsDisplay.getProcessingLabelOf(processingTiming)}
+            processingValue={processingTiming === null ? '' : settingsFormatter.getProcessingLabelOf(processingTiming)}
             version={Constants.expoConfig?.version ?? ''}
             onProfile={() => router.push('/main/settings-profile')}
             onSecurity={() => router.push('/main/settings-security')}

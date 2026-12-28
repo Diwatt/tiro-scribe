@@ -9,7 +9,7 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
 import type { ModelStorageRow } from '@/ViewData';
-import { type ModelGroupKey, ModelsDisplay } from '@/ViewData';
+import { type ModelGroupKey, ModelsFormatter } from '@/ViewData';
 import { HomeState } from '@/State/Home/HomeState';
 
 /**
@@ -28,7 +28,7 @@ export class ModelsScreenState {
         private readonly installer: Installer,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
-        private readonly modelsDisplay: ModelsDisplay,
+        private readonly modelsFormatter: ModelsFormatter,
     ) {}
 
     public closeWifiModal(): void {
@@ -51,7 +51,7 @@ export class ModelsScreenState {
 
     /** The installed-model rows of the storage screen, from the same live downloads. */
     public getStorageRows(): readonly ModelStorageRow[] {
-        return this.modelsDisplay.getStorageRowsOf(this.getDownloads());
+        return this.modelsFormatter.getStorageRowsOf(this.getDownloads());
     }
 
     public async load(): Promise<void> {
@@ -79,7 +79,7 @@ export class ModelsScreenState {
             await this.load();
             return;
         }
-        const capabilities = modelKey === undefined ? null : ModelsDisplay.getCapabilitiesOf(modelKey);
+        const capabilities = modelKey === undefined ? null : ModelsFormatter.getCapabilitiesOf(modelKey);
         const failedDownloads = downloads.filter(
             (download) =>
                 ModelsScreenState.isFailedState(download.getState()) &&
@@ -143,6 +143,6 @@ Container.register(
             Container.get(Installer),
             Container.get(Localization),
             Container.get(AppLogger),
-            Container.get(ModelsDisplay),
+            Container.get(ModelsFormatter),
         ),
 );

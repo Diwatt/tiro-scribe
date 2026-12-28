@@ -1,6 +1,6 @@
 /** The clinical summary as the fiche displays it: its paragraphs, and how far
  * the map/merge persisted it. */
-export class EncounterSummaryDisplay {
+export class EncounterSummaryFormatter {
     public constructor(
         public readonly paragraphs: readonly string[],
         public readonly isComplete: boolean,

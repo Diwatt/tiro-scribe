@@ -10,14 +10,14 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
 import { EncounterPreviewLoader } from '@/State/Encounter/EncounterPreviewLoader';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new EncounterScreenDisplay(localization, new TurnTimingResolver());
+const display = new EncounterScreenFormatter(localization, new TurnTimingResolver());
 
 const PATIENT_OLD = new Patient({ uuid: 'patient-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') });
 const PATIENT_NEW = new Patient({ uuid: 'patient-new', createdAt: dayjs.utc('2026-02-01T10:00:00Z') });

@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { UnlockPromptDisplay } from '@/ViewData';
+import { UnlockPromptFormatter } from '@/ViewData';
 import { BiometricKindReader } from '@/Service';
 import { UnlockState } from '@/State/Start/UnlockState';
 import { Metric } from '@/theme/Metric';
@@ -23,7 +23,7 @@ import { TypeScale } from '@/theme/TypeScale';
 export const UnlockGateScreen = observer(function UnlockGateScreen(): React.JSX.Element {
     const { LL } = useLocalization();
     const unlock = Container.get(UnlockState);
-    const view = Container.get(UnlockPromptDisplay).getOf(
+    const view = Container.get(UnlockPromptFormatter).getOf(
         unlock.hasBiometricSlot.get(),
         Container.get(BiometricKindReader).read(),
         unlock.isPasswordRevealed.get(),

@@ -3,16 +3,16 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
-import { PatientDisplay } from '@/ViewData/Patient/PatientDisplay';
+import { PatientFormatter } from '@/ViewData/Patient/PatientFormatter';
 import { PatientStatus } from '@/ViewData/Patient/PatientStatus';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const encounterScreenDisplay = new EncounterScreenDisplay(localization, new TurnTimingResolver());
-const display = new PatientDisplay(localization, encounterScreenDisplay);
+const encounterScreenFormatter = new EncounterScreenFormatter(localization, new TurnTimingResolver());
+const display = new PatientFormatter(localization, encounterScreenFormatter);
 
 const localized = (label: (translation: TranslationFunctions) => string): string => {
     return label(localization.getTranslationFunctions(localization.getLocale()));
@@ -24,7 +24,7 @@ const makeEncounter = (uuid: string, createdAt: string, totalDuration: number): 
 const NEWEST = makeEncounter('enc-new', '2026-03-01T10:00:00Z', 3_000_000);
 const OLDEST = makeEncounter('enc-old', '2026-01-01T10:00:00Z', 1_800_000);
 
-describe('PatientDisplay', () => {
+describe('PatientFormatter', () => {
     it('reads the last encounter relative to now', () => {
         expect(display.getAgoOf(dayjs.utc('2026-03-01T10:00:00Z'), dayjs.utc('2026-03-04T10:00:00Z'))).toBe(
             dayjs.utc('2026-03-01T10:00:00Z').from(dayjs.utc('2026-03-04T10:00:00Z')),
@@ -42,8 +42,8 @@ describe('PatientDisplay', () => {
         expect(facts[0].value).toBe(
             OLDEST.getCreatedAt().local().format(localized((translation) => translation.patientSheet.dateFormat())),
         );
-        expect(facts[1].value).toBe(encounterScreenDisplay.getDurationOf(4_800_000));
-        expect(facts[2].value).toBe(encounterScreenDisplay.getDurationOf(2_400_000));
+        expect(facts[1].value).toBe(encounterScreenFormatter.getDurationOf(4_800_000));
+        expect(facts[2].value).toBe(encounterScreenFormatter.getDurationOf(2_400_000));
     });
 
     it('has no facts without encounters', () => {
@@ -92,7 +92,7 @@ describe('PatientDisplay', () => {
         const row = display.getRowOf(OLDEST, 'Opening words');
 
         expect(row.id).toBe('enc-old');
-        expect(row.meta).toBe(encounterScreenDisplay.getDurationOf(1_800_000));
+        expect(row.meta).toBe(encounterScreenFormatter.getDurationOf(1_800_000));
         expect(row.excerpt).toBe('Opening words');
     });
 
@@ -141,6 +141,6 @@ describe('PatientDisplay', () => {
     });
 
     it('titles the last encounter like the encounter fiche', () => {
-        expect(display.getTitleOf(NEWEST)).toBe(encounterScreenDisplay.getTitleOf(NEWEST.getCreatedAt()));
+        expect(display.getTitleOf(NEWEST)).toBe(encounterScreenFormatter.getTitleOf(NEWEST.getCreatedAt()));
     });
 });

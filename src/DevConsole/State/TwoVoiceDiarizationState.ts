@@ -12,7 +12,7 @@ import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { Biocode, SpeakerVector, SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
 import { DiarizationCalibration } from '@/Pipeline/Diarize/Value/DiarizationCalibration';
 import { EncounterRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { EncounterRecorder, TherapistVoiceReferenceLoader } from '@/Service';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
@@ -286,7 +286,7 @@ export class TwoVoiceDiarizationState {
             }
             if (
                 turn.speakerConfidence !== null &&
-                turn.speakerConfidence < EncounterScreenDisplay.UNCERTAIN_SPEAKER_BELOW
+                turn.speakerConfidence < EncounterScreenFormatter.UNCERTAIN_SPEAKER_BELOW
             ) {
                 nbUncertainTurns += 1;
             }

@@ -1,18 +1,18 @@
 import { TranscriptionTiming } from '@/Entity/TranscriptionTiming';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { SettingsDisplay } from '@/ViewData/Settings/SettingsDisplay';
+import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';
 import { StorageFootprint } from '@/Service/StorageFootprint';
 import { PaperInk } from '@/theme/PaperInk';
 
 const localization = new Localization();
-const display = new SettingsDisplay(localization);
+const display = new SettingsFormatter(localization);
 
 const localized = (label: (translation: TranslationFunctions) => string): string => {
     return label(localization.getTranslationFunctions(localization.getLocale()));
 };
 
-describe('SettingsDisplay', () => {
+describe('SettingsFormatter', () => {
     it('takes the first letter of the first two words as initials', () => {
         expect(display.getInitialsOf('  marie claire Dupont ')).toBe('MC');
     });

@@ -11,18 +11,18 @@ import {
     type VoiceHistorySeries,
 } from '@/Pipeline';
 import { DecimalLabel } from '../Settings/DecimalLabel';
-import { VoiceHistoryMeasureDisplay } from './VoiceHistoryMeasureDisplay';
-import { VoiceHistoryPointDisplay } from './VoiceHistoryPointDisplay';
+import { VoiceHistoryMeasureFormatter } from './VoiceHistoryMeasureFormatter';
+import { VoiceHistoryPointFormatter } from './VoiceHistoryPointFormatter';
 import { VoiceHistoryView } from './VoiceHistoryView';
 
 type Wording = (Ll: TranslationFunctions) => string;
 
 /**
- * VoiceHistoryDisplay - the everyday wording of the voice history screen:
+ * VoiceHistoryFormatter - the everyday wording of the voice history screen:
  * measure names and units, short dates, readable values, the habit band and
  * the plain reason of each set-aside encounter.
  */
-export class VoiceHistoryDisplay {
+export class VoiceHistoryFormatter {
     /** Display order of the measures: pitch, pauses, speech rate, then voice quality. */
     public static readonly MEASURE_ORDER: readonly ProsodyMeasureKind[] = [
         ProsodyMeasureKind.MedianPitch,
@@ -87,7 +87,7 @@ export class VoiceHistoryDisplay {
 
     private getHeadlineOf(
         history: VoiceHistory,
-        measures: readonly VoiceHistoryMeasureDisplay[],
+        measures: readonly VoiceHistoryMeasureFormatter[],
         Ll: TranslationFunctions,
     ): string {
         if (!history.habitStatus.hasHabit()) {
@@ -104,7 +104,7 @@ export class VoiceHistoryDisplay {
     }
 
     private static getFormattedValueOf(kind: ProsodyMeasureKind, value: number, locale: string): string {
-        return DecimalLabel.format(value, locale, VoiceHistoryDisplay.FRACTION_DIGITS[kind] ?? 0);
+        return DecimalLabel.format(value, locale, VoiceHistoryFormatter.FRACTION_DIGITS[kind] ?? 0);
     }
 
     private static getRequiredOf(
@@ -123,17 +123,17 @@ export class VoiceHistoryDisplay {
         series: VoiceHistorySeries,
         Ll: TranslationFunctions,
         locale: string,
-    ): VoiceHistoryMeasureDisplay {
-        const unit = VoiceHistoryDisplay.getRequiredOf(VoiceHistoryDisplay.UNITS, series.kind)(Ll);
+    ): VoiceHistoryMeasureFormatter {
+        const unit = VoiceHistoryFormatter.getRequiredOf(VoiceHistoryFormatter.UNITS, series.kind)(Ll);
         const band = series.habit;
         const points = series.points.map((point) => this.getPointOf(point, series.kind, band, unit, Ll, locale));
         const lastValuePoint = [...points].reverse().find((point) => point.value !== null) ?? null;
         const firstPoint = points[0];
         const lastPoint = points[points.length - 1];
 
-        return new VoiceHistoryMeasureDisplay(
+        return new VoiceHistoryMeasureFormatter(
             series.kind,
-            VoiceHistoryDisplay.getRequiredOf(VoiceHistoryDisplay.NAMES, series.kind)(Ll),
+            VoiceHistoryFormatter.getRequiredOf(VoiceHistoryFormatter.NAMES, series.kind)(Ll),
             unit,
             points,
             band?.lower ?? null,
@@ -153,8 +153,8 @@ export class VoiceHistoryDisplay {
         locale: string,
     ): string {
         return Ll.voiceHistory.habitRange({
-            low: VoiceHistoryDisplay.getFormattedValueOf(kind, band.lower, locale),
-            high: VoiceHistoryDisplay.getFormattedValueOf(kind, band.upper, locale),
+            low: VoiceHistoryFormatter.getFormattedValueOf(kind, band.lower, locale),
+            high: VoiceHistoryFormatter.getFormattedValueOf(kind, band.upper, locale),
             unit,
         });
     }
@@ -171,7 +171,7 @@ export class VoiceHistoryDisplay {
     private getOrderedSeriesOf(history: VoiceHistory): VoiceHistorySeries[] {
         const ordered: VoiceHistorySeries[] = [];
         const remaining = [...history.series.values()];
-        for (const kind of VoiceHistoryDisplay.MEASURE_ORDER) {
+        for (const kind of VoiceHistoryFormatter.MEASURE_ORDER) {
             const series = history.getSeriesOf(kind);
             if (series !== null) {
                 ordered.push(series);
@@ -197,19 +197,19 @@ export class VoiceHistoryDisplay {
         unit: string,
         Ll: TranslationFunctions,
         locale: string,
-    ): VoiceHistoryPointDisplay {
+    ): VoiceHistoryPointFormatter {
         const value = point.value;
-        const valueLabel = value === null ? '—' : `${VoiceHistoryDisplay.getFormattedValueOf(kind, value, locale)} ${unit}`;
-        const isOutOfHabit = VoiceHistoryDisplay.isOutOfHabit(point, band);
+        const valueLabel = value === null ? '—' : `${VoiceHistoryFormatter.getFormattedValueOf(kind, value, locale)} ${unit}`;
+        const isOutOfHabit = VoiceHistoryFormatter.isOutOfHabit(point, band);
 
-        return new VoiceHistoryPointDisplay(
+        return new VoiceHistoryPointFormatter(
             point.encounterId,
             point.date.local().format(Ll.patientList.dateFormat()),
             value,
             valueLabel,
             isOutOfHabit,
             point.isExcluded,
-            point.exclusionReason === null ? null : VoiceHistoryDisplay.ISSUES[point.exclusionReason](Ll),
+            point.exclusionReason === null ? null : VoiceHistoryFormatter.ISSUES[point.exclusionReason](Ll),
             point.isCurrentEncounter,
         );
     }
@@ -233,4 +233,4 @@ export class VoiceHistoryDisplay {
     }
 }
 
-Container.register(VoiceHistoryDisplay, () => new VoiceHistoryDisplay(Container.get(Localization)));
+Container.register(VoiceHistoryFormatter, () => new VoiceHistoryFormatter(Container.get(Localization)));

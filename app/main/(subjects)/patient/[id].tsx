@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { PatientDisplay } from '@/ViewData';
+import { PatientFormatter } from '@/ViewData';
 import { LoadFailureScreen } from '@/Screen/LoadFailureScreen';
 import { PatientSheetScreen } from '@/Screen/Patient/PatientSheetScreen';
 import { PatientSheetState } from '@/State/Patient/PatientSheetState';
@@ -19,7 +19,7 @@ function PatientSheetRoute(): React.JSX.Element {
     const { LL } = useLocalization();
     const { id } = useLocalSearchParams<{ id?: string }>();
     const patientSheet = Container.get(PatientSheetState);
-    const patientDisplay = Container.get(PatientDisplay);
+    const patientFormatter = Container.get(PatientFormatter);
     const snapshot = patientSheet.snapshot$.get();
     const lastEncounterId = snapshot.lastEncounterId;
 
@@ -57,7 +57,7 @@ function PatientSheetRoute(): React.JSX.Element {
         <PatientSheetScreen
             name={snapshot.name}
             patientKey={id ?? snapshot.name}
-            recognisedLabel={patientDisplay.getRecognisedLabelOf(snapshot.nbEncounters)}
+            recognisedLabel={patientFormatter.getRecognisedLabelOf(snapshot.nbEncounters)}
             facts={snapshot.facts}
             lastAgo={snapshot.lastAgo}
             lastTitle={snapshot.lastTitle}

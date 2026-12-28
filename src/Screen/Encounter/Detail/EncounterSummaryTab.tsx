@@ -2,11 +2,11 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PillButton, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterSummaryDisplay } from '@/ViewData';
+import type { EncounterSummaryFormatter } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    summary: EncounterSummaryDisplay | null;
+    summary: EncounterSummaryFormatter | null;
     onGenerate?: () => void;
 }
 

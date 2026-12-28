@@ -10,16 +10,16 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter, EncounterSummary, Patient, SpeechTurn, Transcription } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
-import { PatientDisplay } from '@/ViewData';
+import { PatientFormatter } from '@/ViewData';
 import { VoiceIdentificationLoader } from '@/State/Voice/VoiceIdentificationLoader';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const screenDisplay = new EncounterScreenDisplay(localization, new TurnTimingResolver());
-const patientDisplay = new PatientDisplay(localization, screenDisplay);
+const screenFormatter = new EncounterScreenFormatter(localization, new TurnTimingResolver());
+const patientFormatter = new PatientFormatter(localization, screenFormatter);
 
 const CONFIRMED = new Patient({
     uuid: 'patient-confirmed',
@@ -76,8 +76,8 @@ const makeLoader = (options: LoaderOptions = {}): VoiceIdentificationLoader => {
             findOne: jest.fn(async (): Promise<Patient | null> => patient ?? null),
             findAllInCreationOrder: jest.fn(async (): Promise<readonly Patient[]> => patients),
         } as unknown as PatientRepository,
-        screenDisplay,
-        patientDisplay,
+        screenFormatter,
+        patientFormatter,
     );
 };
 
@@ -115,11 +115,11 @@ describe('VoiceIdentificationLoader', () => {
         const encounter = makeEncounter();
         const snapshot = await makeLoader({ encounter, summary: FULL_SUMMARY }).load('enc-1');
 
-        expect(snapshot.encounterTitle).toBe(screenDisplay.getTitleOf(encounter.getCreatedAt()));
-        expect(snapshot.durationLabel).toBe(screenDisplay.getDurationOf(1_800_000));
+        expect(snapshot.encounterTitle).toBe(screenFormatter.getTitleOf(encounter.getCreatedAt()));
+        expect(snapshot.durationLabel).toBe(screenFormatter.getDurationOf(1_800_000));
         expect(snapshot.summaryParagraphs).toEqual(['First paragraph.', 'Second paragraph.']);
         expect(snapshot.patientUuid).toBe(PROVISIONAL.uuid);
-        expect(snapshot.pseudonym).toBe(patientDisplay.getPseudonymOf(2));
+        expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonymOf(2));
         expect(snapshot.closestPatientId).toBe(CONFIRMED.uuid);
         expect(snapshot.closestPatientName).toBe('The wolf man');
         expect(snapshot.isProvisional).toBe(true);
@@ -133,7 +133,7 @@ describe('VoiceIdentificationLoader', () => {
 
         const snapshot = await loader.load('enc-1');
 
-        expect(snapshot.closestPatientName).toBe(patientDisplay.getPseudonymOf(1));
+        expect(snapshot.closestPatientName).toBe(patientFormatter.getPseudonymOf(1));
     });
 
     it('falls back to the transcript opening words without a complete summary', async () => {
@@ -187,6 +187,6 @@ describe('VoiceIdentificationLoader', () => {
 
         expect(snapshot.isProvisional).toBe(false);
         expect(snapshot.patientUuid).toBe(UNNAMED_CONFIRMED.uuid);
-        expect(snapshot.pseudonym).toBe(patientDisplay.getPseudonymOf(1));
+        expect(snapshot.pseudonym).toBe(patientFormatter.getPseudonymOf(1));
     });
 });

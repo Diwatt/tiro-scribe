@@ -11,16 +11,16 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter, Patient } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { EncounterRepository, PatientRepository, QueueItemRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
-import { PatientDisplay } from '@/ViewData/Patient/PatientDisplay';
+import { PatientFormatter } from '@/ViewData/Patient/PatientFormatter';
 import { PatientStatus } from '@/ViewData/Patient/PatientStatus';
 import { PatientListState } from '@/State/Patient/PatientListState';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new PatientDisplay(localization, new EncounterScreenDisplay(localization, new TurnTimingResolver()));
+const display = new PatientFormatter(localization, new EncounterScreenFormatter(localization, new TurnTimingResolver()));
 
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;

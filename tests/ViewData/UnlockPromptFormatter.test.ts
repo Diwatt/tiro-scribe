@@ -1,11 +1,11 @@
 import { Localization } from '@/Localization';
-import { BiometricKind, UnlockPromptDisplay } from '@/ViewData';
+import { BiometricKind, UnlockPromptFormatter } from '@/ViewData';
 
 const localization = new Localization();
 const LL = localization.getLL();
-const display = new UnlockPromptDisplay(localization);
+const display = new UnlockPromptFormatter(localization);
 
-describe('UnlockPromptDisplay', () => {
+describe('UnlockPromptFormatter', () => {
     it('shows the master password field directly without a biometric slot', () => {
         const view = display.getOf(false, BiometricKind.FaceId, false);
 

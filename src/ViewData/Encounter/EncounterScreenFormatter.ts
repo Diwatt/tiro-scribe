@@ -10,7 +10,7 @@ import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { EncounterPreview } from './EncounterPreview';
 import type { EncounterPreviewSource } from './EncounterPreviewSource';
-import { EncounterSummaryDisplay } from './EncounterSummaryDisplay';
+import { EncounterSummaryFormatter } from './EncounterSummaryFormatter';
 import { SpeakerTalkTimeline } from './SpeakerTalkTimeline';
 
 import { TranscriptLine } from './TranscriptLine';
@@ -21,11 +21,11 @@ import { TurnTimingResolver } from './TurnTimingResolver';
 dayjs.extend(duration);
 
 /**
- * EncounterScreenDisplay – the fiche's presentation: it translates the
+ * EncounterScreenFormatter – the fiche's presentation: it translates the
  * domain data of EncounterScreenSnapshot into the screen model (heading
  * title, transcript lines with speaker and mm:ss offsets). The React components stay dumb.
  */
-export class EncounterScreenDisplay {
+export class EncounterScreenFormatter {
     /** Display thresholds only: a diluted speaker confidence (a turn straddling
      * two speakers, or carrying a deduced label) and a mean token probability
      * below the transcription threshold show a doubt mark on the turn, the
@@ -76,7 +76,7 @@ export class EncounterScreenDisplay {
      * never promises more room than the device holds. */
     public getFreeSpaceOf(availableDiskBytes: number): string {
         return this.translationFunctions().homeScreen.freeSpace({
-            size: Math.floor(availableDiskBytes / EncounterScreenDisplay.BYTES_PER_GIGABYTE),
+            size: Math.floor(availableDiskBytes / EncounterScreenFormatter.BYTES_PER_GIGABYTE),
         });
     }
 
@@ -135,7 +135,7 @@ export class EncounterScreenDisplay {
 
     /** The clinical summary as the fiche displays it, null before the first
      * block: its paragraphs and the map progress. */
-    public getSummaryOf(summary: EncounterSummary | null): EncounterSummaryDisplay | null {
+    public getSummaryOf(summary: EncounterSummary | null): EncounterSummaryFormatter | null {
         if (summary === null) {
             return null;
         }
@@ -145,7 +145,7 @@ export class EncounterScreenDisplay {
             .map((paragraph) => paragraph.trim())
             .filter((paragraph) => paragraph !== '');
 
-        return new EncounterSummaryDisplay(paragraphs, summary.isComplete, summary.getBlocks().length);
+        return new EncounterSummaryFormatter(paragraphs, summary.isComplete, summary.getBlocks().length);
     }
 
     /** The neutral interruption notice of the fiche, null when the capture
@@ -230,13 +230,13 @@ export class EncounterScreenDisplay {
     private isUncertain(speechTurn: SpeechTurn): boolean {
         const isSpeakerUncertain =
             speechTurn.speakerConfidence !== null &&
-            speechTurn.speakerConfidence < EncounterScreenDisplay.UNCERTAIN_SPEAKER_BELOW;
+            speechTurn.speakerConfidence < EncounterScreenFormatter.UNCERTAIN_SPEAKER_BELOW;
 
-        return isSpeakerUncertain || speechTurn.confidence < EncounterScreenDisplay.UNCERTAIN_TRANSCRIPTION_BELOW;
+        return isSpeakerUncertain || speechTurn.confidence < EncounterScreenFormatter.UNCERTAIN_TRANSCRIPTION_BELOW;
     }
 }
 
 Container.register(
-    EncounterScreenDisplay,
-    () => new EncounterScreenDisplay(Container.get(Localization), Container.get(TurnTimingResolver)),
+    EncounterScreenFormatter,
+    () => new EncounterScreenFormatter(Container.get(Localization), Container.get(TurnTimingResolver)),
 );

@@ -18,13 +18,13 @@ jest.mock('@/Database/Database', () => ({
     Database: { getDatabaseKey: jest.fn(() => 'db-key') },
 }));
 
-import { SettingsDisplay } from '@/ViewData/Settings/SettingsDisplay';
+import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';
 import type { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import { StorageFootprint } from '@/Service/StorageFootprint';
 import type { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { SettingsState } from '@/State/Settings/SettingsState';
 
-const display = new SettingsDisplay(new Localization());
+const display = new SettingsFormatter(new Localization());
 
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;

@@ -12,15 +12,15 @@ import { Encounter, EncounterSummary, Patient, SpeechTurn, Transcription } from 
 import { Localization } from '@/Localization';
 import type { Clock } from '@/Pipeline';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterScreenDisplay } from '@/ViewData/Encounter/EncounterScreenDisplay';
+import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { TurnTimingResolver } from '@/ViewData/Encounter/TurnTimingResolver';
-import { PatientDisplay } from '@/ViewData/Patient/PatientDisplay';
+import { PatientFormatter } from '@/ViewData/Patient/PatientFormatter';
 import { PatientSheetState } from '@/State/Patient/PatientSheetState';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new PatientDisplay(localization, new EncounterScreenDisplay(localization, new TurnTimingResolver()));
+const display = new PatientFormatter(localization, new EncounterScreenFormatter(localization, new TurnTimingResolver()));
 const NOW_MS = dayjs.utc('2026-03-04T10:00:00Z').valueOf();
 
 const makeLogger = (): AppLogger =>

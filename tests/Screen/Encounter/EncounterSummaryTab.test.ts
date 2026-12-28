@@ -1,5 +1,5 @@
 import { Localization } from '@/Localization';
-import { EncounterSummaryDisplay } from '@/ViewData/Encounter/EncounterSummaryDisplay';
+import { EncounterSummaryFormatter } from '@/ViewData/Encounter/EncounterSummaryFormatter';
 import { EncounterSummaryTab } from '@/Screen/Encounter/Detail/EncounterSummaryTab';
 
 const LL = new Localization().getLL();
@@ -18,9 +18,9 @@ const collectText = (node: unknown): string[] => {
     return [];
 };
 
-describe('EncounterSummaryDisplay tab states', () => {
+describe('EncounterSummaryFormatter tab states', () => {
     it('shows only the progress wording while in progress without paragraphs', () => {
-        const summary = new EncounterSummaryDisplay([], false, 2);
+        const summary = new EncounterSummaryFormatter([], false, 2);
 
         expect(summary.shouldShowProgress()).toBe(true);
         expect(summary.shouldShowEmpty()).toBe(false);
@@ -28,14 +28,14 @@ describe('EncounterSummaryDisplay tab states', () => {
     });
 
     it('shows the empty wording for a complete summary without paragraphs', () => {
-        const summary = new EncounterSummaryDisplay([], true, 0);
+        const summary = new EncounterSummaryFormatter([], true, 0);
 
         expect(summary.shouldShowProgress()).toBe(false);
         expect(summary.shouldShowEmpty()).toBe(true);
     });
 
     it('keeps the paragraphs without the empty wording once a complete summary has text', () => {
-        const summary = new EncounterSummaryDisplay(['Le patient dort mieux.'], true, 1);
+        const summary = new EncounterSummaryFormatter(['Le patient dort mieux.'], true, 1);
 
         expect(summary.hasParagraphs()).toBe(true);
         expect(summary.shouldShowProgress()).toBe(false);
@@ -43,7 +43,7 @@ describe('EncounterSummaryDisplay tab states', () => {
     });
 
     it('shows progress and paragraphs together while the rest is being written', () => {
-        const summary = new EncounterSummaryDisplay(['Le patient dort mieux.'], false, 3);
+        const summary = new EncounterSummaryFormatter(['Le patient dort mieux.'], false, 3);
 
         expect(summary.hasParagraphs()).toBe(true);
         expect(summary.shouldShowProgress()).toBe(true);
@@ -53,21 +53,21 @@ describe('EncounterSummaryDisplay tab states', () => {
 
 describe('EncounterSummaryTab rendering', () => {
     it('shows the progress wording alone while no paragraph exists yet', () => {
-        const texts = collectText(EncounterSummaryTab({ summary: new EncounterSummaryDisplay([], false, 2) }));
+        const texts = collectText(EncounterSummaryTab({ summary: new EncounterSummaryFormatter([], false, 2) }));
 
         expect(texts).toContain(LL.encounterScreen.summaryInProgress({ count: 2 }));
         expect(texts).not.toContain(LL.encounterScreen.summaryEmpty());
     });
 
     it('shows the empty wording once a complete summary has no paragraph', () => {
-        const texts = collectText(EncounterSummaryTab({ summary: new EncounterSummaryDisplay([], true, 0) }));
+        const texts = collectText(EncounterSummaryTab({ summary: new EncounterSummaryFormatter([], true, 0) }));
 
         expect(texts).toContain(LL.encounterScreen.summaryEmpty());
     });
 
     it('shows the paragraphs and never the empty wording when they exist', () => {
         const texts = collectText(
-            EncounterSummaryTab({ summary: new EncounterSummaryDisplay(['Le patient dort mieux.'], false, 2) }),
+            EncounterSummaryTab({ summary: new EncounterSummaryFormatter(['Le patient dort mieux.'], false, 2) }),
         );
 
         expect(texts).toContain('Le patient dort mieux.');

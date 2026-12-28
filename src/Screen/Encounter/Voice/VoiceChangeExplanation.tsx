@@ -3,7 +3,7 @@ import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Panel, RecentStrip, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { ComparedVoiceReading, VoiceChange, VoiceHistoryMeasureDisplay } from '@/ViewData';
+import type { ComparedVoiceReading, VoiceChange, VoiceHistoryMeasureFormatter } from '@/ViewData';
 import { VoiceHistoryChart } from '@/Screen/Voice/VoiceHistoryChart';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceFigure } from './VoiceFigure';
@@ -15,7 +15,7 @@ import { VoiceWording } from './VoiceWording';
 interface Props {
     change: VoiceChange;
     reading: ComparedVoiceReading;
-    historyMeasure?: VoiceHistoryMeasureDisplay | null;
+    historyMeasure?: VoiceHistoryMeasureFormatter | null;
     onOpenHistory?: () => void;
     onBack?: () => void;
 }

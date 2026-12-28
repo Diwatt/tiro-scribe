@@ -1,4 +1,4 @@
-import type { VoiceHistoryMeasureDisplay } from '@/ViewData';
+import type { VoiceHistoryMeasureFormatter } from '@/ViewData';
 
 /** The y-scale of one voice-history chart: the plotted values and the habit
  * band, with a small margin so the dots never touch the frame. */
@@ -11,7 +11,7 @@ export class VoiceHistoryChartGeometry {
         public readonly axisValue: number,
     ) {}
 
-    public static of(measure: VoiceHistoryMeasureDisplay): VoiceHistoryChartGeometry {
+    public static of(measure: VoiceHistoryMeasureFormatter): VoiceHistoryChartGeometry {
         const candidates = measure.points
             .map((point) => point.value)
             .filter((value): value is number => value !== null);

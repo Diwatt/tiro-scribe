@@ -1,10 +1,10 @@
 import { ProsodyMeasureKind } from '@/Pipeline';
-import { VoiceHistoryMeasureDisplay } from '@/ViewData/Voice/VoiceHistoryMeasureDisplay';
-import { VoiceHistoryPointDisplay } from '@/ViewData/Voice/VoiceHistoryPointDisplay';
+import { VoiceHistoryMeasureFormatter } from '@/ViewData/Voice/VoiceHistoryMeasureFormatter';
+import { VoiceHistoryPointFormatter } from '@/ViewData/Voice/VoiceHistoryPointFormatter';
 import { VoiceHistoryChartGeometry } from '@/Screen/Voice/VoiceHistoryChartGeometry';
 
-const pointOf = (value: number | null, isExcluded = false): VoiceHistoryPointDisplay =>
-    new VoiceHistoryPointDisplay(
+const pointOf = (value: number | null, isExcluded = false): VoiceHistoryPointFormatter =>
+    new VoiceHistoryPointFormatter(
         'enc-1',
         '2 Sept.',
         value,
@@ -16,7 +16,7 @@ const pointOf = (value: number | null, isExcluded = false): VoiceHistoryPointDis
     );
 
 const measureOf = (pointValues: readonly (number | null)[], habitLow: number | null, habitHigh: number | null) =>
-    new VoiceHistoryMeasureDisplay(
+    new VoiceHistoryMeasureFormatter(
         ProsodyMeasureKind.MedianPitch,
         'Hauteur médiane',
         'Hz',
@@ -66,11 +66,11 @@ describe('VoiceHistoryChartGeometry', () => {
 
     it('uses the middle of a partially bounded value set as the axis', () => {
         const geometry = VoiceHistoryChartGeometry.of(
-            new VoiceHistoryMeasureDisplay(
+            new VoiceHistoryMeasureFormatter(
                 ProsodyMeasureKind.MedianPitch,
                 'Hauteur médiane',
                 'Hz',
-                [new VoiceHistoryPointDisplay('enc-1', '2 Sept.', 154, '154 Hz', false, false, null, false)],
+                [new VoiceHistoryPointFormatter('enc-1', '2 Sept.', 154, '154 Hz', false, false, null, false)],
                 140,
                 170,
                 null,

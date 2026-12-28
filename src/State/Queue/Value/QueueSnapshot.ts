@@ -4,7 +4,7 @@ import type { QueuedEncounterProgress } from './QueuedEncounterProgress';
 /** Dataclass holding the observable snapshot of {@link QueueState}: the
  * encounter the worker processes, the ones still waiting, and why the pass
  * holds. Domain data only, the wording lives in
- * QueueDisplay. */
+ * QueueFormatter. */
 export class QueueSnapshot {
     public static readonly EMPTY = new QueueSnapshot(null, []);
 

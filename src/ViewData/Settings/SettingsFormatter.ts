@@ -9,10 +9,10 @@ import { PracticeLanguage, type PracticeLanguageCode } from './PracticeLanguage'
 import { StorageShare } from './StorageShare';
 
 /**
- * SettingsDisplay - the settings wording: therapist initials and profile line,
+ * SettingsFormatter - the settings wording: therapist initials and profile line,
  * the configured unlock method, and disk sizes in the locale's units.
  */
-export class SettingsDisplay {
+export class SettingsFormatter {
     /** Decimal units, as the phone's own storage screen counts them. */
     public static readonly BYTES_PER_MEGABYTE = 1_000_000;
     public static readonly MAX_INITIALS = 2;
@@ -26,14 +26,14 @@ export class SettingsDisplay {
         const words = (name ?? '').trim().split(/\s+/).filter((word) => word.length > 0);
 
         return words
-            .slice(0, SettingsDisplay.MAX_INITIALS)
+            .slice(0, SettingsFormatter.MAX_INITIALS)
             .map((word) => word.charAt(0).toUpperCase())
             .join('');
     }
 
     /** The language's name in the app locale; an undeclared tag reads as itself. */
     public getLanguageLabelOf(languageTag: string): string {
-        if (!SettingsDisplay.isPracticeLanguage(languageTag)) {
+        if (!SettingsFormatter.isPracticeLanguage(languageTag)) {
             return languageTag;
         }
 
@@ -55,13 +55,13 @@ export class SettingsDisplay {
 
     /** The 0-1 ratio the progress bar expects from a 0-100 percentage. */
     public getProgressRatioOf(percent: number): number {
-        return percent / SettingsDisplay.PERCENT_MAX;
+        return percent / SettingsFormatter.PERCENT_MAX;
     }
 
     public getProfileDetailOf(email: string, languageTag: string): string {
         return [email, this.getLanguageLabelOf(languageTag)]
             .filter((part) => part.length > 0)
-            .join(SettingsDisplay.PROFILE_DETAIL_SEPARATOR);
+            .join(SettingsFormatter.PROFILE_DETAIL_SEPARATOR);
     }
 
     public getSecurityLabelOf(hasBiometry: boolean): string {
@@ -85,13 +85,13 @@ export class SettingsDisplay {
     public getSizeLabelOf(bytes: number): string {
         const settingsHome = this.translationFunctions().settingsHome;
         const locale = this.localization.getLocale();
-        const megabytes = bytes / SettingsDisplay.BYTES_PER_MEGABYTE;
-        if (megabytes < SettingsDisplay.MEGABYTES_PER_GIGABYTE) {
+        const megabytes = bytes / SettingsFormatter.BYTES_PER_MEGABYTE;
+        if (megabytes < SettingsFormatter.MEGABYTES_PER_GIGABYTE) {
             return settingsHome.sizeMegabytes({ size: DecimalLabel.format(megabytes, locale) });
         }
 
         return settingsHome.sizeGigabytes({
-            size: DecimalLabel.format(megabytes / SettingsDisplay.MEGABYTES_PER_GIGABYTE, locale, 1),
+            size: DecimalLabel.format(megabytes / SettingsFormatter.MEGABYTES_PER_GIGABYTE, locale, 1),
         });
     }
 
@@ -100,7 +100,7 @@ export class SettingsDisplay {
     }
 
     private toShare(label: string, bytes: number, color: string): StorageShare {
-        return new StorageShare(label, this.getSizeLabelOf(bytes), bytes / SettingsDisplay.BYTES_PER_MEGABYTE, color);
+        return new StorageShare(label, this.getSizeLabelOf(bytes), bytes / SettingsFormatter.BYTES_PER_MEGABYTE, color);
     }
 
     private translationFunctions(): TranslationFunctions {
@@ -108,4 +108,4 @@ export class SettingsDisplay {
     }
 }
 
-Container.register(SettingsDisplay, () => new SettingsDisplay(Container.get(Localization)));
+Container.register(SettingsFormatter, () => new SettingsFormatter(Container.get(Localization)));
