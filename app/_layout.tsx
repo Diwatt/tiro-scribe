@@ -91,9 +91,10 @@ export default function RootLayout(): React.JSX.Element {
                                 <Slot />
                                 <ObservedGlobalActivityBar />
                                 {/* SAFETY: in release bundling metro.config.js resolves
-                                 * the gate to an empty module, so the default
-                                 * export is undefined and nothing renders. */}
-                                {DevToolsLoader != null && <DevToolsLoader />}
+                                 * the gate to the empty module (module.exports = {}),
+                                 * so the default import is an object, not a component:
+                                 * only a function renders. */}
+                                {typeof DevToolsLoader === 'function' && <DevToolsLoader />}
                             </View>
                             <AppToast />
                         </PaperProvider>
