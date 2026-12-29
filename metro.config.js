@@ -26,11 +26,29 @@ const isStorybookEnabled = process.env.STORYBOOK_ENABLED === 'true';
 // tooling reaches the bundle (proved by pnpm proof:bundle). The dev overlay
 // gate is blocked too, and the root layout's import of it resolves
 // to an empty module instead - the mount point ships, the overlay never does.
+// The scenario pack loader is gated the same way by EXPO_PUBLIC_SCENARIO_MODE:
+// without the flag every scenario file is blocked, so a standard release
+// bundle carries no scenario code, route or wiring at all.
+const blockedModules = [];
 if (process.env.NODE_ENV === 'production') {
-    config.resolver.blockList = [
+    blockedModules.push(
         new RegExp('app/\\(dev\\)/dev-console\\.tsx$'),
         new RegExp('app/\\(dev\\)/dev-overlay\\.tsx$'),
-    ];
+    );
+}
+if (process.env.EXPO_PUBLIC_SCENARIO_MODE !== '1') {
+    blockedModules.push(
+        new RegExp('app/\\(dev\\)/scenario-loader\\.tsx$'),
+        new RegExp('/src/Scenario/'),
+        new RegExp('/src/State/Scenario/'),
+        new RegExp('/src/Screen/Scenario/'),
+        new RegExp('/src/ViewData/Scenario/'),
+    );
+}
+if (blockedModules.length > 0) {
+    config.resolver.blockList = blockedModules;
+}
+if (process.env.NODE_ENV === 'production') {
     config.resolver.resolveRequest = (context, moduleName, platform) => {
         if (
             !context.dev &&

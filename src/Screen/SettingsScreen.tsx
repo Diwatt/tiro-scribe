@@ -14,6 +14,7 @@ export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Elem
     const settings = Container.get(SettingsState);
     const settingsFormatter = Container.get(SettingsFormatter);
     const processingTiming = settings.processingTiming.get();
+    const isScenarioEnabled = process.env.EXPO_PUBLIC_SCENARIO_MODE === '1';
 
     useFocusEffect(
         useCallback(() => {
@@ -34,6 +35,7 @@ export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Elem
             onStorage={() => router.push('/main/settings-storage')}
             onProcessing={() => router.push('/main/settings-processing')}
             onVoice={() => router.push('/main/settings-voice')}
+            onScenario={isScenarioEnabled ? () => router.push('/scenario-loader') : undefined}
         />
     );
 });

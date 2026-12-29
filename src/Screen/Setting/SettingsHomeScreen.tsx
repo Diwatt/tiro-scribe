@@ -19,6 +19,7 @@ interface Props {
     onStorage?: () => void;
     onProcessing?: () => void;
     onVoice?: () => void;
+    onScenario?: () => void;
     onAbout?: () => void;
 }
 
@@ -61,6 +62,13 @@ export function SettingsHomeScreen(props: Props): React.JSX.Element {
                     onPress={props.onProcessing}
                 />
                 <ListRow title={LL.settingsHome.voice()} leading={<IconTile icon={Mic} />} onPress={props.onVoice} />
+                {props.onScenario === undefined ? null : (
+                    <ListRow
+                        title={LL.scenario.settingsEntry()}
+                        leading={<IconTile icon={Database} tone={Tone.Ochre} />}
+                        onPress={props.onScenario}
+                    />
+                )}
                 {props.onAbout === undefined ? null : (
                     <ListRow title={LL.settingsHome.about()} leading={<IconTile icon={Info} />} onPress={props.onAbout} />
                 )}

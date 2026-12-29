@@ -1602,6 +1602,80 @@ type RootTranslation = {
         /** Tiro shows what was said, and when. It draws no conclusion from it. */
         evolutionPrivacyNote: string;
     };
+    scenario: {
+        /** Scenario pack */
+        settingsEntry: string;
+        /** Pack loader */
+        title: string;
+        /** Loads a local pack, guest by guest, through the real pipeline. */
+        subtitle: string;
+        /** No pack found */
+        missingPackTitle: string;
+        /** Push a pack into {directory}, then try again. */
+        missingPackBody: RequiredParams<'directory'>;
+        /** adb push <packDir> {directory}/ */
+        installCommand: RequiredParams<'directory'>;
+        /** Try again */
+        reload: string;
+        /** 1 session · on {date} */
+        guestSessionsOne: RequiredParams<'date'>;
+        /** {count} sessions · from {first} to {last} */
+        guestSessionsMany: RequiredParams<'count' | 'first' | 'last'>;
+        /** Ingest this guest · {count} sessions */
+        ingestGuest: RequiredParams<'count'>;
+        /** Ingest this guest · 1 session */
+        ingestGuestOne: string;
+        /** Done */
+        guestDone: string;
+        /** Ingest everything */
+        ingestAll: string;
+        /** Pause after this session */
+        pause: string;
+        /** Resume */
+        resume: string;
+        /** Paused between two sessions */
+        pausedNotice: string;
+        /** Ingestion complete */
+        doneNotice: string;
+        /** Therapist voice enrolled */
+        therapistEnrolled: string;
+        /** Therapist voice not enrolled */
+        therapistNotEnrolled: string;
+        /** Enroll from the pack sample */
+        enrollTherapist: string;
+        /** {guest} · session {index} of {total} */
+        progressSession: RequiredParams<'guest' | 'index' | 'total'>;
+        /** Step: {step} */
+        progressStep: RequiredParams<'step'>;
+        /** Elapsed: {elapsed} */
+        progressElapsed: RequiredParams<'elapsed'>;
+        /** Failure: {message} */
+        failure: RequiredParams<'message'>;
+        /** Sessions are encrypted into the vault and processed by the real step queue. */
+        note: string;
+        steps: {
+            /** Recording */
+            record: string;
+            /** Voice detection */
+            vad: string;
+            /** Segmentation */
+            segmenting: string;
+            /** Transcription */
+            asr: string;
+            /** Speaker attribution */
+            speakerAttribution: string;
+            /** Prosody */
+            prosody: string;
+            /** Search index */
+            embeddingIndex: string;
+            /** Summary */
+            encounterSummary: string;
+            /** Diarization */
+            diarize: string;
+            /** Speakers */
+            speakers: string;
+        };
+    };
 };
 
 export type TranslationFunctions = {
@@ -3150,6 +3224,80 @@ export type TranslationFunctions = {
         seePassages: (arg: { count: unknown }) => LocalizedString;
         /** Tiro shows what was said, and when. It draws no conclusion from it. */
         evolutionPrivacyNote: () => LocalizedString;
+    };
+    scenario: {
+        /** Scenario pack */
+        settingsEntry: () => LocalizedString;
+        /** Pack loader */
+        title: () => LocalizedString;
+        /** Loads a local pack, guest by guest, through the real pipeline. */
+        subtitle: () => LocalizedString;
+        /** No pack found */
+        missingPackTitle: () => LocalizedString;
+        /** Push a pack into {directory}, then try again. */
+        missingPackBody: (arg: { directory: unknown }) => LocalizedString;
+        /** adb push <packDir> {directory}/ */
+        installCommand: (arg: { directory: unknown }) => LocalizedString;
+        /** Try again */
+        reload: () => LocalizedString;
+        /** 1 session · on {date} */
+        guestSessionsOne: (arg: { date: unknown }) => LocalizedString;
+        /** {count} sessions · from {first} to {last} */
+        guestSessionsMany: (arg: { count: unknown; first: unknown; last: unknown }) => LocalizedString;
+        /** Ingest this guest · {count} sessions */
+        ingestGuest: (arg: { count: unknown }) => LocalizedString;
+        /** Ingest this guest · 1 session */
+        ingestGuestOne: () => LocalizedString;
+        /** Done */
+        guestDone: () => LocalizedString;
+        /** Ingest everything */
+        ingestAll: () => LocalizedString;
+        /** Pause after this session */
+        pause: () => LocalizedString;
+        /** Resume */
+        resume: () => LocalizedString;
+        /** Paused between two sessions */
+        pausedNotice: () => LocalizedString;
+        /** Ingestion complete */
+        doneNotice: () => LocalizedString;
+        /** Therapist voice enrolled */
+        therapistEnrolled: () => LocalizedString;
+        /** Therapist voice not enrolled */
+        therapistNotEnrolled: () => LocalizedString;
+        /** Enroll from the pack sample */
+        enrollTherapist: () => LocalizedString;
+        /** {guest} · session {index} of {total} */
+        progressSession: (arg: { guest: unknown; index: unknown; total: unknown }) => LocalizedString;
+        /** Step: {step} */
+        progressStep: (arg: { step: unknown }) => LocalizedString;
+        /** Elapsed: {elapsed} */
+        progressElapsed: (arg: { elapsed: unknown }) => LocalizedString;
+        /** Failure: {message} */
+        failure: (arg: { message: unknown }) => LocalizedString;
+        /** Sessions are encrypted into the vault and processed by the real step queue. */
+        note: () => LocalizedString;
+        steps: {
+            /** Recording */
+            record: () => LocalizedString;
+            /** Voice detection */
+            vad: () => LocalizedString;
+            /** Segmentation */
+            segmenting: () => LocalizedString;
+            /** Transcription */
+            asr: () => LocalizedString;
+            /** Speaker attribution */
+            speakerAttribution: () => LocalizedString;
+            /** Prosody */
+            prosody: () => LocalizedString;
+            /** Search index */
+            embeddingIndex: () => LocalizedString;
+            /** Summary */
+            encounterSummary: () => LocalizedString;
+            /** Diarization */
+            diarize: () => LocalizedString;
+            /** Speakers */
+            speakers: () => LocalizedString;
+        };
     };
 };
 
