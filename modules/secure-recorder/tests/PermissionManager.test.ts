@@ -20,14 +20,22 @@ describe('PermissionManager', () => {
 
     beforeEach(() => {
         mockNativeModule = {
-            startRecording: jest.fn(),
-            stopRecording: jest.fn(),
+            start: jest.fn(),
+            pause: jest.fn(),
+            resume: jest.fn(),
+            stop: jest.fn(),
             getStatus: jest.fn(),
             hasPermission: jest.fn(),
-            stream: jest.fn(),
+            measureRecordedAudio: jest.fn(),
+            getRecordedFiles: jest.fn(),
+            openDecryptedStream: jest.fn(),
+            readNextChunk: jest.fn(),
+            closeDecryptedStream: jest.fn(),
+            startLivePcmStream: jest.fn(),
+            readLivePcmChunk: jest.fn(),
+            stopLivePcmStream: jest.fn(),
             addListener: jest.fn(),
-            removeAllListeners: jest.fn(),
-        };
+        } as unknown as jest.Mocked<NativeRecorderModule>;
 
         mockRequestPermissionFn = jest.fn();
 
@@ -38,7 +46,7 @@ describe('PermissionManager', () => {
         it('hasPermission should throw when nativeModule is null', async () => {
             const manager = new PermissionManager(null as any, mockRequestPermissionFn);
             await expect(manager.hasPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_CHECK_FAILED,
+                code: ErrorCode.PermissionCheckFailed,
                 message: expect.stringContaining('native module is undefined'),
             });
         });
@@ -46,7 +54,7 @@ describe('PermissionManager', () => {
         it('hasPermission should throw when nativeModule is undefined', async () => {
             const manager = new PermissionManager(undefined as any, mockRequestPermissionFn);
             await expect(manager.hasPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_CHECK_FAILED,
+                code: ErrorCode.PermissionCheckFailed,
                 message: expect.stringContaining('native module is undefined'),
             });
         });
@@ -54,7 +62,7 @@ describe('PermissionManager', () => {
         it('requestPermission should handle requestPermissionFn returning undefined', async () => {
             mockRequestPermissionFn.mockResolvedValue(undefined);
             await expect(permissionManager.requestPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_REQUEST_FAILED,
+                code: ErrorCode.PermissionRequestFailed,
             });
         });
     });
@@ -195,7 +203,7 @@ describe('PermissionManager', () => {
             nativeError.name = 'PermissionDeniedException';
             mockNativeModule.hasPermission.mockRejectedValue(nativeError);
             await expect(permissionManager.hasPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_CHECK_FAILED,
+                code: ErrorCode.PermissionCheckFailed,
                 message: 'Native permission check failed',
             });
         });
@@ -204,7 +212,7 @@ describe('PermissionManager', () => {
             const requestError = new Error('Permission request failed');
             mockRequestPermissionFn.mockRejectedValue(requestError);
             await expect(permissionManager.requestPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_REQUEST_FAILED,
+                code: ErrorCode.PermissionRequestFailed,
                 message: 'Permission request failed',
             });
         });
@@ -214,7 +222,7 @@ describe('PermissionManager', () => {
         it('hasPermission should throw PERMISSION_CHECK_FAILED when native module is null', async () => {
             const manager = new PermissionManager(null as any, mockRequestPermissionFn);
             await expect(manager.hasPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_CHECK_FAILED,
+                code: ErrorCode.PermissionCheckFailed,
                 message: expect.stringContaining('native module is undefined'),
             });
         });
@@ -223,7 +231,7 @@ describe('PermissionManager', () => {
             const nativeError = new Error('Native error');
             mockNativeModule.hasPermission.mockRejectedValue(nativeError);
             await expect(permissionManager.hasPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_CHECK_FAILED,
+                code: ErrorCode.PermissionCheckFailed,
                 message: 'Native error',
                 details: nativeError,
             });
@@ -240,7 +248,7 @@ describe('PermissionManager', () => {
             const requestError = new Error('Request failed');
             mockRequestPermissionFn.mockRejectedValue(requestError);
             await expect(permissionManager.requestPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_REQUEST_FAILED,
+                code: ErrorCode.PermissionRequestFailed,
                 message: 'Request failed',
                 details: requestError,
             });
@@ -257,7 +265,7 @@ describe('PermissionManager', () => {
             const error = new Error('Permission check error');
             mockNativeModule.hasPermission.mockRejectedValue(error);
             await expect(permissionManager.hasPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_CHECK_FAILED,
+                code: ErrorCode.PermissionCheckFailed,
                 message: 'Permission check error',
                 details: error,
             });
@@ -267,7 +275,7 @@ describe('PermissionManager', () => {
             const error = new Error('Permission request error');
             mockRequestPermissionFn.mockRejectedValue(error);
             await expect(permissionManager.requestPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_REQUEST_FAILED,
+                code: ErrorCode.PermissionRequestFailed,
                 message: 'Permission request error',
                 details: error,
             });
@@ -276,7 +284,7 @@ describe('PermissionManager', () => {
         it('hasPermission should handle string error from native module', async () => {
             mockNativeModule.hasPermission.mockRejectedValue('String error');
             await expect(permissionManager.hasPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_CHECK_FAILED,
+                code: ErrorCode.PermissionCheckFailed,
                 message: 'String error',
             });
         });
@@ -284,7 +292,7 @@ describe('PermissionManager', () => {
         it('requestPermission should handle string error from requestPermissionFn', async () => {
             mockRequestPermissionFn.mockRejectedValue('String error');
             await expect(permissionManager.requestPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_REQUEST_FAILED,
+                code: ErrorCode.PermissionRequestFailed,
                 message: 'String error',
             });
         });
@@ -292,14 +300,14 @@ describe('PermissionManager', () => {
         it('hasPermission should handle null error from native module', async () => {
             mockNativeModule.hasPermission.mockRejectedValue(null);
             await expect(permissionManager.hasPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_CHECK_FAILED,
+                code: ErrorCode.PermissionCheckFailed,
             });
         });
 
         it('requestPermission should handle null error from requestPermissionFn', async () => {
             mockRequestPermissionFn.mockRejectedValue(null);
             await expect(permissionManager.requestPermission()).rejects.toMatchObject({
-                code: ErrorCode.PERMISSION_REQUEST_FAILED,
+                code: ErrorCode.PermissionRequestFailed,
             });
         });
     });

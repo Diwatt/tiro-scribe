@@ -23,35 +23,35 @@ describe('ErrorNormalizer', () => {
     describe('Z - Zero Cases (Empty/Null/Missing Data)', () => {
         it('should normalize null to UNKNOWN_ERROR', () => {
             const result = normalizer.normalize(null);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('null');
             expect(result.details).toBe(null);
         });
 
         it('should normalize undefined to UNKNOWN_ERROR', () => {
             const result = normalizer.normalize(undefined);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('undefined');
             expect(result.details).toBe(undefined);
         });
 
         it('should normalize empty string to UNKNOWN_ERROR', () => {
             const result = normalizer.normalize('');
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('');
             expect(result.details).toBe('');
         });
 
         it('should normalize plain object without code/message to UNKNOWN_ERROR', () => {
             const result = normalizer.normalize({ foo: 'bar' });
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('[object Object]');
             expect(result.details).toEqual({ foo: 'bar' });
         });
 
         it('should normalize object with code but no message to UNKNOWN_ERROR', () => {
             const result = normalizer.normalize({ code: 'SOME_CODE' });
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('[object Object]');
             expect(result.details).toEqual({ code: 'SOME_CODE' });
         });
@@ -59,7 +59,7 @@ describe('ErrorNormalizer', () => {
         it('should normalize object with message but no code to UNKNOWN_ERROR', () => {
             const input = { message: 'Some error' };
             const result = normalizer.normalize(input);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             // For plain objects, message becomes String(error) which is "[object Object]"
             // This is expected behavior - plain objects are stringified
             expect(result.message).toBe('[object Object]');
@@ -67,15 +67,15 @@ describe('ErrorNormalizer', () => {
         });
 
         it('createError should handle undefined details', () => {
-            const result = normalizer.createError(ErrorCode.UNKNOWN_ERROR, 'Test', undefined);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            const result = normalizer.createError(ErrorCode.UnknownError, 'Test', undefined);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('Test');
             expect(result.details).toBe(undefined);
         });
 
         it('createError should handle null details', () => {
-            const result = normalizer.createError(ErrorCode.UNKNOWN_ERROR, 'Test', null);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            const result = normalizer.createError(ErrorCode.UnknownError, 'Test', null);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('Test');
             expect(result.details).toBe(null);
         });
@@ -84,11 +84,11 @@ describe('ErrorNormalizer', () => {
     describe('O - One Cases (Happy Path)', () => {
         it('should normalize native error object with code and message', () => {
             const nativeError: SecureRecorderError = {
-                code: ErrorCode.PERMISSION_DENIED,
+                code: ErrorCode.PermissionDenied,
                 message: 'Permission denied',
             };
             const result = normalizer.normalize(nativeError);
-            expect(result.code).toBe(ErrorCode.PERMISSION_DENIED);
+            expect(result.code).toBe(ErrorCode.PermissionDenied);
             expect(result.message).toBe('Permission denied');
             // When error already has code and message, it's returned as-is (may or may not have details)
             expect(result).toHaveProperty('code');
@@ -98,7 +98,7 @@ describe('ErrorNormalizer', () => {
         it('should normalize JavaScript Error instance', () => {
             const error = new Error('Something went wrong');
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('Something went wrong');
             expect(result.details).toBe(error);
         });
@@ -107,7 +107,7 @@ describe('ErrorNormalizer', () => {
             const error = new Error('Recording in progress');
             error.name = 'RecordingInProgressException';
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
+            expect(result.code).toBe(ErrorCode.RecordingInProgress);
             expect(result.message).toBe('Recording in progress');
             expect(result.details).toBe(error);
         });
@@ -116,16 +116,16 @@ describe('ErrorNormalizer', () => {
             const error = new Error('Recording already in progress');
             error.name = 'SecureRecorderError';
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
+            expect(result.code).toBe(ErrorCode.RecordingInProgress);
             expect(result.message).toBe('Recording already in progress');
             expect(result.details).toBe(error);
         });
 
         it('createError should create correct error structure', () => {
             const details = { extra: 'info' };
-            const result = normalizer.createError(ErrorCode.INITIALIZATION_FAILED, 'Init failed', details);
+            const result = normalizer.createError(ErrorCode.InitializationFailed, 'Init failed', details);
             expect(result).toEqual({
-                code: ErrorCode.INITIALIZATION_FAILED,
+                code: ErrorCode.InitializationFailed,
                 message: 'Init failed',
                 details,
             });
@@ -138,70 +138,70 @@ describe('ErrorNormalizer', () => {
                 const error = new Error('Test');
                 error.name = 'RecordingInProgressException';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
+                expect(result.code).toBe(ErrorCode.RecordingInProgress);
             });
 
             it('should map RecordingInProgress (without Exception suffix)', () => {
                 const error = new Error('Test');
                 error.name = 'RecordingInProgress';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
+                expect(result.code).toBe(ErrorCode.RecordingInProgress);
             });
 
             it('should map NoRecordingException', () => {
                 const error = new Error('Test');
                 error.name = 'NoRecordingException';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.NO_RECORDING_IN_PROGRESS);
+                expect(result.code).toBe(ErrorCode.NoRecordingInProgress);
             });
 
             it('should map NoRecording (without Exception suffix)', () => {
                 const error = new Error('Test');
                 error.name = 'NoRecording';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.NO_RECORDING_IN_PROGRESS);
+                expect(result.code).toBe(ErrorCode.NoRecordingInProgress);
             });
 
             it('should map PermissionDeniedException', () => {
                 const error = new Error('Test');
                 error.name = 'PermissionDeniedException';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.PERMISSION_DENIED);
+                expect(result.code).toBe(ErrorCode.PermissionDenied);
             });
 
             it('should map PermissionDenied (without Exception suffix)', () => {
                 const error = new Error('Test');
                 error.name = 'PermissionDenied';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.PERMISSION_DENIED);
+                expect(result.code).toBe(ErrorCode.PermissionDenied);
             });
 
             it('should map InitializationException', () => {
                 const error = new Error('Test');
                 error.name = 'InitializationException';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.INITIALIZATION_FAILED);
+                expect(result.code).toBe(ErrorCode.InitializationFailed);
             });
 
             it('should map Initialization (without Exception suffix)', () => {
                 const error = new Error('Test');
                 error.name = 'Initialization';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.INITIALIZATION_FAILED);
+                expect(result.code).toBe(ErrorCode.InitializationFailed);
             });
 
             it('should map KeyStoreException', () => {
                 const error = new Error('Test');
                 error.name = 'KeyStoreException';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.KEYCHAIN_ERROR);
+                expect(result.code).toBe(ErrorCode.KeychainError);
             });
 
             it('should map KeyStore (without Exception suffix)', () => {
                 const error = new Error('Test');
                 error.name = 'KeyStore';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.KEYCHAIN_ERROR);
+                expect(result.code).toBe(ErrorCode.KeychainError);
             });
         });
 
@@ -210,42 +210,42 @@ describe('ErrorNormalizer', () => {
                 const error = new Error('Recording already in progress');
                 error.name = 'SecureRecorderError';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
+                expect(result.code).toBe(ErrorCode.RecordingInProgress);
             });
 
             it('should map "No recording" message', () => {
                 const error = new Error('No recording in progress');
                 error.name = 'SecureRecorderError';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.NO_RECORDING_IN_PROGRESS);
+                expect(result.code).toBe(ErrorCode.NoRecordingInProgress);
             });
 
             it('should map "permission" message (case insensitive)', () => {
                 const error = new Error('Permission denied by user');
                 error.name = 'SecureRecorderError';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.PERMISSION_DENIED);
+                expect(result.code).toBe(ErrorCode.PermissionDenied);
             });
 
             it('should map "Initialization" message', () => {
                 const error = new Error('Initialization failed');
                 error.name = 'SecureRecorderError';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.INITIALIZATION_FAILED);
+                expect(result.code).toBe(ErrorCode.InitializationFailed);
             });
 
             it('should map "Keychain" message', () => {
                 const error = new Error('Keychain access failed');
                 error.name = 'SecureRecorderError';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.KEYCHAIN_ERROR);
+                expect(result.code).toBe(ErrorCode.KeychainError);
             });
 
             it('should map "KeyStore" message', () => {
                 const error = new Error('KeyStore error occurred');
                 error.name = 'SecureRecorderError';
                 const result = normalizer.normalize(error);
-                expect(result.code).toBe(ErrorCode.KEYCHAIN_ERROR);
+                expect(result.code).toBe(ErrorCode.KeychainError);
             });
         });
 
@@ -258,8 +258,8 @@ describe('ErrorNormalizer', () => {
             error2.name = 'PermissionDeniedException';
             const result2 = normalizer.normalize(error2);
 
-            expect(result1.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
-            expect(result2.code).toBe(ErrorCode.PERMISSION_DENIED);
+            expect(result1.code).toBe(ErrorCode.RecordingInProgress);
+            expect(result2.code).toBe(ErrorCode.PermissionDenied);
         });
     });
 
@@ -275,7 +275,7 @@ describe('ErrorNormalizer', () => {
         it('should handle error with empty message', () => {
             const error = new Error('');
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('');
         });
 
@@ -283,7 +283,7 @@ describe('ErrorNormalizer', () => {
             const error = new Error('Test');
             delete (error as any).name;
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('Test');
         });
 
@@ -296,7 +296,7 @@ describe('ErrorNormalizer', () => {
             }
             const error = new CustomError('Test');
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('Test');
         });
 
@@ -313,16 +313,16 @@ describe('ErrorNormalizer', () => {
             const error = new Error('Some other error');
             error.name = 'SecureRecorderError';
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('Some other error');
         });
 
         it('should preserve details from original error', () => {
-            const originalError = { code: ErrorCode.PERMISSION_DENIED, message: 'Denied', extra: 'data' };
+            const originalError = { code: ErrorCode.PermissionDenied, message: 'Denied', extra: 'data' };
             const result = normalizer.normalize(originalError);
             // When error has code and message, it's returned as-is (cast to SecureRecorderError)
             // The original object is preserved in the result itself, not in details
-            expect(result.code).toBe(ErrorCode.PERMISSION_DENIED);
+            expect(result.code).toBe(ErrorCode.PermissionDenied);
             expect(result.message).toBe('Denied');
             // The extra property might be lost when cast to SecureRecorderError
             // This is expected behavior - only code and message are preserved
@@ -332,7 +332,7 @@ describe('ErrorNormalizer', () => {
             const circular: any = { message: 'Test' };
             circular.self = circular;
             const result = normalizer.normalize(circular);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             // Should not throw, but may have issues with JSON.stringify in details
         });
     });
@@ -354,23 +354,23 @@ describe('ErrorNormalizer', () => {
         });
 
         it('createError should return SecureRecorderError structure', () => {
-            const result = normalizer.createError(ErrorCode.UNKNOWN_ERROR, 'Test', { data: 'value' });
+            const result = normalizer.createError(ErrorCode.UnknownError, 'Test', { data: 'value' });
             expect(result).toHaveProperty('code');
             expect(result).toHaveProperty('message');
             expect(result).toHaveProperty('details');
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('Test');
             expect(result.details).toEqual({ data: 'value' });
         });
 
         it('should preserve error code from native error object', () => {
             const nativeError: SecureRecorderError = {
-                code: ErrorCode.RECORDING_IN_PROGRESS,
+                code: ErrorCode.RecordingInProgress,
                 message: 'Recording in progress',
                 details: { sessionId: 'test' },
             };
             const result = normalizer.normalize(nativeError);
-            expect(result.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
+            expect(result.code).toBe(ErrorCode.RecordingInProgress);
             expect(result.message).toBe('Recording in progress');
             expect(result.details).toEqual({ sessionId: 'test' });
         });
@@ -378,74 +378,74 @@ describe('ErrorNormalizer', () => {
 
     describe('E - Exception Cases (All Error Codes)', () => {
         it('should handle UNKNOWN_ERROR', () => {
-            const result = normalizer.createError(ErrorCode.UNKNOWN_ERROR, 'Unknown error');
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            const result = normalizer.createError(ErrorCode.UnknownError, 'Unknown error');
+            expect(result.code).toBe(ErrorCode.UnknownError);
         });
 
         it('should handle RECORDING_IN_PROGRESS', () => {
-            const result = normalizer.createError(ErrorCode.RECORDING_IN_PROGRESS, 'Recording in progress');
-            expect(result.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
+            const result = normalizer.createError(ErrorCode.RecordingInProgress, 'Recording in progress');
+            expect(result.code).toBe(ErrorCode.RecordingInProgress);
         });
 
         it('should handle NO_RECORDING_IN_PROGRESS', () => {
-            const result = normalizer.createError(ErrorCode.NO_RECORDING_IN_PROGRESS, 'No recording');
-            expect(result.code).toBe(ErrorCode.NO_RECORDING_IN_PROGRESS);
+            const result = normalizer.createError(ErrorCode.NoRecordingInProgress, 'No recording');
+            expect(result.code).toBe(ErrorCode.NoRecordingInProgress);
         });
 
         it('should handle PERMISSION_DENIED', () => {
-            const result = normalizer.createError(ErrorCode.PERMISSION_DENIED, 'Permission denied');
-            expect(result.code).toBe(ErrorCode.PERMISSION_DENIED);
+            const result = normalizer.createError(ErrorCode.PermissionDenied, 'Permission denied');
+            expect(result.code).toBe(ErrorCode.PermissionDenied);
         });
 
         it('should handle INITIALIZATION_FAILED', () => {
-            const result = normalizer.createError(ErrorCode.INITIALIZATION_FAILED, 'Init failed');
-            expect(result.code).toBe(ErrorCode.INITIALIZATION_FAILED);
+            const result = normalizer.createError(ErrorCode.InitializationFailed, 'Init failed');
+            expect(result.code).toBe(ErrorCode.InitializationFailed);
         });
 
         it('should handle KEYCHAIN_ERROR', () => {
-            const result = normalizer.createError(ErrorCode.KEYCHAIN_ERROR, 'Keychain error');
-            expect(result.code).toBe(ErrorCode.KEYCHAIN_ERROR);
+            const result = normalizer.createError(ErrorCode.KeychainError, 'Keychain error');
+            expect(result.code).toBe(ErrorCode.KeychainError);
         });
 
         it('should handle RECORDING_FAILED', () => {
-            const result = normalizer.createError(ErrorCode.RECORDING_FAILED, 'Recording failed');
-            expect(result.code).toBe(ErrorCode.RECORDING_FAILED);
+            const result = normalizer.createError(ErrorCode.RecordingFailed, 'Recording failed');
+            expect(result.code).toBe(ErrorCode.RecordingFailed);
         });
 
         it('should handle STOP_FAILED', () => {
-            const result = normalizer.createError(ErrorCode.STOP_FAILED, 'Stop failed');
-            expect(result.code).toBe(ErrorCode.STOP_FAILED);
+            const result = normalizer.createError(ErrorCode.StopFailed, 'Stop failed');
+            expect(result.code).toBe(ErrorCode.StopFailed);
         });
 
         it('should handle RECORDER_STOPPED', () => {
-            const result = normalizer.createError(ErrorCode.RECORDER_STOPPED, 'Recorder stopped');
-            expect(result.code).toBe(ErrorCode.RECORDER_STOPPED);
+            const result = normalizer.createError(ErrorCode.RecorderStopped, 'Recorder stopped');
+            expect(result.code).toBe(ErrorCode.RecorderStopped);
         });
 
         it('should handle INVALID_SESSION_ID', () => {
-            const result = normalizer.createError(ErrorCode.INVALID_SESSION_ID, 'Invalid session ID');
-            expect(result.code).toBe(ErrorCode.INVALID_SESSION_ID);
+            const result = normalizer.createError(ErrorCode.InvalidSessionId, 'Invalid session ID');
+            expect(result.code).toBe(ErrorCode.InvalidSessionId);
         });
 
         it('should handle DECRYPTION_FAILED', () => {
-            const result = normalizer.createError(ErrorCode.DECRYPTION_FAILED, 'Decryption failed');
-            expect(result.code).toBe(ErrorCode.DECRYPTION_FAILED);
+            const result = normalizer.createError(ErrorCode.DecryptionFailed, 'Decryption failed');
+            expect(result.code).toBe(ErrorCode.DecryptionFailed);
         });
 
         it('should handle PERMISSION_CHECK_FAILED', () => {
-            const result = normalizer.createError(ErrorCode.PERMISSION_CHECK_FAILED, 'Permission check failed');
-            expect(result.code).toBe(ErrorCode.PERMISSION_CHECK_FAILED);
+            const result = normalizer.createError(ErrorCode.PermissionCheckFailed, 'Permission check failed');
+            expect(result.code).toBe(ErrorCode.PermissionCheckFailed);
         });
 
         it('should handle PERMISSION_REQUEST_FAILED', () => {
-            const result = normalizer.createError(ErrorCode.PERMISSION_REQUEST_FAILED, 'Permission request failed');
-            expect(result.code).toBe(ErrorCode.PERMISSION_REQUEST_FAILED);
+            const result = normalizer.createError(ErrorCode.PermissionRequestFailed, 'Permission request failed');
+            expect(result.code).toBe(ErrorCode.PermissionRequestFailed);
         });
 
         it('should handle unknown error types gracefully', () => {
             const unknownError = { type: 'CustomError', message: 'Custom' };
             const result = normalizer.normalize(unknownError);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
             expect(result.message).toBe('[object Object]');
         });
 
@@ -453,14 +453,14 @@ describe('ErrorNormalizer', () => {
             const error = new Error('Test');
             error.name = 'SomeRecordingInProgressExceptionWrapper';
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.RECORDING_IN_PROGRESS);
+            expect(result.code).toBe(ErrorCode.RecordingInProgress);
         });
 
         it('should return null code when no pattern matches', () => {
             const error = new Error('Test');
             error.name = 'CompletelyUnknownError';
             const result = normalizer.normalize(error);
-            expect(result.code).toBe(ErrorCode.UNKNOWN_ERROR);
+            expect(result.code).toBe(ErrorCode.UnknownError);
         });
     });
 });

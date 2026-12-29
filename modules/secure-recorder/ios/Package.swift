@@ -22,13 +22,7 @@ let package = Package(
     .testTarget(
       name: "SecureRecorderTests",
       dependencies: ["SecureRecorder"],
-      path: "Tests",
-      exclude: [
-        // TODO: Requires an Xcode target linking the ExpoModulesCore pod
-        // (the module wraps Session in an Expo ModuleDefinition).
-        // It cannot compile inside this SPM package.
-        "SecureRecorderModuleTests.swift"
-      ]
+      path: "Tests"
     )
   ]
 )

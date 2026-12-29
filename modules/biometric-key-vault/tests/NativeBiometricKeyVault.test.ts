@@ -1,3 +1,5 @@
+import { jest } from '@jest/globals';
+
 const mockRequireNativeModule = jest.fn();
 
 jest.unstable_mockModule('expo-modules-core', () => ({

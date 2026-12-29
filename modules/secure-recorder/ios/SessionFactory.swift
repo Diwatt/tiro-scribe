@@ -8,7 +8,7 @@ internal struct SessionFactory {
     String,
     URL,
     KeyManagerProtocol,
-    (String) throws -> CaptureSource,
+    @escaping (String) throws -> CaptureSource,
     AudioConfig,
     ((StopReason, String, String) async -> Void)?
   ) -> SessionProtocol
@@ -18,7 +18,7 @@ internal struct SessionFactory {
       String,
       URL,
       KeyManagerProtocol,
-      (String) throws -> CaptureSource,
+      @escaping (String) throws -> CaptureSource,
       AudioConfig,
       ((StopReason, String, String) async -> Void)?
     ) -> SessionProtocol

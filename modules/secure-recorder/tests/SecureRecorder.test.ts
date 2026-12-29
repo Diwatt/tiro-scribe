@@ -14,86 +14,79 @@
 import { ErrorCode } from '../src/ErrorCode';
 import { RecorderState } from '../src/RecorderState';
 import { SecureRecorder } from '../src/SecureRecorder';
-import type { EventEmitter, NativeRecorderModule, RecordingStatus } from '../src/Type';
+import { StopReason } from '../src/StopReason';
+import type { RecordedAudio, RecordingStatus } from '../src/Type';
 
 describe('SecureRecorder - Comprehensive Tests', () => {
-    let _mockNativeModule: jest.Mocked<NativeRecorderModule>;
-    let _mockEventEmitter: jest.Mocked<EventEmitter>;
-    let createFakeNative: () => jest.Mocked<NativeRecorderModule & EventEmitter>;
-
-    beforeEach(() => {
-        createFakeNative = () => {
-            const status: RecordingStatus = {
-                state: RecorderState.INACTIVE,
-                sessionId: null,
-                filePath: null,
-                reason: null,
-            };
-            const listeners = new Map<string, Set<(d: any) => any>>();
-            const ensure = (e: string) => {
-                if (!listeners.has(e)) {
-                    listeners.set(e, new Set());
-                }
-                return listeners.get(e)!;
-            };
-            const fake = {
-                startRecording: jest.fn(async (sessionId: string) => {
-                    status.sessionId = sessionId;
-                    status.filePath = `/tmp/${sessionId}.dat`;
-                    status.state = RecorderState.RECORDING;
-                    // Update getStatus to return current state (important for _syncState)
-                    fake.getStatus.mockResolvedValue({ ...status });
-                    // Fire event synchronously (matching events.test.ts pattern)
-                    ensure('onRecordingStatusChanged').forEach((cb) => cb({ ...status }));
-                    return status.filePath!;
-                }),
-                pauseRecording: jest.fn(async () => {
-                    status.state = RecorderState.PAUSED;
-                    fake.getStatus.mockResolvedValue({ ...status });
-                    ensure('onRecordingStatusChanged').forEach((cb) => cb({ ...status }));
-                    return status.filePath!;
-                }),
-                resumeRecording: jest.fn(async () => {
-                    status.state = RecorderState.RECORDING;
-                    fake.getStatus.mockResolvedValue({ ...status });
-                    ensure('onRecordingStatusChanged').forEach((cb) => cb({ ...status }));
-                    return status.filePath!;
-                }),
-                stopRecording: jest.fn(async () => {
-                    status.state = RecorderState.STOPPED;
-                    // Update getStatus to return current state (important for _syncState)
-                    fake.getStatus.mockResolvedValue({ ...status });
-                    // Fire event synchronously (matching events.test.ts pattern)
-                    ensure('onRecordingStatusChanged').forEach((cb) => cb({ ...status }));
-                    return status.filePath!;
-                }),
-                getStatus: jest.fn(async () => {
-                    // Always return current status (important - _syncState may be called anytime)
-                    return { ...status };
-                }),
-                hasPermission: jest.fn(async () => true),
-                stream: jest.fn(async (_p: string) => {}),
-                addListener: jest.fn((event: string, listener: (d: any) => any) => {
-                    ensure(event).add(listener);
-                    return { remove: () => ensure(event).delete(listener) };
-                }),
-                removeAllListeners: jest.fn((_e?: string) => {}),
-            } as any;
-            return fake;
+    const createFakeNative = () => {
+        let status: RecordingStatus = {
+            state: RecorderState.Inactive,
+            sessionId: null,
+            filePath: null,
         };
-    });
-
-    // Helper to wait for _syncState to complete (called in constructor)
-    const waitForSync = async () => {
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        const listeners = new Map<string, Set<(d: any) => any>>();
+        const ensure = (e: string) => {
+            if (!listeners.has(e)) {
+                listeners.set(e, new Set());
+            }
+            return listeners.get(e)!;
+        };
+        const fake = {
+            start: jest.fn(async (sessionId: string) => {
+                status = {
+                    state: RecorderState.Recording,
+                    sessionId,
+                    filePath: `/tmp/${sessionId}.dat`,
+                };
+                ensure('onRecordingStatusChanged').forEach((cb) => cb({ ...status }));
+                return status.filePath!;
+            }),
+            pause: jest.fn(async (): Promise<RecordedAudio> => {
+                status = { ...status, state: RecorderState.Paused };
+                ensure('onRecordingStatusChanged').forEach((cb) => cb({ ...status }));
+                return { filePath: status.filePath!, measuredDurationMs: 1000 };
+            }),
+            resume: jest.fn(async () => {
+                status = { ...status, state: RecorderState.Recording };
+                ensure('onRecordingStatusChanged').forEach((cb) => cb({ ...status }));
+                return status.filePath!;
+            }),
+            stop: jest.fn(async (): Promise<RecordedAudio> => {
+                status = { ...status, state: RecorderState.Stopped };
+                ensure('onRecordingStatusChanged').forEach((cb) => cb({ ...status }));
+                return { filePath: status.filePath!, measuredDurationMs: 2000 };
+            }),
+            getStatus: jest.fn(async () => ({ ...status })),
+            hasPermission: jest.fn(async () => true),
+            measureRecordedAudio: jest.fn(async () => 2000),
+            getRecordedFiles: jest.fn(async () => ({})),
+            destroy: jest.fn(async () => {}),
+            openDecryptedStream: jest.fn(async () => 'reader'),
+            readNextChunk: jest.fn(async () => ({ data: new Uint8Array(), isLast: true })),
+            closeDecryptedStream: jest.fn(async () => {}),
+            startLivePcmStream: jest.fn(async () => 'stream'),
+            readLivePcmChunk: jest.fn(async () => ({ kind: 'ended' as const })),
+            stopLivePcmStream: jest.fn(async () => {}),
+            encryptFile: jest.fn(async () => '/tmp/out.dat'),
+            encryptBytes: jest.fn(async () => '/tmp/out.dat'),
+            installSyntheticMicrophone: jest.fn(async () => {}),
+            uninstallSyntheticMicrophone: jest.fn(async () => {}),
+            waitForSyntheticExhaustion: jest.fn(async () => {}),
+            addListener: jest.fn(async (event: string, listener: (d: any) => any) => {
+                ensure(event).add(listener);
+                return { remove: () => ensure(event).delete(listener) };
+            }),
+            removeAllListeners: jest.fn(async () => {}),
+        };
+        return fake;
     };
 
     describe('Z - Zero Cases (Empty/Null/Missing Data)', () => {
         it('should handle null filePath from native module', async () => {
             const fake = createFakeNative();
-            fake.startRecording.mockResolvedValue(null as any);
+            fake.start.mockResolvedValue(null as any);
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             expect(recorder.filePath).toBeNull();
         });
@@ -101,11 +94,11 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('should handle null filePath in status update', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
+            await recorder.initialize();
             const status: RecordingStatus = {
-                state: RecorderState.RECORDING,
+                state: RecorderState.Recording,
                 sessionId: 'test',
                 filePath: null,
-                reason: null,
             };
             (fake.addListener as jest.Mock).mock.calls[0][1](status);
             expect(recorder.filePath).toBeNull();
@@ -114,7 +107,7 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('should handle onstatuschange set to null mid-recording', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             const changes: any[] = [];
             recorder.onstatuschange = (e) => changes.push(e);
             await recorder.start();
@@ -130,7 +123,7 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             recorder.onerror = (e) => errors.push(e);
             recorder.onerror = null;
             // Should not throw when error occurs
-            fake.startRecording.mockRejectedValueOnce(new Error('Test error'));
+            fake.start.mockRejectedValueOnce(new Error('Test error'));
             try {
                 await recorder.start();
             } catch {
@@ -139,9 +132,10 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             expect(errors.length).toBe(0);
         });
 
-        it('should handle dispose called multiple times (idempotency)', () => {
+        it('should handle dispose called multiple times (idempotency)', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
+            await recorder.initialize();
             recorder.dispose();
             recorder.dispose();
             recorder.dispose();
@@ -152,24 +146,24 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('should handle dispose called while recording', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             recorder.dispose();
             // State should remain, but event subscription removed
-            expect(recorder.state).toBe(RecorderState.RECORDING);
+            expect(recorder.state).toBe(RecorderState.Recording);
         });
 
         it('should handle getStatus returning null sessionId', async () => {
             const fake = createFakeNative();
             fake.getStatus.mockResolvedValue({
-                state: RecorderState.INACTIVE,
+                state: RecorderState.Inactive,
                 sessionId: null,
                 filePath: null,
-                reason: null,
             });
             const recorder = new SecureRecorder('test', fake, fake);
-            // Should not throw during _syncState
-            expect(recorder.state).toBe(RecorderState.INACTIVE);
+            // Should not throw during syncState
+            await expect(recorder.initialize()).resolves.toBeUndefined();
+            expect(recorder.state).toBe(RecorderState.Inactive);
         });
     });
 
@@ -177,26 +171,26 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('should set filePath after successful start', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test-session', fake, fake);
-            await waitForSync(); // Wait for _syncState to complete
+            await recorder.initialize(); // Wait for _syncState to complete
             await recorder.start();
             expect(recorder.filePath).toBe('/tmp/test-session.dat');
-            expect(recorder.state).toBe(RecorderState.RECORDING);
+            expect(recorder.state).toBe(RecorderState.Recording);
         });
 
         it('should return correct filePath from stop', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test-session', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
-            const filePath = await recorder.stop();
-            expect(filePath).toBe('/tmp/test-session.dat');
-            expect(recorder.state).toBe(RecorderState.STOPPED);
+            const recordedAudio = await recorder.stop();
+            expect(recordedAudio.filePath).toBe('/tmp/test-session.dat');
+            expect(recorder.state).toBe(RecorderState.Stopped);
         });
 
         it('onstatuschange should fire exactly once per state transition', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             const changes: any[] = [];
             recorder.onstatuschange = (e) => changes.push(e);
             await recorder.start();
@@ -205,10 +199,11 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             expect(changes.length).toBeGreaterThanOrEqual(1);
         });
 
-        it('dispose should remove event subscription', () => {
+        it('dispose should remove event subscription', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            const subscription = (fake.addListener as jest.Mock).mock.results[0].value;
+            await recorder.initialize();
+            const subscription = await (fake.addListener as jest.Mock).mock.results[0].value;
             const removeSpy = jest.spyOn(subscription, 'remove');
             recorder.dispose();
             expect(removeSpy).toHaveBeenCalled();
@@ -229,25 +224,26 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('recording getter should return true when recording', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             expect(recorder.recording).toBe(true);
         });
 
-        it('pause should return file path and transition to paused state', async () => {
+        it('pause should return the recorded audio and transition to paused state', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
-            const filePath = await recorder.pause();
-            expect(filePath).toBe('/tmp/test.dat');
+            const recordedAudio = await recorder.pause();
+            expect(recordedAudio.filePath).toBe('/tmp/test.dat');
+            expect(recordedAudio.measuredDurationMs).toBe(1000);
             expect(recorder.state).toBe(RecorderState.Paused);
         });
 
         it('resume should return file path and transition to recording state', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             await recorder.pause();
             const filePath = await recorder.resume();
@@ -258,7 +254,7 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('full lifecycle: start → pause → resume → pause → resume → stop', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
 
             await recorder.start();
             expect(recorder.state).toBe(RecorderState.Recording);
@@ -275,8 +271,8 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             await recorder.resume();
             expect(recorder.state).toBe(RecorderState.Recording);
 
-            const filePath = await recorder.stop();
-            expect(filePath).toBe('/tmp/test.dat');
+            const recordedAudio = await recorder.stop();
+            expect(recordedAudio.filePath).toBe('/tmp/test.dat');
             expect(recorder.state).toBe(RecorderState.Stopped);
         });
     });
@@ -287,7 +283,7 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             const fake2 = createFakeNative();
             const recorder1 = new SecureRecorder('session-1', fake1, fake1);
             const recorder2 = new SecureRecorder('session-2', fake2, fake2);
-            await waitForSync();
+            await Promise.all([recorder1.initialize(), recorder2.initialize()]);
             await recorder1.start();
             await recorder2.start();
             expect(recorder1.sessionId).toBe('session-1');
@@ -299,33 +295,33 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             const fake2 = createFakeNative();
             const recorder1 = new SecureRecorder('same-session', fake1, fake1);
             const recorder2 = new SecureRecorder('same-session', fake2, fake2);
-            await waitForSync();
+            await Promise.all([recorder1.initialize(), recorder2.initialize()]);
             await recorder1.start();
             await recorder2.start();
             // Both should work independently
-            expect(recorder1.state).toBe(RecorderState.RECORDING);
-            expect(recorder2.state).toBe(RecorderState.RECORDING);
+            expect(recorder1.state).toBe(RecorderState.Recording);
+            expect(recorder2.state).toBe(RecorderState.Recording);
         });
 
         it('should handle rapid start() calls (race condition protection)', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             const promise1 = recorder.start();
             const promise2 = recorder.start();
             await expect(promise1).resolves.toBeUndefined();
-            await expect(promise2).rejects.toMatchObject({ code: ErrorCode.RECORDING_IN_PROGRESS });
+            await expect(promise2).rejects.toMatchObject({ code: ErrorCode.RecordingInProgress });
         });
 
         it('should handle rapid stop() calls (race condition protection)', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             const promise1 = recorder.stop();
             const promise2 = recorder.stop();
             await expect(promise1).resolves.toBeDefined();
-            await expect(promise2).rejects.toMatchObject({ code: ErrorCode.NO_RECORDING_IN_PROGRESS });
+            await expect(promise2).rejects.toMatchObject({ code: ErrorCode.NoRecordingInProgress });
         });
 
         it('should handle multiple dispose calls', () => {
@@ -341,7 +337,7 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('should handle multiple onstatuschange assignments', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             const changes1: any[] = [];
             const changes2: any[] = [];
             recorder.onstatuschange = (e) => changes1.push(e);
@@ -377,95 +373,93 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('should handle state transition: INACTIVE -> RECORDING -> STOPPED -> (attempt RECORDING)', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             await recorder.stop();
-            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.RECORDER_STOPPED });
+            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.RecorderStopped });
         });
 
         it('should handle state transition: INACTIVE -> RECORDING -> PAUSED -> (attempt start)', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             await recorder.pause();
             // start() should throw when paused — must use resume()
-            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.INVALID_STATE });
+            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.InvalidState });
         });
 
         it('should handle pause() called when inactive', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
-            await expect(recorder.pause()).rejects.toMatchObject({ code: ErrorCode.NO_RECORDING_IN_PROGRESS });
+            await recorder.initialize();
+            await expect(recorder.pause()).rejects.toMatchObject({ code: ErrorCode.NoRecordingInProgress });
         });
 
         it('should handle resume() called when inactive', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
-            await expect(recorder.resume()).rejects.toMatchObject({ code: ErrorCode.INVALID_STATE });
+            await recorder.initialize();
+            await expect(recorder.resume()).rejects.toMatchObject({ code: ErrorCode.InvalidState });
         });
 
         it('should handle resume() called when recording (not paused)', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
-            await expect(recorder.resume()).rejects.toMatchObject({ code: ErrorCode.INVALID_STATE });
+            await expect(recorder.resume()).rejects.toMatchObject({ code: ErrorCode.InvalidState });
         });
 
         it('should handle pause() called twice in a row', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             await recorder.pause();
-            await expect(recorder.pause()).rejects.toMatchObject({ code: ErrorCode.NO_RECORDING_IN_PROGRESS });
+            await expect(recorder.pause()).rejects.toMatchObject({ code: ErrorCode.NoRecordingInProgress });
         });
 
         it('should handle start() called immediately after constructor', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
-            expect(recorder.state).toBe(RecorderState.RECORDING);
+            expect(recorder.state).toBe(RecorderState.Recording);
         });
 
         it('should handle stop() called immediately after start() (very short recording)', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
-            const filePath = await recorder.stop();
-            expect(filePath).toBeDefined();
-            expect(recorder.state).toBe(RecorderState.STOPPED);
+            const recordedAudio = await recorder.stop();
+            expect(recordedAudio.filePath).toBe('/tmp/test.dat');
+            expect(recorder.state).toBe(RecorderState.Stopped);
         });
 
         it('should allow stop() when recording is paused', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             await recorder.pause();
             expect(recorder.state).toBe(RecorderState.Paused);
-            const filePath = await recorder.stop();
-            expect(filePath).toBe('/tmp/test.dat');
+            const recordedAudio = await recorder.stop();
+            expect(recordedAudio.filePath).toBe('/tmp/test.dat');
             expect(recorder.state).toBe(RecorderState.Stopped);
         });
 
         it('should handle filePath changes between start() and stop()', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
-            const _initialPath = recorder.filePath;
             // Simulate path change
             const status: RecordingStatus = {
-                state: RecorderState.RECORDING,
+                state: RecorderState.Recording,
                 sessionId: 'test',
                 filePath: '/new/path.dat',
-                reason: null,
             };
             (fake.addListener as jest.Mock).mock.calls[0][1](status);
             expect(recorder.filePath).toBe('/new/path.dat');
@@ -474,8 +468,14 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('should handle onstatuschange with all possible reason values', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
-            const reasons = ['duration_limit', 'file_size_limit', 'user_stopped', 'error', null];
+            await recorder.initialize();
+            const reasons: (StopReason | undefined)[] = [
+                StopReason.DurationLimit,
+                StopReason.FileSizeLimit,
+                StopReason.UserStopped,
+                StopReason.Error,
+                undefined,
+            ];
             const receivedReasons: any[] = [];
             recorder.onstatuschange = (e) => receivedReasons.push(e.reason);
 
@@ -485,12 +485,11 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             // For each reason, change state to trigger onstatuschange
             // Note: onstatuschange only fires when state changes, so we need to alternate states
             for (let i = 0; i < reasons.length; i++) {
-                const reason = reasons[i];
                 const status: RecordingStatus = {
-                    state: i % 2 === 0 ? RecorderState.RECORDING : RecorderState.STOPPED,
+                    state: i % 2 === 0 ? RecorderState.Recording : RecorderState.Stopped,
                     sessionId: 'test',
                     filePath: '/path.dat',
-                    reason: reason as any,
+                    reason: reasons[i],
                 };
                 (fake.addListener as jest.Mock).mock.calls[0][1](status);
             }
@@ -500,33 +499,35 @@ describe('SecureRecorder - Comprehensive Tests', () => {
     });
 
     describe('I - Interface Cases (Mock Verification)', () => {
-        it('start() should call nativeModule.startRecording() with correct sessionId', async () => {
+        it('start() should call nativeModule.start() with correct sessionId', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('my-session', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
-            expect(fake.startRecording).toHaveBeenCalledWith('my-session');
+            expect(fake.start).toHaveBeenCalledWith('my-session');
         });
 
-        it('stop() should call nativeModule.stopRecording() with no args', async () => {
+        it('stop() should call nativeModule.stop() with no args', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             await recorder.stop();
-            expect(fake.stopRecording).toHaveBeenCalledWith();
+            expect(fake.stop).toHaveBeenCalledWith();
         });
 
-        it('constructor should call eventEmitter.addListener() with correct event name', () => {
+        it('initialize should call eventEmitter.addListener() with the status event name', async () => {
             const fake = createFakeNative();
-            new SecureRecorder('test', fake, fake);
+            const recorder = new SecureRecorder('test', fake, fake);
+            await recorder.initialize();
             expect(fake.addListener).toHaveBeenCalledWith('onRecordingStatusChanged', expect.any(Function));
         });
 
-        it('dispose() should call eventSubscription.remove()', () => {
+        it('dispose() should call eventSubscription.remove()', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            const subscription = (fake.addListener as jest.Mock).mock.results[0].value;
+            await recorder.initialize();
+            const subscription = await (fake.addListener as jest.Mock).mock.results[0].value;
             const removeSpy = jest.spyOn(subscription, 'remove');
             recorder.dispose();
             expect(removeSpy).toHaveBeenCalled();
@@ -535,7 +536,7 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('onstatuschange should not be called if handler is null', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             recorder.onstatuschange = null;
             const spy = jest.fn();
             recorder.onstatuschange = spy;
@@ -545,10 +546,9 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             // Actually, it was set before start, so it might be called
             // Let's test that setting to null prevents future calls
             const status: RecordingStatus = {
-                state: RecorderState.RECORDING,
+                state: RecorderState.Recording,
                 sessionId: 'test',
                 filePath: '/path.dat',
-                reason: null,
             };
             recorder.onstatuschange = null;
             (fake.addListener as jest.Mock).mock.calls[0][1](status);
@@ -558,9 +558,9 @@ describe('SecureRecorder - Comprehensive Tests', () => {
         it('onerror should not be called if handler is null', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             recorder.onerror = null;
-            fake.startRecording.mockRejectedValue(new Error('Test error'));
+            fake.start.mockRejectedValue(new Error('Test error'));
             try {
                 await recorder.start();
             } catch {
@@ -570,11 +570,10 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             expect(true).toBe(true);
         });
 
-        it('_syncState should call nativeModule.getStatus()', async () => {
+        it('initialize should call nativeModule.getStatus()', async () => {
             const fake = createFakeNative();
-            new SecureRecorder('test', fake, fake);
-            // _syncState is called in constructor
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            const recorder = new SecureRecorder('test', fake, fake);
+            await recorder.initialize();
             expect(fake.getStatus).toHaveBeenCalled();
         });
     });
@@ -582,104 +581,103 @@ describe('SecureRecorder - Comprehensive Tests', () => {
     describe('E - Exception Cases (All Error Codes)', () => {
         it('start() should throw PERMISSION_DENIED when native throws', async () => {
             const fake = createFakeNative();
-            const error = { code: ErrorCode.PERMISSION_DENIED, message: 'Permission denied' };
-            fake.startRecording.mockRejectedValue(error);
+            const error = { code: ErrorCode.PermissionDenied, message: 'Permission denied' };
+            fake.start.mockRejectedValue(error);
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
-            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.PERMISSION_DENIED });
+            await recorder.initialize();
+            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.PermissionDenied });
         });
 
         it('start() should throw INITIALIZATION_FAILED when native throws', async () => {
             const fake = createFakeNative();
-            const error = { code: ErrorCode.INITIALIZATION_FAILED, message: 'Init failed' };
-            fake.startRecording.mockRejectedValue(error);
+            const error = { code: ErrorCode.InitializationFailed, message: 'Init failed' };
+            fake.start.mockRejectedValue(error);
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
-            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.INITIALIZATION_FAILED });
+            await recorder.initialize();
+            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.InitializationFailed });
         });
 
         it('start() should throw KEYCHAIN_ERROR when native throws', async () => {
             const fake = createFakeNative();
-            const error = { code: ErrorCode.KEYCHAIN_ERROR, message: 'Keychain error' };
-            fake.startRecording.mockRejectedValue(error);
+            const error = { code: ErrorCode.KeychainError, message: 'Keychain error' };
+            fake.start.mockRejectedValue(error);
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
-            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.KEYCHAIN_ERROR });
+            await recorder.initialize();
+            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.KeychainError });
         });
 
         it('start() should throw RECORDING_FAILED when native throws', async () => {
             const fake = createFakeNative();
-            const error = { code: ErrorCode.RECORDING_FAILED, message: 'Recording failed' };
-            fake.startRecording.mockRejectedValue(error);
+            const error = { code: ErrorCode.RecordingFailed, message: 'Recording failed' };
+            fake.start.mockRejectedValue(error);
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
-            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.RECORDING_FAILED });
+            await recorder.initialize();
+            await expect(recorder.start()).rejects.toMatchObject({ code: ErrorCode.RecordingFailed });
         });
 
         it('stop() should throw STOP_FAILED when native throws', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             // Ensure state is RECORDING before stopping
-            expect(recorder.state).toBe(RecorderState.RECORDING);
-            const error = { code: ErrorCode.STOP_FAILED, message: 'Stop failed' };
-            fake.stopRecording.mockRejectedValue(error);
-            await expect(recorder.stop()).rejects.toMatchObject({ code: ErrorCode.STOP_FAILED });
+            expect(recorder.state).toBe(RecorderState.Recording);
+            const error = { code: ErrorCode.StopFailed, message: 'Stop failed' };
+            fake.stop.mockRejectedValue(error);
+            await expect(recorder.stop()).rejects.toMatchObject({ code: ErrorCode.StopFailed });
         });
 
         it('stop() should throw KEYCHAIN_ERROR when native throws', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             // Ensure state is RECORDING before stopping
-            expect(recorder.state).toBe(RecorderState.RECORDING);
-            const error = { code: ErrorCode.KEYCHAIN_ERROR, message: 'Keychain error' };
-            fake.stopRecording.mockRejectedValue(error);
-            await expect(recorder.stop()).rejects.toMatchObject({ code: ErrorCode.KEYCHAIN_ERROR });
+            expect(recorder.state).toBe(RecorderState.Recording);
+            const error = { code: ErrorCode.KeychainError, message: 'Keychain error' };
+            fake.stop.mockRejectedValue(error);
+            await expect(recorder.stop()).rejects.toMatchObject({ code: ErrorCode.KeychainError });
         });
 
         it('onerror should be called with correct error when start() fails', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             const errorHandler = jest.fn();
             recorder.onerror = errorHandler;
-            const error = { code: ErrorCode.PERMISSION_DENIED, message: 'Permission denied' };
-            fake.startRecording.mockRejectedValue(error);
+            const error = { code: ErrorCode.PermissionDenied, message: 'Permission denied' };
+            fake.start.mockRejectedValue(error);
             try {
                 await recorder.start();
             } catch {
                 // Expected
             }
-            expect(errorHandler).toHaveBeenCalledWith(expect.objectContaining({ code: ErrorCode.PERMISSION_DENIED }));
+            expect(errorHandler).toHaveBeenCalledWith(expect.objectContaining({ code: ErrorCode.PermissionDenied }));
         });
 
         it('onerror should be called with correct error when stop() fails', async () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
-            await waitForSync();
+            await recorder.initialize();
             await recorder.start();
             const errorHandler = jest.fn();
             recorder.onerror = errorHandler;
-            const error = { code: ErrorCode.STOP_FAILED, message: 'Stop failed' };
-            fake.stopRecording.mockRejectedValue(error);
+            const error = { code: ErrorCode.StopFailed, message: 'Stop failed' };
+            fake.stop.mockRejectedValue(error);
             try {
                 await recorder.stop();
             } catch {
                 // Expected
             }
-            expect(errorHandler).toHaveBeenCalledWith(expect.objectContaining({ code: ErrorCode.STOP_FAILED }));
+            expect(errorHandler).toHaveBeenCalledWith(expect.objectContaining({ code: ErrorCode.StopFailed }));
         });
 
-        it('_syncState should silently handle errors', async () => {
+        it('initialize should propagate a getStatus failure and keep the initial state', async () => {
             const fake = createFakeNative();
             fake.getStatus.mockRejectedValue(new Error('Sync failed'));
             const recorder = new SecureRecorder('test', fake, fake);
-            // Should not throw
-            await new Promise((resolve) => setTimeout(resolve, 10));
-            expect(recorder.state).toBe(RecorderState.INACTIVE);
+            await expect(recorder.initialize()).rejects.toThrow('Sync failed');
+            expect(recorder.state).toBe(RecorderState.Inactive);
         });
 
         it('should normalize all native errors correctly', async () => {
@@ -687,7 +685,7 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             const recorder = new SecureRecorder('test', fake, fake);
             const nativeError = new Error('Native error');
             nativeError.name = 'RecordingInProgressException';
-            fake.startRecording.mockRejectedValue(nativeError);
+            fake.start.mockRejectedValue(nativeError);
             await expect(recorder.start()).rejects.toMatchObject({
                 code: expect.any(String),
                 message: expect.any(String),
@@ -698,9 +696,9 @@ describe('SecureRecorder - Comprehensive Tests', () => {
             const fake = createFakeNative();
             const recorder = new SecureRecorder('test', fake, fake);
             const unknownError = { type: 'CustomError', message: 'Custom' };
-            fake.startRecording.mockRejectedValue(unknownError);
+            fake.start.mockRejectedValue(unknownError);
             await expect(recorder.start()).rejects.toMatchObject({
-                code: ErrorCode.UNKNOWN_ERROR,
+                code: ErrorCode.UnknownError,
             });
         });
     });

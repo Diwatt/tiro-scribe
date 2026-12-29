@@ -171,3 +171,7 @@ expo-main/
 .rnstorybook/
 nohup.out
 repomix-output.xml
+
+# SourceKit-LSP / xcode-build-server (artefacts locaux, chemins machine)
+buildServer.json
+.compile
