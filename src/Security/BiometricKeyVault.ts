@@ -1,6 +1,7 @@
 import { BiometricKeyVaultModule } from 'biometric-key-vault';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * BiometricKeyVault – the hardware-gated slot of the vault biometry entry,
@@ -30,7 +31,7 @@ export class BiometricKeyVault {
             await BiometricKeyVaultModule.deleteKey(alias);
         } catch (error: unknown) {
             this.logger.warn('[BiometricKeyVault] delete failed', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
         }
     }

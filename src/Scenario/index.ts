@@ -1,11 +1,11 @@
 export { ScenarioException } from './Exception/ScenarioException';
 export { ScenarioAudioEncryptor } from './ScenarioAudioEncryptor';
-export { ScenarioEmbeddingPreparer } from './ScenarioEmbeddingPreparer';
 export { ScenarioIngestJournal } from './ScenarioIngestJournal';
 export { ScenarioIngestor } from './ScenarioIngestor';
 export { ScenarioMode } from './ScenarioMode';
 export { ScenarioPackLocation } from './ScenarioPackLocation';
 export { ScenarioPackReader } from './ScenarioPackReader';
+export { ScenarioRunEraser } from './ScenarioRunEraser';
 export { ScenarioTherapistEnroller } from './ScenarioTherapistEnroller';
 export { ScenarioWavReader } from './ScenarioWavReader';
 export { ScenarioEncryptedAudio } from './Value/ScenarioEncryptedAudio';

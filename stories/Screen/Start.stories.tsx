@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { LaunchScreen } from '../../src/Screen/Start/LaunchScreen';
-import { RecoveryKitStepScreen } from '../../src/Screen/Start/RecoveryKitStepScreen';
-import { VaultStepScreen } from '../../src/Screen/Start/VaultStepScreen';
-import { VoiceStepScreen } from '../../src/Screen/Start/VoiceStepScreen';
+import { RecoveryKitStepScreen } from '../../src/Screen/Onboarding/RecoveryKitStepScreen';
+import { VaultStepScreen } from '../../src/Screen/Onboarding/VaultStepScreen';
+import { VoiceStepScreen } from '../../src/Screen/Onboarding/VoiceStepScreen';
 import { WelcomeScreen } from '../../src/Screen/Start/WelcomeScreen';
-import { LanguageOption } from '../../src/ViewData';
-import { CalibrationStatus } from '../../src/State/Onboarding/CalibrationStatus';
+import { LanguageOption } from '@/ViewModel/Onboarding/Value/LanguageOption';
+import { CalibrationStatus } from '../../src/ViewModel/Onboarding/CalibrationStatus';
 
 const meta: Meta<typeof LaunchScreen> = {
     title: 'Screen/Start',

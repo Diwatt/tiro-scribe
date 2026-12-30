@@ -70,6 +70,7 @@ export class Cryptography {
      * OpenSSL reason on device); for a well-formed GCM input a failed final is
      * the tag check failing. */
     public static isAuthenticationFailure(error: unknown): boolean {
+        // The crypto bridge builds its errors outside the JS realm: `instanceof Error` is not reliable.
         const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
 
         return Cryptography.GCM_AUTH_FAILURE_MESSAGES.some((authFailureMessage) => message.includes(authFailureMessage));

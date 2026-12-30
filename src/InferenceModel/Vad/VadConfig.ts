@@ -6,6 +6,7 @@
 import { load } from 'js-yaml';
 import { z } from 'zod';
 import { InferenceModelDownloaderException } from '@/Exception';
+import { ErrorMessage } from '@/Exception';
 
 export class VadConfig {
     public static readonly yamlSchema = z
@@ -36,7 +37,7 @@ export class VadConfig {
             raw = load(text);
         } catch (error) {
             throw new InferenceModelDownloaderException(
-                `Silero VAD config.yaml is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+                `Silero VAD config.yaml is not valid YAML: ${ErrorMessage.describe(error)}`,
             );
         }
 

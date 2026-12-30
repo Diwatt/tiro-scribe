@@ -2,12 +2,12 @@ import { ChevronRight } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
-import type { VoiceHistoryPointFormatter } from '@/ViewData';
+import type { VoiceHistoryPointView } from '@/ViewModel/Voice/History/Value/VoiceHistoryPointView';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    point: VoiceHistoryPointFormatter;
+    point: VoiceHistoryPointView;
     onPress?: (encounterId: string) => void;
 }
 

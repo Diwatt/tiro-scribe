@@ -3,6 +3,7 @@ import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { SystemVerifierException } from '@/Exception';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * SystemVerifier
@@ -45,7 +46,7 @@ export class SystemVerifier {
                 actual = await this.resolveModuleProperty(path);
             } catch (err) {
                 // resolution / invocation error -> not supported
-                const msg = err instanceof Error ? err.message : String(err);
+                const msg = ErrorMessage.describe(err);
                 this.logger.debug(`[SystemVerifier] ${msg}`);
                 return false;
             }

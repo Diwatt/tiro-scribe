@@ -44,8 +44,8 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppErrorBoundary } from '@/Components/Feedback/AppErrorBoundary';
 import { AppToast } from '@/Components/Feedback/AppToast';
-import { ObservedGlobalActivityBar } from '@/Components/Feedback/GlobalActivityBar';
 import { initAppLocale } from '@/Localization';
+import { ActivityBar } from '@/Screen/ActivityBar';
 import { APP_THEME } from '@/theme/AppTheme';
 import DevToolsLoader from './(dev)/dev-overlay';
 
@@ -89,7 +89,7 @@ export default function RootLayout(): React.JSX.Element {
                         <PaperProvider theme={APP_THEME}>
                             <View style={{ flex: 1 }}>
                                 <Slot />
-                                <ObservedGlobalActivityBar />
+                                <ActivityBar />
                                 {/* SAFETY: in release bundling metro.config.js resolves
                                  * the gate to the empty module (module.exports = {}),
                                  * so the default import is an object, not a component:

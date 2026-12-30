@@ -1,6 +1,6 @@
 import { Localization } from '@/Localization';
 import { KitNewPasswordScreen } from '@/Screen/Start/KitNewPasswordScreen';
-import { KitPasswordResult } from '@/State/Start/KitPasswordResult';
+import { KitPasswordResult } from '@/ViewModel/Start/KitRecovery/Value/KitPasswordResult';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();

@@ -4,6 +4,7 @@ import type { ModelConfig } from '@/Api';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { FileEraser } from '@/Core/FileEraser';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * CatalogCache - the local copy of the last working catalogue entry: one JSON
@@ -36,7 +37,7 @@ export class CatalogCache {
         } catch (error: unknown) {
             this.logger.warn('[CatalogCache] catalogue cache invalidate failed', {
                 key,
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
         }
     }
@@ -57,7 +58,7 @@ export class CatalogCache {
             this.logger.debug('[CatalogCache] catalogue cache miss', {
                 key,
                 appLanguage: appLanguage ?? '',
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
 
             return null;
@@ -74,7 +75,7 @@ export class CatalogCache {
         } catch (error: unknown) {
             this.logger.warn('[CatalogCache] catalogue cache write failed', {
                 key,
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
         }
     }

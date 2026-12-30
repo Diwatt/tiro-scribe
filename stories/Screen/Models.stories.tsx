@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
-import { ModelGroupKey, ModelRow, ModelRowState } from '../../src/ViewData';
+import { ModelGroupKey } from '@/ViewModel/Models/Value/ModelGroupKey';
+import { ModelRow, ModelRowState } from '@/ViewModel/Models/Value/ModelRow';
 import { ModelsScreen } from '../../src/Screen/ModelsScreen';
 
 const meta: Meta<typeof ModelsScreen> = {

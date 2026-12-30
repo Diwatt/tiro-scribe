@@ -2,7 +2,9 @@ import { File, Paths } from 'expo-file-system';
 import { z } from 'zod';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { FileEraser } from '@/Core/FileEraser';
 import { ScenarioException } from './Exception/ScenarioException';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * ScenarioIngestJournal - the ingested session ids, persisted in the app's
@@ -40,6 +42,12 @@ export class ScenarioIngestJournal {
         await this.save(sessionIds);
     }
 
+    /** Forgets every ingested session: the next ingestion replays the whole pack. */
+    public async clear(): Promise<void> {
+        this.sessionIds = new Set();
+        FileEraser.eraseIfPresent(ScenarioIngestJournal.getFile());
+    }
+
     private static getFile(): File {
         return new File(Paths.document, ScenarioIngestJournal.FILE_NAME);
     }
@@ -62,7 +70,7 @@ export class ScenarioIngestJournal {
             return new Set(parsed.data.sessionIds);
         } catch (error: unknown) {
             this.logger.warn('[ScenarioIngestJournal] journal unreadable, starting empty', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
 
             return new Set();

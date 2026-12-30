@@ -1,6 +1,7 @@
 import { Container } from '@/Core/Container';
-import { ReferenceDistance, SpeakerModelContract, VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition';
+import { ReferenceDistance, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import { TherapistRepository } from '@/Repository';
+import { VoiceCalibrator } from '@/Service';
 import { ScenarioException } from './Exception/ScenarioException';
 import { ScenarioPackLocation } from './ScenarioPackLocation';
 import { ScenarioWavReader } from './ScenarioWavReader';
@@ -8,8 +9,8 @@ import { ScenarioWavReader } from './ScenarioWavReader';
 /**
  * ScenarioTherapistEnroller - enrolls the practitioner's voice reference from
  * the pack's short sample, so the speaker attribution names her as the
- * therapist (`T`). A therapist already carrying a compatible biocode is left
- * untouched.
+ * therapist (`T`). The onboarding far capture is dropped: it belongs to
+ * another voice.
  */
 export class ScenarioTherapistEnroller {
     public constructor(
@@ -26,8 +27,7 @@ export class ScenarioTherapistEnroller {
         }
 
         return (
-            therapist.getBiocode().length > 0 &&
-            SpeakerModelContract.isCompatible(therapist.getBiocodeModelVersion())
+            therapist.getBiocode().length > 0 && SpeakerModelContract.isCompatible(therapist.getBiocodeModelVersion())
         );
     }
 
@@ -44,6 +44,7 @@ export class ScenarioTherapistEnroller {
         const biocode = await this.voiceCalibrator.generateBiocode(samples, ReferenceDistance.Close);
         therapist.setBiocode(biocode.getVector());
         therapist.setBiocodeModelVersion(SpeakerModelContract.MODEL_VERSION);
+        therapist.setFarVector([]);
         await this.therapistRepository.persist(therapist);
     }
 }

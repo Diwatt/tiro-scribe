@@ -3,7 +3,7 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { VaultRecoveryCause } from '@/State/Start/VaultRecoveryCause';
+import { VaultRecoveryCause } from '@/ViewModel/Start/Recovery/Value/VaultRecoveryCause';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';

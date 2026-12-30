@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { ExportSheet } from '@/Screen/Encounter/Detail/ExportSheet';
-import { EncounterExportState } from '@/State/Encounter/EncounterExportState';
+import { EncounterExportState } from '@/ViewModel/Encounter/Export/EncounterExportState';
 
 const EncounterExportRoute = observer(function EncounterExportRoute(): React.JSX.Element {
     const { id } = useLocalSearchParams<{ id?: string }>();

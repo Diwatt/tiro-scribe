@@ -1,5 +1,5 @@
 import { Localization } from '@/Localization';
-import { DecimalLabel } from '@/ViewData/Settings/DecimalLabel';
+import { DecimalLabel } from '@/Localization';
 
 const mockDevice = {
     totalMemory: 4 * 1024 ** 3 as number | null,

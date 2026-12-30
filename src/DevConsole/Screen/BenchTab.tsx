@@ -24,10 +24,10 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
 
     const llmRuntime = Container.get(LlmRuntimeBenchState);
 
-    const smokeSnapshot = vadPitchSmoke.state$.get();
-    const freeDecodeSnapshot = whisperFreeDecode.state$.get();
-    const twoVoiceSnapshot = twoVoiceDiarization.state$.get();
-    const calibrationSnapshot = twoVoiceDiarization.calibrationState$.get();
+    const smokeReading = vadPitchSmoke.state$.get();
+    const freeDecodeReading = whisperFreeDecode.state$.get();
+    const twoVoiceReading = twoVoiceDiarization.state$.get();
+    const calibrationReading = twoVoiceDiarization.calibrationState$.get();
 
     // Stable references: the autorun effects below depend on these callbacks.
     const runVadPitchSmoke = React.useCallback((): void => {
@@ -57,10 +57,10 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
 
 
             <WhisperFreeDecodeCard
-                isLoading={freeDecodeSnapshot.isLoading}
-                status={freeDecodeSnapshot.status}
-                error={freeDecodeSnapshot.error}
-                result={freeDecodeSnapshot.result}
+                isLoading={freeDecodeReading.isLoading}
+                status={freeDecodeReading.status}
+                error={freeDecodeReading.error}
+                result={freeDecodeReading.result}
                 onRun={() => {
                     whisperFreeDecode.runWithDefaultFiles();
                 }}
@@ -68,10 +68,10 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
 
             <VadPitchSmokeCard
                 voiceWavPath={vadPitchSmoke.voiceWavPath$.get()}
-                isLoading={smokeSnapshot.isLoading}
-                checks={smokeSnapshot.checks}
-                verdict={smokeSnapshot.getVerdict()}
-                error={smokeSnapshot.error}
+                isLoading={smokeReading.isLoading}
+                checks={smokeReading.checks}
+                verdict={smokeReading.getVerdict()}
+                error={smokeReading.error}
                 onWavPathChange={(path) => vadPitchSmoke.setVoiceWavPath(path)}
                 onRun={runVadPitchSmoke}
             />
@@ -80,10 +80,10 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
                 enrollmentWavFileName={twoVoiceDiarization.enrollmentWavFileName.get()}
                 enrollmentFarWavFileName={twoVoiceDiarization.enrollmentFarWavFileName.get()}
                 isTherapistReseedEnabled={twoVoiceDiarization.isTherapistReseedEnabled.get()}
-                isLoading={twoVoiceSnapshot.isLoading}
-                checks={twoVoiceSnapshot.checks}
-                verdict={twoVoiceSnapshot.getVerdict()}
-                error={twoVoiceSnapshot.error}
+                isLoading={twoVoiceReading.isLoading}
+                checks={twoVoiceReading.checks}
+                verdict={twoVoiceReading.getVerdict()}
+                error={twoVoiceReading.error}
                 onEnrollmentWavFileNameChange={(input) => twoVoiceDiarization.setEnrollmentWavFileName(input)}
                 onEnrollmentFarWavFileNameChange={(input) => twoVoiceDiarization.setEnrollmentFarWavFileName(input)}
                 onTherapistReseedChange={(input) => twoVoiceDiarization.setTherapistReseedEnabled(input)}
@@ -100,10 +100,10 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
                 calibrationTherapistEndMs={twoVoiceDiarization.therapistEndMs.get()}
                 calibrationPatientStartMs={twoVoiceDiarization.patientStartMs.get()}
                 calibrationPatientEndMs={twoVoiceDiarization.patientEndMs.get()}
-                calibrationIsLoading={calibrationSnapshot.isLoading}
-                calibrationChecks={calibrationSnapshot.checks}
-                calibrationVerdict={calibrationSnapshot.getVerdict()}
-                calibrationError={calibrationSnapshot.error}
+                calibrationIsLoading={calibrationReading.isLoading}
+                calibrationChecks={calibrationReading.checks}
+                calibrationVerdict={calibrationReading.getVerdict()}
+                calibrationError={calibrationReading.error}
                 onCalibrationTherapistStartChange={(input) => twoVoiceDiarization.setTherapistStartMs(input)}
                 onCalibrationTherapistEndChange={(input) => twoVoiceDiarization.setTherapistEndMs(input)}
                 onCalibrationPatientStartChange={(input) => twoVoiceDiarization.setPatientStartMs(input)}

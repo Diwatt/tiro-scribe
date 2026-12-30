@@ -9,6 +9,7 @@ import { DEFAULT_MATRIX, DeviceCompatibilityVerifier } from '@/Security/DeviceCo
 import { HardwareVerifier } from '@/Security/HardwareVerifier';
 import { AppLogger } from '@/Core/AppLogger';
 import { AppConfig } from '@/Core/AppConfig';
+import { DeviceLogLocation } from '@/Core/DeviceLogLocation';
 
 // Create a mock logger instance for testing
 const mockConfig = {
@@ -17,7 +18,7 @@ const mockConfig = {
     projectionSalt: 'test-salt',
 } as AppConfig;
 
-const mockLogger = new AppLogger(mockConfig);
+const mockLogger = new AppLogger(mockConfig, new DeviceLogLocation());
 
 const mockDevice = {
     deviceType: DeviceType.PHONE,

@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { PatientRow } from '@/Components';
 import { GroupedList, LargeTitle, ScreenFrame, SearchField, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { PatientSummary } from '@/ViewData';
+import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

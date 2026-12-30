@@ -3,12 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { ButtonKind, PillButton, Tag, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
-import type { SubjectPassageReading } from '@/ViewData';
+import type { SubjectPassageView } from '@/ViewModel/SubjectSearch/Value/SubjectPassageView';
 
 interface Props {
-    passage: SubjectPassageReading;
+    passage: SubjectPassageView;
     isDateShown?: boolean;
-    onOpen?: (passage: SubjectPassageReading) => void;
+    onOpen?: (passage: SubjectPassageView) => void;
 }
 
 /** One dated passage: speaker, exact or near-meaning badge, relative time,

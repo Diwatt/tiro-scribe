@@ -15,6 +15,7 @@ import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
+import { DeviceLogLocation } from '@/Core/DeviceLogLocation';
 import { TuningConsoleState } from '@/DevConsole/State/TuningConsoleState';
 import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
 import { BootTuningReporter } from '@/Pipeline/TuningLog/BootTuningReporter';
@@ -65,8 +66,8 @@ const makeBootReporter = (logger: AppLogger): BootTuningReporter =>
     );
 
 describe('TuningConsoleState', () => {
-    it('exports the journal headed by the calibration snapshot', async () => {
-        const logger = new AppLogger({ isDev: true } as unknown as AppConfig);
+    it('exports the journal headed by the calibration reading', async () => {
+        const logger = new AppLogger({ isDev: true } as unknown as AppConfig, new DeviceLogLocation());
         const tuningLogFile = logger.getChannel(AppLogger.TUNING_CHANNEL).getFile();
         if (tuningLogFile.exists) {
             tuningLogFile.delete();
@@ -75,7 +76,7 @@ describe('TuningConsoleState', () => {
             logger,
             { deleteCalibration: jest.fn(async (): Promise<void> => undefined) } as unknown as AdaptiveDutyCycleCalibrationRepository,
             {
-                getCalibrationSnapshot: makeCalibration,
+                getCalibration: makeCalibration,
                 resetLearning: jest.fn(),
             } as unknown as StepJobThrottler,
             makeBootReporter(logger),
@@ -91,13 +92,13 @@ describe('TuningConsoleState', () => {
         const uri = shareMock.mock.calls[0][0] as string;
         expect(uri).toContain('tiro-tuning-iPad8,10-');
         const lines = parseLines(await new File(uri).text());
-        expect(lines[0].type).toBe('calibration_snapshot');
+        expect(lines[0].type).toBe('calibration');
         expect((lines[0].calibration as { modelId: string }).modelId).toBe('iPad8,10');
         expect(lines[1].type).toBe('boot');
     });
 
     it('resets the journal, the persisted calibration and the learning, then emits a boot line with the fresh calibration', async () => {
-        const logger = new AppLogger({ isDev: true } as unknown as AppConfig);
+        const logger = new AppLogger({ isDev: true } as unknown as AppConfig, new DeviceLogLocation());
         const tuningLogFile = logger.getChannel(AppLogger.TUNING_CHANNEL).getFile();
         if (tuningLogFile.exists) {
             tuningLogFile.delete();
@@ -110,7 +111,7 @@ describe('TuningConsoleState', () => {
         const state = new TuningConsoleState(
             logger,
             { deleteCalibration } as unknown as AdaptiveDutyCycleCalibrationRepository,
-            { getCalibrationSnapshot: () => calibration, resetLearning } as unknown as StepJobThrottler,
+            { getCalibration: () => calibration, resetLearning } as unknown as StepJobThrottler,
             makeBootReporter(logger),
         );
 
@@ -148,7 +149,7 @@ describe('TuningConsoleState', () => {
     });
 
     it('exports the boot line first after a reset, without an app reload', async () => {
-        const logger = new AppLogger({ isDev: true } as unknown as AppConfig);
+        const logger = new AppLogger({ isDev: true } as unknown as AppConfig, new DeviceLogLocation());
         const tuningLogFile = logger.getChannel(AppLogger.TUNING_CHANNEL).getFile();
         if (tuningLogFile.exists) {
             tuningLogFile.delete();
@@ -158,7 +159,7 @@ describe('TuningConsoleState', () => {
             logger,
             { deleteCalibration: jest.fn(async (): Promise<void> => undefined) } as unknown as AdaptiveDutyCycleCalibrationRepository,
             {
-                getCalibrationSnapshot: () => calibration,
+                getCalibration: () => calibration,
                 resetLearning: jest.fn(() => {
                     calibration = makeResetCalibration();
                 }),
@@ -177,7 +178,7 @@ describe('TuningConsoleState', () => {
         const uri = shareMock.mock.calls[0][0] as string;
         const lines = parseLines(await new File(uri).text());
         expect(lines).toHaveLength(2);
-        expect(lines[0].type).toBe('calibration_snapshot');
+        expect(lines[0].type).toBe('calibration');
         expect(lines[1].type).toBe('boot');
         expect(lines[1].loadedCalibration).toEqual(
             expect.objectContaining({

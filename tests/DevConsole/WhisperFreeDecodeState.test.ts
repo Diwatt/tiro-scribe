@@ -102,20 +102,20 @@ describe(WhisperFreeDecodeState, () => {
             WINDOW_DIRECTORY,
         );
 
-        const snapshot = benchmark.state$.get();
-        expect(snapshot.error).toBeNull();
-        expect(snapshot.status).toBe('done');
-        expect(snapshot.result).not.toBeNull();
-        expect(snapshot.result?.engineName).toBe('fake-whisper');
-        expect(snapshot.result?.languageTag).toBe('fr');
-        expect(snapshot.result?.segments.map((segment) => segment.segmentNumber)).toEqual([1, 2]);
-        expect(snapshot.result?.segments).toHaveLength(2);
-        expect(snapshot.result?.nbLoopBreaks).toBe(0);
+        const reading = benchmark.state$.get();
+        expect(reading.error).toBeNull();
+        expect(reading.status).toBe('done');
+        expect(reading.result).not.toBeNull();
+        expect(reading.result?.engineName).toBe('fake-whisper');
+        expect(reading.result?.languageTag).toBe('fr');
+        expect(reading.result?.segments.map((segment) => segment.segmentNumber)).toEqual([1, 2]);
+        expect(reading.result?.segments).toHaveLength(2);
+        expect(reading.result?.nbLoopBreaks).toBe(0);
         expect(engine.initialize).toHaveBeenCalledTimes(1);
         expect(engine.dispose).toHaveBeenCalledTimes(1);
-        expect(snapshot.result?.encryptionRoundTrip.audioDurationMs).toBe(2000);
-        expect(snapshot.result?.encryptionRoundTrip.encryptMs).toBeGreaterThanOrEqual(0);
-        expect(snapshot.result?.encryptionRoundTrip.decryptMs).toBeGreaterThanOrEqual(0);
+        expect(reading.result?.encryptionRoundTrip.audioDurationMs).toBe(2000);
+        expect(reading.result?.encryptionRoundTrip.encryptMs).toBeGreaterThanOrEqual(0);
+        expect(reading.result?.encryptionRoundTrip.decryptMs).toBeGreaterThanOrEqual(0);
     });
 
     it('transcribes each segment with the imposed language and the real audio duration', async () => {

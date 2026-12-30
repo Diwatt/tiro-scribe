@@ -10,12 +10,13 @@ interface Props {
     title: string;
     meta: string;
     durationMinutes: number;
+    midMinutes: number;
     footnote?: string;
     children: ReactNode;
 }
 
 /** One curve of the encounter: title and median, the chart, then a minutes axis. */
-export function VoiceCurveCard({ title, meta, durationMinutes, footnote, children }: Props): React.JSX.Element {
+export function VoiceCurveCard({ title, meta, durationMinutes, midMinutes, footnote, children }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (
@@ -27,7 +28,7 @@ export function VoiceCurveCard({ title, meta, durationMinutes, footnote, childre
             {children}
             <View style={STYLES.axis}>
                 <Text style={STYLES.axisText}>{LL.voiceTab.axisStart()}</Text>
-                <Text style={STYLES.axisText}>{LL.voiceTab.axisMinutes({ minutes: Math.round(durationMinutes / 2) })}</Text>
+                <Text style={STYLES.axisText}>{LL.voiceTab.axisMinutes({ minutes: midMinutes })}</Text>
                 <Text style={STYLES.axisText}>{LL.voiceTab.axisMinutes({ minutes: durationMinutes })}</Text>
             </View>
             {footnote ? <Text style={STYLES.footnote}>{footnote}</Text> : null}

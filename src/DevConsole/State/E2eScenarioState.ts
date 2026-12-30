@@ -4,12 +4,13 @@ import { Container } from '@/Core/Container';
 import { E2eScenario } from '../E2e/E2eScenario';
 import type { ScenarioResult } from '../E2e/ScenarioResult';
 import { ScenarioRunner } from '../E2e/ScenarioRunner';
-import { E2eScenarioSnapshot } from '../Value/E2eScenarioSnapshot';
+import { E2eScenarioReading } from '../Value/E2eScenarioReading';
 import { ScenarioReport } from '../Value/ScenarioReport';
+import { ErrorMessage } from '@/Exception';
 
 /** ViewModel of the E2E tab: runs one scenario at a time; an error becomes a failed report, never a throw. */
 export class E2eScenarioState {
-    public readonly state$ = observable(new E2eScenarioSnapshot());
+    public readonly state$ = observable(new E2eScenarioReading());
 
     public constructor(
         private readonly scenarioRunner: ScenarioRunner,
@@ -29,7 +30,7 @@ export class E2eScenarioState {
         try {
             this.replaceReport(ScenarioReport.fromResult(scenario, await this.runScenario(scenario)));
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.logger.error('[E2eScenarioState] scenario failed', { scenario, message });
             this.replaceReport(ScenarioReport.fromError(scenario, message));
         } finally {

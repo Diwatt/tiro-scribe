@@ -22,7 +22,7 @@ import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
-import { EventLoop } from '@/Util/EventLoop';
+import { EventLoop } from '@/Core/EventLoop';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';

@@ -2,7 +2,7 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GroupedList, Panel, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceHistoryMeasureFormatter } from '@/ViewData';
+import type { VoiceHistoryMeasureView } from '@/ViewModel/Voice/History/Value/VoiceHistoryMeasureView';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { VoiceHistoryChart } from './VoiceHistoryChart';
@@ -10,7 +10,7 @@ import { VoiceHistoryExcludedRow } from './VoiceHistoryExcludedRow';
 import { VoiceHistoryLegend } from './VoiceHistoryLegend';
 
 interface Props {
-    measure: VoiceHistoryMeasureFormatter;
+    measure: VoiceHistoryMeasureView;
     onOpenEncounter?: (encounterId: string) => void;
 }
 

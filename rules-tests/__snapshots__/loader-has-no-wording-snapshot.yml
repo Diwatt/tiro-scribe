@@ -1,0 +1,22 @@
+id: loader-has-no-wording
+snapshots:
+  "import { EncounterPreviewFormatter } from './EncounterPreviewFormatter';":
+    labels:
+    - source: import { EncounterPreviewFormatter } from './EncounterPreviewFormatter';
+      style: primary
+      start: 0
+      end: 72
+    - source: "'./EncounterPreviewFormatter'"
+      style: secondary
+      start: 42
+      end: 71
+  "import { Localization } from '@/Localization';":
+    labels:
+    - source: import { Localization } from '@/Localization';
+      style: primary
+      start: 0
+      end: 46
+    - source: "'@/Localization'"
+      style: secondary
+      start: 29
+      end: 45

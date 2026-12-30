@@ -1,5 +1,5 @@
 import { Localization } from '@/Localization';
-import { EncounterRow } from '@/ViewData';
+import { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
 import { PatientSheetScreen } from '@/Screen/Patient/PatientSheetScreen';
 
 const LL = new Localization().getLL();
@@ -44,6 +44,7 @@ const renderSheet = (options: {
 } = {}) =>
     PatientSheetScreen({
         name: 'Subject Lotus',
+        patientInitial: 'L',
         patientKey: 'patient-lotus',
         recognisedLabel: 'Recognised by voice · 1 encounter',
         facts: [],

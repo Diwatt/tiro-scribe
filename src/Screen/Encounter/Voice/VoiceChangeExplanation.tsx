@@ -1,30 +1,46 @@
 import { ChevronLeft } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Panel, RecentStrip, Text } from '@/Components';
+import { Panel, RecentStrip, RecentStripMark, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { ComparedVoiceReading, VoiceChange, VoiceHistoryMeasureFormatter } from '@/ViewData';
+import { RecentMark } from '@/Pipeline';
 import { VoiceHistoryChart } from '@/Screen/Voice/VoiceHistoryChart';
 import { PaperInk } from '@/theme/PaperInk';
+import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
+import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
+import type { VoiceHistoryMeasureView } from '@/ViewModel/Voice/History/Value/VoiceHistoryMeasureView';
 import { VoiceFigure } from './VoiceFigure';
 import { VoiceGapScale } from './VoiceGapScale';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceTechnicalFigures } from './VoiceTechnicalFigures';
-import { VoiceWording } from './VoiceWording';
 
 interface Props {
     change: VoiceChange;
-    reading: ComparedVoiceReading;
-    historyMeasure?: VoiceHistoryMeasureFormatter | null;
+    reading: ComparedVoiceView;
+    historyMeasure?: VoiceHistoryMeasureView | null;
     onOpenHistory?: () => void;
     onBack?: () => void;
 }
 
 /** One change opened: its figure and gap, a plain sentence, its last encounters, what is counted, then the folded technical figures. */
-export function VoiceChangeExplanation({ change, reading, historyMeasure, onOpenHistory, onBack }: Props): React.JSX.Element {
+export function VoiceChangeExplanation({
+    change,
+    reading,
+    historyMeasure,
+    onOpenHistory,
+    onBack,
+}: Props): React.JSX.Element {
     const hasHistory = historyMeasure != null && historyMeasure.getPlottedPoints().length > 0;
     const { LL, locale } = useLocalization();
     const unit = VoiceWording.getUnit(LL, change.kind);
+    const marks = change.recent.map((mark) => {
+        if (mark === RecentMark.OutOfRange) {
+            return RecentStripMark.OutOfRange;
+        }
+
+        return mark === RecentMark.Missing ? RecentStripMark.Missing : RecentStripMark.InRange;
+    });
 
     return (
         <View style={STYLES.detail}>
@@ -69,7 +85,7 @@ export function VoiceChangeExplanation({ change, reading, historyMeasure, onOpen
                 <Panel>
                     <Text style={STYLES.cardTitle}>{LL.voiceTab.recentTitle()}</Text>
                     <RecentStrip
-                        marks={change.recent}
+                        marks={marks}
                         label={LL.voiceTab.recentLabel({ count: change.getNbRecentOut(), total: change.recent.length })}
                     />
                     <Text style={STYLES.body}>
@@ -95,7 +111,13 @@ const STYLES = StyleSheet.create({
     backLabel: { fontSize: 17, color: PaperInk.INK },
     body: { fontSize: 13, lineHeight: 19, color: PaperInk.INK_PRESSED },
     cardTitle: { fontSize: 15, fontWeight: '600', color: PaperInk.TEXT },
-    definition: { gap: 4, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, backgroundColor: PaperInk.CHIP },
+    definition: {
+        gap: 4,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        borderRadius: 20,
+        backgroundColor: PaperInk.CHIP,
+    },
     definitionTitle: { fontSize: 13, fontWeight: '600', color: PaperInk.TEXT },
     detail: { gap: 12 },
     figureLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4 },

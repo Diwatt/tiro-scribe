@@ -1,9 +1,10 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SectionLabel, Speaker } from '@/Components';
+import { SectionLabel } from '@/Components';
+import { Speaker } from '@/Entity';
 import { useLocalization } from '@/Localization';
-import type { SpeakerTalkTimeline } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
+import type { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
 import { SpeakerTalkRow } from './SpeakerTalkRow';
 
 interface Props {
@@ -15,13 +16,13 @@ interface Props {
  * Measured facts only - the app never interprets them. */
 export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
-    const getColor = (speaker: Speaker): string => (speaker === Speaker.Therapist ? PaperInk.LINE_STRONG : PaperInk.ACCENT_DEEP);
+    const getColor = (speaker: Speaker): string =>
+        speaker === Speaker.Therapist ? PaperInk.LINE_STRONG : PaperInk.ACCENT_DEEP;
     if (timeline.isEmpty()) {
         return null;
     }
 
-    const therapistShare = timeline.patientShare === null ? null : 1 - timeline.patientShare;
-    const visibleSpans = timeline.spans.filter((span) => timeline.getWidthPercent(span) > 0);
+    const visibleSpans = timeline.getVisibleSpans();
 
     return (
         <View style={STYLES.section}>
@@ -46,13 +47,13 @@ export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | nul
             <SpeakerTalkRow
                 color={getColor(Speaker.Patient)}
                 label={LL.encounter.patient()}
-                share={timeline.patientShare}
+                sharePercent={timeline.getPatientSharePercent()}
                 talk={timeline.patient}
             />
             <SpeakerTalkRow
                 color={getColor(Speaker.Therapist)}
                 label={LL.encounter.you()}
-                share={therapistShare}
+                sharePercent={timeline.getTherapistSharePercent()}
                 talk={timeline.therapist}
             />
         </View>

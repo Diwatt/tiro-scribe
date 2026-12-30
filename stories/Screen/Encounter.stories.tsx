@@ -2,28 +2,31 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import type React from 'react';
 import { useState } from 'react';
 import { EncounterScreen } from '../../src/Screen/Encounter/Detail/EncounterScreen';
-import { EncounterSample } from '../../src/Screen/Encounter/Detail/EncounterSample';
+import { EncounterSample } from '../Fixture/EncounterSample';
 import { RecordingStage } from '../../src/Screen/Encounter/Recording/RecordingStage';
 import { EncounterSavedScreen } from '../../src/Screen/Encounter/Recording/EncounterSavedScreen';
 import { QueueScreen } from '../../src/Screen/Encounter/Queue/QueueScreen';
 import { EncountersHomeScreen } from '../../src/Screen/Encounter/Home/EncountersHomeScreen';
 import { Localization } from '../../src/Localization';
 import { ProsodyMeasureKind } from '../../src/Pipeline';
-import {
-    EncounterTab,
-    EncounterSummaryFormatter,
-    HomeFormatter,
-    ModelInstallStatus,
-    ModelInstallSummary,
-    QueuedEncounter,
-    QueueStatus,
-    QueueStatusKind,
-    VoiceLevel,
-    VoiceLevelFormatter,
-    VoiceLevelGeometry,
-    type VoiceReading,
-} from '../../src/ViewData';
-import { SettingsFormatter } from '../../src/ViewData/Settings/SettingsFormatter';
+import { VoiceLevel } from '@/ViewModel/Encounter/Recording/Value/VoiceLevel';
+import { VoiceLevelGeometry } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelGeometry';
+import { VoiceLevelFormatter } from '@/ViewModel/Encounter/Recording/VoiceLevelFormatter';
+import { EncounterProgressLine, EncounterProgressLineKind } from '@/ViewModel/Encounter/Sheet/Value/EncounterProgressLine';
+import { EncounterSummaryAction, EncounterSummaryKind, EncounterSummaryView } from '@/ViewModel/Encounter/Sheet/Value/EncounterSummaryView';
+import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
+import { type VoiceTabView } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabView';
+import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
+import { ModelInstallStatus } from '@/ViewModel/Models/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/Models/Value/ModelInstallSummary';
+import { QueueStatus, QueueStatusKind } from '@/ViewModel/Queue/Value/QueueStatus';
+import { QueuedEncounter } from '@/ViewModel/Queue/Value/QueuedEncounter';
+import { EncounterHeadingView } from '../../src/ViewModel/Encounter/Sheet/Value/EncounterHeadingView';
+import { EncounterScreenView } from '../../src/ViewModel/Encounter/Sheet/Value/EncounterScreenView';
+import { EncounterSummaryTabView } from '../../src/ViewModel/Encounter/Sheet/Value/EncounterSummaryTabView';
+import { EncounterTranscriptTabView } from '../../src/ViewModel/Encounter/Sheet/Value/EncounterTranscriptTabView';
+import { EncounterVoiceTabView } from '../../src/ViewModel/Encounter/Sheet/Value/EncounterVoiceTabView';
+import { SettingsFormatter } from '../../src/ViewModel/Settings/SettingsFormatter';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof EncountersHomeScreen> = {
@@ -48,7 +51,7 @@ export const Home: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
-            subjectPrompt={null}
+            subjectCard={null}
             onOpenIdentify={() => undefined}
             recent={StoryFixture.RECENT}
             runningPercent={38}
@@ -68,7 +71,7 @@ export const HomeEmpty: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
-            subjectPrompt={null}
+            subjectCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
             runningPercent={null}
@@ -88,7 +91,7 @@ export const HomeInstalling: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
-            subjectPrompt={null}
+            subjectCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
             runningPercent={null}
@@ -109,7 +112,7 @@ export const HomeNotInstalled: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
-            subjectPrompt={null}
+            subjectCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
             runningPercent={null}
@@ -131,7 +134,7 @@ export const HomePaused: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
-            subjectPrompt={null}
+            subjectCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
             runningPercent={null}
@@ -152,7 +155,7 @@ export const HomeFailed: Story = {
     render: () => (
         <EncountersHomeScreen
             dateLabel="Thursday 5 November"
-            subjectPrompt={null}
+            subjectCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
             runningPercent={null}
@@ -175,7 +178,7 @@ const recordingStage = (level: VoiceLevel, options: { isPaused?: boolean; ratio?
         elapsed="42:17"
         startedAt="10:30"
         isPaused={options.isPaused ?? false}
-        voiceLevel={voiceLevelFormatter.getReading(level)}
+        voiceLevel={voiceLevelFormatter.getView(level)}
         initialVoiceMotionRatio={options.ratio ?? 0}
         onStop={() => undefined}
     />
@@ -211,40 +214,101 @@ export const Saved: Story = {
 
 interface ScreenStoryProps {
     initialTab: EncounterTab;
-    voice: VoiceReading;
-    summary?: EncounterSummaryFormatter | null;
+    voice: VoiceTabView;
+    summary?: EncounterSummaryView | null;
     initialVoiceKind?: ProsodyMeasureKind | null;
+    progressLine?: EncounterProgressLine | null;
+    isVoiceReady?: boolean;
+    isSummaryReady?: boolean;
+    deviceTag?: string;
 }
 
-const SUMMARY = new EncounterSummaryFormatter(
+const SUMMARY = new EncounterSummaryView(
+    EncounterSummaryKind.Ready,
+    null,
+    'Written by Tiro on this phone, from the transcript. It may contain errors.',
     ['The patient has slept badly for three weeks.', 'The workload has grown heavier and sleep followed.'],
-    true,
-    2,
 );
 
-const IN_PROGRESS_SUMMARY = new EncounterSummaryFormatter(['The patient has slept badly.'], false, 1);
+const PREPARING_SUMMARY = new EncounterSummaryView(
+    EncounterSummaryKind.Preparing,
+    'Summary being prepared',
+    'It will appear here in full. The transcript is already readable.',
+);
 
-function ScreenStory({ initialTab, voice, summary = null, initialVoiceKind = null }: ScreenStoryProps): React.JSX.Element {
+const WAITING_SUMMARY = new EncounterSummaryView(
+    EncounterSummaryKind.WaitingForCharge,
+    'Summary at the next charge',
+    'Tiro prepares it while the phone is charging.',
+    [],
+    'Prepare it now',
+    EncounterSummaryAction.PrepareNow,
+);
+
+const ON_DEMAND_SUMMARY = new EncounterSummaryView(
+    EncounterSummaryKind.OnDemand,
+    'No summary yet',
+    'Tiro can write it on this phone, from the transcript.',
+    [],
+    'Prepare the summary',
+    EncounterSummaryAction.Prepare,
+);
+
+const FAILED_SUMMARY = new EncounterSummaryView(
+    EncounterSummaryKind.Failed,
+    'The summary did not complete',
+    'The transcript is intact.',
+    [],
+    'Try again',
+    EncounterSummaryAction.Retry,
+);
+
+const NOTHING_SUMMARY = new EncounterSummaryView(
+    EncounterSummaryKind.NothingToSummarize,
+    'No summary for this encounter',
+    'No speech was detected.',
+);
+
+function ScreenStory({
+    initialTab,
+    voice,
+    summary = null,
+    initialVoiceKind = null,
+    progressLine = null,
+    isVoiceReady = true,
+    isSummaryReady = true,
+    deviceTag = 'transcribed on device · audio destroyed',
+}: ScreenStoryProps): React.JSX.Element {
     const [tab, setTab] = useState(initialTab);
     const [voiceKind, setVoiceKind] = useState<ProsodyMeasureKind | null>(initialVoiceKind);
 
+    const view = new EncounterScreenView(
+        new EncounterHeadingView(
+            EncounterSample.PATIENT_NAME,
+            'patient-demo',
+            'L',
+            EncounterSample.TITLE,
+            `${EncounterSample.DURATION_MINUTES} min`,
+            null,
+            deviceTag,
+            null,
+        ),
+        progressLine,
+        null,
+        false,
+        new EncounterTranscriptTabView(EncounterSample.LINES, EncounterSample.TIMELINE, 'Timing cues: response delay.', null),
+        new EncounterVoiceTabView(voice, null, false, null, isVoiceReady ? null : 'Analysis pending'),
+        new EncounterSummaryTabView(summary ?? ON_DEMAND_SUMMARY, isSummaryReady ? null : 'Analysis pending'),
+    );
+
     return (
         <EncounterScreen
-            patientName={EncounterSample.PATIENT_NAME}
-            patientKey="patient-demo"
-            title={EncounterSample.TITLE}
-            duration={`${EncounterSample.DURATION_MINUTES} min`}
-            rank={null}
-            lines={EncounterSample.LINES}
-            timeline={EncounterSample.TIMELINE}
-            timingNote="Timing cues: response delay."
-            voice={voice}
-            selectedVoiceKind={voiceKind}
-            onSelectVoiceChange={setVoiceKind}
-            onCloseVoiceChange={() => setVoiceKind(null)}
-            summary={summary}
+            view={view}
             selectedTab={tab}
+            selectedVoiceKind={voiceKind}
             onSelectTab={setTab}
+            onSelectVoiceKind={setVoiceKind}
+            onCloseVoiceChange={() => setVoiceKind(null)}
         />
     );
 }
@@ -287,13 +351,136 @@ export const ScreenVoiceProcessing: Story = {
     render: () => <ScreenStory initialTab={EncounterTab.Voice} voice={EncounterSample.VOICE_PROCESSING} />,
 };
 
+export const ScreenProgressConfirmVoice: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Transcript}
+            voice={EncounterSample.VOICE}
+            progressLine={
+                new EncounterProgressLine(EncounterProgressLineKind.ConfirmVoice, 'Whose voice is this?')
+            }
+            isVoiceReady={false}
+        />
+    ),
+};
+
+export const ScreenProgressRunning: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Transcript}
+            voice={EncounterSample.VOICE_PROCESSING}
+            progressLine={
+                new EncounterProgressLine(
+                    EncounterProgressLineKind.Running,
+                    'Analysis in progress',
+                    'voice and summary remain',
+                )
+            }
+            isVoiceReady={false}
+            deviceTag="transcribed on device"
+        />
+    ),
+};
+
+export const ScreenProgressSummaryOnly: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Transcript}
+            voice={EncounterSample.VOICE}
+            progressLine={
+                new EncounterProgressLine(
+                    EncounterProgressLineKind.Running,
+                    'Analysis in progress',
+                    'summary remains',
+                )
+            }
+        />
+    ),
+};
+
+export const ScreenProgressWaitingForCharge: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Transcript}
+            voice={EncounterSample.VOICE}
+            progressLine={
+                new EncounterProgressLine(
+                    EncounterProgressLineKind.WaitingForCharge,
+                    'Resumes on charge',
+                    'summary remains',
+                )
+            }
+        />
+    ),
+};
+
+export const ScreenProgressPaused: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Transcript}
+            voice={EncounterSample.VOICE}
+            progressLine={
+                new EncounterProgressLine(
+                    EncounterProgressLineKind.Paused,
+                    'Analysis paused',
+                    'resumes automatically',
+                )
+            }
+        />
+    ),
+};
+
 export const ScreenSummary: Story = {
     render: () => <ScreenStory initialTab={EncounterTab.Summary} voice={EncounterSample.VOICE} summary={SUMMARY} />,
 };
 
-export const ScreenSummaryInProgress: Story = {
+export const ScreenSummaryPreparing: Story = {
     render: () => (
-        <ScreenStory initialTab={EncounterTab.Summary} voice={EncounterSample.VOICE} summary={IN_PROGRESS_SUMMARY} />
+        <ScreenStory
+            initialTab={EncounterTab.Summary}
+            voice={EncounterSample.VOICE}
+            summary={PREPARING_SUMMARY}
+            isSummaryReady={false}
+        />
+    ),
+};
+
+export const ScreenSummaryWaitingForCharge: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Summary}
+            voice={EncounterSample.VOICE}
+            summary={WAITING_SUMMARY}
+            isSummaryReady={false}
+        />
+    ),
+};
+
+export const ScreenSummaryOnDemand: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Summary}
+            voice={EncounterSample.VOICE}
+            summary={ON_DEMAND_SUMMARY}
+            isSummaryReady={false}
+        />
+    ),
+};
+
+export const ScreenSummaryFailed: Story = {
+    render: () => (
+        <ScreenStory
+            initialTab={EncounterTab.Summary}
+            voice={EncounterSample.VOICE}
+            summary={FAILED_SUMMARY}
+            isSummaryReady={false}
+        />
+    ),
+};
+
+export const ScreenSummaryNothing: Story = {
+    render: () => (
+        <ScreenStory initialTab={EncounterTab.Summary} voice={EncounterSample.VOICE} summary={NOTHING_SUMMARY} />
     ),
 };
 

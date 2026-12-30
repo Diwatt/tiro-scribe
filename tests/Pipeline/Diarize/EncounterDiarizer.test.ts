@@ -27,7 +27,7 @@ import { EncounterDiarizer } from '../../../src/Pipeline/Diarize/EncounterDiariz
 import { VoiceRecognizer } from '../../../src/Pipeline/Diarize/VoiceRecognizer';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
 import { VoiceLabel } from '../../../src/Pipeline/Diarize/Value/VoiceLabel';
-import { VadProbabilityTrack } from '../../../src/Pipeline/Cut/Value/VadProbabilityTrack';
+import { VadProbabilityTrack } from '../../../src/Entity/Value/VadProbabilityTrack';
 
 const POLICY = DiarizationCalibration.calibrated();
 

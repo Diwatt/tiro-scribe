@@ -6,14 +6,40 @@ jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
 // so the file transport under test actually writes.
 jest.unmock('react-native-logs');
 
+// The app log file goes through the blob util: record its calls.
+jest.mock('react-native-blob-util', () => ({
+    __esModule: true,
+    default: {
+        fs: {
+            dirs: { SDCardDir: '', DocumentDir: '/documents' },
+            appendFile: jest.fn(async () => 0),
+            exists: jest.fn(async () => true),
+            mkdir: jest.fn(async () => undefined),
+            mv: jest.fn(async () => true),
+            writeFile: jest.fn(async () => undefined),
+        },
+    },
+}));
+
 import type { File } from 'expo-file-system';
+import ReactNativeBlobUtil from 'react-native-blob-util';
 import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
+import { DeviceLogLocation } from '@/Core/DeviceLogLocation';
 import { TiroScribeException } from '@/Exception';
 import { AsrSegmentTuningEvent } from '@/Pipeline/TuningLog/Value/AsrSegmentTuningEvent';
 import { BootTuningEvent } from '@/Pipeline/TuningLog/Value/BootTuningEvent';
 
-const makeLogger = (): AppLogger => new AppLogger({ isDev: true } as unknown as AppConfig);
+const APP_LOG_PATH = '/documents/logs/app.log';
+
+const makeLogger = (options: { isDev?: boolean; isScenarioMode?: boolean } = {}): AppLogger =>
+    new AppLogger(
+        {
+            isDev: options.isDev ?? true,
+            isScenarioMode: options.isScenarioMode ?? false,
+        } as unknown as AppConfig,
+        new DeviceLogLocation(),
+    );
 
 const waitForLines = async (file: File, nbLines: number): Promise<string> => {
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -75,7 +101,7 @@ describe('AppLogger tuning channel', () => {
     });
 
     it('resolves flush on a channel without a file', async () => {
-        await expect(makeLogger().getChannel().flush()).resolves.toBeUndefined();
+        await expect(makeLogger({ isDev: false }).getChannel().flush()).resolves.toBeUndefined();
     });
 
     it('throws for an unknown channel name', () => {
@@ -98,5 +124,65 @@ describe('AppLogger tuning channel', () => {
 
         expect(tuningLogFile.name).toBe(AppLogger.TUNING_FILE_NAME);
         expect(tuningLogFile.uri).toContain(AppLogger.TUNING_FILE_NAME);
+    });
+});
+
+describe('AppLogger app log file', () => {
+    beforeEach(() => {
+        (ReactNativeBlobUtil.fs.exists as jest.Mock).mockResolvedValue(true);
+        jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        jest.spyOn(console, 'info').mockImplementation(() => undefined);
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        jest.spyOn(console, 'debug').mockImplementation(() => undefined);
+    });
+
+    it('rotates the previous log aside at boot in dev', async () => {
+        const logger = makeLogger();
+        await logger.getChannel().flush();
+
+        expect(ReactNativeBlobUtil.fs.mv).toHaveBeenCalledWith(APP_LOG_PATH, '/documents/logs/app.previous.log');
+        expect(ReactNativeBlobUtil.fs.writeFile).toHaveBeenCalledWith(APP_LOG_PATH, '', 'utf8');
+    });
+
+    it('appends every app line to the pullable file in dev', async () => {
+        const logger = makeLogger();
+        logger.info('scenario ingestion queued', { guest: 'guest-1' });
+        await logger.getChannel().flush();
+
+        expect(ReactNativeBlobUtil.fs.appendFile).toHaveBeenCalledWith(
+            APP_LOG_PATH,
+            expect.stringContaining('scenario ingestion queued'),
+            'utf8',
+        );
+    });
+
+    it('appends the app lines to the pullable file in a scenario build', async () => {
+        const logger = makeLogger({ isDev: false, isScenarioMode: true });
+        logger.debug('scenario debug line');
+        await logger.getChannel().flush();
+
+        expect(ReactNativeBlobUtil.fs.appendFile).toHaveBeenCalledWith(
+            APP_LOG_PATH,
+            expect.stringContaining('scenario debug line'),
+            'utf8',
+        );
+    });
+
+    it('keeps no log file in a standard release', async () => {
+        const logger = makeLogger({ isDev: false, isScenarioMode: false });
+        logger.info('not written anywhere');
+        await logger.getChannel().flush();
+
+        expect(ReactNativeBlobUtil.fs.appendFile).not.toHaveBeenCalled();
+        expect(ReactNativeBlobUtil.fs.writeFile).not.toHaveBeenCalled();
+    });
+
+    it('creates the log directory when it is missing', async () => {
+        (ReactNativeBlobUtil.fs.exists as jest.Mock).mockResolvedValue(false);
+        const logger = makeLogger();
+        await logger.getChannel().flush();
+
+        expect(ReactNativeBlobUtil.fs.mkdir).toHaveBeenCalledWith('/documents/logs');
     });
 });

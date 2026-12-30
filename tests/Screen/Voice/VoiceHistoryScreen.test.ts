@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { NamedSubject } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
     EncounterComparabilityIssue,
@@ -10,7 +11,9 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
-import { VoiceHistoryFormatter } from '@/ViewData/Voice/VoiceHistoryFormatter';
+import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
+import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { VoiceHistoryScreen } from '@/Screen/Voice/VoiceHistoryScreen';
 
 const EXPANDABLE = new Set([
@@ -25,7 +28,9 @@ dayjs.extend(utc);
 
 const localization = new Localization();
 const LL = localization.getLL();
-const display = new VoiceHistoryFormatter(localization);
+const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
+const display = new VoiceHistoryPresenter(localization, patientFormatter);
+const SUBJECT = new NamedSubject('patient-2', 'Sujet 2');
 
 const pointOf = (
     encounterId: string,
@@ -42,9 +47,9 @@ const pointOf = (
         options.isCurrentEncounter ?? false,
     );
 
-const viewOf = (series: VoiceHistorySeries[], status: HabitStatus): ReturnType<VoiceHistoryFormatter['getView']> =>
+const viewOf = (series: VoiceHistorySeries[], status: HabitStatus): ReturnType<VoiceHistoryPresenter['getView']> =>
     display.getView(
-        'Sujet 2',
+        SUBJECT,
         new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current'),
     );
 

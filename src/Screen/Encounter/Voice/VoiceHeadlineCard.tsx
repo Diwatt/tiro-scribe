@@ -3,12 +3,12 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { ComparedVoiceReading } from '@/ViewData';
+import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceWording } from './VoiceWording';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
 
 interface Props {
-    reading: ComparedVoiceReading;
+    reading: ComparedVoiceView;
 }
 
 /** The one sentence the therapist reads first: the strongest change, or that the voice is as usual. */

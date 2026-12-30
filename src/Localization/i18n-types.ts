@@ -303,7 +303,7 @@ type RootTranslation = {
         /** Unlock with biometrics */
         unlockWithBiometry: string;
         /** Authenticate to unlock Tiro Scribe */
-        biometryPrompt: string;
+        biometryTitle: string;
         /** Cancel */
         biometryCancel: string;
         /** Biometric unlock is unavailable. Enter your master password. */
@@ -642,10 +642,12 @@ type RootTranslation = {
         emptyReadBody: string;
         /** {count} out of habit */
         outOfHabit: RequiredParams<'count'>;
+        /** analysis in progress */
+        analysisInProgress: string;
         /** {size} GB free */
         freeSpace: RequiredParams<'size'>;
     };
-    homeSubjectPrompt: {
+    homeSubjectCard: {
         /** New subject to identify */
         newVoiceTitle: string;
         /** The closest is {name}, without certainty. */
@@ -770,6 +772,8 @@ type RootTranslation = {
         text: string;
         /** Speakers */
         speakers: string;
+        /** Voice measurement */
+        voiceMeasurement: string;
         /** Resumes where it stopped if the app closes */
         resumes: string;
         /** {stage} · {percent}% · resumes where it stopped if the app closes */
@@ -784,7 +788,13 @@ type RootTranslation = {
         interrupted: RequiredParams<'percent'>;
         /** Resume */
         resume: string;
-        /** Encrypted audio is destroyed as soon as transcription ends. No copy remains. */
+        /** Readable */
+        readable: string;
+        /** readable */
+        readableInline: string;
+        /** Read the transcript */
+        readTranscript: string;
+        /** Encrypted audio is destroyed as soon as the analysis no longer needs it. No copy remains. */
         destroyed: string;
     };
     encounter: {
@@ -826,6 +836,8 @@ type RootTranslation = {
     analysis: {
         /** Analysis */
         title: string;
+        /** The encounter could not be loaded. */
+        loadFailed: string;
         /** Encounter */
         back: string;
         /** Transcription */
@@ -864,6 +876,12 @@ type RootTranslation = {
         footnote: string;
         /** Identify and name */
         identify: string;
+        /** Read the transcript */
+        readTranscript: string;
+        /** In progress */
+        voiceMeasurementRunning: string;
+        /** As soon as the voice is measured */
+        destroyedWaiting: string;
     };
     voiceIdentification: {
         /** Identify the voice */
@@ -1173,7 +1191,7 @@ type RootTranslation = {
          */
         talkTurns: RequiredParams<'nb'>;
         /**
-         * {percent} % du temps de parole
+         * {percent} %
          *
          * @param {unknown} percent
          */
@@ -1188,14 +1206,38 @@ type RootTranslation = {
         tabVoice: string;
         /** Summary */
         tabSummary: string;
-        /** The clinical summary is not available yet. */
-        summaryEmpty: string;
-        /** Generate the summary now */
-        summaryGenerate: string;
-        /** Summary in progress — {count} blocks processed */
-        summaryInProgress: RequiredParams<'count'>;
+        /** Summary being prepared */
+        summaryPreparingTitle: string;
+        /** It will appear here in full. The transcript is already readable. */
+        summaryPreparingBody: string;
+        /** Summary at the next charge */
+        summaryWaitingTitle: string;
+        /** Tiro prepares it while the phone is charging. */
+        summaryWaitingBody: string;
+        /** Prepare it now */
+        summaryWaitingAction: string;
+        /** No summary yet */
+        summaryOnDemandTitle: string;
+        /** Tiro can write it on this phone, from the transcript. */
+        summaryOnDemandBody: string;
+        /** Prepare the summary */
+        summaryOnDemandAction: string;
+        /** The summary did not complete */
+        summaryFailedTitle: string;
+        /** The transcript is intact. */
+        summaryFailedBody: string;
+        /** Try again */
+        summaryFailedAction: string;
+        /** No summary for this encounter */
+        summaryNothingTitle: string;
+        /** No speech was detected. */
+        summaryNothingNoSpeechBody: string;
+        /** Written by Tiro on this phone, from the transcript. It may contain errors. */
+        summaryOrigin: string;
         /** The encounter could not be loaded. */
         loadFailed: string;
+        /** This encounter no longer exists. */
+        gone: string;
         /** Timing cues: {cues}. */
         timingNote: RequiredParams<'cues'>;
         /** response delay */
@@ -1204,8 +1246,28 @@ type RootTranslation = {
         timingCueSilence: string;
         /** overlaps */
         timingCueOverlap: string;
-        /** transcribed on device · audio destroyed */
+        /** transcribed on device */
         processedOnDevice: string;
+        /** audio destroyed */
+        audioDestroyed: string;
+        /** Whose voice is this? */
+        progressConfirmVoice: string;
+        /** Analysis in progress */
+        progressRunning: string;
+        /** Resumes on charge */
+        progressWaitingForCharge: string;
+        /** Analysis paused */
+        progressPaused: string;
+        /** resumes automatically */
+        progressPausedDetail: string;
+        /** voice and summary remain */
+        progressRemainingBoth: string;
+        /** summary remains */
+        progressRemainingSummary: string;
+        /** voice remains */
+        progressRemainingVoice: string;
+        /** not ready yet */
+        tabNotReady: string;
         recoveredRecordingNotice: string;
         noSpeechDetected: string;
         /** response after {seconds} s */
@@ -1268,9 +1330,9 @@ type RootTranslation = {
         unavailableTitle: string;
         /** It shows once the encounter is processed on the device. */
         unavailableBody: string;
-        /** Analysis in progress */
+        /** Their voice is being measured. */
         processingTitle: string;
-        /** Tiro is still measuring this encounter’s voice. It will appear here as soon as the analysis finishes. */
+        /** It will appear here. The transcript is already readable. */
         processingBody: string;
         /** Their voice matches their usual encounters. */
         stableTitle: string;
@@ -1617,6 +1679,8 @@ type RootTranslation = {
         installCommand: RequiredParams<'directory'>;
         /** Try again */
         reload: string;
+        /** Reset scenario data */
+        resetData: string;
         /** 1 session · on {date} */
         guestSessionsOne: RequiredParams<'date'>;
         /** {count} sessions · from {first} to {last} */
@@ -1645,36 +1709,12 @@ type RootTranslation = {
         enrollTherapist: string;
         /** {guest} · session {index} of {total} */
         progressSession: RequiredParams<'guest' | 'index' | 'total'>;
-        /** Step: {step} */
-        progressStep: RequiredParams<'step'>;
         /** Elapsed: {elapsed} */
         progressElapsed: RequiredParams<'elapsed'>;
         /** Failure: {message} */
         failure: RequiredParams<'message'>;
         /** Sessions are encrypted into the vault and processed by the real step queue. */
         note: string;
-        steps: {
-            /** Recording */
-            record: string;
-            /** Voice detection */
-            vad: string;
-            /** Segmentation */
-            segmenting: string;
-            /** Transcription */
-            asr: string;
-            /** Speaker attribution */
-            speakerAttribution: string;
-            /** Prosody */
-            prosody: string;
-            /** Search index */
-            embeddingIndex: string;
-            /** Summary */
-            encounterSummary: string;
-            /** Diarization */
-            diarize: string;
-            /** Speakers */
-            speakers: string;
-        };
     };
 };
 
@@ -1965,7 +2005,7 @@ export type TranslationFunctions = {
         /** Unlock with biometrics */
         unlockWithBiometry: () => LocalizedString;
         /** Authenticate to unlock Tiro Scribe */
-        biometryPrompt: () => LocalizedString;
+        biometryTitle: () => LocalizedString;
         /** Cancel */
         biometryCancel: () => LocalizedString;
         /** Biometric unlock is unavailable. Enter your master password. */
@@ -2304,10 +2344,12 @@ export type TranslationFunctions = {
         emptyReadBody: () => LocalizedString;
         /** {count} out of habit */
         outOfHabit: (arg: { count: unknown }) => LocalizedString;
+        /** analysis in progress */
+        analysisInProgress: () => LocalizedString;
         /** {size} GB free */
         freeSpace: (arg: { size: unknown }) => LocalizedString;
     };
-    homeSubjectPrompt: {
+    homeSubjectCard: {
         /** New subject to identify */
         newVoiceTitle: () => LocalizedString;
         /** The closest is {name}, without certainty. */
@@ -2432,6 +2474,8 @@ export type TranslationFunctions = {
         text: () => LocalizedString;
         /** Speakers */
         speakers: () => LocalizedString;
+        /** Voice measurement */
+        voiceMeasurement: () => LocalizedString;
         /** Resumes where it stopped if the app closes */
         resumes: () => LocalizedString;
         /** {stage} · {percent}% · resumes where it stopped if the app closes */
@@ -2446,7 +2490,13 @@ export type TranslationFunctions = {
         interrupted: (arg: { percent: unknown }) => LocalizedString;
         /** Resume */
         resume: () => LocalizedString;
-        /** Encrypted audio is destroyed as soon as transcription ends. No copy remains. */
+        /** Readable */
+        readable: () => LocalizedString;
+        /** readable */
+        readableInline: () => LocalizedString;
+        /** Read the transcript */
+        readTranscript: () => LocalizedString;
+        /** Encrypted audio is destroyed as soon as the analysis no longer needs it. No copy remains. */
         destroyed: () => LocalizedString;
     };
     encounter: {
@@ -2488,6 +2538,8 @@ export type TranslationFunctions = {
     analysis: {
         /** Analysis */
         title: () => LocalizedString;
+        /** The encounter could not be loaded. */
+        loadFailed: () => LocalizedString;
         /** Encounter */
         back: () => LocalizedString;
         /** Transcription */
@@ -2526,6 +2578,12 @@ export type TranslationFunctions = {
         footnote: () => LocalizedString;
         /** Identify and name */
         identify: () => LocalizedString;
+        /** Read the transcript */
+        readTranscript: () => LocalizedString;
+        /** In progress */
+        voiceMeasurementRunning: () => LocalizedString;
+        /** As soon as the voice is measured */
+        destroyedWaiting: () => LocalizedString;
     };
     voiceIdentification: {
         /** Identify the voice */
@@ -2820,14 +2878,38 @@ export type TranslationFunctions = {
         tabVoice: () => LocalizedString;
         /** Summary */
         tabSummary: () => LocalizedString;
-        /** The clinical summary is not available yet. */
-        summaryEmpty: () => LocalizedString;
-        /** Generate the summary now */
-        summaryGenerate: () => LocalizedString;
-        /** Summary in progress — {count} blocks processed */
-        summaryInProgress: (arg: { count: unknown }) => LocalizedString;
+        /** Summary being prepared */
+        summaryPreparingTitle: () => LocalizedString;
+        /** It will appear here in full. The transcript is already readable. */
+        summaryPreparingBody: () => LocalizedString;
+        /** Summary at the next charge */
+        summaryWaitingTitle: () => LocalizedString;
+        /** Tiro prepares it while the phone is charging. */
+        summaryWaitingBody: () => LocalizedString;
+        /** Prepare it now */
+        summaryWaitingAction: () => LocalizedString;
+        /** No summary yet */
+        summaryOnDemandTitle: () => LocalizedString;
+        /** Tiro can write it on this phone, from the transcript. */
+        summaryOnDemandBody: () => LocalizedString;
+        /** Prepare the summary */
+        summaryOnDemandAction: () => LocalizedString;
+        /** The summary did not complete */
+        summaryFailedTitle: () => LocalizedString;
+        /** The transcript is intact. */
+        summaryFailedBody: () => LocalizedString;
+        /** Try again */
+        summaryFailedAction: () => LocalizedString;
+        /** No summary for this encounter */
+        summaryNothingTitle: () => LocalizedString;
+        /** No speech was detected. */
+        summaryNothingNoSpeechBody: () => LocalizedString;
+        /** Written by Tiro on this phone, from the transcript. It may contain errors. */
+        summaryOrigin: () => LocalizedString;
         /** The encounter could not be loaded. */
         loadFailed: () => LocalizedString;
+        /** This encounter no longer exists. */
+        gone: () => LocalizedString;
         /** Timing cues: {cues}. */
         timingNote: (arg: { cues: unknown }) => LocalizedString;
         /** response delay */
@@ -2836,8 +2918,28 @@ export type TranslationFunctions = {
         timingCueSilence: () => LocalizedString;
         /** overlaps */
         timingCueOverlap: () => LocalizedString;
-        /** transcribed on device · audio destroyed */
+        /** transcribed on device */
         processedOnDevice: () => LocalizedString;
+        /** audio destroyed */
+        audioDestroyed: () => LocalizedString;
+        /** Whose voice is this? */
+        progressConfirmVoice: () => LocalizedString;
+        /** Analysis in progress */
+        progressRunning: () => LocalizedString;
+        /** Resumes on charge */
+        progressWaitingForCharge: () => LocalizedString;
+        /** Analysis paused */
+        progressPaused: () => LocalizedString;
+        /** resumes automatically */
+        progressPausedDetail: () => LocalizedString;
+        /** voice and summary remain */
+        progressRemainingBoth: () => LocalizedString;
+        /** summary remains */
+        progressRemainingSummary: () => LocalizedString;
+        /** voice remains */
+        progressRemainingVoice: () => LocalizedString;
+        /** not ready yet */
+        tabNotReady: () => LocalizedString;
         recoveredRecordingNotice: () => LocalizedString;
         noSpeechDetected: () => LocalizedString;
         /** response after {seconds} s */
@@ -2899,9 +3001,9 @@ export type TranslationFunctions = {
         unavailableTitle: () => LocalizedString;
         /** It shows once the encounter is processed on the device. */
         unavailableBody: () => LocalizedString;
-        /** Analysis in progress */
+        /** Their voice is being measured. */
         processingTitle: () => LocalizedString;
-        /** Tiro is still measuring this encounter’s voice. It will appear here as soon as the analysis finishes. */
+        /** It will appear here. The transcript is already readable. */
         processingBody: () => LocalizedString;
         /** Their voice matches their usual encounters. */
         stableTitle: () => LocalizedString;
@@ -3240,6 +3342,8 @@ export type TranslationFunctions = {
         installCommand: (arg: { directory: unknown }) => LocalizedString;
         /** Try again */
         reload: () => LocalizedString;
+        /** Reset scenario data */
+        resetData: () => LocalizedString;
         /** 1 session · on {date} */
         guestSessionsOne: (arg: { date: unknown }) => LocalizedString;
         /** {count} sessions · from {first} to {last} */
@@ -3268,36 +3372,12 @@ export type TranslationFunctions = {
         enrollTherapist: () => LocalizedString;
         /** {guest} · session {index} of {total} */
         progressSession: (arg: { guest: unknown; index: unknown; total: unknown }) => LocalizedString;
-        /** Step: {step} */
-        progressStep: (arg: { step: unknown }) => LocalizedString;
         /** Elapsed: {elapsed} */
         progressElapsed: (arg: { elapsed: unknown }) => LocalizedString;
         /** Failure: {message} */
         failure: (arg: { message: unknown }) => LocalizedString;
         /** Sessions are encrypted into the vault and processed by the real step queue. */
         note: () => LocalizedString;
-        steps: {
-            /** Recording */
-            record: () => LocalizedString;
-            /** Voice detection */
-            vad: () => LocalizedString;
-            /** Segmentation */
-            segmenting: () => LocalizedString;
-            /** Transcription */
-            asr: () => LocalizedString;
-            /** Speaker attribution */
-            speakerAttribution: () => LocalizedString;
-            /** Prosody */
-            prosody: () => LocalizedString;
-            /** Search index */
-            embeddingIndex: () => LocalizedString;
-            /** Summary */
-            encounterSummary: () => LocalizedString;
-            /** Diarization */
-            diarize: () => LocalizedString;
-            /** Speakers */
-            speakers: () => LocalizedString;
-        };
     };
 };
 

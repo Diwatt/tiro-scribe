@@ -2,10 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import { Database, Lock, Sparkles } from 'lucide-react-native';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Disclosure, ListRow, SwitchRow } from '../../src/Components/Controls';
-import { FactGrid, TranscriptEntry } from '../../src/Components/DataDisplay';
+import { TranscriptTurn } from '../../src/Components/DataDisplay';
+import { FactGrid } from '../../src/Screen/Patient/FactGrid';
 import { GroupedList, Panel, SectionLabel } from '../../src/Components/Layout';
-import { IconTile, Speaker } from '../../src/Components/Primitives';
-import { TranscriptLine } from '../../src/ViewData';
+import { IconTile } from '../../src/Components/Primitives';
+import { Speaker } from '../../src/Entity';
+import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine';
 import { Tone } from '../../src/theme/Tone';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
@@ -38,10 +40,11 @@ export const Conversation: Story = {
     render: () => (
         <ScrollView contentContainerStyle={styles.page}>
             {StoryFixture.LINES.map((line, index) => (
-                <TranscriptEntry
+                <TranscriptTurn
                     key={line.time}
                     speaker={line.speaker}
                     speakerLabel={line.speaker === Speaker.Therapist ? 'You' : 'Subject'}
+                    speakerInitial={line.speakerInitial}
                     text={line.text}
                     time={line.time}
                     isFirstOfGroup={TranscriptLine.isFirstOfGroup(StoryFixture.LINES, index)}

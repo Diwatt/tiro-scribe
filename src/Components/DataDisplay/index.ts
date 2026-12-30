@@ -1,10 +1,8 @@
 export { BarChart } from './BarChart';
-export { Fact } from './Fact';
-export { FactGrid } from './FactGrid';
-export { LevelDots } from './LevelDots';
+
 export { LineChart } from './LineChart';
-export { MeasureBar } from './MeasureBar';
 export { ProgressBar } from './ProgressBar';
 export { RecentStrip } from './RecentStrip';
+export { RecentStripMark } from './RecentStripMark';
 export { StepProgress } from './StepProgress';
-export { TranscriptEntry } from './TranscriptEntry';
+export { TranscriptTurn } from './TranscriptTurn';

@@ -1,9 +1,9 @@
 import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { PauseMark, Text } from '@/Components';
-import { useLocalization } from '@/Localization';
-import { DecimalLabel, type TranscriptSegment } from '@/ViewData';
+import { DecimalLabel, useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
+import type { TranscriptSegment } from '@/ViewModel/Encounter/Sheet/Value/TranscriptSegment';
 
 interface Props {
     segments: readonly TranscriptSegment[];

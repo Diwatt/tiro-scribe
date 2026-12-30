@@ -2,26 +2,28 @@ import { Lock } from 'lucide-react-native';
 import type React from 'react';
 import { LargeTitle, ScreenFrame, Tag } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { HomeSubjectPrompt } from '@/State/Home/Value/HomeSubjectPrompt';
+import type { HomeSubjectCard } from '@/ViewModel/Home/Value/HomeSubjectCard';
 import { Tone } from '@/theme/Tone';
-import type { DownloadPanelReading, EncounterPreview, RecordHeroReading } from '@/ViewData';
+import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import type { DownloadPanelView } from '@/ViewModel/Home/Value/DownloadPanelView';
+import type { RecordHeroView } from '@/ViewModel/Home/Value/RecordHeroView';
 import { QueuePanel } from '../Queue/QueuePanel';
 import { DownloadPanel } from './DownloadPanel';
 import { RecentEncounterPanel } from './RecentEncounterPanel';
 import { RecordHero } from './RecordHero';
-import { SubjectPromptPanel } from './SubjectPromptPanel';
+import { SubjectCardPanel } from './SubjectCardPanel';
 
 interface Props {
     dateLabel: string;
     recent: readonly EncounterPreview[];
-    subjectPrompt: HomeSubjectPrompt | null;
+    subjectCard: HomeSubjectCard | null;
     runningPercent: number | null;
     runningTitle: string | null;
     runningDetail: string | null;
     nbWaitingEncounters: number;
     isCharging: boolean;
-    installPanel: DownloadPanelReading | null;
-    recordHero: RecordHeroReading;
+    installPanel: DownloadPanelView | null;
+    recordHero: RecordHeroView;
     onRecord: () => void;
     onInstall?: () => void;
     onRetry?: () => void;
@@ -60,8 +62,8 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                 runningDetail={props.runningDetail}
                 onOpenQueue={props.onOpenQueue}
             />
-            {props.subjectPrompt === null ? null : (
-                <SubjectPromptPanel prompt={props.subjectPrompt} onIdentify={props.onOpenIdentify} />
+            {props.subjectCard === null ? null : (
+                <SubjectCardPanel card={props.subjectCard} onIdentify={props.onOpenIdentify} />
             )}
             <RecentEncounterPanel
                 recent={props.recent}

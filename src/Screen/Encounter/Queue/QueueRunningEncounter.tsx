@@ -1,23 +1,20 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ProgressBar, Text } from '@/Components';
+import { ButtonKind, PillButton, ProgressBar, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { RunningEncounter } from '@/ViewData';
-import { StageState } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
+import type { RunningEncounter } from '@/ViewModel/Queue/Value/RunningEncounter';
+import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 
 interface Props {
     encounter: RunningEncounter;
-    /** True while the pass waits inside a failed-pass backoff: the detail
-     * reads the retry wording, never an activity that is not running. */
-    isWaitingForRetry?: boolean;
     onPress?: () => void;
+    onReadTranscript?: () => void;
 }
 
 /** The encounter the worker processes: its stages and their progress. */
 export function QueueRunningEncounter(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const runningStage = props.encounter.stages.find((stage) => stage.state === StageState.Running);
 
     return (
         <Pressable
@@ -34,17 +31,15 @@ export function QueueRunningEncounter(props: Props): React.JSX.Element {
                 {props.encounter.stages.map((stage) => (
                     <View key={stage.title} style={STYLES.stage}>
                         <ProgressBar
-                            progress={
-                                stage.state === StageState.Done ? 1 : stage.state === StageState.Running ? props.encounter.runningProgress : 0
-                            }
+                            progress={stage.getProgress(props.encounter.runningProgress)}
                             height={5}
                             label={stage.title}
                         />
                         <Text
                             style={[
                                 STYLES.stageLabel,
-                                stage.state === StageState.Running && STYLES.stageLabelRunning,
-                                stage.state === StageState.Todo && STYLES.stageLabelTodo,
+                                stage.state === AnalysisStageStatus.Running && STYLES.stageLabelRunning,
+                                stage.state === AnalysisStageStatus.Todo && STYLES.stageLabelTodo,
                             ]}
                         >
                             {stage.title}
@@ -52,16 +47,24 @@ export function QueueRunningEncounter(props: Props): React.JSX.Element {
                     </View>
                 ))}
             </View>
-            <Text style={STYLES.muted}>
-                {props.isWaitingForRetry
-                    ? LL.queue.retryWait()
-                    : runningStage
-                      ? LL.queue.runningDetail({
-                            stage: runningStage.title,
-                            percent: Math.round(props.encounter.runningProgress * 100),
-                        })
-                      : LL.queue.resumes()}
-            </Text>
+            {props.encounter.isReadable && props.encounter.remainingLabel !== null ? (
+                <View style={STYLES.readable}>
+                    <Text style={STYLES.muted}>
+                        <Text style={STYLES.readableStrong}>{LL.queue.readable()}</Text>
+                        {` · ${props.encounter.remainingLabel}`}
+                    </Text>
+                    {props.onReadTranscript === undefined ? null : (
+                        <PillButton
+                            label={LL.queue.readTranscript()}
+                            kind={ButtonKind.Outline}
+                            isCompact
+                            onPress={props.onReadTranscript}
+                        />
+                    )}
+                </View>
+            ) : (
+                <Text style={STYLES.muted}>{props.encounter.detail}</Text>
+            )}
         </Pressable>
     );
 }
@@ -72,6 +75,8 @@ const STYLES = StyleSheet.create({
     label: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
     muted: { fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED },
     pressed: { opacity: 0.8 },
+    readable: { alignItems: 'flex-start', gap: 10 },
+    readableStrong: { fontWeight: '700', color: PaperInk.TEXT },
     stage: { flex: 1, gap: 6 },
     stageLabel: { fontSize: 12, fontWeight: '500', color: PaperInk.TEXT },
     stageLabelRunning: { fontWeight: '700' },

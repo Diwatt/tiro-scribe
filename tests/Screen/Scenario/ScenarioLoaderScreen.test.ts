@@ -1,12 +1,12 @@
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 
 import { Localization } from '@/Localization';
-import { ScenarioLoaderScreen } from '@/Screen/Scenario/ScenarioLoaderScreen';
-import { ScenarioFormatter } from '@/ViewData/Scenario/ScenarioFormatter';
-import { ScenarioLoaderView } from '@/ViewData/Scenario/Value/ScenarioLoaderView';
-import { ScenarioGuestReading } from '@/ViewData/Scenario/Value/ScenarioGuestReading';
-import { ScenarioProgressReading } from '@/ViewData/Scenario/Value/ScenarioProgressReading';
-import { ScenarioTherapistReading } from '@/ViewData/Scenario/Value/ScenarioTherapistReading';
+import { ScenarioLoaderScreen } from '@/Scenario/Screen/ScenarioLoaderScreen';
+import { ScenarioFormatter } from '@/ViewModel/Scenario/ScenarioFormatter';
+import { ScenarioLoaderView } from '@/ViewModel/Scenario/Value/ScenarioLoaderView';
+import { ScenarioGuestView } from '@/ViewModel/Scenario/Value/ScenarioGuestView';
+import { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
+import { ScenarioTherapistView } from '@/ViewModel/Scenario/Value/ScenarioTherapistView';
 
 const localization = new Localization();
 const LL = localization.getLL();
@@ -21,17 +21,18 @@ const makePackView = (options: { isRunning?: boolean; pauseLabel?: string | null
         null,
         'adb push <packDir> /sdcard/Android/data/com.tiroscribe.app/files/scenario/',
         [
-            new ScenarioGuestReading('guest-1', 'Invité 1', '6 séances', 'Ingérer cet invité · 6 séances', false),
-            new ScenarioGuestReading('guest-2', 'Invité 2', '3 séances', 'Terminé', true),
+            new ScenarioGuestView('guest-1', 'Invité 1', '6 séances', 'Ingérer cet invité · 6 séances', false),
+            new ScenarioGuestView('guest-2', 'Invité 2', '3 séances', 'Terminé', true),
         ],
         'Tout ingérer',
-        new ScenarioTherapistReading('Voix de la praticienne non enrôlée', 'Enrôler depuis l’extrait'),
-        new ScenarioProgressReading('Invité 1 · séance 2 sur 6', 'Étape : Transcription', 'Durée écoulée : 01:01'),
+        new ScenarioTherapistView('Voix de la praticienne non enrôlée', 'Enrôler depuis l’extrait'),
+        new ScenarioProgressView('Invité 1 · séance 2 sur 6', 'Durée écoulée : 01:01'),
         options.pauseLabel === undefined ? 'Mettre en pause' : options.pauseLabel,
         null,
         null,
         'Réessayer',
         options.isRunning ?? false,
+        'Réinitialiser les données du scénario',
     );
 
 const EXPANDABLE = new Set(['ScenarioGuestRow', 'ScenarioProgressCard', 'ScenarioTherapistRow', 'PillButton']);
@@ -71,6 +72,31 @@ const collectText = (node: unknown): string[] => {
     return [];
 };
 
+const findButton = (
+    node: unknown,
+    label: string,
+): { isDisabled?: boolean; onPress?: () => void } | undefined => {
+    if (node === null || node === undefined || typeof node !== 'object') {
+        return undefined;
+    }
+    if (Array.isArray(node)) {
+        for (const child of node) {
+            const found = findButton(child, label);
+            if (found !== undefined) {
+                return found;
+            }
+        }
+
+        return undefined;
+    }
+    const element = node as { props?: Record<string, unknown> };
+    if (element.props?.label === label) {
+        return element.props as { isDisabled?: boolean; onPress?: () => void };
+    }
+
+    return findButton(element.props?.children, label);
+};
+
 const collectProps = (node: unknown, prop: string): unknown[] => {
     if (node === null || node === undefined || typeof node !== 'object') {
         return [];
@@ -106,7 +132,6 @@ describe('ScenarioLoaderScreen', () => {
         expect(texts).toContain('Invité 2');
         expect(texts).toContain('Voix de la praticienne non enrôlée');
         expect(texts).toContain('Invité 1 · séance 2 sur 6');
-        expect(texts).toContain('Étape : Transcription');
         expect(texts).toContain('Durée écoulée : 01:01');
         expect(texts).toContain('Enrôler depuis l’extrait');
         expect(texts).toContain('Mettre en pause');
@@ -119,6 +144,25 @@ describe('ScenarioLoaderScreen', () => {
 
         const disabled = collectProps(element, 'isDisabled');
         expect(disabled).toContain(true);
+    });
+
+    it('shows the reset action and hands the press to the route', () => {
+        const view = makePackView();
+        const onResetData = jest.fn();
+        const element = ScenarioLoaderScreen({ view, onResetData, onBack: jest.fn() });
+
+        const button = findButton(element, view.resetLabel);
+        button?.onPress?.();
+
+        expect(button?.isDisabled).toBe(false);
+        expect(onResetData).toHaveBeenCalledTimes(1);
+    });
+
+    it('disables the reset action while a session runs', () => {
+        const view = makePackView({ isRunning: true });
+        const element = ScenarioLoaderScreen({ view, onBack: jest.fn() });
+
+        expect(findButton(element, view.resetLabel)?.isDisabled).toBe(true);
     });
 
     it('passes the back label from the locale', () => {

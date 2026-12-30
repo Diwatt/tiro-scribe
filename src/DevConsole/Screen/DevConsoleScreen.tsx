@@ -1,12 +1,14 @@
 import { observer } from '@legendapp/state/react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LargeTitle, RoundIconButton, SegmentedControl } from '@/Components';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
+import { Routes } from '@/Navigation';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { DevOverlaySwitch } from '../Overlay/DevOverlaySwitch';
@@ -20,7 +22,7 @@ import { StepRunTab } from './StepRunTab';
 
 export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.Element {
     const insets = useSafeAreaInsets();
-    const router = useRouter();
+    const appRouter = Container.get(AppRouter);
     const fixtureIngest = Container.get(FixtureIngestState);
     const therapistEnrollment = Container.get(TherapistEnrollmentState);
 
@@ -36,9 +38,9 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
             : fixtureIngest.state$.get().notification;
     const activeTabIndex = DevConsoleTab.ALL.findIndex((tab) => tab.key === activeTabKey);
 
-    // SAFETY: deep links open the console with an empty history (router.back()
-    // would strand the user there): back always lands on home.
-    const handleGoBack = (): void => router.replace('/main');
+    // SAFETY: deep links open the console with an empty history (back would
+    // strand the user there): back always lands on home.
+    const handleGoBack = (): void => appRouter.replace(Routes.HOME);
     const handleTabChange = (index: number): void => setActiveTabKey(DevConsoleTab.ALL[index].key);
     const handleDismissNotification = (): void => {
         fixtureIngest.dismissNotification();
@@ -65,7 +67,7 @@ export const DevConsoleScreen = observer(function DevConsoleScreen(): React.JSX.
             </View>
 
             <ScrollView style={STYLES.content} contentContainerStyle={STYLES.contentContainer} keyboardShouldPersistTaps="handled">
-                {activeTabKey === DevConsoleTabKey.Setup && <SetupTab onResetDone={() => router.replace('/')} />}
+                {activeTabKey === DevConsoleTabKey.Setup && <SetupTab onResetDone={() => appRouter.replace(Routes.ROOT)} />}
 
                 {activeTabKey === DevConsoleTabKey.Pipeline && <StepRunTab />}
 

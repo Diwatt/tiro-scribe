@@ -2,7 +2,7 @@ import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { LargeTitle, NavigationBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/ViewData';
+import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
 import { PaperInk } from '@/theme/PaperInk';
 import { EncounterRowList } from './EncounterRowList';
 

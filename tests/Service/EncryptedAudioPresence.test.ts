@@ -29,7 +29,8 @@ jest.mock('expo-file-system', () => {
 
 import * as FileSystem from 'expo-file-system';
 import type { AppLogger } from '@/Core/AppLogger';
-import { Encounter } from '@/Entity';
+import { Encounter, QueueItem, StepKey } from '@/Entity';
+import type { StepGraph } from '@/Pipeline';
 import { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
 
 const mockFileState = (FileSystem as unknown as {
@@ -41,6 +42,14 @@ const makeLogger = (): AppLogger =>
 
 const makeEncounter = (paths: string[]): Encounter => new Encounter({ therapistId: 'therapist-1', uuid: 'enc-1', encryptedAudioPaths: paths });
 
+const makeStepGraph = (isAudioConsumed: boolean): StepGraph =>
+    ({ isAudioConsumed: jest.fn(() => isAudioConsumed) }) as unknown as StepGraph;
+
+const makePresence = (isAudioConsumed = true, logger = makeLogger()): EncryptedAudioPresence =>
+    new EncryptedAudioPresence(logger, makeStepGraph(isAudioConsumed));
+
+const ITEM = new QueueItem({ encounterId: 'enc-1', step: StepKey.Asr });
+
 describe('EncryptedAudioPresence.hasAudioOnDisk', () => {
     beforeEach(() => {
         mockFileState.existing.clear();
@@ -48,24 +57,24 @@ describe('EncryptedAudioPresence.hasAudioOnDisk', () => {
     });
 
     it('is false when the encounter carries no audio path', () => {
-        expect(new EncryptedAudioPresence(makeLogger()).hasAudioOnDisk(makeEncounter([]))).toBe(false);
+        expect(makePresence().hasAudioOnDisk(makeEncounter([]))).toBe(false);
     });
 
     it('is false once every encrypted file is gone', () => {
-        expect(new EncryptedAudioPresence(makeLogger()).hasAudioOnDisk(makeEncounter(['/documents/a.dat']))).toBe(false);
+        expect(makePresence().hasAudioOnDisk(makeEncounter(['/documents/a.dat']))).toBe(false);
     });
 
     it('resolves a bare path as a file URI and finds the remaining audio', () => {
         mockFileState.existing.add('file:///documents/a.dat');
 
-        expect(new EncryptedAudioPresence(makeLogger()).hasAudioOnDisk(makeEncounter(['/documents/a.dat']))).toBe(true);
+        expect(makePresence().hasAudioOnDisk(makeEncounter(['/documents/a.dat']))).toBe(true);
     });
 
     it('keeps an existing file:// path untouched', () => {
         mockFileState.existing.add('file:///documents/b.dat');
 
         expect(
-            new EncryptedAudioPresence(makeLogger()).hasAudioOnDisk(
+            makePresence().hasAudioOnDisk(
                 makeEncounter(['file:///documents/b.dat']),
             ),
         ).toBe(true);
@@ -75,7 +84,7 @@ describe('EncryptedAudioPresence.hasAudioOnDisk', () => {
         mockFileState.existing.add('file:///documents/second.dat');
 
         expect(
-            new EncryptedAudioPresence(makeLogger()).hasAudioOnDisk(
+            makePresence().hasAudioOnDisk(
                 makeEncounter(['/documents/first.dat', '/documents/second.dat']),
             ),
         ).toBe(true);
@@ -86,10 +95,31 @@ describe('EncryptedAudioPresence.hasAudioOnDisk', () => {
         const logger = makeLogger();
 
         expect(
-            new EncryptedAudioPresence(logger).hasAudioOnDisk(makeEncounter(['/documents/bad.dat'])),
+            makePresence(true, logger).hasAudioOnDisk(makeEncounter(['/documents/bad.dat'])),
         ).toBe(true);
         expect(logger.warn).toHaveBeenCalledWith('[EncryptedAudioPresence] audio presence unreadable', {
             message: 'unreadable',
         });
+    });
+});
+
+describe('EncryptedAudioPresence.isAudioDestroyed', () => {
+    beforeEach(() => {
+        mockFileState.existing.clear();
+        mockFileState.throwing.clear();
+    });
+
+    it('is true once every audio step is consumed and no file remains', () => {
+        expect(makePresence(true).isAudioDestroyed(makeEncounter(['/documents/a.dat']), [ITEM])).toBe(true);
+    });
+
+    it('is false while an audio step still holds the file', () => {
+        expect(makePresence(false).isAudioDestroyed(makeEncounter([]), [ITEM])).toBe(false);
+    });
+
+    it('is false while an encrypted file remains on disk', () => {
+        mockFileState.existing.add('file:///documents/a.dat');
+
+        expect(makePresence(true).isAudioDestroyed(makeEncounter(['/documents/a.dat']), [ITEM])).toBe(false);
     });
 });

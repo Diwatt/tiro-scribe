@@ -84,6 +84,14 @@ export class EncounterSummary extends Schema.class {
         return this.promptVersion;
     }
 
+    /** The summary's paragraphs, in reading order, empty ones dropped. */
+    public getParagraphs(): readonly string[] {
+        return this.text
+            .split(/\n\n+/)
+            .map((paragraph) => paragraph.trim())
+            .filter((paragraph) => paragraph !== '');
+    }
+
     public getText(): string {
         return this.text;
     }

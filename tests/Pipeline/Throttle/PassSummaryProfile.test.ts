@@ -67,7 +67,7 @@ describe('PassSummaryProfile', () => {
         expect(saved.getChargingSessionsObserved()).toBe(1);
         expect(saved.getBatterySessionsObserved()).toBe(0);
         expect(passReport.calibration.getChargingSessionsObserved()).toBe(1);
-        expect(stepJobThrottler.getCalibrationSnapshot().getChargingSessionsObserved()).toBe(1);
+        expect(stepJobThrottler.getCalibration().getChargingSessionsObserved()).toBe(1);
         expect(passSummaries).toHaveLength(1);
         const passSummary = passSummaries[0] as PassSummaryTuningEvent;
         expect(passSummary.updatedCalibration.getChargingSessionsObserved()).toBe(1);

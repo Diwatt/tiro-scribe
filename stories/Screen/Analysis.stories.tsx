@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
-import { AnalysisStage, AnalysisStatus, AnalysisStatusKind, StageState } from '../../src/ViewData';
+import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
+import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
+import { AnalysisStatus, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatus';
 import { AnalysisScreen } from '../../src/Screen/Encounter/Detail/AnalysisScreen';
-import { EncounterAnalysisConfirmation } from '../../src/State/Encounter/Value/EncounterAnalysisConfirmation';
+import { EncounterAnalysisConfirmation } from '../../src/ViewModel/Encounter/Analysis/Value/EncounterAnalysisConfirmation';
 
 const meta: Meta<typeof AnalysisScreen> = {
     title: 'Screen/Analysis',
@@ -12,21 +14,21 @@ export default meta;
 type Story = StoryObj<typeof AnalysisScreen>;
 
 const RUNNING_STAGES = [
-    new AnalysisStage('Voice', '', StageState.Done),
-    new AnalysisStage('Text', '', StageState.Running),
-    new AnalysisStage('Speakers', '', StageState.Todo),
-    new AnalysisStage('Audio destroyed', '', StageState.Todo),
-    new AnalysisStage('Subject recognised', '', StageState.Todo),
-    new AnalysisStage('Mini-summary', 'On demand, from the encounter', StageState.Todo),
+    new AnalysisStage('Voice', '', AnalysisStageStatus.Done),
+    new AnalysisStage('Text', '', AnalysisStageStatus.Running),
+    new AnalysisStage('Speakers', '', AnalysisStageStatus.Todo),
+    new AnalysisStage('Audio destroyed', '', AnalysisStageStatus.Todo),
+    new AnalysisStage('Subject recognised', '', AnalysisStageStatus.Todo),
+    new AnalysisStage('Mini-summary', 'On demand, from the encounter', AnalysisStageStatus.Todo),
 ];
 
 const DONE_STAGES = [
-    new AnalysisStage('Voice', '', StageState.Done),
-    new AnalysisStage('Text', '', StageState.Done),
-    new AnalysisStage('Speakers', 'You and another voice', StageState.Done),
-    new AnalysisStage('Audio destroyed', 'No sound trace of the encounter remains', StageState.Done),
-    new AnalysisStage('Subject recognised', 'Subject Lotus', StageState.Done),
-    new AnalysisStage('Mini-summary', 'On demand, from the encounter', StageState.Todo),
+    new AnalysisStage('Voice', '', AnalysisStageStatus.Done),
+    new AnalysisStage('Text', '', AnalysisStageStatus.Done),
+    new AnalysisStage('Speakers', 'You and another voice', AnalysisStageStatus.Done),
+    new AnalysisStage('Audio destroyed', 'No sound trace of the encounter remains', AnalysisStageStatus.Done),
+    new AnalysisStage('Subject recognised', 'Subject Lotus', AnalysisStageStatus.Done),
+    new AnalysisStage('Mini-summary', 'On demand, from the encounter', AnalysisStageStatus.Todo),
 ];
 
 export const Running: Story = {
@@ -118,12 +120,12 @@ export const NoStatus: Story = {
 };
 
 const AWAITING_STAGES = [
-    new AnalysisStage('Voice', '', StageState.Done),
-    new AnalysisStage('Text', '', StageState.Done),
-    new AnalysisStage('Speakers', 'You and another voice', StageState.Done),
-    new AnalysisStage('Audio destroyed', 'No sound trace of the encounter remains', StageState.Done),
-    new AnalysisStage('Subject recognised', 'Your confirmation is needed', StageState.Ask),
-    new AnalysisStage('Mini-summary', 'On demand, from the encounter', StageState.Todo),
+    new AnalysisStage('Voice', '', AnalysisStageStatus.Done),
+    new AnalysisStage('Text', '', AnalysisStageStatus.Done),
+    new AnalysisStage('Speakers', 'You and another voice', AnalysisStageStatus.Done),
+    new AnalysisStage('Audio destroyed', 'No sound trace of the encounter remains', AnalysisStageStatus.Done),
+    new AnalysisStage('Subject recognised', 'Your confirmation is needed', AnalysisStageStatus.Ask),
+    new AnalysisStage('Mini-summary', 'On demand, from the encounter', AnalysisStageStatus.Todo),
 ];
 
 export const AwaitingConfirmationWithClosest: Story = {
@@ -131,7 +133,7 @@ export const AwaitingConfirmationWithClosest: Story = {
         <AnalysisScreen
             encounterLabel="Tuesday · 28 min"
             stages={AWAITING_STAGES}
-            subjectConfirmation={new EncounterAnalysisConfirmation('provisional-1', 'patient-a', 'Subject Saule')}
+            subjectConfirmation={new EncounterAnalysisConfirmation('Subject Saule')}
         />
     ),
 };
@@ -141,7 +143,7 @@ export const AwaitingConfirmationWithoutClosest: Story = {
         <AnalysisScreen
             encounterLabel="Tuesday · 28 min"
             stages={AWAITING_STAGES}
-            subjectConfirmation={new EncounterAnalysisConfirmation('provisional-1', null, null)}
+            subjectConfirmation={new EncounterAnalysisConfirmation(null)}
         />
     ),
 };

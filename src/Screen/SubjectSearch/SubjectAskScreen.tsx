@@ -5,13 +5,14 @@ import { GroupedList, NavigationBar, PillButton, ScreenFrame, SearchField, Secti
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import type { SubjectAskView, SubjectPreparationReading } from '@/ViewData';
+import type { SubjectAskView } from '@/ViewModel/SubjectSearch/Value/SubjectAskView';
+import type { SubjectPreparationView } from '@/ViewModel/SubjectSearch/Value/SubjectPreparationView';
 import { SubjectPreparationNotice } from './SubjectPreparationNotice';
 
 interface Props {
     view: SubjectAskView;
     question: string;
-    preparation?: SubjectPreparationReading | null;
+    preparation?: SubjectPreparationView | null;
     onChangeQuestion?: (text: string) => void;
     onAsk?: () => void;
     onPickExample?: (example: string) => void;
@@ -44,7 +45,7 @@ export function SubjectAskScreen(props: Props): React.JSX.Element {
             <PillButton
                 label={props.view.searchActionLabel}
                 onPress={props.onAsk}
-                isDisabled={props.question.trim() === ''}
+                isDisabled={!props.view.isSearchEnabled(props.question)}
             />
             <SectionLabel label={props.view.examplesLabel} />
             <GroupedList>

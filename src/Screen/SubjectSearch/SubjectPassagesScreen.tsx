@@ -4,16 +4,18 @@ import { ButtonKind, NavigationBar, PillButton, ScreenFrame, Text } from '@/Comp
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import { type SubjectPassageReading, SubjectPassagesView, type SubjectPreparationReading } from '@/ViewData';
+import type { SubjectPassageView } from '@/ViewModel/SubjectSearch/Value/SubjectPassageView';
+import type { SubjectPassagesView } from '@/ViewModel/SubjectSearch/Value/SubjectPassagesView';
+import type { SubjectPreparationView } from '@/ViewModel/SubjectSearch/Value/SubjectPreparationView';
 import { SubjectPassageCard } from './SubjectPassageCard';
 import { SubjectPreparationNotice } from './SubjectPreparationNotice';
 
 interface Props {
     view: SubjectPassagesView;
     isExpanded?: boolean;
-    preparation?: SubjectPreparationReading | null;
+    preparation?: SubjectPreparationView | null;
     onToggleExpanded?: () => void;
-    onOpenPassage?: (passage: SubjectPassageReading) => void;
+    onOpenPassage?: (passage: SubjectPassageView) => void;
     onOpenEvolution?: () => void;
     onBack?: () => void;
 }
@@ -23,10 +25,8 @@ interface Props {
 export function SubjectPassagesScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const isExpanded = props.isExpanded === true;
-    const visiblePassages = isExpanded
-        ? props.view.passages
-        : props.view.passages.slice(0, SubjectPassagesView.VISIBLE_PASSAGE_COUNT);
-    const remainingLabel = props.view.remainingLabel;
+    const visiblePassages = props.view.getVisiblePassages(isExpanded);
+    const remainingLabel = props.view.getRemainingLabel(isExpanded);
 
     return (
         <ScreenFrame>
@@ -51,9 +51,9 @@ export function SubjectPassagesScreen(props: Props): React.JSX.Element {
             {visiblePassages.map((passage) => (
                 <SubjectPassageCard key={passage.chunkId} passage={passage} onOpen={props.onOpenPassage} />
             ))}
-            {remainingLabel !== null && !isExpanded ? (
+            {remainingLabel === null ? null : (
                 <PillButton label={remainingLabel} kind={ButtonKind.Outline} onPress={props.onToggleExpanded} />
-            ) : null}
+            )}
             <PillButton label={props.view.evolutionLabel} kind={ButtonKind.Outline} onPress={props.onOpenEvolution} />
             <Text style={STYLES.note}>{props.view.privacyNote}</Text>
         </ScreenFrame>

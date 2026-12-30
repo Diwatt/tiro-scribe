@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import type React from 'react';
 import { ExportSheet } from '../../src/Screen/Encounter/Detail/ExportSheet';
 import { PreEncounterSheet } from '../../src/Screen/Encounter/Recording/PreEncounterSheet';
-import { EncounterExportFormat } from '../../src/Service/Value/EncounterExportOptions';
+import { EncounterExportFormat } from '../../src/ViewModel/Encounter/Export/Value/EncounterExportOptions';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof ExportSheet> = {

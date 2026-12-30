@@ -6,23 +6,24 @@ import { Container } from '@/Core/Container';
 import { Event } from '@/Core/Event';
 import { Localization } from '@/Localization';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { ErrorMessage } from '@/Util/ErrorMessage';
+import { ErrorMessage } from '@/Exception';
 import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
+import { AppStateObserver } from '../DeviceState/AppStateObserver';
 import { PipelineActivity } from '../Orchestration/PipelineActivity';
 import type { ActivityStepJob } from '../Orchestration/Value/ActivityStepJob';
-import type { PipelineActivitySnapshot } from '../Orchestration/Value/PipelineActivitySnapshot';
+import type { PipelineActivityReading } from '../Orchestration/Value/PipelineActivityReading';
 import { BackgroundLeaseReport } from './Value/BackgroundLeaseReport';
 
 /**
- * BackgroundLeaseCoordinator - the session-end side of the grant, whose lease
- * announcements the lifecycle subscribes to: a recording stop
- * requests the grant when work is pending (the title carries the localized
- * remaining encounters, the bar the jobs), a recording start hands it over
- * at once - the stop that follows requests a fresh one - the activity
- * publication drives the progress one finished job at a time (the system
- * reclaims first the tasks that barely progress), and an empty queue hands
- * the grant back. It drives nothing of the processing itself and reads the
- * queue, never writes it.
+ * BackgroundLeaseCoordinator - the grant side of the background lease, whose
+ * announcements the lifecycle subscribes to: the session end, the app resuming
+ * and the app leaving the screen request the grant when unfinished work
+ * exists (the title carries the localized remaining encounters, the bar the
+ * items), a recording start hands it over at once - the stop that follows
+ * requests a fresh one - the activity publication drives the progress one
+ * finished job at a time (the system reclaims first the tasks that barely
+ * progress), and an empty queue hands the grant back. It drives nothing of
+ * the processing itself and reads the queue, never writes it.
  */
 export class BackgroundLeaseCoordinator {
     /** The JS-side key of the Headless task the native keep-alive starts at
@@ -46,6 +47,7 @@ export class BackgroundLeaseCoordinator {
         private readonly execution: BackgroundExecution = new BackgroundExecution(),
         private readonly recordingStatus: ActiveRecordingTracker = new ActiveRecordingTracker(),
         private readonly activity: PipelineActivity = new PipelineActivity(),
+        private readonly appStateObserver: AppStateObserver = new AppStateObserver(),
         private readonly queueItemRepository: QueueItemRepository,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
@@ -68,9 +70,15 @@ export class BackgroundLeaseCoordinator {
         this.unsubscribers.push(
             this.recordingStatus.onRecordingStarted(() => this.handGrantOverToRecording()),
             this.recordingStatus.onRecordingStopped(() => {
-                void this.requestGrant();
+                void this.requestGrant(BackgroundLeaseReport.SESSION_ENDED);
             }),
-            this.activity.subscribe((snapshot) => this.handleActivity(snapshot)),
+            this.appStateObserver.onForeground(() => {
+                void this.requestGrant(BackgroundLeaseReport.APP_RESUMED);
+            }),
+            this.appStateObserver.onBackground(() => {
+                void this.requestGrant(BackgroundLeaseReport.APP_BACKGROUNDED);
+            }),
+            this.activity.subscribe((reading) => this.handleActivity(reading)),
         );
     }
 
@@ -115,16 +123,15 @@ export class BackgroundLeaseCoordinator {
         void grant?.release();
     }
 
-    /** The session ended: work pending requests the grant, whose opening
-     * announcement reaches the lifecycle. A second announcement while a
-     * request is still walking joins nothing. */
-    private async requestGrant(): Promise<void> {
-        if (this.grant != null || this.isRequesting) {
+    /** Unfinished work requests the grant; one request at a time, and never
+     * while a recording owns the wake lock. */
+    private async requestGrant(source: string): Promise<void> {
+        if (this.grant != null || this.isRequesting || this.recordingStatus.isRecordingInProgress()) {
             return;
         }
         this.isRequesting = true;
         try {
-            await this.acquireGrantForPendingWork();
+            await this.acquireGrantForPendingWork(source);
         } catch (error: unknown) {
             this.logRequestFailure(error);
         } finally {
@@ -132,16 +139,16 @@ export class BackgroundLeaseCoordinator {
         }
     }
 
-    private async acquireGrantForPendingWork(): Promise<void> {
-        const pendingItems = await this.queueItemRepository.findProcessable();
-        if (pendingItems.length === 0) {
-            this.logger.debug('[BackgroundLeaseCoordinator] no pending work at the session stop');
+    private async acquireGrantForPendingWork(source: string): Promise<void> {
+        const nbUnfinishedItems = await this.queueItemRepository.countUnfinishedItems();
+        if (nbUnfinishedItems === 0) {
+            this.logger.debug('[BackgroundLeaseCoordinator] no unfinished work to lease');
 
             return;
         }
         const nbRemainingEncounters = await this.queueItemRepository.countEncountersWithUnfinishedWork();
 
-        this.resetProgressCounters(pendingItems.length);
+        this.resetProgressCounters(nbUnfinishedItems);
 
         const grant = await this.execution.request({
             title: this.remainingText(nbRemainingEncounters),
@@ -149,7 +156,7 @@ export class BackgroundLeaseCoordinator {
         });
         grant.onReleased((release) => this.handleReleased(release));
         this.grant = grant;
-        this.openedEvent.emit(BackgroundLeaseReport.SESSION_ENDED);
+        this.openedEvent.emit(source);
         this.logger.info('[BackgroundLeaseCoordinator] background execution granted', {
             totalJobs: this.totalJobs,
             nbEncounters: nbRemainingEncounters,
@@ -159,11 +166,12 @@ export class BackgroundLeaseCoordinator {
     private resetProgressCounters(totalJobs: number): void {
         this.totalJobs = totalJobs;
         this.nbJobsFinished = 0;
-        this.lastJob = null;
+        // a job already reserved when the grant opens still counts when it lands
+        this.lastJob = this.activity.getReading().currentStepJob;
     }
 
     private logRequestFailure(error: unknown): void {
-        const fields = { message: ErrorMessage.toString(error) };
+        const fields = { message: ErrorMessage.describe(error) };
 
         // The system confirms the grant on backgrounding: a timeout while the
         // app stays foreground is expected, not a failure.
@@ -194,8 +202,11 @@ export class BackgroundLeaseCoordinator {
      * While the grant is open, every finished job reports the progress - the
      * system reclaims first the tasks that barely progress - and an empty
      * queue hands the grant back. */
-    private handleActivity(snapshot: PipelineActivitySnapshot): void {
-        const job = snapshot.currentStepJob;
+    private handleActivity(reading: PipelineActivityReading): void {
+        const job = reading.currentStepJob;
+        if (job !== null && job !== this.lastJob) {
+            void this.requestGrant(BackgroundLeaseReport.PROCESSING_STARTED);
+        }
         if (job === this.lastJob) {
             return;
         }
@@ -232,7 +243,7 @@ export class BackgroundLeaseCoordinator {
             });
         } catch (error: unknown) {
             this.logger.error('[BackgroundLeaseCoordinator] background execution progress failed', {
-                message: ErrorMessage.toString(error),
+                message: ErrorMessage.describe(error),
             });
         }
     }
@@ -253,6 +264,7 @@ Container.register(
             Container.get(BackgroundExecution),
             Container.get(ActiveRecordingTracker),
             Container.get(PipelineActivity),
+            Container.get(AppStateObserver),
             Container.get(QueueItemRepository),
             Container.get(Localization),
             Container.get(AppLogger),

@@ -1,10 +1,10 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { RecentMark } from '@/Pipeline';
 import { PaperInk } from '@/theme/PaperInk';
+import { RecentStripMark } from './RecentStripMark';
 
 interface Props {
-    marks: readonly RecentMark[];
+    marks: readonly RecentStripMark[];
     label: string;
 }
 
@@ -18,8 +18,8 @@ export function RecentStrip({ marks, label }: Props): React.JSX.Element {
                     key={index}
                     style={[
                         STYLES.cell,
-                        mark === RecentMark.OutOfRange && STYLES.out,
-                        mark === RecentMark.Missing && STYLES.missing,
+                        mark === RecentStripMark.OutOfRange && STYLES.out,
+                        mark === RecentStripMark.Missing && STYLES.missing,
                     ]}
                 />
             ))}

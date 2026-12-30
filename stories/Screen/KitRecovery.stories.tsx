@@ -2,8 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import { KitCodeScreen } from '../../src/Screen/Start/KitCodeScreen';
 import { KitMissingScreen } from '../../src/Screen/Start/KitMissingScreen';
 import { KitNewPasswordScreen } from '../../src/Screen/Start/KitNewPasswordScreen';
-import { KitCodeResult } from '../../src/State/Start/KitCodeResult';
-import { KitPasswordResult } from '../../src/State/Start/KitPasswordResult';
+import { RecoveryCode } from '../../src/Security';
+import { KitCodeResult } from '../../src/ViewModel/Start/KitRecovery/Value/KitCodeResult';
+import { KitPasswordResult } from '../../src/ViewModel/Start/KitRecovery/Value/KitPasswordResult';
 
 const meta: Meta<typeof KitCodeScreen> = {
     title: 'Screen/KitRecovery',
@@ -33,12 +34,22 @@ const newPasswordProps = {
     onSubmit: NOOP,
 };
 
+const renderCode = (code: string, result = KitCodeResult.Idle) => (
+    <KitCodeScreen
+        {...codeProps}
+        code={code}
+        codeGroups={RecoveryCode.getDisplayGroups(code)}
+        isCodeValid={RecoveryCode.isValidCode(code)}
+        result={result}
+    />
+);
+
 export const KitCode: Story = {
-    render: () => <KitCodeScreen {...codeProps} code="ABCD-EFGH-JKLM" />,
+    render: () => renderCode('ABCD-EFGH-JKLM'),
 };
 
 export const KitCodePartial: Story = {
-    render: () => <KitCodeScreen {...codeProps} code="ABCD-EF" />,
+    render: () => renderCode('ABCD-EF'),
 };
 
 export const KitNewPassword: Story = {
@@ -50,15 +61,15 @@ export const KitMissing: Story = {
 };
 
 export const KitStatesVerifying: Story = {
-    render: () => <KitCodeScreen {...codeProps} code="ABCD-EFGH-JKLM" result={KitCodeResult.Verifying} />,
+    render: () => renderCode('ABCD-EFGH-JKLM', KitCodeResult.Verifying),
 };
 
 export const KitStatesRefused: Story = {
-    render: () => <KitCodeScreen {...codeProps} code="ABCD-EFGH-JKLM" result={KitCodeResult.Refused} />,
+    render: () => renderCode('ABCD-EFGH-JKLM', KitCodeResult.Refused),
 };
 
 export const KitStatesUnreadable: Story = {
-    render: () => <KitCodeScreen {...codeProps} code="ABCD-EFGH-JKLM" result={KitCodeResult.Unreadable} />,
+    render: () => renderCode('ABCD-EFGH-JKLM', KitCodeResult.Unreadable),
 };
 
 export const KitStatesPasswordNotSaved: Story = {

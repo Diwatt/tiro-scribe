@@ -5,13 +5,13 @@ import { ErrorMessage } from '@/Exception';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterExport } from '../Export/EncounterExport';
 import type { EncounterExportResult } from '../Export/Value/EncounterExportResult';
-import { EncounterExportSnapshot } from '../Export/Value/EncounterExportSnapshot';
+import { EncounterExportReading } from '../Export/Value/EncounterExportReading';
 import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
 
 /** ViewModel of the encounter export actions: dump the latest, a chosen, or every
  * encounter's live rows to a JSON file under Documents/exports. */
 export class EncounterExportState {
-    public readonly state$ = observable(new EncounterExportSnapshot());
+    public readonly state$ = observable(new EncounterExportReading());
 
     public constructor(
         private readonly encounterRepository: EncounterRepository,

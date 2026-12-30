@@ -9,6 +9,7 @@ import { ApiClientRegistry } from '@/Api/ApiClientRegistry';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ApiClientException, InferenceModelDownloaderException } from '@/Exception';
+import { ErrorMessage } from '@/Exception';
 
 enum ErrorCodes {
     UnknownCapability = 'UNKNOWN_CAPABILITY',
@@ -52,7 +53,7 @@ export class ConfigProvider {
         } catch (error) {
             this.logger.warn('[ConfigProvider] getConfig failed', {
                 key,
-                error: error instanceof Error ? error.message : String(error),
+                error: ErrorMessage.describe(error),
             });
             throw new InferenceModelDownloaderException(
                 error instanceof Error
@@ -77,7 +78,7 @@ export class ConfigProvider {
             return configs;
         } catch (error) {
             this.logger.warn('[ConfigProvider] getInferenceModels failed', {
-                error: error instanceof Error ? error.message : String(error),
+                error: ErrorMessage.describe(error),
             });
             throw new InferenceModelDownloaderException(
                 error instanceof Error

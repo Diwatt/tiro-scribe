@@ -8,9 +8,9 @@ import {
     TranscriptSearchHit,
 } from '@/Retrieval';
 import { SubjectEvolutionScreen } from '@/Screen/SubjectSearch/SubjectEvolutionScreen';
-import { SubjectDateFormatter } from '@/ViewData/SubjectSearch/SubjectDateFormatter';
-import { SubjectEvolutionFormatter } from '@/ViewData/SubjectSearch/SubjectEvolutionFormatter';
-import { SubjectPassageFormatter } from '@/ViewData/SubjectSearch/SubjectPassageFormatter';
+import { SubjectDateFormatter } from '@/ViewModel/SubjectSearch/SubjectDateFormatter';
+import { SubjectEvolutionFormatter } from '@/ViewModel/SubjectSearch/SubjectEvolutionFormatter';
+import { SubjectPassageFormatter } from '@/ViewModel/SubjectSearch/SubjectPassageFormatter';
 
 dayjs.extend(utc);
 

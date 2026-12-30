@@ -1,8 +1,10 @@
-import { getStatusColors } from '@/theme/AppTheme';
 import { Container } from '@/Core/Container';
+import { ActivityStatus } from '@/Entity';
+import { ActivityStatusState } from '@/Components/Status/ActivityStatusState';
+import { StatusState } from '@/Components/Status/StatusTypes';
+import { getThemeColorsForStatusState } from '@/theme/AppTheme';
 import type { ExtendedTheme } from '@/theme/AppTheme';
-import { ActivityStatus } from '@/State/Activity/GlobalActivityStatus';
-import { GlobalActivityStatus } from '@/State/Activity/GlobalActivityStatus';
+import { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
 
 // minimal fake theme containing the required color sections
 const fakeTheme = {
@@ -16,17 +18,19 @@ const fakeTheme = {
 
 describe('GlobalActivityBar helpers', () => {
     it.each([
-        [ActivityStatus.Pending, 'statusProcessing'],
-        [ActivityStatus.Success, 'statusIdle'],
-        [ActivityStatus.Warning, 'statusWarning'],
-        [ActivityStatus.Error, 'statusError'],
-    ])('returns the shared %s color section for %s', (status, colorsKey) => {
+        [ActivityStatus.Pending, StatusState.Processing, 'statusProcessing'],
+        [ActivityStatus.Success, StatusState.Ready, 'statusIdle'],
+        [ActivityStatus.Warning, StatusState.Warning, 'statusWarning'],
+        [ActivityStatus.Error, StatusState.Error, 'statusError'],
+    ])('maps %s onto the shared %s colour section', (status, state, colorsKey) => {
         const expected = (fakeTheme.colors as Record<string, unknown>)[colorsKey];
-        expect(getStatusColors(fakeTheme, status)).toBe(expected);
+
+        expect(ActivityStatusState.get(status)).toBe(state);
+        expect(getThemeColorsForStatusState(fakeTheme, state)).toBe(expected);
     });
 
-    it('returns null for the Ready status', () => {
-        expect(getStatusColors(fakeTheme, ActivityStatus.Ready)).toBeNull();
+    it('maps the Ready status onto the idle section', () => {
+        expect(ActivityStatusState.get(ActivityStatus.Ready)).toBe(StatusState.Ready);
     });
 });
 

@@ -1,8 +1,8 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { type ClassType, Container } from '@/Core/Container';
-import { StepJobThrottler, PipelineLifecycle, PipelineWorker, SystemDeviceStateReader } from '@/Pipeline';
+import { PipelineLifecycle, PipelineWorker, StepJobThrottler, SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRecorder } from '@/Service';
-import { HomeState } from '@/State/Home/HomeState';
+import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { FakeDeviceStateReader } from './FakeDeviceStateReader';
 
@@ -15,7 +15,7 @@ export class FakeDeviceStateInstaller {
         StepJobThrottler,
         PipelineWorker,
         PipelineLifecycle,
-        HomeState,
+        DeviceMonitor,
         EncounterRecorder,
     ];
 

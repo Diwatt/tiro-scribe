@@ -2,9 +2,9 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceGapLevel } from '@/ViewData';
+import type { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Value/VoiceGapLevel';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceWording } from './VoiceWording';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
 
 interface Props {
     level: VoiceGapLevel;

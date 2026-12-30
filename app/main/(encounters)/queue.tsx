@@ -1,36 +1,27 @@
+import { observer } from '@legendapp/state/react';
+import type React from 'react';
+import { Container } from '@/Core/Container';
+import { QueueScreen } from '@/Screen/Encounter/Queue/QueueScreen';
+import { QueueScreenState } from '@/ViewModel/Queue/QueueScreenState';
+
 /**
  * Queue screen – the encounters waiting for their background transcription.
  */
-
-import { observer } from '@legendapp/state/react';
-import type React from 'react';
-import { AppRouter } from '@/Core/AppRouter';
-import { Container } from '@/Core/Container';
-import { QueueFormatter } from '@/ViewData';
-import { QueueScreen } from '@/Screen/Encounter/Queue/QueueScreen';
-import { HomeState } from '@/State/Home/HomeState';
-import { QueueState } from '@/State/Queue/QueueState';
-
 function QueueRoute(): React.JSX.Element {
-    const display = Container.get(QueueFormatter);
-    const snapshot = Container.get(QueueState).snapshot$.get();
-    const appRouter = Container.get(AppRouter);
-    const runningUuid = snapshot.running?.encounter.getUuid() ?? null;
-    const openAnalysis = (encounterUuid: string): void => {
-        appRouter.push(`/main/analysis/${encounterUuid}`);
-    };
+    const state = Container.get(QueueScreenState);
+    const view = state.view$.get();
 
     return (
         <QueueScreen
-            status={display.getStatus(snapshot, Container.get(HomeState).isCharging.get())}
-            isWaitingForRetry={snapshot.isWaitingForRetry()}
-            nbQueuedEncounters={snapshot.getNbQueuedEncounters()}
-            overallProgress={snapshot.getOverallRatio()}
-            current={snapshot.running === null ? undefined : display.getRunningEncounter(snapshot.running)}
-            next={display.getWaitingEncounters(snapshot.waiting)}
-            onBack={() => appRouter.back()}
-            onOpenCurrent={runningUuid === null ? undefined : () => openAnalysis(runningUuid)}
-            onOpenEncounter={openAnalysis}
+            status={view.status}
+            nbQueuedEncounters={view.nbQueuedEncounters}
+            overallProgress={view.overallProgress}
+            current={view.current ?? undefined}
+            next={view.next}
+            onBack={() => state.goBack()}
+            onOpenCurrent={view.current === null ? undefined : () => state.openCurrent()}
+            onReadCurrent={view.current === null ? undefined : () => state.openCurrent()}
+            onOpenEncounter={(encounterUuid) => state.openEncounter(encounterUuid)}
         />
     );
 }

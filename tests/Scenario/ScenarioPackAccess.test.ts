@@ -145,6 +145,18 @@ describe('ScenarioIngestJournal', () => {
         await expect(journal.read()).resolves.toEqual(new Set(['g1-s1']));
     });
 
+    it('erases the journal file and forgets the ids on clear', async () => {
+        const journal = new ScenarioIngestJournal(makeLogger());
+        await journal.add('g1-s1');
+
+        await journal.clear();
+
+        await expect(journal.read()).resolves.toEqual(new Set());
+        expect(journalFile().exists).toBe(false);
+        const reloaded = new ScenarioIngestJournal(makeLogger());
+        await expect(reloaded.read()).resolves.toEqual(new Set());
+    });
+
     it('starts empty when the journal file is corrupted', async () => {
         writeFile(`${Paths.document.uri.replace('file://', '')}${ScenarioIngestJournal.FILE_NAME}`, '{oops');
 

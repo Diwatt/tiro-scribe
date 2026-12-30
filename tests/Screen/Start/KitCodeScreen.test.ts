@@ -1,6 +1,7 @@
 import { Localization } from '@/Localization';
 import { KitCodeScreen } from '@/Screen/Start/KitCodeScreen';
-import { KitCodeResult } from '@/State/Start/KitCodeResult';
+import { RecoveryCode } from '@/Security';
+import { KitCodeResult } from '@/ViewModel/Start/KitRecovery/Value/KitCodeResult';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();
@@ -9,6 +10,8 @@ const renderScreen = (overrides: Partial<Parameters<typeof KitCodeScreen>[0]> = 
     expandTree(
         KitCodeScreen({
             code: 'ABCD-EFGH-JKLM',
+            codeGroups: RecoveryCode.getDisplayGroups('ABCD-EFGH-JKLM'),
+            isCodeValid: RecoveryCode.isValidCode('ABCD-EFGH-JKLM'),
             result: KitCodeResult.Idle,
             onCodeChange: jest.fn(),
             onContinue: jest.fn(),
@@ -34,7 +37,11 @@ describe('KitCodeScreen', () => {
     });
 
     it('keeps the continuation disabled until twelve valid characters are typed', () => {
-        const partial = renderScreen({ code: 'ABCD-EF' });
+        const partial = renderScreen({
+            code: 'ABCD-EF',
+            codeGroups: RecoveryCode.getDisplayGroups('ABCD-EF'),
+            isCodeValid: RecoveryCode.isValidCode('ABCD-EF'),
+        });
         const complete = renderScreen();
         const partialButton = findElementsByProp(partial, 'label', LL.kitRecovery.continue())[0];
         const completeButton = findElementsByProp(complete, 'label', LL.kitRecovery.continue())[0];

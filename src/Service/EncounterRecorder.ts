@@ -15,6 +15,7 @@ import { RecordingPermissionException } from '@/Exception/RecordingPermissionExc
 import { ActiveRecordingTracker, LivePcmPump, PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
+import { ErrorMessage } from '@/Exception';
 
 type SecureRecorderFactory = (sessionId: string) => SecureRecorder;
 
@@ -213,7 +214,7 @@ export class EncounterRecorder {
             }
 
             this.logger.error('Permission check failed', {
-                errorMessage: error instanceof Error ? error.message : String(error),
+                errorMessage: ErrorMessage.describe(error),
                 errorName: error instanceof Error ? error.constructor.name : 'unknown',
             });
             throw error;

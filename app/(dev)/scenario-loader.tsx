@@ -4,19 +4,20 @@
  */
 
 import { observer } from '@legendapp/state/react';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { ScenarioLoaderScreen } from '@/Screen/Scenario/ScenarioLoaderScreen';
-import { ScenarioState } from '@/State/Scenario/ScenarioState';
+import { ScenarioLoaderScreen } from '@/Scenario/Screen/ScenarioLoaderScreen';
+import { ScenarioState } from '@/ViewModel/Scenario/ScenarioState';
 import { PaperInk } from '@/theme/PaperInk';
 
 function ScenarioLoaderRoute(): React.JSX.Element {
-    const router = useRouter();
+    const appRouter = Container.get(AppRouter);
     const state = Container.get(ScenarioState);
-    const snapshot = state.snapshot$.get();
+    const view = state.scenario$.get();
 
     useFocusEffect(
         useCallback(() => {
@@ -28,7 +29,7 @@ function ScenarioLoaderRoute(): React.JSX.Element {
         }, [state]),
     );
 
-    if (snapshot.view === null) {
+    if (view.view === null) {
         return (
             <View style={STYLES.centered}>
                 <ActivityIndicator size="large" color={PaperInk.PROGRESS} />
@@ -38,13 +39,14 @@ function ScenarioLoaderRoute(): React.JSX.Element {
 
     return (
         <ScenarioLoaderScreen
-            view={snapshot.view}
+            view={view.view}
             onReload={() => void state.load()}
             onIngestGuest={(guestId) => void state.ingestGuest(guestId)}
             onIngestAll={() => void state.ingestAll()}
             onTogglePause={() => void state.togglePause()}
             onEnrollTherapist={() => void state.enrollTherapist()}
-            onBack={() => router.back()}
+            onResetData={() => void state.resetData()}
+            onBack={() => appRouter.back()}
         />
     );
 }

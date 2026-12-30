@@ -12,7 +12,7 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import type { Clock, PipelineActivitySnapshot } from '@/Pipeline';
+import type { Clock, PipelineActivityReading } from '@/Pipeline';
 import {
     AsrDecodeJournal,
     BackgroundLeaseCoordinator,
@@ -28,8 +28,8 @@ import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { EncounterRecorder } from '@/Service';
-import { QueueState } from '@/State/Queue/QueueState';
-import { Timer } from '@/Util/Timer';
+import { QueueState } from '@/ViewModel/Queue/QueueState';
+import { Timer } from '@/Core/Timer';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
 import { CaptureAssertion } from './CaptureAssertion';
@@ -48,6 +48,7 @@ import { SegmentBoundsAssertion } from './SegmentBoundsAssertion';
 import { SegmentText } from './SegmentText';
 import { TranscriptAssertion } from './TranscriptAssertion';
 import { TranscriptQualityAssertion } from './TranscriptQualityAssertion';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * Runs the E2E scenarios on the real app path: a synthetic microphone plays the pushed WAV into
@@ -358,7 +359,7 @@ export class ScenarioRunner {
                 const queueState = Container.get(QueueState);
                 await this.waitForDaemonFlip(
                     'the queue to run out of work',
-                    () => queueState.snapshot$.get().getNbQueuedEncounters() === 0,
+                    () => queueState.queue$.get().getNbQueuedEncounters() === 0,
                 );
                 const reference = await this.assertMatchesReference(
                     'backgroundDaemon',
@@ -445,7 +446,7 @@ export class ScenarioRunner {
             } catch (error: unknown) {
                 this.logger.error('[ScenarioRunner] encounter purge failed', {
                     encounterUuid: encounter.getUuid(),
-                    message: error instanceof Error ? error.message : String(error),
+                    message: ErrorMessage.describe(error),
                 });
             }
         }
@@ -576,7 +577,7 @@ export class ScenarioRunner {
         const segmentTexts = ScenarioRunner.getSegmentTexts(speechTurns, segments);
         const queueItems = await this.queueItemRepository.findByEncounter(encounter.getUuid());
         const processingStatus = EncounterProcessingStatus.fromQueueItems(queueItems);
-        const nbWaitingEncounters = Container.get(QueueState).snapshot$.get().getNbQueuedEncounters();
+        const nbWaitingEncounters = Container.get(QueueState).queue$.get().getNbQueuedEncounters();
         const quality = new TranscriptQualityAssertion(golden.truth.truthTexts, segmentTexts);
         runDirectory.recordMetric('transcript_wer', quality.getTotalWer().getPercent(), 'percent', {
             platform: Platform.OS,
@@ -676,7 +677,7 @@ export class ScenarioRunner {
      * blind timer. Throws once the state never shows up inside the observation segment. */
     private async awaitPublishedWait(reason: WaitReason | null): Promise<void> {
         const activity = Container.get(PipelineActivity);
-        if (ScenarioRunner.isWaitPublished(activity.getSnapshot(), reason)) {
+        if (ScenarioRunner.isWaitPublished(activity.getReading(), reason)) {
             return;
         }
 
@@ -692,8 +693,8 @@ export class ScenarioRunner {
         });
 
         await new Promise<void>((resolve, reject) => {
-            unsubscribe = activity.subscribe((snapshot) => {
-                if (!ScenarioRunner.isWaitPublished(snapshot, reason)) {
+            unsubscribe = activity.subscribe((reading) => {
+                if (!ScenarioRunner.isWaitPublished(reading, reason)) {
                     return;
                 }
                 unsubscribe?.();
@@ -703,8 +704,8 @@ export class ScenarioRunner {
         });
     }
 
-    private static isWaitPublished(snapshot: PipelineActivitySnapshot, reason: WaitReason | null): boolean {
-        return reason == null ? snapshot.wait === null : snapshot.wait?.reason === reason;
+    private static isWaitPublished(reading: PipelineActivityReading, reason: WaitReason | null): boolean {
+        return reason == null ? reading.wait === null : reading.wait?.reason === reason;
     }
 
     /** Resolves once the daemon flip holds (polled booleans, not an event

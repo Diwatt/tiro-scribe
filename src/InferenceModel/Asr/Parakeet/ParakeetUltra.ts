@@ -17,6 +17,7 @@ import { ParakeetModel } from './ParakeetModel';
 import { ParakeetTokenizer } from './ParakeetTokenizer';
 import { ParakeetUltraEngine } from './ParakeetUltraEngine';
 import { ParakeetUltraSetting } from './Value/ParakeetUltraSetting';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * ParakeetUltra - the catalogue-installed Parakeet AsrEngine built from the
@@ -116,7 +117,7 @@ export class ParakeetUltra extends AbstractInferenceModel implements AsrEngine {
             return JSON.parse(text);
         } catch (error: unknown) {
             throw new AsrException(
-                `The installed ${fileName} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+                `The installed ${fileName} is not valid JSON: ${ErrorMessage.describe(error)}`,
             );
         }
     }

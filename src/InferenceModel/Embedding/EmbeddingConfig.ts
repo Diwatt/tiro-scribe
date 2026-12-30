@@ -1,6 +1,7 @@
 import { load } from 'js-yaml';
 import { z } from 'zod';
 import { InferenceModelDownloaderException } from '@/Exception';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * EmbeddingConfig - validated text-embedding inference parameters parsed from
@@ -29,7 +30,7 @@ export class EmbeddingConfig {
             raw = load(text);
         } catch (error) {
             throw new InferenceModelDownloaderException(
-                `Embedding config.yaml is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+                `Embedding config.yaml is not valid YAML: ${ErrorMessage.describe(error)}`,
             );
         }
 

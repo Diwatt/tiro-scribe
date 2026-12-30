@@ -1,6 +1,7 @@
 import BackgroundTasks
 import ExpoModulesCore
 import Foundation
+import UIKit
 
 /**
  * BackgroundExecutionModule - the Expo module over the grant: the session end
@@ -113,12 +114,7 @@ public class BackgroundExecutionModule: Module {
             return promise.reject(Self.REQUEST_IN_FLIGHT_CODE, "An execution request is already waiting for the system")
         }
         pendingRequest = promise
-        pendingExecutionRequest = PendingExecutionRequest(
-            scheduler: PendingExecutionRequest.mainScheduler,
-            deadlineMs: BackgroundExecutionModule.REQUEST_TIMEOUT_MS
-        ) { [weak self] in
-            self?.rejectExpiredRequest()
-        }
+        armRequestDeadline()
         continuedProcessing.request(title: options.title, totalUnits: options.totalUnits) { [weak self] error in
             guard let self else {
                 return
@@ -132,6 +128,30 @@ public class BackgroundExecutionModule: Module {
                 ))
             }
         }
+    }
+
+    /** Arms the request deadline. The system confirms the grant on
+     * backgrounding: a deadline firing while the app is still active re-arms
+     * instead of rejecting, so the foreground submission survives until the
+     * system answers. A silence in the background keeps the timeout. */
+    @MainActor
+    private func armRequestDeadline() {
+        pendingExecutionRequest = PendingExecutionRequest(
+            scheduler: PendingExecutionRequest.mainScheduler,
+            deadlineMs: BackgroundExecutionModule.REQUEST_TIMEOUT_MS
+        ) { [weak self] in
+            self?.handleRequestDeadline()
+        }
+    }
+
+    @MainActor
+    private func handleRequestDeadline() {
+        if UIApplication.shared.applicationState == .active {
+            armRequestDeadline()
+
+            return
+        }
+        rejectExpiredRequest()
     }
 
     /** Internal: the GrantListener lives in this file and forwards the

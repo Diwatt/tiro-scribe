@@ -11,7 +11,10 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '../../src/Pipeline';
-import { VoiceHistoryFormatter } from '../../src/ViewData/Voice/VoiceHistoryFormatter';
+import { NamedSubject } from '../../src/Entity';
+import { EncounterHeadingFormatter } from '../../src/ViewModel/Wording/EncounterHeadingFormatter';
+import { PatientFormatter } from '../../src/ViewModel/Wording/PatientFormatter';
+import { VoiceHistoryPresenter } from '../../src/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { LoadFailureScreen } from '../../src/Screen/LoadFailureScreen';
 import { VoiceHistoryScreen } from '../../src/Screen/Voice/VoiceHistoryScreen';
 
@@ -19,7 +22,9 @@ dayjs.extend(utc);
 
 const localization = new Localization();
 const LL = localization.getLL();
-const display = new VoiceHistoryFormatter(localization);
+const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
+const display = new VoiceHistoryPresenter(localization, patientFormatter);
+const SUBJECT = new NamedSubject('patient-2', 'Subject 2');
 
 const pointOf = (
     encounterId: string,
@@ -42,7 +47,7 @@ const pointOf = (
 
 const viewOf = (series: VoiceHistorySeries[], status: HabitStatus) =>
     display.getView(
-        'Subject 2',
+        SUBJECT,
         new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current'),
     );
 

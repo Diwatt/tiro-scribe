@@ -2,6 +2,6 @@
  * Home tab – Home screen; navigation to recording via router.
  */
 
-import { Home } from '@/Screen/HomeScreen';
+import { HomeScreen } from '@/Screen/HomeScreen';
 
-export default Home;
+export default HomeScreen;

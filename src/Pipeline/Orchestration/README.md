@@ -18,7 +18,7 @@ In call order.
 | `ProcessingLoop` | The single processing guarantee: at most one loop runs, a request issued while it processes is honoured on exit, and `waitUntilIdle()` awaits the processed queue. A failure and a success are only signals to the lifecycle. |
 | `PipelineWorker` | Processes the processable step jobs of the graph, one step job per throttle call: runs a granted step job with an `AbortSignal`, honors a wait interruptibly, stops on a refusal, checkpoints the returned cursor. |
 | `FailedStepRetrier` | The delayed retry of a failed pass: one timer per failure, walked through a backoff (2 → 5 → 15 min, capped at 30). `stop()` is one-way per lifecycle run. |
-| `PipelineActivity` | The read-only publication of what the pipeline is doing: writers publish a fresh copy, observers read `getSnapshot()` or subscribe. A phase other than Waiting is never published with a wait attached. |
+| `PipelineActivity` | The read-only publication of what the pipeline is doing: writers publish a fresh copy, observers read `getReading()` or subscribe. A phase other than Waiting is never published with a wait attached. |
 
 ## Values (`Value/`)
 
@@ -28,7 +28,7 @@ Data with their own small rules, no I/O, no orchestration.
 |---|---|
 | Step job | `ReservedStepJob` (the step job reserved on the queue and ready for the throttle call), `ActivityStepJob` (the step job running at the moment), `FinishedStepJob` (the last step job run to its end) |
 | Wait | `ActivityWait` (the throttle's reason, the resume condition, the planned duration) |
-| Publication | `PipelineActivitySnapshot` (+ `ActivityPhase`: idle, processing, waiting, paused) |
+| Publication | `PipelineActivityReading` (+ `ActivityPhase`: idle, processing, waiting, paused) |
 | Encounter view | `EncounterProcessingStatus` (+ `…Kind`, derived from the queue items), `EncounterProgress` (how far the background processing went) |
 | Configuration | `ProcessingProfile` (the execution mode written on every `QueueItem`) |
 

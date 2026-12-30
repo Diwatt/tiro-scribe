@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
-import type { RecordHeroReading } from '@/ViewData';
+import type { RecordHeroView } from '@/ViewModel/Home/Value/RecordHeroView';
 
 interface Props {
-    reading: RecordHeroReading;
+    reading: RecordHeroView;
     onRecord: () => void;
 }
 

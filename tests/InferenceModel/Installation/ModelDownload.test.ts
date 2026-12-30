@@ -203,6 +203,42 @@ describe('ModelDownload', () => {
             expect(mockDiscard).not.toHaveBeenCalled();
         });
 
+        it('skips a file already on disk with the expected size', async () => {
+            const file = makeFile({ sizeBytes: 1024 });
+            const getFile = jest.fn().mockReturnValue({ uri: 'file://models/a.bin', exists: true, size: 1024 });
+            const download = new ModelDownload(
+                mockLogger,
+                makeQueueEntity(),
+                makeConfig([file]),
+                { verify: mockVerify } as any,
+                { getFile, ensureDirectories: mockEnsureDirectories } as any,
+            );
+
+            await download.start();
+
+            expect(mockDownload).not.toHaveBeenCalled();
+            expect(mockVerify).not.toHaveBeenCalled();
+            expect(mockPromote).not.toHaveBeenCalled();
+            expect(download.currentFileProgress$.get()).toBe(100);
+            expect(download.getState()).toBe(DownloadState.Completed);
+        });
+
+        it('downloads a file whose on-disk size differs from the expected size', async () => {
+            const file = makeFile({ sizeBytes: 1024 });
+            const getFile = jest.fn().mockReturnValue({ uri: 'file://models/a.bin', exists: true, size: 512 });
+            const download = new ModelDownload(
+                mockLogger,
+                makeQueueEntity(),
+                makeConfig([file]),
+                { verify: mockVerify } as any,
+                { getFile, ensureDirectories: mockEnsureDirectories } as any,
+            );
+
+            await download.start();
+
+            expect(mockDownload).toHaveBeenCalledTimes(1);
+        });
+
         it('discards the part and never promotes it when the checksum fails', async () => {
             mockVerify.mockRejectedValueOnce(new InferenceModelDownloaderException('Hash mismatch'));
             const download = new ModelDownload(

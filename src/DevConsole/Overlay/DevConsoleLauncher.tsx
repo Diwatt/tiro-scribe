@@ -1,10 +1,12 @@
 import { observer } from '@legendapp/state/react';
-import { usePathname, useRouter } from 'expo-router';
+import { usePathname } from 'expo-router';
 import { Terminal } from 'lucide-react-native';
 import type React from 'react';
 import { useRef } from 'react';
 import { Dimensions, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
+import { Routes } from '@/Navigation';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { DevOverlayState } from './DevOverlayState';
@@ -17,7 +19,7 @@ import { DevOverlayState } from './DevOverlayState';
  * a tap without drag still opens the console.
  */
 export const DevConsoleLauncher = observer(function DevConsoleLauncher(): React.JSX.Element | null {
-    const router = useRouter();
+    const appRouter = Container.get(AppRouter);
     const pathname = usePathname();
     const overlayState = Container.get(DevOverlayState);
     const position = overlayState.launcherPosition$.get();
@@ -55,13 +57,13 @@ export const DevConsoleLauncher = observer(function DevConsoleLauncher(): React.
             onPanResponderRelease: (_event, gesture) => {
                 overlayState.persistLauncherPosition();
                 if (!dragRef.current.hasMoved && Math.abs(gesture.dx) < 8 && Math.abs(gesture.dy) < 8) {
-                    router.push('/dev-console');
+                    appRouter.open(Routes.DEV_CONSOLE);
                 }
             },
         }),
     ).current;
 
-    if (pathname === '/dev-console') {
+    if (pathname === Routes.DEV_CONSOLE.getPath()) {
         return null;
     }
 

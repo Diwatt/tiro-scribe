@@ -63,7 +63,7 @@ remaining part makes pay), the cooling recheck, the strain latch, the last
 granted thermal pace, the last cooldown, the learned calibration and the pass accumulator.
 Its public methods are `askPermission`, `reportFinished`, `endPass` (answers the
 folded `PassReport`), `unloadCapabilitiesForStaleSession`,
-`restoreCalibration`, `resetLearning` and `getCalibrationSnapshot`.
+`restoreCalibration`, `resetLearning` and `getCalibration`.
 
 ## Not here
 

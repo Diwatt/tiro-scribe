@@ -1,6 +1,7 @@
 import { Localization } from '@/Localization';
 import { ModelsScreen } from '@/Screen/ModelsScreen';
-import { ModelGroupKey, ModelRow, ModelRowState } from '@/ViewData';
+import { ModelGroupKey } from '@/ViewModel/Models/Value/ModelGroupKey';
+import { ModelRow, ModelRowState } from '@/ViewModel/Models/Value/ModelRow';
 import { collectText, expandTree } from '../helpers/renderTree';
 
 const LL = new Localization().getLL();

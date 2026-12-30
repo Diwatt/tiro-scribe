@@ -2,18 +2,16 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import {
-    type BuildingVoiceReading,
-    type NotComparableVoiceReading,
-    type ProcessingVoiceReading,
-    type UnavailableVoiceReading,
-    VoiceReadingVerdict,
-} from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceWording } from './VoiceWording';
+import type { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Value/BuildingVoiceView';
+import type { NotComparableVoiceView } from '@/ViewModel/Encounter/Sheet/Value/NotComparableVoiceView';
+import type { ProcessingVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ProcessingVoiceView';
+import type { UnavailableVoiceView } from '@/ViewModel/Encounter/Sheet/Value/UnavailableVoiceView';
+import { VoiceTabVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabVerdict';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
 
 interface Props {
-    reading: BuildingVoiceReading | NotComparableVoiceReading | ProcessingVoiceReading | UnavailableVoiceReading;
+    reading: BuildingVoiceView | NotComparableVoiceView | ProcessingVoiceView | UnavailableVoiceView;
 }
 
 /** When nothing is compared, one sentence says why: not analysed yet, habit still learned, or encounter set aside. */
@@ -21,21 +19,21 @@ export function VoiceStateCard({ reading }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     switch (reading.verdict) {
-        case VoiceReadingVerdict.Processing:
+        case VoiceTabVerdict.Processing:
             return (
                 <View style={STYLES.card}>
                     <Text style={STYLES.title}>{LL.voiceTab.processingTitle()}</Text>
                     <Text style={STYLES.body}>{LL.voiceTab.processingBody()}</Text>
                 </View>
             );
-        case VoiceReadingVerdict.Unavailable:
+        case VoiceTabVerdict.Unavailable:
             return (
                 <View style={STYLES.card}>
                     <Text style={STYLES.title}>{LL.voiceTab.unavailableTitle()}</Text>
                     <Text style={STYLES.body}>{LL.voiceTab.unavailableBody()}</Text>
                 </View>
             );
-        case VoiceReadingVerdict.Building:
+        case VoiceTabVerdict.Building:
             return (
                 <View style={STYLES.card}>
                     <Text style={STYLES.title}>{LL.voiceTab.buildingTitle()}</Text>
@@ -58,7 +56,7 @@ export function VoiceStateCard({ reading }: Props): React.JSX.Element {
                     <Text style={STYLES.body}>{LL.voiceTab.buildingBody({ missing: reading.getNbMissing() })}</Text>
                 </View>
             );
-        case VoiceReadingVerdict.NotComparable:
+        case VoiceTabVerdict.NotComparable:
             return (
                 <View style={[STYLES.card, STYLES.dashed]}>
                     <Text style={STYLES.title}>{LL.voiceTab.notComparableTitle()}</Text>

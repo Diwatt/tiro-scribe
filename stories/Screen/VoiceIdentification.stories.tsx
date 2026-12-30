@@ -2,18 +2,16 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import { EncountersHomeScreen } from '../../src/Screen/Encounter/Home/EncountersHomeScreen';
 import { VoiceIdentificationScreen } from '../../src/Screen/Encounter/Identify/VoiceIdentificationScreen';
 import { VaultRecoveryScreen } from '../../src/Screen/Start/VaultRecoveryScreen';
+import { VaultRecoveryCause } from '../../src/ViewModel/Start/Recovery/Value/VaultRecoveryCause';
 import { Localization } from '../../src/Localization';
-import {
-    HomeFormatter,
-    ModelInstallStatus,
-    ModelInstallSummary,
-    PatientStatus,
-    PatientSummary,
-} from '../../src/ViewData';
-import { SettingsFormatter } from '../../src/ViewData/Settings/SettingsFormatter';
-import { HomeSubjectPrompt } from '../../src/State/Home/Value/HomeSubjectPrompt';
-import { HomeSubjectPromptKind } from '../../src/State/Home/Value/HomeSubjectPromptKind';
-import { VaultRecoveryCause } from '../../src/State/Start/VaultRecoveryCause';
+import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
+import { ModelInstallStatus } from '@/ViewModel/Models/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/Models/Value/ModelInstallSummary';
+import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
+import { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import { SettingsFormatter } from '../../src/ViewModel/Settings/SettingsFormatter';
+import { HomeSubjectCard } from '../../src/ViewModel/Home/Value/HomeSubjectCard';
+import { HomeSubjectCardKind } from '../../src/ViewModel/Home/Value/HomeSubjectCardKind';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof VoiceIdentificationScreen> = {
@@ -27,9 +25,9 @@ type Story = StoryObj<typeof VoiceIdentificationScreen>;
 const PROPOSALS = ['the open door', 'the long winter', 'the quiet shore'];
 
 const CONFIRMED_SUBJECTS = [
-    new PatientSummary('a', 'the wolf man', '6 days ago', '12 encounters', PatientStatus.None, ''),
-    new PatientSummary('b', 'Subject Cedar', '9 days ago', '1 encounter', PatientStatus.None, ''),
-    new PatientSummary('c', 'Subject Amber', '3 weeks ago', '7 encounters', PatientStatus.None, ''),
+    new PatientSummary('a', 'the wolf man', 'M', '6 days ago', '12 encounters', PatientStatus.None, ''),
+    new PatientSummary('b', 'Subject Cedar', 'C', '9 days ago', '1 encounter', PatientStatus.None, ''),
+    new PatientSummary('c', 'Subject Amber', 'A', '3 weeks ago', '7 encounters', PatientStatus.None, ''),
 ];
 
 const localization = new Localization();
@@ -59,9 +57,9 @@ export const HomeIdentify: Story = {
     render: () => (
         <EncountersHomeScreen
             {...homeProps}
-            subjectPrompt={
-                new HomeSubjectPrompt(
-                    HomeSubjectPromptKind.NewVoice,
+            subjectCard={
+                new HomeSubjectCard(
+                    HomeSubjectCardKind.NewVoice,
                     'enc-prov',
                     '4 Nov · 10:30',
                     'Sleep more regular since returning to work half time.',
@@ -76,9 +74,9 @@ export const HomeName: Story = {
     render: () => (
         <EncountersHomeScreen
             {...homeProps}
-            subjectPrompt={
-                new HomeSubjectPrompt(
-                    HomeSubjectPromptKind.FirstName,
+            subjectCard={
+                new HomeSubjectCard(
+                    HomeSubjectCardKind.FirstName,
                     'enc-first',
                     '4 Nov · 10:30',
                     'Sleep more regular since returning to work half time.',

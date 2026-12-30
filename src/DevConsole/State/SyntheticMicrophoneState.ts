@@ -5,6 +5,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { SyntheticPlaybackSpeed } from '../Value/SyntheticPlaybackSpeed';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * SyntheticMicrophoneState - arms the dev-only synthetic microphone so a
@@ -50,7 +51,7 @@ export class SyntheticMicrophoneState {
             this.error.set(null);
             this.armedSummary.set(`${wavFileName} · x${playbackSpeed}`);
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.error.set(message);
             this.logger.error('[SyntheticMicrophoneState] install failed', { message });
             throw error;
@@ -69,7 +70,7 @@ export class SyntheticMicrophoneState {
             this.armedSummary.set(null);
             this.error.set(null);
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.error.set(message);
             this.logger.error('[SyntheticMicrophoneState] uninstall failed', { message });
             throw error;

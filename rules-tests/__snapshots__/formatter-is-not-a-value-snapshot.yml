@@ -1,0 +1,30 @@
+id: formatter-is-not-a-value
+snapshots:
+  "class EncounterFormatter { public constructor(public readonly suffix: string) {} }":
+    labels:
+    - source: "public readonly suffix: string"
+      style: primary
+      start: 46
+      end: 76
+    - source: EncounterFormatter
+      style: secondary
+      start: 6
+      end: 24
+    - source: "class EncounterFormatter { public constructor(public readonly suffix: string) {} }"
+      style: secondary
+      start: 0
+      end: 82
+  "class EncounterFormatter { public readonly label = 'x'; }":
+    labels:
+    - source: public readonly label = 'x'
+      style: primary
+      start: 27
+      end: 54
+    - source: EncounterFormatter
+      style: secondary
+      start: 6
+      end: 24
+    - source: class EncounterFormatter { public readonly label = 'x'; }
+      style: secondary
+      start: 0
+      end: 57

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { NavigationBar, Panel, ScreenFrame, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceHistoryView } from '@/ViewData';
+import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import { VoiceHistoryMeasureCard } from './VoiceHistoryMeasureCard';
@@ -21,8 +21,8 @@ interface Props {
  * and the encounters set aside with their plain reason. */
 export function VoiceHistoryScreen({ view, selectedKind, onSelectKind, onOpenEncounter, onBack }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const activeMeasure = view.getMeasure(selectedKind) ?? view.measures[0] ?? null;
-    const hasSessions = view.measures.some((measure) => measure.points.length > 0);
+    const activeMeasure = view.getActiveMeasure(selectedKind);
+    const hasSessions = view.hasSessions();
 
     return (
         <ScreenFrame>

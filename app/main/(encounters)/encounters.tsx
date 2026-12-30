@@ -3,15 +3,17 @@
  */
 
 import { observer } from '@legendapp/state/react';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
+import { Routes } from '@/Navigation';
 import { EncounterListScreen } from '@/Screen/Encounter/Home/EncounterListScreen';
-import { EncounterListState } from '@/State/Encounter/EncounterListState';
+import { EncounterListState } from '@/ViewModel/Encounter/List/EncounterListState';
 
 const EncountersListRoute = observer(function EncountersListRoute(): React.JSX.Element {
-    const router = useRouter();
+    const appRouter = Container.get(AppRouter);
     const encounterList = Container.get(EncounterListState);
 
     useFocusEffect(
@@ -23,8 +25,8 @@ const EncountersListRoute = observer(function EncountersListRoute(): React.JSX.E
     return (
         <EncounterListScreen
             previews={encounterList.previews$.get()}
-            onBack={() => router.back()}
-            onOpenEncounter={(id) => router.push(`/main/encounter/${id}`)}
+            onBack={() => appRouter.back()}
+            onOpenEncounter={(id) => appRouter.open(Routes.ENCOUNTER, { encounterUuid: id })}
         />
     );
 });

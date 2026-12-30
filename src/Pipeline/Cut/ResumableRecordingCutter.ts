@@ -8,7 +8,7 @@ import { AudioCutter } from './AudioCutter';
 import { VadFramer } from './VadFramer';
 import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 import type { CutPhrase } from './Value/CutPhrase';
-import type { VadProbabilityTrack } from './Value/VadProbabilityTrack';
+import type { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
 
 /**
  * ResumableRecordingCutter - the recording cut of one background pass, held open

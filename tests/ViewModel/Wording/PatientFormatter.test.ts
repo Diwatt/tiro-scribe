@@ -1,0 +1,184 @@
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { Encounter, NamedSubject, NumberedSubject } from '@/Entity';
+import type { TranslationFunctions } from '@/Localization';
+import { Localization } from '@/Localization';
+import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
+import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
+
+dayjs.extend(utc);
+
+const localization = new Localization();
+const headingFormatter = new EncounterHeadingFormatter(localization);
+const display = new PatientFormatter(localization, headingFormatter);
+
+const localized = (label: (translation: TranslationFunctions) => string): string => {
+    return label(localization.getTranslationFunctions(localization.getLocale()));
+};
+
+const makeEncounter = (uuid: string, createdAt: string, totalDuration: number): Encounter =>
+    new Encounter({ therapistId: 'therapist-1', uuid, createdAt: dayjs.utc(createdAt), totalDuration });
+
+const NEWEST = makeEncounter('enc-new', '2026-03-01T10:00:00Z', 3_000_000);
+const OLDEST = makeEncounter('enc-old', '2026-01-01T10:00:00Z', 1_800_000);
+
+describe('PatientFormatter', () => {
+    it('reads the last encounter relative to now', () => {
+        expect(display.getAgo(dayjs.utc('2026-03-01T10:00:00Z'), dayjs.utc('2026-03-04T10:00:00Z'))).toBe(
+            dayjs.utc('2026-03-01T10:00:00Z').from(dayjs.utc('2026-03-04T10:00:00Z')),
+        );
+    });
+
+    it('lists first encounter, total and average durations', () => {
+        const facts = display.getFacts([NEWEST, OLDEST]);
+
+        expect(facts.map((fact) => fact.label)).toEqual([
+            localized((translation) => translation.patientSheet.firstEncounter()),
+            localized((translation) => translation.patientSheet.total()),
+            localized((translation) => translation.patientSheet.average()),
+        ]);
+        expect(facts[0].value).toBe(
+            OLDEST.getCreatedAt().local().format(localized((translation) => translation.patientSheet.dateFormat())),
+        );
+        expect(facts[1].value).toBe(headingFormatter.getDuration(4_800_000));
+        expect(facts[2].value).toBe(headingFormatter.getDuration(2_400_000));
+    });
+
+    it('has no facts without encounters', () => {
+        expect(display.getFacts([])).toEqual([]);
+    });
+
+    it('reads one encounter in the singular', () => {
+        expect(display.getNbEncountersLabel(1)).toBe(localized((translation) => translation.patientList.encounterOne()));
+    });
+
+    it('reads several encounters in the plural', () => {
+        expect(display.getNbEncountersLabel(4)).toBe(
+            localized((translation) => translation.patientList.encounterMany({ nb: 4 })),
+        );
+    });
+
+    it('reads the voice-recognition line in the singular for one encounter', () => {
+        expect(display.getRecognisedLabel(1)).toBe(
+            localized((translation) => translation.patientSheet.recognisedOne()),
+        );
+    });
+
+    it('reads the voice-recognition line with the count for several encounters', () => {
+        expect(display.getRecognisedLabel(3)).toBe(
+            localized((translation) => translation.patientSheet.recognised({ count: 3 })),
+        );
+    });
+
+    it('numbers the pseudonym with the creation rank', () => {
+        expect(display.getPseudonym(3)).toBe(localized((translation) => translation.patientList.pseudonym({ number: 3 })));
+    });
+
+    it('names a loaded encounter subject by its memorable label when named', () => {
+        expect(display.getSubjectName(new NamedSubject('patient-a', 'The Wolf Man'))).toBe('The Wolf Man');
+    });
+
+    it('names a loaded encounter subject by its pseudonym when numbered', () => {
+        expect(display.getSubjectName(new NumberedSubject('patient-a', 3))).toBe(display.getPseudonym(3));
+    });
+
+    it('falls back to the generic subject label when the encounter has no subject', () => {
+        expect(display.getSubjectName(null)).toBe(
+            localized((translation) => translation.encounterScreen.defaultPatientName()),
+        );
+    });
+
+    it('maps an earlier encounter to a sheet row', () => {
+        const row = display.getRow(OLDEST, 'Opening words');
+
+        expect(row.id).toBe('enc-old');
+        expect(row.meta).toBe(headingFormatter.getDuration(1_800_000));
+        expect(row.excerpt).toBe('Opening words');
+    });
+
+    it('summarises a patient with its last encounter date and count', () => {
+        const summary = display.getSummary(
+            'patient-a',
+            new NumberedSubject('patient-a', 2),
+            [NEWEST, OLDEST],
+            false,
+        );
+
+        expect(summary.id).toBe('patient-a');
+        expect(summary.name).toBe(display.getPseudonym(2));
+        expect(summary.patientInitial).toBe('2');
+        expect(summary.lastSeen).toBe(
+            NEWEST.getCreatedAt().local().format(localized((translation) => translation.patientList.dateFormat())),
+        );
+        expect(summary.meta).toBe(display.getNbEncountersLabel(2));
+        expect(summary.status).toBe(PatientStatus.None);
+        expect(summary.statusLabel).toBe('');
+    });
+
+    it('summarises a patient without any identity with the generic subject label', () => {
+        const summary = display.getSummary('patient-a', null, [], false);
+
+        expect(summary.name).toBe(
+            localized((translation) => translation.encounterScreen.defaultPatientName()),
+        );
+    });
+
+    it('summarises a patient by its memorable label when one is set', () => {
+        const summary = display.getSummary(
+            'patient-a',
+            new NamedSubject('patient-a', 'The Wolf Man'),
+            [NEWEST],
+            false,
+        );
+
+        expect(summary.name).toBe('The Wolf Man');
+    });
+
+    it('marks a patient whose encounters still wait for their passes as analysing', () => {
+        const summary = display.getSummary('patient-a', new NumberedSubject('patient-a', 1), [NEWEST], true);
+
+        expect(summary.status).toBe(PatientStatus.Analysing);
+        expect(summary.statusLabel).toBe(localized((translation) => translation.patientList.analysing()));
+    });
+
+    it('marks a patient flagged as a new voice to confirm', () => {
+        const summary = display.getSummary(
+            'patient-a',
+            new NumberedSubject('patient-a', 1),
+            [NEWEST],
+            false,
+            true,
+        );
+
+        expect(summary.status).toBe(PatientStatus.NewVoice);
+        expect(summary.statusLabel).toBe(localized((translation) => translation.patientList.newVoice()));
+    });
+
+    it('keeps a confirmed single-encounter patient without new-voice status', () => {
+        const summary = display.getSummary('patient-a', new NumberedSubject('patient-a', 1), [NEWEST], false);
+
+        expect(summary.status).toBe(PatientStatus.None);
+        expect(summary.statusLabel).toBe('');
+    });
+
+    it('leaves the last seen label empty without encounters', () => {
+        expect(display.getSummary('patient-a', new NumberedSubject('patient-a', 1), [], false).lastSeen).toBe('');
+    });
+
+    it('reads the initial of the last word of a displayed name', () => {
+        expect(display.getInitial('The Wolf Man')).toBe('M');
+    });
+
+    it('uppercases the initial of a lowercase name', () => {
+        expect(display.getInitial('lotus')).toBe('L');
+    });
+
+    it('returns an empty initial for a blank name', () => {
+        expect(display.getInitial('   ')).toBe('');
+    });
+
+    it('titles the last encounter like the encounter fiche', () => {
+        expect(display.getTitle(NEWEST)).toBe(headingFormatter.getTitle(NEWEST.getCreatedAt()));
+    });
+});

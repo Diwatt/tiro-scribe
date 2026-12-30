@@ -24,7 +24,7 @@ import { HybridSpeakerPass } from '@/Pipeline/Diarize/HybridSpeakerPass';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { DiarizationResult } from '@/Pipeline/Diarize/Value/DiarizationResult';
 import { TextAttribution } from '@/Pipeline/Diarize/Value/TextAttribution';
-import { VadProbabilityTrack } from '@/Pipeline/Cut/Value/VadProbabilityTrack';
+import { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import { SpeakerAttributionStep } from '@/Pipeline/Step/SpeakerAttributionStep';
 import type { PatientMatcher } from '@/Service/PatientMatcher';
 import { VadStep } from '@/Pipeline/Step/VadStep';

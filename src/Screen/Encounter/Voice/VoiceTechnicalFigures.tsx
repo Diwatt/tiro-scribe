@@ -4,14 +4,15 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { type ComparedVoiceReading, DecimalLabel, type VoiceChange } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
-import { VoiceWording } from './VoiceWording';
+import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
+import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
+import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/VoiceTechnicalFormatter';
 
 interface Props {
     change: VoiceChange;
-    reading: ComparedVoiceReading;
+    reading: ComparedVoiceView;
 }
 
 /** The exact figures behind a change, folded by default: the therapist never needs them to read the screen. */
@@ -19,30 +20,7 @@ export function VoiceTechnicalFigures({ change, reading }: Props): React.JSX.Ele
     const { LL, locale } = useLocalization();
     const [isOpen, setIsOpen] = useState(false);
     const Chevron = isOpen ? ChevronUp : ChevronDown;
-    const unit = VoiceWording.getUnit(LL, change.kind);
-    const rows = [
-        {
-            label: LL.voiceTab.technicalValue(),
-            value: `${VoiceWording.formatValue(change.kind, change.value, locale)} ${unit}`,
-        },
-        {
-            label: LL.voiceTab.technicalHabit(),
-            value: LL.voiceTab.range({
-                low: VoiceWording.formatValue(change.kind, change.habitLow, locale),
-                high: VoiceWording.formatValue(change.kind, change.habitHigh, locale),
-                unit,
-            }),
-        },
-        {
-            label: LL.voiceTab.technicalGap(),
-            value: LL.voiceTab.technicalGapValue({
-                amount: DecimalLabel.format(Math.abs(change.robustZScore), locale, 1),
-            }),
-        },
-        { label: LL.voiceTab.technicalReference(), value: String(reading.nbHabitEncounters) },
-        { label: LL.voiceTab.technicalSpoken(), value: LL.voiceTab.minutes({ minutes: reading.spokenMinutes }) },
-        { label: LL.voiceTab.technicalExcluded(), value: String(reading.nbExcludedTurns) },
-    ];
+    const rows = VoiceTechnicalFormatter.getRows(LL, locale, change, reading);
 
     return (
         <View style={STYLES.card}>

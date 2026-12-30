@@ -3,11 +3,11 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
-import type { VoiceLevelReading } from '@/ViewData';
-import { VoiceLevel } from '@/ViewData';
+import type { VoiceLevelView } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelView';
+import { VoiceLevel } from '@/ViewModel/Encounter/Recording/Value/VoiceLevel';
 
 interface Props {
-    reading: VoiceLevelReading;
+    reading: VoiceLevelView;
 }
 
 /** The reading title with its level icon, then the explanatory text. */

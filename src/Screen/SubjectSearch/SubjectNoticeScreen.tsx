@@ -4,7 +4,8 @@ import { NavigationBar, Panel, PillButton, ScreenFrame, Text } from '@/Component
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import { SubjectNoticeKind, type SubjectNoticeView } from '@/ViewData';
+import { SubjectNoticeKind } from '@/ViewModel/SubjectSearch/Value/SubjectNoticeKind';
+import type { SubjectNoticeView } from '@/ViewModel/SubjectSearch/Value/SubjectNoticeView';
 
 interface Props {
     view: SubjectNoticeView;

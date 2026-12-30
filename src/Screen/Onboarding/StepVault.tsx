@@ -4,10 +4,12 @@ import { useCallback } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization';
-import { VaultStepScreen } from '@/Screen/Start/VaultStepScreen';
-import type { OnboardingFormInput } from '@/State/Onboarding';
-import { OnboardingState } from '@/State/Onboarding/OnboardingState';
-import { LanguageOption, PasswordStrengthFormatter, PracticeLanguage } from '@/ViewData';
+import { VaultStepScreen } from '@/Screen/Onboarding/VaultStepScreen';
+import { LanguageOption } from '@/ViewModel/Onboarding/Value/LanguageOption';
+import { PracticeLanguage } from '@/ViewModel/Onboarding/Value/PracticeLanguage';
+import type { OnboardingFormInput } from '@/ViewModel/Onboarding/OnboardingSchema';
+import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
+import { PasswordStrengthFormatter } from '@/ViewModel/Start/PasswordStrengthFormatter';
 
 interface Props {
     step: number;
@@ -23,7 +25,7 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
     const accountError = onboarding.account.error.get();
     const password = watch('password');
     const selected = watch('language');
-    const strength = Container.get(PasswordStrengthFormatter).getReading(password);
+    const strength = Container.get(PasswordStrengthFormatter).getView(password);
     const languages = PracticeLanguage.CODES.map((code) => new LanguageOption(code, LL.languageName[code]()));
 
     const selectLanguage = useCallback(

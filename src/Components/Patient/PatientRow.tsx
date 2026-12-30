@@ -1,8 +1,8 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Tag, Text } from '@/Components/Primitives';
-import type { PatientSummary } from '@/ViewData';
-import { PatientStatus } from '@/ViewData';
+import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';
@@ -21,7 +21,7 @@ export function PatientRow({ patient, onPress }: Props): React.JSX.Element {
             accessibilityRole="button"
             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
         >
-            <Text style={[STYLES.avatar, SubjectColor.of(patient.id).getAvatarStyle()]}>{patient.getInitial()}</Text>
+            <Text style={[STYLES.avatar, SubjectColor.of(patient.id).getAvatarStyle()]}>{patient.patientInitial}</Text>
             <View style={STYLES.texts}>
                 <View style={STYLES.head}>
                     <Text style={STYLES.name} numberOfLines={1}>

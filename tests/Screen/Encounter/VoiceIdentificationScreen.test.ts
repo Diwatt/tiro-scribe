@@ -10,15 +10,16 @@ jest.mock('@/Components', () => {
 });
 
 import { Localization } from '@/Localization';
-import { PatientStatus, PatientSummary } from '@/ViewData';
+import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
+import { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
 import { VoiceIdentificationScreen } from '@/Screen/Encounter/Identify/VoiceIdentificationScreen';
 import { collectText, expandTree, findElementsByProp, findElementsOfType } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();
 
 const PATIENTS = [
-    new PatientSummary('patient-a', 'The wolf man', '', '2 encounters', PatientStatus.None, ''),
-    new PatientSummary('patient-b', 'Subject 3', '', '1 encounter', PatientStatus.None, ''),
+    new PatientSummary('patient-a', 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
+    new PatientSummary('patient-b', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
 ];
 
 type ScreenProps = Parameters<typeof VoiceIdentificationScreen>[0];

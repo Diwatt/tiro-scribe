@@ -10,6 +10,7 @@ import { AudioEncryptionResult } from '../Value/AudioEncryptionResult';
 import { FileStat } from '../Value/FileStat';
 import { AudioFileReader } from './AudioFileReader';
 import { WavHeader } from './WavHeader';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * Encrypts a raw audio file (16 kHz mono s16le WAV or headerless PCM) into a .dat file identical to a recorded one.
@@ -54,7 +55,7 @@ export class AudioFileEncryptor {
             if (error instanceof AudioIngestException) {
                 throw error;
             }
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             throw new AudioIngestException(
                 `Encryption failed: ${message}`,
                 'ENCRYPTION_FAILED',

@@ -2,8 +2,8 @@ import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { useEffect } from 'react';
 import { Container } from '@/Core/Container';
-import { VoiceStepScreen } from '@/Screen/Start/VoiceStepScreen';
-import { OnboardingState } from '@/State/Onboarding/OnboardingState';
+import { VoiceStepScreen } from '@/Screen/Onboarding/VoiceStepScreen';
+import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
 import { NotificationPermissionCard } from './NotificationPermissionCard';
 
 interface Props {

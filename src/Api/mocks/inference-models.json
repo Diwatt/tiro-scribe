@@ -213,8 +213,8 @@
                 "files": [
                     {
                         "url": "https://models.example.invalid/embedding/paraphrase-multilingual-minilm-l12-v2/encoder.pte?download=true",
-                        "hash": "20b2c33fd7a4ff0964c90df3ea57a6ca0615375c99ed10413e3e73580bb8b3c3",
-                        "sizeBytes": 109667328,
+                        "hash": "84df2d9c91211d3b0ff87731bbda7a5f84380c01fa388256b37363e99d4ea3fd",
+                        "sizeBytes": 109659392,
                         "role": "encoder"
                     },
                     {

@@ -2,10 +2,10 @@ import type React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
-import type { DevOverlaySnapshot } from './DevOverlaySnapshot';
+import type { DevOverlayReading } from './DevOverlayReading';
 
 export interface DevOverlayPillProps {
-    snapshot: DevOverlaySnapshot;
+    reading: DevOverlayReading;
     onExpand: () => void;
 }
 
@@ -15,18 +15,18 @@ export interface DevOverlayPillProps {
  * running job, or the pace, or the reason the processing waits on. A tap expands
  * the full panel.
  */
-export function DevOverlayPill({ snapshot, onExpand }: DevOverlayPillProps): React.JSX.Element {
+export function DevOverlayPill({ reading, onExpand }: DevOverlayPillProps): React.JSX.Element {
     const nowMs = Date.now();
     const headline =
-        snapshot.getJobLabel(nowMs) ?? snapshot.getWaitingLabel(nowMs) ?? snapshot.getPaceLabel() ?? snapshot.getPhaseLabel();
+        reading.getJobLabel(nowMs) ?? reading.getWaitingLabel(nowMs) ?? reading.getPaceLabel() ?? reading.getPhaseLabel();
 
     return (
         <Pressable testID="overlay-pill" onPress={onExpand} style={STYLES.pill}>
             <Text testID="overlay-pill-battery" style={STYLES.text}>
-                {snapshot.getBatteryLabel()}
+                {reading.getBatteryLabel()}
             </Text>
             <Text testID="overlay-pill-thermal" style={STYLES.text}>
-                {snapshot.getThermalLabel()}
+                {reading.getThermalLabel()}
             </Text>
             <Text testID="overlay-pill-job" style={STYLES.text}>
                 {headline}

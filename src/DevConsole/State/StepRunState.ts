@@ -8,12 +8,12 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { StepGraph } from '@/Pipeline';
 import { StepByStepRunner } from '../StepRun/StepByStepRunner';
-import { StepRunEncounterOption, StepRunRow, StepRunSnapshot } from '../Value/StepRunSnapshot';
+import { StepRunEncounterOption, StepRunRow, StepRunReading } from '../Value/StepRunReading';
 
 /** ViewModel of the Pipeline tab: lists encounters and their step rows, runs
  * one step at a time through the runner and shows its result in place. */
 export class StepRunState {
-    public readonly state$ = observable(new StepRunSnapshot());
+    public readonly state$ = observable(new StepRunReading());
 
     private encountersByUuid = new Map<string, Encounter>();
     private runningStepKey: StepKey | null = null;

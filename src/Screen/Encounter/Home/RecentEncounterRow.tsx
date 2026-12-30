@@ -2,10 +2,10 @@ import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/ViewData';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';
+import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
 
 interface Props {
     encounter: EncounterPreview;
@@ -23,7 +23,7 @@ export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Ele
             accessibilityRole="button"
             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
         >
-            <Text style={[STYLES.avatar, subjectColor.getAvatarStyle()]}>{encounter.getInitial()}</Text>
+            <Text style={[STYLES.avatar, subjectColor.getAvatarStyle()]}>{encounter.patientInitial}</Text>
             <View style={STYLES.texts}>
                 <View style={STYLES.head}>
                     <Text style={[STYLES.name, { color: subjectColor.foreground }]} numberOfLines={1}>
@@ -34,7 +34,14 @@ export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Ele
                 <Text style={STYLES.excerpt} numberOfLines={1}>
                     {encounter.excerpt}
                 </Text>
-                {encounter.nbOutOfHabit > 0 ? (
+                {encounter.isAnalysisInProgress ? (
+                    <View style={[STYLES.badge, STYLES.badgeProgress]}>
+                        <View style={[STYLES.badgeDot, STYLES.badgeDotProgress]} />
+                        <Text style={[STYLES.badgeText, STYLES.badgeTextProgress]}>
+                            {LL.homeScreen.analysisInProgress()}
+                        </Text>
+                    </View>
+                ) : encounter.nbOutOfHabit > 0 ? (
                     <View style={STYLES.badge}>
                         <View style={STYLES.badgeDot} />
                         <Text style={STYLES.badgeText}>
@@ -70,7 +77,10 @@ const STYLES = StyleSheet.create({
         backgroundColor: PaperInk.OCHRE_SOFT,
     },
     badgeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: PaperInk.OCHRE },
+    badgeDotProgress: { backgroundColor: PaperInk.PROGRESS },
+    badgeProgress: { backgroundColor: PaperInk.PROGRESS_SOFT },
     badgeText: { fontSize: 11, fontWeight: '700', color: PaperInk.OCHRE_INK },
+    badgeTextProgress: { color: PaperInk.PROGRESS_INK },
     excerpt: { fontSize: 14, color: PaperInk.TEXT_MUTED },
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
     name: { flexShrink: 1, fontSize: 16, fontWeight: '700' },

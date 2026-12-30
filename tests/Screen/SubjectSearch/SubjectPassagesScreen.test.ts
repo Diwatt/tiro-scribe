@@ -4,9 +4,9 @@ import { Encounter } from '@/Entity';
 import { Localization } from '@/Localization';
 import { TranscriptSearchHit, TranscriptSearchResult } from '@/Retrieval';
 import { SubjectPassagesScreen } from '@/Screen/SubjectSearch/SubjectPassagesScreen';
-import { SubjectPreparationReading } from '@/ViewData';
-import { SubjectDateFormatter } from '@/ViewData/SubjectSearch/SubjectDateFormatter';
-import { SubjectPassageFormatter } from '@/ViewData/SubjectSearch/SubjectPassageFormatter';
+import { SubjectPreparationView } from '@/ViewModel/SubjectSearch/Value/SubjectPreparationView';
+import { SubjectDateFormatter } from '@/ViewModel/SubjectSearch/SubjectDateFormatter';
+import { SubjectPassageFormatter } from '@/ViewModel/SubjectSearch/SubjectPassageFormatter';
 
 dayjs.extend(utc);
 
@@ -82,7 +82,7 @@ const collectText = (node: unknown): string[] => {
     return [];
 };
 
-const renderPassages = (options: { isExpanded?: boolean; preparation?: SubjectPreparationReading | null } = {}) =>
+const renderPassages = (options: { isExpanded?: boolean; preparation?: SubjectPreparationView | null } = {}) =>
     SubjectPassagesScreen({
         view: VIEW,
         isExpanded: options.isExpanded,
@@ -134,7 +134,7 @@ describe('SubjectPassagesScreen', () => {
     });
 
     it('shows the partial preparation notice when passed', () => {
-        const reading = new SubjectPreparationReading(
+        const reading = new SubjectPreparationView(
             LL.subjectSearch.readyMany({ ready: 8, total: 12 }),
             LL.subjectSearch.readyDetailMany({ remaining: 4 }),
         );

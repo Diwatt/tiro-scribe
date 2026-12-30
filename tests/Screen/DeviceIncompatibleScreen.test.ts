@@ -1,4 +1,4 @@
-import { DeviceRequirement } from '@/ViewData';
+import { DeviceRequirement } from '@/Service/Value/DeviceRequirement';
 import { DeviceIncompatibleScreen } from '@/Screen/DeviceIncompatibleScreen';
 import { Localization } from '@/Localization';
 

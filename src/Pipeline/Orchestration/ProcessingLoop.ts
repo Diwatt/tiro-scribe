@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { ErrorMessage } from '@/Util/ErrorMessage';
+import { ErrorMessage } from '@/Exception';
 import { PipelineWorker } from './PipelineWorker';
 
 /**
@@ -106,7 +106,7 @@ export class ProcessingLoop {
             }
             this.notifyProcessingSucceeded();
         } catch (error: unknown) {
-            this.logger.error('[ProcessingLoop] processing failed', { message: ErrorMessage.toString(error) });
+            this.logger.error('[ProcessingLoop] processing failed', { message: ErrorMessage.describe(error) });
             this.notifyProcessingFailed();
         } finally {
             this.loopRunning = false;

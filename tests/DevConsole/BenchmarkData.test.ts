@@ -1,7 +1,7 @@
 import { AsrBenchmarkResult } from '@/DevConsole/Value/AsrBenchmarkResult';
 import { EncryptionRoundTripTiming } from '@/DevConsole/Value/EncryptionRoundTripTiming';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
-import { BenchCheckSnapshot } from '@/DevConsole/Value/BenchCheckSnapshot';
+import { BenchCheckReading } from '@/DevConsole/Value/BenchCheckReading';
 import { WhisperFreeDecodeResult } from '@/DevConsole/Value/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSegmentResult } from '@/DevConsole/Value/WhisperFreeDecodeSegmentResult';
 import { AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
@@ -15,39 +15,39 @@ const makeTranscription = (nbLoopBreaks: number): AsrTranscription =>
     );
 
 
-describe('BenchCheckSnapshot.getVerdict', () => {
+describe('BenchCheckReading.getVerdict', () => {
     const check = (id: SmokeCheckId, status: SmokeCheckStatus): SmokeCheck =>
         SmokeCheck.create(id, 'label').withStatus(status, '', null);
 
     it('is failed as soon as one check failed', () => {
-        const snapshot = new BenchCheckSnapshot([
+        const reading = new BenchCheckReading([
             check(SmokeCheckId.VadVoice, SmokeCheckStatus.Passed),
             check(SmokeCheckId.VadSilence, SmokeCheckStatus.Failed),
         ]);
 
-        expect(snapshot.getVerdict()).toBe(SmokeCheckStatus.Failed);
+        expect(reading.getVerdict()).toBe(SmokeCheckStatus.Failed);
     });
 
     it('is passed only when every check passed', () => {
-        const snapshot = new BenchCheckSnapshot([
+        const reading = new BenchCheckReading([
             check(SmokeCheckId.VadVoice, SmokeCheckStatus.Passed),
             check(SmokeCheckId.VadSilence, SmokeCheckStatus.Passed),
         ]);
 
-        expect(snapshot.getVerdict()).toBe(SmokeCheckStatus.Passed);
+        expect(reading.getVerdict()).toBe(SmokeCheckStatus.Passed);
     });
 
     it('is pending while a check is not finished', () => {
-        const snapshot = new BenchCheckSnapshot([
+        const reading = new BenchCheckReading([
             check(SmokeCheckId.VadVoice, SmokeCheckStatus.Passed),
             check(SmokeCheckId.VadSilence, SmokeCheckStatus.Running),
         ]);
 
-        expect(snapshot.getVerdict()).toBe(SmokeCheckStatus.Pending);
+        expect(reading.getVerdict()).toBe(SmokeCheckStatus.Pending);
     });
 
     it('is pending without any check', () => {
-        expect(new BenchCheckSnapshot().getVerdict()).toBe(SmokeCheckStatus.Pending);
+        expect(new BenchCheckReading().getVerdict()).toBe(SmokeCheckStatus.Pending);
     });
 });
 

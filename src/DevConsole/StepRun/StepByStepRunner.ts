@@ -13,6 +13,7 @@ import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { StepRunException } from '../Exception/StepRunException';
 import { E2eScenarioState } from '../State/E2eScenarioState';
+import { ErrorMessage } from '@/Exception';
 
 /** The result of one isolated step run: what ran and what it produced. */
 export class StepRunResult {
@@ -137,7 +138,7 @@ export class StepByStepRunner {
             } catch (error) {
                 this.logger.warn('[StepByStepRunner] failed to restore a parked queue item', {
                     queueItemUuid: entry.item.getUuid(),
-                    message: error instanceof Error ? error.message : String(error),
+                    message: ErrorMessage.describe(error),
                 });
             }
         }

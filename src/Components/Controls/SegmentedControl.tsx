@@ -9,15 +9,18 @@ interface Props {
     onChange?: (index: number) => void;
     label: string;
     badges?: ReadonlyArray<string | null>;
+    /** Per-segment small ring while the content is not ready yet; the string is the screen reader label. */
+    notReady?: ReadonlyArray<string | null>;
 }
 
 /** iOS-style segmented control on a chip-colored track. */
-export function SegmentedControl({ options, selectedIndex, onChange, label, badges }: Props): React.JSX.Element {
+export function SegmentedControl({ options, selectedIndex, onChange, label, badges, notReady }: Props): React.JSX.Element {
     return (
         <View style={STYLES.track} accessibilityRole="radiogroup" accessibilityLabel={label}>
             {options.map((option, index) => {
                 const isSelected = index === selectedIndex;
                 const badge = badges?.[index];
+                const notReadyLabel = notReady?.[index] ?? null;
 
                 return (
                     <Pressable
@@ -30,6 +33,9 @@ export function SegmentedControl({ options, selectedIndex, onChange, label, badg
                         <Text style={[STYLES.label, isSelected && STYLES.selectedLabel]} numberOfLines={1}>
                             {option}
                         </Text>
+                        {notReadyLabel === null ? null : (
+                            <View style={STYLES.ring} accessible accessibilityLabel={notReadyLabel} />
+                        )}
                         {badge ? <Text style={STYLES.badge}>{badge}</Text> : null}
                     </Pressable>
                 );
@@ -53,6 +59,14 @@ const STYLES = StyleSheet.create({
         textAlign: 'center',
     },
     label: { fontSize: 14, fontWeight: '500', color: PaperInk.TEXT_MUTED },
+    ring: {
+        width: 13,
+        height: 13,
+        borderRadius: 7,
+        borderWidth: 2,
+        borderColor: PaperInk.PROGRESS,
+        borderTopColor: PaperInk.TRACK,
+    },
     segment: {
         flex: 1,
         minHeight: 36,

@@ -48,7 +48,7 @@ import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { Whisper } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
-import { AppStateForegroundObserver } from '@/Pipeline';
+import { AppStateObserver } from '@/Pipeline';
 import { DeviceState, ThermalStatus } from '@/Pipeline';
 import { BackgroundLeaseCoordinator } from '@/Pipeline';
 import type { Clock } from '@/Pipeline/Clock';
@@ -173,8 +173,8 @@ class CountingWorker extends PipelineWorker {
     }
 }
 
-/** The test foreground observer: the lifecycle's subscription reacts to the flip. */
-class FakeForegroundObserver extends AppStateForegroundObserver {
+/** The test app-state observer: the lifecycle's subscription reacts to the flip. */
+class FakeAppStateObserver extends AppStateObserver {
     private readonly listeners = new Set<() => void>();
 
     public override onForeground(listener: () => void): () => void {
@@ -200,6 +200,7 @@ class FakeBackgroundLeaseObserver extends BackgroundLeaseCoordinator {
             new BackgroundExecution(),
             new ActiveRecordingTracker(),
             new PipelineActivity(),
+            {} as AppStateObserver,
             undefined as unknown as QueueItemRepository,
             undefined as unknown as Localization,
             makeLogger(),
@@ -235,7 +236,7 @@ describe('PipelineLifecycle', () => {
     let lifecycle: PipelineLifecycle;
     let recordingStatus: ActiveRecordingTracker;
     let installationAnnouncer: ModelInstallationAnnouncer;
-    let foregroundFeed: FakeForegroundObserver;
+    let appStateFeed: FakeAppStateObserver;
     let backgroundFeed: FakeBackgroundLeaseObserver;
     let grantPeriodJournal: BackgroundLeaseJournal;
     let recordingRecovery: { recoverInterruptedRecordings: ReturnType<typeof jest.fn> };
@@ -287,7 +288,7 @@ describe('PipelineLifecycle', () => {
         recordingRecovery = { recoverInterruptedRecordings: jest.fn(async (): Promise<void> => {}) };
         recordingStatus = new ActiveRecordingTracker();
         installationAnnouncer = new ModelInstallationAnnouncer();
-        foregroundFeed = new FakeForegroundObserver();
+        appStateFeed = new FakeAppStateObserver();
         backgroundFeed = new FakeBackgroundLeaseObserver();
         grantPeriodJournal = new BackgroundLeaseJournal();
         const boot = new PipelineBootstrapper(
@@ -309,7 +310,7 @@ describe('PipelineLifecycle', () => {
             queue,
             recordingStatus,
             installationAnnouncer,
-            foregroundFeed,
+            appStateFeed,
             backgroundFeed,
             clock,
             grantPeriodJournal,
@@ -629,7 +630,7 @@ describe('PipelineLifecycle', () => {
         await lifecycle.waitUntilIdle();
         const sleep = await scheduled;
         expect(sleep.durationMs).toBe(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
-        const wait = activity.getSnapshot().wait;
+        const wait = activity.getReading().wait;
         expect(wait?.reason).toBe(WaitReason.ProcessingFailed);
         expect(wait?.startedAtMs).toBe(clock.now());
         expect(wait?.totalMs).toBe(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
@@ -637,7 +638,7 @@ describe('PipelineLifecycle', () => {
         // the retry resumes the processing past the failure: everything processes green
         clock.advance(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         await lifecycle.waitUntilIdle();
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
             const segmentIndexes = await segmentIndexesOf(encounter);
@@ -663,7 +664,7 @@ describe('PipelineLifecycle', () => {
         // the fifth pass runs past the failures: no timer is left behind
         await lifecycle.waitUntilIdle();
         expect(clock.getPendingSleeps().length).toBe(0);
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
     });
 
     it('a successful pass clears the backoff for the next failure', async () => {
@@ -680,7 +681,7 @@ describe('PipelineLifecycle', () => {
         worker.failuresRemaining = 0;
         clock.advance(120_000);
         await lifecycle.waitUntilIdle();
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
 
         // a failure afterwards walks from the first step again
         worker.failuresRemaining = 1;
@@ -699,7 +700,7 @@ describe('PipelineLifecycle', () => {
         expect(clock.getPendingSleeps().length).toBe(1);
 
         await lifecycle.stop();
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
 
         worker.failuresRemaining = 0;
         clock.advance(120_000);
@@ -718,7 +719,7 @@ describe('PipelineLifecycle', () => {
         await lifecycle.stop();
         const nbCallsBeforeForeground = worker.nbCalls;
 
-        foregroundFeed.notifyForeground();
+        appStateFeed.notifyForeground();
         await lifecycle.waitUntilIdle();
 
         expect(worker.nbCalls).toBe(nbCallsBeforeForeground);
@@ -754,13 +755,13 @@ describe('PipelineLifecycle', () => {
         lifecycle.start();
         await lifecycle.waitUntilIdle();
         expect((await scheduled).durationMs).toBe(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
-        expect(activity.getSnapshot().wait?.reason).toBe(WaitReason.ProcessingFailed);
+        expect(activity.getReading().wait?.reason).toBe(WaitReason.ProcessingFailed);
 
         // the daemon opens the background grant before the deadline: a fresh
         // event, the retry dies and the processing resumes over the same cursors
         backgroundFeed.notifyLeaseOpened(BackgroundLeaseReport.SESSION_ENDED);
         await lifecycle.waitUntilIdle();
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
             const segmentIndexes = await segmentIndexesOf(encounter);
@@ -773,7 +774,7 @@ describe('PipelineLifecycle', () => {
         clock.advance(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         await lifecycle.waitUntilIdle();
         expect(worker.nbCalls).toBe(nbCallsAfterResume);
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
     });
 
     it('a closing background grant stops the worker after the running job and reports it', async () => {
@@ -893,13 +894,13 @@ describe('PipelineLifecycle', () => {
         lifecycle.start();
         await lifecycle.waitUntilIdle();
         expect((await scheduled).durationMs).toBe(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
-        expect(activity.getSnapshot().wait?.reason).toBe(WaitReason.ProcessingFailed);
+        expect(activity.getReading().wait?.reason).toBe(WaitReason.ProcessingFailed);
 
         // the app comes back before the deadline: a fresh user event, the retry
         // dies and the processing resumes over the same cursors
-        foregroundFeed.notifyForeground();
+        appStateFeed.notifyForeground();
         await lifecycle.waitUntilIdle();
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
         for (const encounter of encounters) {
             expect((await itemOf(encounter, StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
             const segmentIndexes = await segmentIndexesOf(encounter);
@@ -912,7 +913,7 @@ describe('PipelineLifecycle', () => {
         clock.advance(FailedStepRetrier.BACKOFF_STEPS_MS[0]);
         await lifecycle.waitUntilIdle();
         expect(worker.nbCalls).toBe(nbCallsAfterResume);
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
     });
 
     it('a failed recording start never freezes the queue: the stopped flip resumes the processing', async () => {
@@ -950,13 +951,13 @@ describe('PipelineLifecycle', () => {
 
         // the announcement killed the scheduled retry and ran the processing at once
         expect(worker.nbCalls).toBeGreaterThan(nbCallsBeforeCleanup);
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
 
         // the superseded timer resolves into nothing: no extra pass, no new wait
         const nbCallsAfterResume = worker.nbCalls;
         clock.advance(120_000);
         await lifecycle.waitUntilIdle();
         expect(worker.nbCalls).toBe(nbCallsAfterResume);
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().wait).toBeNull();
     });
 });

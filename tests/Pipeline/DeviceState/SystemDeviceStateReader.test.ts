@@ -92,10 +92,10 @@ describe('SystemDeviceStateReader', () => {
         expect(state.thermalStatus).toBe(ThermalStatus.Moderate);
     });
 
-    it('lands a failing thermal snapshot as unknown thermal, the rest of the state intact', async () => {
+    it('lands a failing thermal reading as unknown thermal, the rest of the state intact', async () => {
         class RejectingFacade extends FakeDeviceStatusFacade {
             public override async getSnapshot(): Promise<ModuleThermalStatus> {
-                throw new Error('thermal snapshot failed');
+                throw new Error('thermal reading failed');
             }
         }
         const reader = new SystemDeviceStateReader(recordingStatus, new RejectingFacade(ThermalStatusLevel.Nominal, null), new PendingClock());

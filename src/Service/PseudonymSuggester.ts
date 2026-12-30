@@ -63,7 +63,7 @@ export class PseudonymSuggester {
             }
         } catch (error: unknown) {
             this.logger.warn('[PseudonymSuggester] suggestion failed, continuing without proposals', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
 
             return [];

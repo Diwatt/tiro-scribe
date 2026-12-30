@@ -736,14 +736,14 @@ describe('StepJobThrottler', () => {
             const waiting = await stepJobThrottler.askPermission(asrRequirements(), ExecutionMode.Now);
 
             PermissionAssertion.assertWaiting(waiting);
-            expect(activity.getSnapshot().pace).toBeNull();
+            expect(activity.getReading().pace).toBeNull();
 
             // the pressure lifts: the request is admitted again without any invariant complaint
             signals.setState(nominalState());
             const granted = await stepJobThrottler.askPermission(asrRequirements(), ExecutionMode.Now);
 
             PermissionAssertion.assertGranted(granted);
-            expect(activity.getSnapshot().pace).toBe(Pace.Full);
+            expect(activity.getReading().pace).toBe(Pace.Full);
         });
 
         it('a preparer that fails leaves no phantom job either', async () => {
@@ -1026,13 +1026,13 @@ describe('StepJobThrottler', () => {
     });
 
     describe('the learned calibration', () => {
-        it('stamps the calibration snapshot with the repository device identity', () => {
+        it('stamps the calibration reading with the repository device identity', () => {
             const stepJobThrottler = stepJobThrottlerWith(new ManualClock(), new FakeDeviceStateReader(nominalState()));
 
-            const snapshot = stepJobThrottler.getCalibrationSnapshot();
+            const reading = stepJobThrottler.getCalibration();
 
-            expect(snapshot.getModelId()).toBe('test-model');
-            expect(snapshot.getPlatform()).toBe('test-platform');
+            expect(reading.getModelId()).toBe('test-model');
+            expect(reading.getPlatform()).toBe('test-platform');
         });
 
         it('restores a persisted calibration into the learned ratios and the baseline', async () => {
@@ -1052,10 +1052,10 @@ describe('StepJobThrottler', () => {
                 }),
             );
 
-            const snapshot = stepJobThrottler.getCalibrationSnapshot();
-            expect(snapshot.getBatteryRatio()).toBe(0.3);
-            expect(snapshot.getBatterySessionsObserved()).toBe(2);
-            expect(snapshot.getBaselineLongRtf()).toBe(0.9);
+            const reading = stepJobThrottler.getCalibration();
+            expect(reading.getBatteryRatio()).toBe(0.3);
+            expect(reading.getBatterySessionsObserved()).toBe(2);
+            expect(reading.getBaselineLongRtf()).toBe(0.9);
 
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
             await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Vad, 10000, true));
@@ -1085,10 +1085,10 @@ describe('StepJobThrottler', () => {
 
             stepJobThrottler.resetLearning();
 
-            const snapshot = stepJobThrottler.getCalibrationSnapshot();
-            expect(snapshot.getBatteryRatio()).toBe(LearnedCalibration.NEUTRAL_RATIO);
-            expect(snapshot.getBatterySessionsObserved()).toBe(0);
-            expect(snapshot.getBaselineLongRtf()).toBeNull();
+            const reading = stepJobThrottler.getCalibration();
+            expect(reading.getBatteryRatio()).toBe(LearnedCalibration.NEUTRAL_RATIO);
+            expect(reading.getBatterySessionsObserved()).toBe(0);
+            expect(reading.getBaselineLongRtf()).toBeNull();
             const answer = await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
             expect(PermissionAssertion.assertWaiting(answer).reason).toBe(WaitReason.CooldownPause);
             expect(pendingDurations(clock)).toEqual([3000]);
@@ -1102,14 +1102,14 @@ describe('StepJobThrottler', () => {
             );
             const stepJobThrottler = stepJobThrottlerWith(clock, signals, new CountingLoader(), activity);
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
-            expect(activity.getSnapshot().pace).toBe(Pace.Gentle);
+            expect(activity.getReading().pace).toBe(Pace.Gentle);
             await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Vad, 0, true));
 
             stepJobThrottler.resetLearning();
             signals.setState(new DeviceState(ThermalStatus.Nominal, 0.65, true, false, false, false, 1.0, roomyMemory()));
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
 
-            expect(activity.getSnapshot().pace).toBe(Pace.Gentle);
+            expect(activity.getReading().pace).toBe(Pace.Gentle);
         });
 
         it('answers the pass report with the folded calibration when the pass ends', async () => {

@@ -9,4 +9,3 @@ export { SpeakerVector } from './SpeakerVector';
 export { SpeakerVectorExtractor } from './SpeakerVectorExtractor';
 export { TherapistSimilarity } from './TherapistSimilarity';
 export { TherapistVoiceReference } from './TherapistVoiceReference';
-export { VoiceCalibrator } from './VoiceCalibrator';

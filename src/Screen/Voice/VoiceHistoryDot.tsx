@@ -1,10 +1,10 @@
 import type React from 'react';
 import { Circle } from 'react-native-svg';
-import type { VoiceHistoryPointFormatter } from '@/ViewData';
+import type { VoiceHistoryPointView } from '@/ViewModel/Voice/History/Value/VoiceHistoryPointView';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    point: VoiceHistoryPointFormatter;
+    point: VoiceHistoryPointView;
     centerX: number;
     centerY: number;
 }

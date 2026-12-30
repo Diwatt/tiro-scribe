@@ -65,6 +65,11 @@ export class Transcription extends Schema.class {
         return this.modelVersion;
     }
 
+    /** The first speech turn's text, empty without any turn. */
+    public getOpeningWords(): string {
+        return this.speechTurns[0]?.text ?? '';
+    }
+
     public getSpeechTurns(): SpeechTurn[] {
         return this.speechTurns;
     }

@@ -2,7 +2,7 @@ import { File } from 'expo-file-system';
 import { type DType, loadModel, type Model, type Tensor, tensor } from 'react-native-executorch';
 import { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException, ModelUnavailableException } from '@/Exception';
-import { ModelLoadedTuningEvent } from '@/Pipeline/TuningLog/Value/ModelLoadedTuningEvent';
+import { ModelLoadedTuningEvent } from '@/InferenceModel/ExecuTorch/Value/ModelLoadedTuningEvent';
 import { ExecuTorchProgram, type ExecuTorchProgramAsyncExecutor, type ExecuTorchProgramDisposer, type ExecuTorchProgramExecutor } from './ExecuTorchProgram';
 import type { ExecuTorchDType, ExecuTorchProgramSchemas } from './ExecuTorchProgramSchema';
 import { ExecuTorchProgramSchema } from './ExecuTorchProgramSchema';

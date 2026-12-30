@@ -9,7 +9,7 @@ import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
-import { EventLoop } from '@/Util/EventLoop';
+import { EventLoop } from '@/Core/EventLoop';
 import { LiveRecordingCutter } from '../Cut/LiveRecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
 import { AudioCutterTuning } from '../Cut/Value/AudioCutterTuning';
@@ -18,6 +18,7 @@ import { ModelCache } from '../ModelLoading/ModelCache';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { VadStep } from '../Step/VadStep';
 import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * LivePhraseCutter - the vad pass running during the capture: it consumes the plaintext
@@ -74,7 +75,7 @@ export class LivePhraseCutter {
             this.cutter = LiveRecordingCutter.open(vad, this.sampleConverter, this.createCutterPolicy());
         } catch (error: unknown) {
             this.logger.debug('[LivePhraseCutter] live vad unavailable, the offline pass covers the recording', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
             await this.releaseResources();
         }

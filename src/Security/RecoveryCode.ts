@@ -10,6 +10,7 @@ export class RecoveryCode {
     public static readonly ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     public static readonly CODE_LENGTH = 12;
     public static readonly GROUP_LENGTH = 4;
+    public static readonly NB_GROUPS = RecoveryCode.CODE_LENGTH / RecoveryCode.GROUP_LENGTH;
 
     private static readonly KEY_BYTES = 32;
     private static readonly PBKDF2_ITERATIONS = 100_000;
@@ -17,6 +18,27 @@ export class RecoveryCode {
     /** True when the text carries exactly CODE_LENGTH alphabet characters (case and separators ignored). */
     public static isValidCode(text: string): boolean {
         return RecoveryCode.clean(text).length === RecoveryCode.CODE_LENGTH;
+    }
+
+    /** The fixed display boxes of a kit code: always NB_GROUPS blocks, the missing ones empty. */
+    public static getDisplayGroups(text: string): readonly string[] {
+        const groups = RecoveryCode.getGroups(text);
+        const display: string[] = [];
+        for (let index = 0; index < RecoveryCode.NB_GROUPS; index += 1) {
+            display.push(groups[index] ?? '');
+        }
+
+        return display;
+    }
+
+    /** The display blocks of a kit code, in its canonical grouping. */
+    public static getGroups(text: string): readonly string[] {
+        const canonical = RecoveryCode.canonicalize(text);
+        if (canonical.length === 0) {
+            return [];
+        }
+
+        return canonical.split('-');
     }
 
     /** Canonical kit form XXXX-XXXX-XXXX from loose user input. */

@@ -1,10 +1,12 @@
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { type LayoutChangeEvent, type ScrollViewInstance, StyleSheet, View } from 'react-native';
-import { CueDivider, Text, TranscriptEntry } from '@/Components';
+import { CueDivider, Text, TranscriptTurn } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import { DecimalLabel, type SpeakerTalkTimeline, TranscriptLine, type TurnCue, TurnCueKind } from '@/ViewData';
+import type { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
+import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine';
+import { TurnCueKind } from '@/ViewModel/Encounter/Sheet/Value/TurnCue';
 import { SpeakerTimelineBar } from '../Voice/SpeakerTimelineBar';
 import { TurnAccessory } from '../Voice/TurnAccessory';
 import { TurnSegments } from '../Voice/TurnSegments';
@@ -25,7 +27,7 @@ export function EncounterTranscriptTab({
     focusLineId = null,
     scrollRef,
 }: Props): React.JSX.Element {
-    const { LL, locale } = useLocalization();
+    const { LL } = useLocalization();
     const listOffsetRef = useRef<number | null>(null);
     const lineOffsetsRef = useRef<Record<string, number>>({});
     const scrolledFocusIdRef = useRef<string | null>(null);
@@ -48,18 +50,6 @@ export function EncounterTranscriptTab({
         }
         scrolledFocusIdRef.current = focusLineId;
         scrollRef.current.scrollTo({ y: Math.max(0, listOffset + lineOffset - 12), animated: true });
-    };
-
-    const cueLabel = (cue: TurnCue): string => {
-        const seconds = DecimalLabel.formatSeconds(cue.durationMs, locale);
-        switch (cue.kind) {
-            case TurnCueKind.Overlap:
-                return LL.encounterScreen.overlap({ seconds });
-            case TurnCueKind.Silence:
-                return LL.encounterScreen.silence({ seconds });
-            case TurnCueKind.ResponseDelay:
-                return LL.encounterScreen.responseDelay({ seconds });
-        }
     };
 
     const handleListLayout = (event: LayoutChangeEvent): void => {
@@ -87,16 +77,17 @@ export function EncounterTranscriptTab({
                         onLayout={(event) => handleLineLayout(line.id, event)}
                         style={isFocused ? STYLES.focused : undefined}
                     >
-                        {cue ? (
+                        {cue && line.cueLabel !== null ? (
                             <CueDivider
-                                label={cueLabel(cue)}
+                                label={line.cueLabel}
                                 isNotable={cue.isNotable()}
                                 isOverlap={cue.kind === TurnCueKind.Overlap}
                             />
                         ) : null}
-                        <TranscriptEntry
+                        <TranscriptTurn
                             speaker={line.speaker}
                             speakerLabel={line.speakerLabel}
+                            speakerInitial={line.speakerInitial}
                             text={line.text}
                             time={line.time}
                             isFirstOfGroup={TranscriptLine.isFirstOfGroup(lines, index)}

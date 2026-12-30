@@ -1,17 +1,17 @@
 import { observer } from '@legendapp/state/react';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
-import { StoragePageScreen } from '@/Screen/Setting/StoragePageScreen';
-import { ModelsScreenState } from '@/State/Models/ModelsScreenState';
-import { SettingsState } from '@/State/Settings/SettingsState';
+import { StoragePageScreen } from '@/Screen/Settings/StoragePageScreen';
+import { ModelsScreenState } from '@/ViewModel/Models/ModelsScreenState';
+import { SettingsState } from '@/ViewModel/Settings/SettingsState';
 
 /** Settings storage route: the disk footprint split by holder and the installed models from the models page data. */
 export const SettingsStorageRoute = observer(function SettingsStorageRoute(): React.JSX.Element {
-    const router = useRouter();
     const settings = Container.get(SettingsState);
     const modelsState = Container.get(ModelsScreenState);
+    const view = settings.storageView$.get();
 
     useFocusEffect(
         useCallback(() => {
@@ -21,10 +21,10 @@ export const SettingsStorageRoute = observer(function SettingsStorageRoute(): Re
 
     return (
         <StoragePageScreen
-            totalLabel={settings.storageValue.get()}
-            shares={settings.storageShares.get()}
-            models={modelsState.getStorageRows()}
-            onBack={() => router.back()}
+            totalLabel={view.totalLabel}
+            shares={view.shares}
+            models={modelsState.storageRows$.get()}
+            onBack={() => settings.goBack()}
         />
     );
 });

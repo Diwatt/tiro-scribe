@@ -4,11 +4,11 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import type { Therapist } from '@/Entity/Therapist';
-import { type Biocode, ReferenceDistance, SpeakerModelContract, VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition';
+import { type Biocode, ReferenceDistance, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import { EncounterRepository, TherapistRepository } from '@/Repository';
-
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';
+import { VoiceCalibrator } from '@/Service';
 import { AudioIngestException } from '../Exception/AudioIngestException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import { AudioFileReader } from '../Ingest/AudioFileReader';

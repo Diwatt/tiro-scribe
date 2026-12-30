@@ -1,0 +1,278 @@
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { Encounter, EncounterSummary, NamedSubject, NumberedSubject, RecoveryStatus, SpeechTurn } from '@/Entity';
+import { Localization } from '@/Localization';
+import {
+    EncounterProsodyComparison,
+    HabitRange,
+    HabitStatus,
+    ProsodyMeasure,
+    ProsodyMeasureKind,
+    ProsodyTrack,
+    VoiceHistory,
+} from '@/Pipeline';
+import { EncounterJobStatus, EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
+import { EncounterStanding } from '@/ViewModel/Encounter/Sheet/Value/EncounterStanding';
+import { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
+import { MeasuredVoice } from '@/ViewModel/Encounter/Sheet/Value/MeasuredVoice';
+import { MissingSummary } from '@/ViewModel/Encounter/Sheet/Value/MissingSummary';
+import { UnmeasuredVoice } from '@/ViewModel/Encounter/Sheet/Value/UnmeasuredVoice';
+import { WrittenSummary } from '@/ViewModel/Encounter/Sheet/Value/WrittenSummary';
+import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
+import { EncounterProgressLineKind } from '@/ViewModel/Encounter/Sheet/Value/EncounterProgressLine';
+import { EncounterProgressLineFormatter } from '@/ViewModel/Encounter/Sheet/EncounterProgressLineFormatter';
+import { EncounterScreenPresenter } from '@/ViewModel/Encounter/Sheet/EncounterScreenPresenter';
+import { EncounterSummaryKind } from '@/ViewModel/Encounter/Sheet/Value/EncounterSummaryView';
+import { EncounterSummaryFormatter } from '@/ViewModel/Encounter/Sheet/EncounterSummaryFormatter';
+import { EncounterTranscriptFormatter } from '@/ViewModel/Encounter/Sheet/EncounterTranscriptFormatter';
+import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolver';
+import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
+import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/VoiceTabPresenter';
+import { VoiceTabVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabVerdict';
+
+dayjs.extend(utc);
+
+const localization = new Localization();
+const Ll = localization.getLL();
+const headingFormatter = new EncounterHeadingFormatter(localization);
+const patientFormatter = new PatientFormatter(localization, headingFormatter);
+const presenter = new EncounterScreenPresenter(
+    localization,
+    headingFormatter,
+    new EncounterTranscriptFormatter(localization, new TurnTimingResolver()),
+    new EncounterProgressLineFormatter(localization),
+    new EncounterSummaryFormatter(localization),
+    patientFormatter,
+    new VoiceHistoryPresenter(localization, patientFormatter),
+    new VoiceTabPresenter(),
+);
+
+const ENCOUNTER = new Encounter({
+    therapistId: 'therapist-1',
+    uuid: 'enc-1',
+    createdAt: dayjs.utc('2026-11-04T10:30:00Z'),
+    totalDuration: 3_120_000,
+});
+const EMPTY_TRACK = new ProsodyTrack([], 0, 0);
+const PITCH_HABIT = new HabitRange(150, 190, 170, 5);
+const PAUSES_HABIT = new HabitRange(0, 1, 0.5, 2);
+const HISTORY = new VoiceHistory(new Map(), new HabitStatus(5, 30, true), 'enc-1');
+
+const turnOf = (id: string, startMs: number, speakerLabel: string): SpeechTurn =>
+    new SpeechTurn(id, startMs, startMs + 1_000, 'Words.', speakerLabel, 0.9);
+
+const standingOf = (options: {
+    isReadable?: boolean;
+    isVoiceMeasured?: boolean;
+    isSummaryWritten?: boolean;
+    isAudioDestroyed?: boolean;
+    needsVoiceConfirmation?: boolean;
+    hasSpeech?: boolean;
+    summaryJob?: EncounterSummaryJobState;
+    waitReason?: null;
+    isCharging?: boolean;
+} = {}): EncounterStanding =>
+    new EncounterStanding(
+        options.isReadable ?? false,
+        options.isVoiceMeasured ?? false,
+        options.isSummaryWritten ?? false,
+        options.isAudioDestroyed ?? false,
+        options.needsVoiceConfirmation ?? false,
+        options.hasSpeech ?? false,
+        options.summaryJob ?? EncounterSummaryJobState.Missing,
+        options.waitReason ?? null,
+        options.isCharging ?? false,
+    );
+
+const loadedOf = (options: {
+    turns?: readonly SpeechTurn[];
+    subject?: LoadedEncounter['subject'];
+    encounterRank?: number | null;
+    summary?: LoadedEncounter['summary'];
+    voice?: LoadedEncounter['voice'];
+    queueItems?: Parameters<typeof EncounterJobStatus.fromQueueItems>[0];
+} = {}): LoadedEncounter =>
+    new LoadedEncounter(
+        ENCOUNTER,
+        options.turns ?? [],
+        options.subject ?? null,
+        options.encounterRank ?? null,
+        options.summary ?? new MissingSummary(),
+        options.voice ?? new UnmeasuredVoice(),
+        EncounterJobStatus.fromQueueItems(options.queueItems ?? [], false),
+        false,
+    );
+
+const reportOf = (measures: readonly ProsodyMeasure[], status = new HabitStatus(5, 30, true)) =>
+    new EncounterProsodyComparison(status, measures, EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 52, 0);
+
+describe('EncounterScreenPresenter', () => {
+    it('renders the empty encounter with the generic subject and no voice yet', () => {
+        const standing = standingOf();
+        const view = presenter.getView(loadedOf(), standing, Number.NaN);
+
+        expect(view.heading.patientName).toBe(Ll.encounterScreen.defaultPatientName());
+        expect(view.heading.patientKey).toBe(view.heading.patientName);
+        expect(view.heading.patientInitial).toBe(patientFormatter.getInitial(view.heading.patientName));
+        expect(view.heading.title).toBe(headingFormatter.getTitle(ENCOUNTER.getCreatedAt()));
+        expect(view.heading.duration).toBe(headingFormatter.getDuration(ENCOUNTER.getTotalDuration()));
+        expect(view.heading.rank).toBeNull();
+        expect(view.transcriptTab.lines).toHaveLength(0);
+        expect(view.transcriptTab.timingNote).toBeNull();
+        expect(view.voiceTab.reading.verdict).toBe(VoiceTabVerdict.Processing);
+        expect(view.voiceTab.history).toBeNull();
+        expect(view.summaryTab.summary.kind).toBe(EncounterSummaryKind.NothingToSummarize);
+        expect(view.heading.deviceTag).toBe(headingFormatter.getDeviceTag(standing));
+        expect(view.progressLine?.kind).toBe(EncounterProgressLineKind.Running);
+        expect(view.heading.recoveryNotice).toBeNull();
+        expect(view.voiceChangesBanner).toBeNull();
+        expect(view.voiceTab.badge).toBeNull();
+        expect(view.voiceTab.notReady).toBe(Ll.encounterScreen.tabNotReady());
+        expect(view.summaryTab.notReady).toBeNull();
+        expect(view.transcriptTab.focusLineId).toBeNull();
+        expect(view.voiceTab.canOpenVoiceHistory).toBe(false);
+        expect(view.canExport).toBe(false);
+    });
+
+    it('names a named subject, ranks it and opens its protections', () => {
+        const summary = new WrittenSummary(
+            new EncounterSummary({ encounterId: 'enc-1', text: 'Better.\n\nCalmer.', blocks: [], isComplete: true }),
+        );
+        const standing = standingOf({
+            isReadable: true,
+            isVoiceMeasured: true,
+            isSummaryWritten: true,
+            isAudioDestroyed: true,
+            hasSpeech: true,
+        });
+        const view = presenter.getView(
+            loadedOf({
+                turns: [turnOf('turn-0', 0, 'patient')],
+                subject: new NamedSubject('patient-a', 'The Wolf Man'),
+                encounterRank: 2,
+                summary,
+                voice: new MeasuredVoice(reportOf([]), HISTORY),
+            }),
+            standing,
+            Number.NaN,
+        );
+
+        expect(view.heading.patientName).toBe('The Wolf Man');
+        expect(view.heading.patientKey).toBe('patient-a');
+        expect(view.heading.rank).toBe(headingFormatter.getRank(2));
+        expect(view.transcriptTab.lines).toHaveLength(1);
+        expect(view.voiceTab.reading.verdict).toBe(VoiceTabVerdict.Unavailable);
+        expect(view.voiceTab.history).not.toBeNull();
+        expect(view.summaryTab.summary.kind).toBe(EncounterSummaryKind.Ready);
+        expect(view.voiceTab.notReady).toBeNull();
+        expect(view.summaryTab.notReady).toBeNull();
+        expect(view.voiceTab.canOpenVoiceHistory).toBe(true);
+        expect(view.canExport).toBe(true);
+    });
+
+    it('names a numbered subject by its creation pseudonym', () => {
+        const view = presenter.getView(
+            loadedOf({ subject: new NumberedSubject('patient-b', 3) }),
+            standingOf(),
+            Number.NaN,
+        );
+
+        expect(view.heading.patientName).toBe(patientFormatter.getPseudonym(3));
+        expect(view.heading.patientKey).toBe('patient-b');
+    });
+
+    it('carries one compared change, its banner and its badge', () => {
+        const voice = new MeasuredVoice(
+            reportOf([new ProsodyMeasure(ProsodyMeasureKind.MedianPitch, 200, PITCH_HABIT, [])]),
+            HISTORY,
+        );
+        const view = presenter.getView(
+            loadedOf({ voice }),
+            standingOf({ isVoiceMeasured: true }),
+            Number.NaN,
+        );
+
+        expect(view.voiceTab.reading.verdict).toBe(VoiceTabVerdict.Compared);
+        expect(view.voiceChangesBanner).toBe(Ll.voiceTab.bannerOne());
+        expect(view.voiceTab.badge).toBe('1');
+    });
+
+    it('carries the many-changes banner and counts each change', () => {
+        const voice = new MeasuredVoice(
+            reportOf([
+                new ProsodyMeasure(ProsodyMeasureKind.MedianPitch, 200, PITCH_HABIT, []),
+                new ProsodyMeasure(ProsodyMeasureKind.LongPauses, 5, PAUSES_HABIT, []),
+            ]),
+            HISTORY,
+        );
+        const view = presenter.getView(
+            loadedOf({ voice }),
+            standingOf({ isVoiceMeasured: true }),
+            Number.NaN,
+        );
+
+        expect(view.voiceChangesBanner).toBe(Ll.voiceTab.bannerMany({ count: 2 }));
+        expect(view.voiceTab.badge).toBe('2');
+    });
+
+    it('reads a building voice while the habit is still armed', () => {
+        const voice = new MeasuredVoice(
+            reportOf([new ProsodyMeasure(ProsodyMeasureKind.MedianPitch, 186, PITCH_HABIT, [])], new HabitStatus(2, 30, true)),
+            HISTORY,
+        );
+        const view = presenter.getView(
+            loadedOf({ voice }),
+            standingOf({ isVoiceMeasured: false }),
+            Number.NaN,
+        );
+
+        expect(view.voiceTab.reading.verdict).toBe(VoiceTabVerdict.Building);
+        expect(view.voiceChangesBanner).toBeNull();
+        expect(view.voiceTab.badge).toBeNull();
+    });
+
+    it('focuses the last line starting at or before the passage time', () => {
+        const view = presenter.getView(
+            loadedOf({ turns: [turnOf('turn-0', 0, 'patient'), turnOf('turn-1', 10_000, 'therapist')] }),
+            standingOf(),
+            10_000,
+        );
+
+        expect(view.transcriptTab.lines).toHaveLength(2);
+        expect(view.transcriptTab.focusLineId).toBe('turn-1');
+    });
+
+    it('reports the neutral notice of an interrupted capture', () => {
+        const interrupted = new Encounter({
+            therapistId: 'therapist-1',
+            uuid: 'enc-2',
+            createdAt: dayjs.utc('2026-11-04T10:30:00Z'),
+            totalDuration: 3_120_000,
+        });
+        interrupted.setRecoveryStatus(RecoveryStatus.Interrupted);
+        const loaded = new LoadedEncounter(
+            interrupted,
+            [],
+            null,
+            null,
+            new MissingSummary(),
+            new UnmeasuredVoice(),
+            EncounterJobStatus.fromQueueItems([], false),
+            false,
+        );
+        const view = presenter.getView(loaded, standingOf(), Number.NaN);
+
+        expect(view.heading.recoveryNotice).toBe(Ll.encounterScreen.recoveredRecordingNotice());
+    });
+
+    it('reads the confirm-voice progress line when the voice waits for the therapist', () => {
+        const view = presenter.getView(loadedOf(), standingOf({ needsVoiceConfirmation: true }), Number.NaN);
+
+        expect(view.progressLine?.kind).toBe(EncounterProgressLineKind.ConfirmVoice);
+    });
+
+    it('returns the translated failure message', () => {
+        expect(presenter.getFailureMessage()).toBe(Ll.encounterScreen.loadFailed());
+    });
+});

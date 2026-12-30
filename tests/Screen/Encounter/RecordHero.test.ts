@@ -1,9 +1,9 @@
 import { RecordHero } from '@/Screen/Encounter/Home/RecordHero';
-import { RecordHeroReading } from '@/ViewData/Home/RecordHeroReading';
+import { RecordHeroView } from '@/ViewModel/Home/Value/RecordHeroView';
 import { PaperInk } from '@/theme/PaperInk';
 import { collectText, expandTree, findElements } from '../../helpers/renderTree';
 
-const renderHero = (reading: RecordHeroReading, onRecord: () => void = jest.fn()): unknown =>
+const renderHero = (reading: RecordHeroView, onRecord: () => void = jest.fn()): unknown =>
     expandTree(RecordHero({ reading, onRecord }));
 
 const findPressable = (element: unknown, label: string) =>
@@ -24,9 +24,9 @@ const renderedChildrenOf = (pressable: { props: Record<string, unknown> }): unkn
 };
 
 describe('RecordHero', () => {
-    it('shows the active start prompt and forwards the press', () => {
+    it('shows the start call to action and forwards the press', () => {
         const onRecord = jest.fn();
-        const reading = new RecordHeroReading(false, 'Start an encounter', 'Microphone ready');
+        const reading = new RecordHeroView(false, 'Start an encounter', 'Microphone ready');
         const element = renderHero(reading, onRecord);
         const pressable = findPressable(element, reading.title);
         const texts = collectText(renderedChildrenOf(pressable));
@@ -40,7 +40,7 @@ describe('RecordHero', () => {
     });
 
     it('keeps the active hero dark with the recording dot', () => {
-        const reading = new RecordHeroReading(false, 'Start an encounter', 'Microphone ready');
+        const reading = new RecordHeroView(false, 'Start an encounter', 'Microphone ready');
         const pressable = findPressable(renderHero(reading), reading.title);
         const rootStyles = styleEntriesOf(pressable.props);
 
@@ -50,7 +50,7 @@ describe('RecordHero', () => {
     });
 
     it('locks the hero with a light ground, a grey dot and no press handler', () => {
-        const reading = new RecordHeroReading(true, 'Almost ready to record', 'As soon as the installation is finished.');
+        const reading = new RecordHeroView(true, 'Almost ready to record', 'As soon as the installation is finished.');
         const element = renderHero(reading);
         const pressable = findPressable(element, reading.title);
         const rootStyles = styleEntriesOf(pressable.props);

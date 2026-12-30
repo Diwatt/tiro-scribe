@@ -5,6 +5,7 @@ import {
     logger as reactNativeLogger,
 } from 'react-native-logs';
 import { TiroScribeException } from '@/Exception';
+import { SafeAppendFileTransport } from './SafeAppendFileTransport';
 import { SafeJsonlFileTransport } from './SafeJsonlFileTransport';
 
 /**
@@ -17,15 +18,23 @@ export class LogChannel {
     private constructor(
         private readonly logger: LoggerInstance<string>,
         private readonly logFile: File | null,
-        private readonly fileTransport: SafeJsonlFileTransport | null,
+        private readonly fileTransport: SafeJsonlFileTransport | SafeAppendFileTransport | null,
     ) {}
 
-    /** The human console channel: colored lines with time and level,
-     * severity by environment (debug in dev, errors only in production). */
-    public static createConsole(severity: 'debug' | 'error'): LogChannel {
+    /** Console lines, time and level: debug in dev, errors in release. Given a
+     * log path, the same lines land there too so adb pulls a run; the previous
+     * run is rotated aside at boot. */
+    public static createConsole(
+        severity: 'debug' | 'error',
+        logPath: string | null = null,
+        previousLogPath: string | null = null,
+    ): LogChannel {
+        const fileTransport =
+            logPath === null ? null : new SafeAppendFileTransport(logPath, previousLogPath);
+        const transport = fileTransport === null ? consoleTransport : [consoleTransport, fileTransport.write];
         const logger: LoggerInstance<string> = reactNativeLogger.createLogger({
             severity,
-            transport: consoleTransport,
+            transport,
             transportOptions: {
                 colors: {
                     info: 'blueBright',
@@ -38,8 +47,9 @@ export class LogChannel {
             printLevel: true,
             printDate: true,
         });
+        fileTransport?.reset();
 
-        return new LogChannel(logger, null, null);
+        return new LogChannel(logger, null, fileTransport);
     }
 
     /** The file channel: raw JSON lines appended to the named document file

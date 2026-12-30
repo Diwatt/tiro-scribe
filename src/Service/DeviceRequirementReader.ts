@@ -4,8 +4,8 @@ import { Platform } from 'react-native';
 import { Container } from '@/Core/Container';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import { DecimalLabel } from '@/ViewData/Settings/DecimalLabel';
-import { DeviceRequirement } from '@/ViewData/Settings/DeviceRequirement';
+import { DecimalLabel } from '@/Localization';
+import { DeviceRequirement } from '@/Service/Value/DeviceRequirement';
 import { DEFAULT_MATRIX, type PlatformRequirements } from '@/Security';
 
 /**
@@ -24,7 +24,7 @@ export class DeviceRequirementReader {
     public read(): DeviceRequirement[] {
         const platform = Platform.OS === 'android' ? 'android' : 'ios';
         const requirements = DEFAULT_MATRIX[platform];
-        const incompatible = this.translationFunctions().incompatible;
+        const incompatible = this.localization.getLL().incompatible;
         const osName =
             platform === 'ios'
                 ? (Device.osName ?? '').trim() || DeviceRequirementReader.IOS_NAME
@@ -91,10 +91,6 @@ export class DeviceRequirementReader {
             actual,
             isMet,
         );
-    }
-
-    private translationFunctions(): TranslationFunctions {
-        return this.localization.getTranslationFunctions(this.localization.getLocale());
     }
 }
 

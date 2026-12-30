@@ -1,0 +1,24 @@
+id: prompt-is-a-model-input
+language: TSX
+severity: error
+message: "Prompt is reserved for a model input (LLM or ASR). A screen value names what it displays: a *Card, *Notice or *View."
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/DevConsole/**"
+  - "src/InferenceModel/**"
+  - "src/Localization/i18n-types.ts"
+  - "src/Pipeline/**"
+  - "src/Service/**"
+rule:
+  any:
+    - kind: class_declaration
+    - kind: interface_declaration
+    - kind: enum_declaration
+    - kind: type_alias_declaration
+    - kind: function_declaration
+  has:
+    field: name
+    regex: 'Prompt'

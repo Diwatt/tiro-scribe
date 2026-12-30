@@ -2,12 +2,9 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
-import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
-import type { StepKey } from '@/Entity/Value/StepKey';
 import type { Clock } from '@/Pipeline';
 import { PipelineLifecycle, SystemClock } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { ScenarioException } from './Exception/ScenarioException';
 import { ScenarioAudioEncryptor } from './ScenarioAudioEncryptor';
@@ -22,18 +19,11 @@ import type { ScenarioSession } from './Value/ScenarioSession';
 type ProgressListener = (progress: ScenarioIngestProgress) => void;
 
 /**
- * ScenarioIngestor - the ingestion orchestrator, outside the pipeline: it
- * seals each pack WAV into the vault with the recorder's format, persists
- * one Encounter at the manifest date, enqueues the full step graph and waits
- * for every step (EmbeddingIndexStep included) to complete before the next
- * session. Sessions run strictly one at a time, guest by guest; the journal
- * records each session as it enters the queue so a relaunch never duplicates
- * one, and pause takes effect at the next session boundary.
+ * ScenarioIngestor - seals each pack WAV into the vault, persists the
+ * Encounter at its manifest date and enqueues its full step graph; the
+ * queue fills and the processing runs on its own.
  */
 export class ScenarioIngestor {
-    public static readonly POLL_INTERVAL_MS = 1000;
-    public static readonly SESSION_TIMEOUT_MS = 60 * 60 * 1000;
-
     private isPauseRequested = false;
 
     public constructor(
@@ -41,7 +31,6 @@ export class ScenarioIngestor {
         private readonly audioEncryptor: ScenarioAudioEncryptor,
         private readonly journal: ScenarioIngestJournal,
         private readonly encounterRepository: EncounterRepository,
-        private readonly queueItemRepository: QueueItemRepository,
         private readonly therapistRepository: TherapistRepository,
         private readonly pipeline: PipelineLifecycle,
         private readonly clock: Clock,
@@ -77,14 +66,13 @@ export class ScenarioIngestor {
         guest: ScenarioGuest,
         session: ScenarioSession,
         sessionIndex: number,
-        stepKey: StepKey | null,
         startedAtMs: number,
     ): ScenarioIngestProgress {
         const sessionPosition = sessionIndex + 1;
         const nbSessions = guest.sessions.length;
         const elapsedMs = this.clock.now() - startedAtMs;
 
-        return new ScenarioIngestProgress(guest, session, sessionPosition, nbSessions, stepKey, elapsedMs);
+        return new ScenarioIngestProgress(guest, session, sessionPosition, nbSessions, elapsedMs);
     }
 
     private async ingestGuests(
@@ -127,10 +115,7 @@ export class ScenarioIngestor {
         onProgress: ProgressListener,
     ): Promise<void> {
         const startedAtMs = this.clock.now();
-        const publish = (stepKey: StepKey | null): void => {
-            onProgress(this.getProgress(guest, session, sessionIndex, stepKey, startedAtMs));
-        };
-        publish(null);
+        onProgress(this.getProgress(guest, session, sessionIndex, startedAtMs));
         const encounter = Encounter.create(therapistUuid);
         encounter.setCreatedAt(session.recordedAt);
         encounter.setStatus(EncounterStatus.ToProcess);
@@ -150,31 +135,6 @@ export class ScenarioIngestor {
             encounterUuid: encounter.getUuid(),
             durationMs: encrypted.durationMs,
         });
-        await this.waitForCompletion(encounter, publish);
-    }
-
-    private async waitForCompletion(encounter: Encounter, publish: (stepKey: StepKey | null) => void): Promise<void> {
-        const startedAtMs = this.clock.now();
-        this.pipeline.requestProcessing();
-        while (true) {
-            const items = await this.queueItemRepository.findByEncounter(encounter.getUuid());
-            const running = items.find((item) => item.getStatus() === QueueItemStatus.Running);
-            const waiting = items.find(
-                (item) =>
-                    item.getStatus() === QueueItemStatus.Pending || item.getStatus() === QueueItemStatus.Paused,
-            );
-            publish(running?.getStep() ?? waiting?.getStep() ?? null);
-            if (items.length > 0 && items.every((item) => item.getStatus() === QueueItemStatus.Completed)) {
-                return;
-            }
-            if (this.clock.now() - startedAtMs > ScenarioIngestor.SESSION_TIMEOUT_MS) {
-                throw new ScenarioException(
-                    `Session ${encounter.getUuid()} did not complete within the scenario timeout`,
-                    'SESSION_TIMEOUT',
-                );
-            }
-            await this.clock.sleep(ScenarioIngestor.POLL_INTERVAL_MS);
-        }
     }
 }
 
@@ -186,7 +146,6 @@ Container.register(
             Container.get(ScenarioAudioEncryptor),
             Container.get(ScenarioIngestJournal),
             Container.get(EncounterRepository),
-            Container.get(QueueItemRepository),
             Container.get(TherapistRepository),
             Container.get(PipelineLifecycle),
             Container.get(SystemClock),

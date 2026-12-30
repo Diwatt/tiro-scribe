@@ -1,0 +1,9 @@
+id: reading-is-a-measure
+valid:
+  - "export class EncounterState {}"
+  - "import type { PipelineActivityReading } from '@/Pipeline';"
+  - "export class HomeViewReadings {}"
+invalid:
+  - "export class EncounterReading {}"
+  - "export type PatientReading = string;"
+  - "export enum PaceReading { High = 'high' }"

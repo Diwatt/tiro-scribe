@@ -3,9 +3,9 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity';
 import { Localization } from '@/Localization';
 import { SubjectAskScreen } from '@/Screen/SubjectSearch/SubjectAskScreen';
-import { SubjectPreparationReading } from '@/ViewData';
-import { SubjectAskFormatter } from '@/ViewData/SubjectSearch/SubjectAskFormatter';
-import { SubjectDateFormatter } from '@/ViewData/SubjectSearch/SubjectDateFormatter';
+import { SubjectPreparationView } from '@/ViewModel/SubjectSearch/Value/SubjectPreparationView';
+import { SubjectAskFormatter } from '@/ViewModel/SubjectSearch/SubjectAskFormatter';
+import { SubjectDateFormatter } from '@/ViewModel/SubjectSearch/SubjectDateFormatter';
 
 dayjs.extend(utc);
 
@@ -69,7 +69,7 @@ const hasProp = (node: unknown, prop: string, expected: string): boolean => {
     return hasProp(element.props?.children, prop, expected);
 };
 
-const renderAsk = (options: { question?: string; preparation?: SubjectPreparationReading | null } = {}) =>
+const renderAsk = (options: { question?: string; preparation?: SubjectPreparationView | null } = {}) =>
     SubjectAskScreen({
         view: VIEW,
         question: options.question ?? 'their sister',
@@ -97,7 +97,7 @@ describe('SubjectAskScreen', () => {
     });
 
     it('shows the partial preparation notice when encounters are still being prepared', () => {
-        const reading = new SubjectPreparationReading(
+        const reading = new SubjectPreparationView(
             LL.subjectSearch.readyMany({ ready: 9, total: 12 }),
             LL.subjectSearch.readyDetailMany({ remaining: 3 }),
         );

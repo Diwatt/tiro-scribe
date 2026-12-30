@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
-import { SettingsHomeScreen } from '../../src/Screen/Setting/SettingsHomeScreen';
+import { SettingsHomeScreen } from '../../src/Screen/Settings/SettingsHomeScreen';
 
 const meta: Meta<typeof SettingsHomeScreen> = {
-    title: 'Screen/Setting',
+    title: 'Screen/Settings',
     component: SettingsHomeScreen,
 };
 

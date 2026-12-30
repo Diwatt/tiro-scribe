@@ -7,10 +7,10 @@ import { SystemDeviceStateReader } from '@/Pipeline';
 import { FakeDeviceStateInstaller } from '@/DevConsole/E2e/FakeDeviceStateInstaller';
 import { FakeDeviceStateReader } from '@/DevConsole/E2e/FakeDeviceStateReader';
 import { EncounterRecorder } from '@/Service';
-import { HomeState } from '@/State/Home/HomeState';
+import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import type { AppLogger } from '@/Core/AppLogger';
 
-// HomeState pulls in expo-network and expo-intent-launcher (ESM): mocked, only the container rebuild is exercised
+// DeviceMonitor pulls in expo-battery (ESM): mocked, only the container rebuild is exercised
 jest.mock('expo-network', () => ({
     getNetworkStateAsync: jest.fn(async () => ({ isConnected: true, isInternetReachable: true })),
 }));
@@ -67,13 +67,13 @@ describe(FakeDeviceStateInstaller, () => {
             return { stepJobThrottler: `build-${nbThrottleBuilds}` } as unknown as StepJobThrottler;
         });
         Container.register(PipelineWorker, () => ({}) as unknown as PipelineWorker);
-        Container.register(HomeState, () => ({}) as unknown as HomeState);
+        Container.register(DeviceMonitor, () => ({}) as unknown as DeviceMonitor);
         Container.register(EncounterRecorder, () => ({}) as unknown as EncounterRecorder);
 
         // Resolve once: the installer must rebuild instances built before it ran.
         Container.get(StepJobThrottler);
         Container.get(PipelineWorker);
-        Container.get(HomeState);
+        Container.get(DeviceMonitor);
         Container.get(EncounterRecorder);
     });
 

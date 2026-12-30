@@ -3,11 +3,11 @@ import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceChange } from '@/ViewData';
+import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceFigure } from './VoiceFigure';
 import { VoiceGapScale } from './VoiceGapScale';
-import { VoiceWording } from './VoiceWording';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
 
 interface Props {
     change: VoiceChange;

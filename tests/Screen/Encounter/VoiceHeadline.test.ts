@@ -1,7 +1,9 @@
 import { Localization } from '@/Localization';
 import { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
-import { VoiceAspect, VoiceChange, VoiceGapLevel } from '@/ViewData';
-import { VoiceWording } from '@/Screen/Encounter/Voice/VoiceWording';
+import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Value/VoiceAspect';
+import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
+import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Value/VoiceGapLevel';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
 
 const LOCALIZATION = new Localization();
 const LL_FR = LOCALIZATION.getTranslationFunctions('fr');

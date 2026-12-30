@@ -3,7 +3,7 @@ import { StepKey } from '@/Entity/Value/StepKey';
 import { BackgroundLeaseReport } from '@/Pipeline';
 import { BackgroundLeaseCoordinator } from '@/Pipeline/Background/BackgroundLeaseCoordinator';
 import { ActivityStepJob } from '@/Pipeline/Orchestration/Value/ActivityStepJob';
-import { ActivityPhase, PipelineActivitySnapshot } from '@/Pipeline/Orchestration/Value/PipelineActivitySnapshot';
+import { ActivityPhase, PipelineActivityReading } from '@/Pipeline/Orchestration/Value/PipelineActivityReading';
 import type { ExecutionGrant, Release } from 'background-execution';
 import { ExecutionRequestException, ReleaseCause } from 'background-execution';
 import { AppRegistry, AppState } from 'react-native';
@@ -51,7 +51,9 @@ describe('BackgroundLeaseCoordinator', () => {
         };
         let onRecordingStarted: () => void = () => undefined;
         let onRecordingStopped: () => void = () => undefined;
+        let isRecording = false;
         const recordingStatus = {
+            isRecordingInProgress: jest.fn(() => isRecording),
             onRecordingStarted: jest.fn((listener: () => void) => {
                 onRecordingStarted = listener;
 
@@ -63,16 +65,32 @@ describe('BackgroundLeaseCoordinator', () => {
                 return () => undefined;
             }),
         };
-        let activityListener: ((snapshot: PipelineActivitySnapshot) => void) = () => undefined;
+        let activityListener: ((reading: PipelineActivityReading) => void) = () => undefined;
+        let activityReading = PipelineActivityReading.initial();
         const activity = {
-            subscribe: jest.fn((listener: (snapshot: PipelineActivitySnapshot) => void) => {
+            getReading: jest.fn(() => activityReading),
+            subscribe: jest.fn((listener: (reading: PipelineActivityReading) => void) => {
                 activityListener = listener;
 
                 return () => undefined;
             }),
         };
+        let onAppForeground: () => void = () => undefined;
+        let onAppBackground: () => void = () => undefined;
+        const appStateObserver = {
+            onForeground: jest.fn((listener: () => void) => {
+                onAppForeground = listener;
+
+                return () => undefined;
+            }),
+            onBackground: jest.fn((listener: () => void) => {
+                onAppBackground = listener;
+
+                return () => undefined;
+            }),
+        };
         const queueItemRepository = {
-            findProcessable: jest.fn(async () => Array.from({ length: nbPendingItems }, () => ({}))),
+            countUnfinishedItems: jest.fn(async () => nbPendingItems),
             countEncountersWithUnfinishedWork: jest.fn(async () => nbRemainingEncounters),
         };
 
@@ -81,11 +99,22 @@ describe('BackgroundLeaseCoordinator', () => {
             execution,
             recordingStatus,
             activity,
+            appStateObserver,
             queueItemRepository,
-            pressRecordingStarted: () => onRecordingStarted(),
-            pressRecordingStopped: () => onRecordingStopped(),
-            publishJob: (next: ActivityStepJob | null) =>
-                activityListener(new PipelineActivitySnapshot(ActivityPhase.Processing, next, null, null, null, 0)),
+            pressRecordingStarted: () => {
+                isRecording = true;
+                onRecordingStarted();
+            },
+            pressRecordingStopped: () => {
+                isRecording = false;
+                onRecordingStopped();
+            },
+            pressForeground: () => onAppForeground(),
+            pressBackground: () => onAppBackground(),
+            publishJob: (next: ActivityStepJob | null) => {
+                activityReading = new PipelineActivityReading(ActivityPhase.Processing, next, null, null, null, 0);
+                activityListener(activityReading);
+            },
         };
     };
 
@@ -96,6 +125,7 @@ describe('BackgroundLeaseCoordinator', () => {
             deps.execution as never,
             deps.recordingStatus as never,
             deps.activity as never,
+            deps.appStateObserver as never,
             deps.queueItemRepository as never,
             makeLocalization(),
             logger as never,
@@ -144,6 +174,116 @@ describe('BackgroundLeaseCoordinator', () => {
 
         expect(deps.execution.request).not.toHaveBeenCalled();
         expect(opened).not.toHaveBeenCalled();
+    });
+
+    it('the app leaving the screen with unfinished work requests the grant', async () => {
+        const deps = makeDeps(4, 2);
+        const leaseCoordinator = makeKeepAlive(deps);
+        const opened = jest.fn();
+        leaseCoordinator.onLeaseOpened(opened);
+        leaseCoordinator.start();
+
+        deps.pressBackground();
+        await flush();
+
+        expect(deps.execution.request).toHaveBeenCalledWith({ title: REMAINING_TEXT(2), totalUnits: 4 });
+        expect(opened).toHaveBeenCalledWith(BackgroundLeaseReport.APP_BACKGROUNDED);
+    });
+
+    it('the app leaving the screen with no unfinished work never requests the grant', async () => {
+        const deps = makeDeps(0, 0);
+        const leaseCoordinator = makeKeepAlive(deps);
+        leaseCoordinator.start();
+
+        deps.pressBackground();
+        await flush();
+
+        expect(deps.execution.request).not.toHaveBeenCalled();
+    });
+
+    it('a recording in progress owns the wake lock: backgrounding never requests the grant', async () => {
+        const deps = makeDeps(4, 2);
+        const leaseCoordinator = makeKeepAlive(deps);
+        leaseCoordinator.start();
+
+        deps.pressRecordingStarted();
+        deps.pressBackground();
+        await flush();
+
+        expect(deps.execution.request).not.toHaveBeenCalled();
+    });
+
+    it('the app resuming with unfinished work requests the grant', async () => {
+        const deps = makeDeps(4, 2);
+        const leaseCoordinator = makeKeepAlive(deps);
+        const opened = jest.fn();
+        leaseCoordinator.onLeaseOpened(opened);
+        leaseCoordinator.start();
+
+        deps.pressForeground();
+        await flush();
+
+        expect(opened).toHaveBeenCalledWith(BackgroundLeaseReport.APP_RESUMED);
+    });
+
+    it('a foreground timeout is retried once the app leaves the screen', async () => {
+        const deps = makeDeps(4, 2);
+        (deps.execution.request as jest.Mock)
+            .mockRejectedValueOnce(
+                new ExecutionRequestException('The system did not confirm the processing grant within 10000 ms', 'timeout'),
+            )
+            .mockImplementation(async () => deps.grant);
+        const leaseCoordinator = makeKeepAlive(deps);
+        const opened = jest.fn();
+        leaseCoordinator.onLeaseOpened(opened);
+        leaseCoordinator.start();
+        (AppState as { currentState: unknown }).currentState = 'active';
+
+        deps.pressRecordingStopped();
+        await flush();
+        expect(opened).not.toHaveBeenCalled();
+
+        (AppState as { currentState: unknown }).currentState = 'background';
+        deps.pressBackground();
+        await flush();
+
+        expect(deps.execution.request).toHaveBeenCalledTimes(2);
+        expect(opened).toHaveBeenCalledWith(BackgroundLeaseReport.APP_BACKGROUNDED);
+        (AppState as { currentState: unknown }).currentState = null;
+    });
+
+    it('a reserved job requests the grant while the app is foreground', async () => {
+        const deps = makeDeps(3, 1);
+        const leaseCoordinator = makeKeepAlive(deps);
+        const opened = jest.fn();
+        leaseCoordinator.onLeaseOpened(opened);
+        leaseCoordinator.start();
+
+        deps.publishJob(new ActivityStepJob('e-1', StepKey.Asr, 0, 0));
+        await flush();
+
+        expect(deps.execution.request).toHaveBeenCalledWith({ title: REMAINING_TEXT(1), totalUnits: 3 });
+        expect(opened).toHaveBeenCalledWith(BackgroundLeaseReport.PROCESSING_STARTED);
+    });
+
+    it('a job already running when the grant opens still counts when it finishes', async () => {
+        const deps = makeDeps(1, 1);
+        const leaseCoordinator = makeKeepAlive(deps);
+        leaseCoordinator.start();
+        const runningJob = new ActivityStepJob('e-1', StepKey.Asr, 0, 0);
+        deps.publishJob(runningJob);
+
+        deps.pressRecordingStopped();
+        await flush();
+        deps.publishJob(null);
+        await flush();
+
+        expect(deps.grant.updateProgress).toHaveBeenCalledTimes(1);
+        expect(deps.grant.updateProgress).toHaveBeenCalledWith({
+            title: REMAINING_TEXT(1),
+            completedUnits: 1,
+            totalUnits: 1,
+        });
     });
 
     it('every finished job reports the progress one job at a time', async () => {

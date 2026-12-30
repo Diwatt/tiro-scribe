@@ -1,7 +1,7 @@
 import { Localization } from '@/Localization';
 import { SubjectNoticeScreen } from '@/Screen/SubjectSearch/SubjectNoticeScreen';
-import { SubjectNoticeKind } from '@/ViewData';
-import { SubjectNoticeFormatter } from '@/ViewData/SubjectSearch/SubjectNoticeFormatter';
+import { SubjectNoticeKind } from '@/ViewModel/SubjectSearch/Value/SubjectNoticeKind';
+import { SubjectNoticeFormatter } from '@/ViewModel/SubjectSearch/SubjectNoticeFormatter';
 
 const localization = new Localization();
 const LL = localization.getLL();

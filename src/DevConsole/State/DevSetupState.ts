@@ -5,11 +5,11 @@ import { ErrorMessage } from '@/Exception';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { SyntheticMicrophoneState } from './SyntheticMicrophoneState';
-import { DevSetupSnapshot, DevTherapistEnrollmentStatus } from '../Value/DevSetupSnapshot';
+import { DevSetupReading, DevTherapistEnrollmentStatus } from '../Value/DevSetupReading';
 
 /** ViewModel of the Setup banner: who is enrolled, what the base holds, and whether the synthetic mic feeds runs. */
 export class DevSetupState {
-    public readonly state$ = observable(new DevSetupSnapshot());
+    public readonly state$ = observable(new DevSetupReading());
 
     public constructor(
         private readonly therapistRepository: TherapistRepository,

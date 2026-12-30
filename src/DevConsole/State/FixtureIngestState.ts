@@ -9,12 +9,12 @@ import { AudioScanner } from '../Ingest/AudioScanner';
 import { EncounterSeeder } from '../Seed/EncounterSeeder';
 import type { AudioEncryptionResult } from '../Value/AudioEncryptionResult';
 import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
-import { FixtureIngestSnapshot } from '../Value/FixtureIngestSnapshot';
+import { FixtureIngestReading } from '../Value/FixtureIngestReading';
 import { ErrorMessage } from '@/Exception';
 
 /** ViewModel of the Ingest tab: scan a device directory, encrypt raw audio to .dat, seed an encounter from a .dat. */
 export class FixtureIngestState {
-    public readonly state$ = observable(new FixtureIngestSnapshot());
+    public readonly state$ = observable(new FixtureIngestReading());
 
     public constructor(
         private readonly scanner: AudioScanner,

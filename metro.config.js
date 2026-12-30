@@ -41,7 +41,6 @@ if (process.env.EXPO_PUBLIC_SCENARIO_MODE !== '1') {
         new RegExp('app/\\(dev\\)/scenario-loader\\.tsx$'),
         new RegExp('/src/Scenario/'),
         new RegExp('/src/State/Scenario/'),
-        new RegExp('/src/Screen/Scenario/'),
         new RegExp('/src/ViewData/Scenario/'),
     );
 }

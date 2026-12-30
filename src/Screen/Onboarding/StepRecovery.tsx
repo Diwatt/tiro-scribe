@@ -3,9 +3,9 @@ import type React from 'react';
 import { useCallback, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { Container } from '@/Core/Container';
-import { RecoveryKitStepScreen } from '@/Screen/Start/RecoveryKitStepScreen';
-import type { OnboardingFormInput } from '@/State/Onboarding';
-import { OnboardingState } from '@/State/Onboarding/OnboardingState';
+import { RecoveryKitStepScreen } from '@/Screen/Onboarding/RecoveryKitStepScreen';
+import type { OnboardingFormInput } from '@/ViewModel/Onboarding/OnboardingSchema';
+import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
 
 interface Props {
     step: number;
@@ -19,7 +19,7 @@ export const StepRecovery = observer(function StepRecovery({ step, total }: Prop
     const recovery = onboarding.recovery;
     const isStored = Boolean(watch('recoveryCodeSaveConfirmed'));
     const [isCopied, setIsCopied] = useState(false);
-    const codeGroups = recovery.recoveryCode.get().split(/[\s-]+/).filter(Boolean);
+    const codeGroups = recovery.getCodeGroups();
 
     const handleCopy = useCallback(async () => {
         await recovery.copyRecoveryCodeToClipboard();
@@ -36,7 +36,7 @@ export const StepRecovery = observer(function StepRecovery({ step, total }: Prop
             isBiometryOn={recovery.isBiometryRequested.get()}
             error={recovery.error.get()}
             onToggleStored={() => setValue('recoveryCodeSaveConfirmed', !isStored)}
-            onToggleBiometry={() => recovery.isBiometryRequested.set(!recovery.isBiometryRequested.get())}
+            onToggleBiometry={() => recovery.toggleBiometryRequested()}
             onPrint={() => recovery.generateAndShareRecoveryKit()}
             onCopy={handleCopy}
             onContinue={() => recovery.finalize(isStored)}

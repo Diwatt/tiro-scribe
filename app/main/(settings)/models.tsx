@@ -8,16 +8,13 @@ import type React from 'react';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
-import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { ModelsFormatter } from '@/ViewData';
 import { ModelsScreen } from '@/Screen/ModelsScreen';
-import { ModelsScreenState } from '@/State/Models/ModelsScreenState';
+import { ModelsScreenState } from '@/ViewModel/Models/ModelsScreenState';
 
 const ModelsRoute = observer(function ModelsRoute(): React.JSX.Element {
     const state = Container.get(ModelsScreenState);
-    const display = Container.get(ModelsFormatter);
-    const downloads = state.getDownloads();
+    const view = state.view$.get();
 
     useFocusEffect(
         useCallback(() => {
@@ -28,12 +25,12 @@ const ModelsRoute = observer(function ModelsRoute(): React.JSX.Element {
     return (
         <View style={{ flex: 1 }}>
             <ModelsScreen
-                rows={display.getRows(downloads)}
-                wifiLabel={display.getWifiLabel(downloads)}
-                error={state.error.get()}
+                rows={view.rows}
+                wifiLabel={view.wifiLabel}
+                error={view.errorLabel}
                 onRetry={(key) => void state.retry(key)}
                 onRetryAll={() => void state.retry()}
-                onBack={() => Container.get(AppRouter).back()}
+                onBack={() => state.goBack()}
             />
             <WifiRequiredModal
                 visible={state.isWifiModalVisible.get()}

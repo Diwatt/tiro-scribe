@@ -3,10 +3,10 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
-import type { DevOverlaySnapshot } from './DevOverlaySnapshot';
+import type { DevOverlayReading } from './DevOverlayReading';
 
 export interface DevOverlayCardProps {
-    snapshot: DevOverlaySnapshot;
+    reading: DevOverlayReading;
     onCollapse: () => void;
 }
 
@@ -18,7 +18,7 @@ export interface DevOverlayCardProps {
  * counters). A one-second tick re-renders the elapsed times and the wait
  * countdowns between pipeline publishes. Every value carries a stable testID.
  */
-export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): React.JSX.Element {
+export function DevOverlayCard({ reading, onCollapse }: DevOverlayCardProps): React.JSX.Element {
     const [nowMs, setNowMs] = React.useState(() => Date.now());
     React.useEffect(() => {
         const intervalId = setInterval(() => setNowMs(Date.now()), 1000);
@@ -49,39 +49,39 @@ export function DevOverlayCard({ snapshot, onCollapse }: DevOverlayCardProps): R
                 <Text style={STYLES.section}>
                     Phone
                 </Text>
-                <OverlayValue testID="overlay-charging" label="Charging" value={snapshot.device.isCharging ? 'yes' : 'no'} />
-                <OverlayValue testID="overlay-battery" label="Battery" value={snapshot.getBatteryLabel()} />
+                <OverlayValue testID="overlay-charging" label="Charging" value={reading.device.isCharging ? 'yes' : 'no'} />
+                <OverlayValue testID="overlay-battery" label="Battery" value={reading.getBatteryLabel()} />
                 <OverlayValue
                     testID="overlay-thermal"
                     label="Thermal"
-                    value={`${snapshot.getThermalLabel()}${snapshot.device.thermalHeadroom == null ? '' : ` (${snapshot.device.thermalHeadroom.toFixed(2)})`}`}
+                    value={`${reading.getThermalLabel()}${reading.device.thermalHeadroom == null ? '' : ` (${reading.device.thermalHeadroom.toFixed(2)})`}`}
                 />
                 <OverlayValue
                     testID="overlay-power-saver"
                     label="Power saver"
-                    value={snapshot.device.isPowerSaverActive ? 'yes' : 'no'}
+                    value={reading.device.isPowerSaverActive ? 'yes' : 'no'}
                 />
-                <OverlayValue testID="overlay-memory" label="Memory" value={snapshot.getMemoryLabel() ?? 'unknown'} />
+                <OverlayValue testID="overlay-memory" label="Memory" value={reading.getMemoryLabel() ?? 'unknown'} />
                 <OverlayValue
                     testID="overlay-recording"
                     label="Recording"
-                    value={snapshot.device.isRecordingInProgress ? 'yes' : 'no'}
+                    value={reading.device.isRecordingInProgress ? 'yes' : 'no'}
                 />
 
                 <Text style={STYLES.section}>
                     Processing
                 </Text>
-                <OverlayValue testID="overlay-phase" label="Phase" value={snapshot.getPhaseLabel()} />
-                <OverlayValue testID="overlay-current-job" label="Job" value={snapshot.getJobLabel(nowMs) ?? 'none'} />
-                <OverlayValue testID="overlay-waiting" label="Waiting" value={snapshot.getWaitingLabel(nowMs) ?? '—'} />
-                <OverlayValue testID="overlay-pace" label="Pace" value={snapshot.getPaceLabel() ?? '—'} />
-                <OverlayValue testID="overlay-last-job" label="Last job" value={snapshot.getLastJobLabel() ?? '—'} />
+                <OverlayValue testID="overlay-phase" label="Phase" value={reading.getPhaseLabel()} />
+                <OverlayValue testID="overlay-current-job" label="Job" value={reading.getJobLabel(nowMs) ?? 'none'} />
+                <OverlayValue testID="overlay-waiting" label="Waiting" value={reading.getWaitingLabel(nowMs) ?? '—'} />
+                <OverlayValue testID="overlay-pace" label="Pace" value={reading.getPaceLabel() ?? '—'} />
+                <OverlayValue testID="overlay-last-job" label="Last job" value={reading.getLastJobLabel() ?? '—'} />
                 <OverlayValue
                     testID="overlay-ready-now"
                     label="Ready now"
-                    value={String(snapshot.activity.nbProcessables)}
+                    value={String(reading.activity.nbProcessables)}
                 />
-                <OverlayValue testID="overlay-queue" label="Queue" value={snapshot.getQueueLabel() ?? 'unknown'} />
+                <OverlayValue testID="overlay-queue" label="Queue" value={reading.getQueueLabel() ?? 'unknown'} />
             </ScrollView>
         </View>
     );

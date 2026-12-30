@@ -1,0 +1,28 @@
+id: formatter-is-not-a-value
+language: TSX
+severity: error
+message: "A *Formatter formats: it is not a value holding public readonly fields (a value is a *View or a Value/ class)."
+files:
+  - "src/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  any:
+    - all:
+        - kind: public_field_definition
+        - regex: '^(@\w+\S*\s+)*(public\s+)?readonly\s'
+        - inside:
+            kind: class_declaration
+            stopBy: end
+            has:
+              field: name
+              regex: '\w*Formatter$'
+    - all:
+        - kind: required_parameter
+        - regex: '^public\s+readonly\s'
+        - inside:
+            kind: class_declaration
+            stopBy: end
+            has:
+              field: name
+              regex: '\w*Formatter$'

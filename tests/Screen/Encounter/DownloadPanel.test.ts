@@ -1,11 +1,11 @@
 import { Localization } from '@/Localization';
 import { DownloadPanel } from '@/Screen/Encounter/Home/DownloadPanel';
-import { HomeFormatter } from '@/ViewData/Home/HomeFormatter';
-import { DownloadPanelAction } from '@/ViewData/Home/DownloadPanelAction';
-import { DownloadPanelReading } from '@/ViewData/Home/DownloadPanelReading';
-import { ModelInstallStatus } from '@/ViewData/Models/ModelInstallStatus';
-import { ModelInstallSummary } from '@/ViewData/Models/ModelInstallSummary';
-import { SettingsFormatter } from '@/ViewData/Settings/SettingsFormatter';
+import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
+import { DownloadPanelAction } from '@/ViewModel/Home/Value/DownloadPanelAction';
+import { DownloadPanelView } from '@/ViewModel/Home/Value/DownloadPanelView';
+import { ModelInstallStatus } from '@/ViewModel/Models/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/Models/Value/ModelInstallSummary';
+import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
 
 const localization = new Localization();
@@ -13,13 +13,13 @@ const settingsFormatter = new SettingsFormatter(localization);
 const formatter = new HomeFormatter(localization, settingsFormatter);
 const ll = localization.getLL();
 
-const readingOf = (status: ModelInstallStatus, downloadedBytes = 673_000_000, totalBytes = 4_400_000_000): DownloadPanelReading =>
-    formatter.getDownloadPanel(new ModelInstallSummary(status, downloadedBytes, totalBytes)) as DownloadPanelReading;
+const readingOf = (status: ModelInstallStatus, downloadedBytes = 673_000_000, totalBytes = 4_400_000_000): DownloadPanelView =>
+    formatter.getDownloadPanel(new ModelInstallSummary(status, downloadedBytes, totalBytes)) as DownloadPanelView;
 
-const renderPanel = (reading: DownloadPanelReading | null, props: Partial<Parameters<typeof DownloadPanel>[0]> = {}): unknown =>
+const renderPanel = (reading: DownloadPanelView | null, props: Partial<Parameters<typeof DownloadPanel>[0]> = {}): unknown =>
     expandTree(DownloadPanel({ reading, ...props }));
 
-const panelPressable = (element: unknown, reading: DownloadPanelReading) =>
+const panelPressable = (element: unknown, reading: DownloadPanelView) =>
     findElements(element, (props) => props.accessibilityRole === 'button' && props.accessibilityLabel === reading.title)[0];
 
 const progressBars = (element: unknown) =>
@@ -112,7 +112,7 @@ describe('DownloadPanel', () => {
     });
 
     it('omits the detail and action when the reading carries none', () => {
-        const reading = new DownloadPanelReading('Paused title', '', null, DownloadPanelAction.None, null);
+        const reading = new DownloadPanelView('Paused title', '', null, DownloadPanelAction.None, null);
         const element = renderPanel(reading);
         const texts = collectText(element);
 

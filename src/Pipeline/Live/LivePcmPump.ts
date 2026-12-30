@@ -5,6 +5,7 @@ import type { Encounter } from '@/Entity/Encounter';
 import type { Clock } from '../Clock';
 import { SystemClock } from '../SystemClock';
 import { LivePhraseCutter } from './LivePhraseCutter';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * LivePcmPump - owns the live capture stream: opens it and pulls every lot
@@ -35,7 +36,7 @@ export class LivePcmPump {
             this.reader = await SecureRecorder.openLivePcmStream();
         } catch (error: unknown) {
             this.logger.debug('[LivePcmPump] live stream unavailable', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
         }
     }
@@ -75,7 +76,7 @@ export class LivePcmPump {
             await this.cutter?.consume(chunk);
         } catch (error: unknown) {
             this.logger.debug('[LivePcmPump] live vad chunk dropped', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
         }
     }
@@ -95,7 +96,7 @@ export class LivePcmPump {
             }
         } catch (error: unknown) {
             this.logger.error('[LivePcmPump] live stream stopped on error', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
         } finally {
             this.isRunning = false;

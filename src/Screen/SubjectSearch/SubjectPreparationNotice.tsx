@@ -2,10 +2,10 @@ import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { Panel, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
-import type { SubjectPreparationReading } from '@/ViewData';
+import type { SubjectPreparationView } from '@/ViewModel/SubjectSearch/Value/SubjectPreparationView';
 
 interface Props {
-    reading: SubjectPreparationReading;
+    reading: SubjectPreparationView;
 }
 
 /** Partial readiness notice: how many encounters are ready and that the rest

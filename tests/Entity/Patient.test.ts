@@ -44,6 +44,18 @@ describe('Patient (entity)', () => {
         expect(patient.getMemorableLabel()).toBeNull();
     });
 
+    it('reads a raw stored label trimmed', () => {
+        const patient = new Patient({ memorableLabel: '  The Wolf Man  ' });
+
+        expect(patient.getMemorableLabel()).toBe('The Wolf Man');
+    });
+
+    it('reads a blank stored label as no label', () => {
+        const patient = new Patient({ memorableLabel: '   ' });
+
+        expect(patient.getMemorableLabel()).toBeNull();
+    });
+
     it('clears the memorable label on null', () => {
         const patient = new Patient({ memorableLabel: 'The Wolf Man' });
 

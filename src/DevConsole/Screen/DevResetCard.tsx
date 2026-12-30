@@ -8,7 +8,7 @@ import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
 import { DevResetState } from '../State/DevResetState';
-import { DevResetPhase } from '../Value/DevResetSnapshot';
+import { DevResetPhase } from '../Value/DevResetReading';
 
 interface Props {
     onResetDone: () => void;

@@ -7,6 +7,7 @@ import { DownloadState } from './Value/DownloadState';
 import { HttpFileTransfer } from './HttpFileTransfer';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
 import { ModelInstallationAnnouncer } from './ModelInstallationAnnouncer';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * ModelDownload – Executes a single download task with state and progress tracking.
@@ -139,7 +140,7 @@ export class ModelDownload {
         } catch (error) {
             // Mark as failed
             this.setState(DownloadState.Failed);
-            const errorMessage = error instanceof Error ? error.message : String(error);
+            const errorMessage = ErrorMessage.describe(error);
             this.setError(errorMessage);
 
             this.logger.error('[ModelDownload] Download failed', error);
@@ -161,6 +162,12 @@ export class ModelDownload {
         this.currentFileProgress$.set(0);
 
         const destination = this.artifactStorage.getFile(this.modelConfig, file);
+        if (destination.exists && destination.size === file.sizeBytes) {
+            this.currentFileProgress$.set(100);
+            this.logger.debug('[ModelDownload] file already on disk, skipping', { filename });
+
+            return;
+        }
         const transfer = new HttpFileTransfer(destination, this.logger);
 
         await transfer.download(file.url, file.sizeBytes, (chunkProgress: number) => {

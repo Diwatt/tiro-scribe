@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { QueuedEncounter } from '@/ViewData';
+import type { QueuedEncounter } from '@/ViewModel/Queue/Value/QueuedEncounter';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
@@ -30,7 +30,13 @@ export function QueueWaitingEncounters(props: Props): React.JSX.Element {
                             accessibilityRole={props.onOpen === undefined ? undefined : 'button'}
                             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
                         >
-                            <View style={[STYLES.dot, encounter.isInterrupted() && STYLES.dotInterrupted]} />
+                            <View
+                                style={[
+                                    STYLES.dot,
+                                    encounter.isReadable && STYLES.dotReadable,
+                                    encounter.isInterrupted() && STYLES.dotInterrupted,
+                                ]}
+                            />
                             <View style={STYLES.flex}>
                                 <Text style={STYLES.label}>{encounter.label}</Text>
                                 <Text style={[STYLES.muted, encounter.isInterrupted() && STYLES.interrupted]}>
@@ -59,6 +65,7 @@ export function QueueWaitingEncounters(props: Props): React.JSX.Element {
 const STYLES = StyleSheet.create({
     dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: PaperInk.OCHRE },
     dotInterrupted: { backgroundColor: PaperInk.DANGER },
+    dotReadable: { backgroundColor: PaperInk.PROGRESS },
     flex: { flex: 1, gap: 2 },
     interrupted: { color: PaperInk.DANGER_INK },
     label: { fontSize: 16, color: PaperInk.TEXT },

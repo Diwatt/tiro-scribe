@@ -1,4 +1,4 @@
-import { File } from 'expo-file-system';
+import { DownloadTask, File } from 'expo-file-system';
 import type { AppLogger } from '@/Core/AppLogger';
 import { FileEraser } from '@/Core/FileEraser';
 import { ErrorMessage, InferenceModelDownloaderException } from '@/Exception';
@@ -7,10 +7,11 @@ import { ErrorMessage, InferenceModelDownloaderException } from '@/Exception';
  * HttpFileTransfer – Downloads a file over HTTP into a `.part` file, resuming
  * from the bytes already on disk (`Range: bytes=N-`); the caller verifies the
  * part (ChecksumVerifier) and then promotes it to its final destination, so a
- * corrupted part is discarded and never promoted. A server that ignores the
- * Range sends the whole file again (200): the chunk then replaces the part
- * cleanly, and a `416` discards the part and restarts from zero. Everything
- * streams in bounded chunks - no whole-file buffer.
+ * corrupted part is discarded and never promoted. The transfer rides Expo's
+ * background download task on iOS, so a suspended app keeps downloading. A
+ * server that ignores the Range sends the whole file again (200): the chunk
+ * then replaces the part cleanly, and a `416` discards the part and restarts
+ * from zero. Everything streams in bounded chunks - no whole-file buffer.
  */
 export class HttpFileTransfer {
     /** Copy buffer of the part append: bounded memory on 900 MB models. */
@@ -34,9 +35,12 @@ export class HttpFileTransfer {
         this.ensureParentDirectory();
 
         for (let attempt = 1; attempt <= HttpFileTransfer.MAX_ATTEMPTS; attempt += 1) {
-            const resumeOffset = this.getResumeOffset(totalBytes);
+            const resumeOffset = await this.recoverResumeOffset(url, totalBytes);
+            if (resumeOffset === totalBytes) {
+                // a previous attempt left a complete part: the caller verifies it
+                return;
+            }
             const chunkFile = this.chunkFile();
-            FileEraser.eraseIfPresent(chunkFile);
             try {
                 const isComplete = await this.isPartCompleted(url, chunkFile, totalBytes, resumeOffset, onProgress);
                 if (isComplete) {
@@ -45,9 +49,9 @@ export class HttpFileTransfer {
                     return;
                 }
             } catch (error: unknown) {
-                FileEraser.eraseIfPresent(chunkFile);
                 const isLastAttempt = attempt === HttpFileTransfer.MAX_ATTEMPTS;
                 if (isLastAttempt || !this.isRangeReset(error)) {
+                    // the partial chunk stays on disk: the next call resumes from it
                     throw new InferenceModelDownloaderException(
                         `Download failed: ${ErrorMessage.describe(error)}`,
                     );
@@ -59,8 +63,9 @@ export class HttpFileTransfer {
                 });
             }
 
-            // the part is stale for this attempt: the clean restart erases it
+            // the part is stale for this attempt: the clean restart erases both
             FileEraser.eraseIfPresent(this.partFile);
+            FileEraser.eraseIfPresent(this.chunkFile());
         }
 
         throw new InferenceModelDownloaderException(
@@ -78,6 +83,7 @@ export class HttpFileTransfer {
     /** Never reuse a part the checksum rejected. */
     public discard(): void {
         FileEraser.eraseIfPresent(this.partFile);
+        FileEraser.eraseIfPresent(this.chunkFile());
     }
 
     /** Downloads the remaining bytes into the chunk file: true when the part
@@ -91,14 +97,22 @@ export class HttpFileTransfer {
         onProgress?: (progress: number) => void,
     ): Promise<boolean> {
         const headers = resumeOffset > 0 ? { Range: `bytes=${resumeOffset}-` } : undefined;
-        const downloaded = await File.downloadFileAsync(url, chunkFile, {
+        const task = new DownloadTask(url, chunkFile, {
             headers,
-            idempotent: true,
+            sessionType: 'background',
             onProgress: ({ bytesWritten, totalBytes: downloadedTotal }) => {
                 onProgress?.(HttpFileTransfer.getProgress(resumeOffset, bytesWritten, downloadedTotal, totalBytes));
             },
         });
-
+        let downloaded: File | null;
+        try {
+            downloaded = await task.downloadAsync();
+        } finally {
+            task.release();
+        }
+        if (downloaded === null) {
+            throw new InferenceModelDownloaderException(`Download interrupted before completion: ${url}`);
+        }
         if (downloaded.size === totalBytes) {
             // the server sent the whole file (fresh download, or 200 OK where
             // the Range was ignored): the chunk replaces the part cleanly,
@@ -138,21 +152,54 @@ export class HttpFileTransfer {
         }
     }
 
-    /** The byte offset a resume may start from: an empty, oversized or
-     * complete-but-unverified part can never be trusted, so it is erased. */
-    private getResumeOffset(totalBytes: number): number {
+    /** The byte offset a resume may start from: the part plus the bytes of a
+     * partial chunk, folded into the part before the ranged request. */
+    private async recoverResumeOffset(url: string, totalBytes: number): Promise<number> {
+        const partSize = this.getPartSize(url, totalBytes);
+        const chunkFile = this.chunkFile();
+        if (!chunkFile.exists) {
+            return partSize;
+        }
+        const chunkSize = chunkFile.size;
+        if (chunkSize <= 0 || partSize + chunkSize > totalBytes) {
+            this.logger.warn('[HttpFileTransfer] discarding an unusable chunk', {
+                url,
+                partSize,
+                chunkSize,
+                totalBytes,
+            });
+            FileEraser.eraseIfPresent(chunkFile);
+
+            return partSize;
+        }
+        if (partSize === 0) {
+            await chunkFile.move(this.partFile, { overwrite: true });
+
+            return chunkSize;
+        }
+        await this.appendChunkToPart(chunkFile);
+        FileEraser.eraseIfPresent(chunkFile);
+
+        return partSize + chunkSize;
+    }
+
+    /** The bytes of a valid part: an oversized part can never be trusted and is
+     * erased together with the chunk whose base offset it carried. */
+    private getPartSize(url: string, totalBytes: number): number {
         if (!this.partFile.exists) {
             return 0;
         }
         const partSize = this.partFile.size;
-        if (partSize > 0 && partSize < totalBytes) {
+        if (partSize > 0 && partSize <= totalBytes) {
             return partSize;
         }
         this.logger.info('[HttpFileTransfer] discarding an unusable part', {
+            url,
             partUri: this.partFile.uri,
             partSize,
         });
         FileEraser.eraseIfPresent(this.partFile);
+        FileEraser.eraseIfPresent(this.chunkFile());
 
         return 0;
     }
@@ -176,7 +223,6 @@ export class HttpFileTransfer {
 
         return Math.min(overallBytes / totalBytes, 0.99);
     }
-
 
     private chunkFile(): File {
         return new File(`${this.destinationFile.uri}${HttpFileTransfer.CHUNK_SUFFIX}`);

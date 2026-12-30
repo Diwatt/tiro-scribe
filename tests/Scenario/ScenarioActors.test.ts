@@ -20,15 +20,12 @@ jest.mock('expo-file-system', () => jest.requireActual('expo-file-system'));
 
 import { File, Paths } from 'expo-file-system';
 import { SecureRecorder } from 'secure-recorder';
-import { EmbeddingModel, type ModelConfigResolver } from '@/InferenceModel';
 import { ReferenceDistance, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
-import type { VoiceCalibrator } from '@/InferenceModel/SpeakerRecognition';
-import type { Downloader } from '@/InferenceModel/Installation/Downloader';
+import type { VoiceCalibrator } from '@/Service';
 import type { Therapist } from '@/Entity/Therapist';
 import type { TherapistRepository } from '@/Repository';
 import { ScenarioException } from '@/Scenario/Exception/ScenarioException';
 import { ScenarioAudioEncryptor } from '@/Scenario/ScenarioAudioEncryptor';
-import { ScenarioEmbeddingPreparer } from '@/Scenario/ScenarioEmbeddingPreparer';
 import { ScenarioTherapistEnroller } from '@/Scenario/ScenarioTherapistEnroller';
 import type { ScenarioPackLocation } from '@/Scenario/ScenarioPackLocation';
 import type { ScenarioWavReader } from '@/Scenario/ScenarioWavReader';
@@ -94,38 +91,6 @@ describe('ScenarioAudioEncryptor', () => {
     });
 });
 
-describe('ScenarioEmbeddingPreparer', () => {
-    const makePreparer = (isInstalled: boolean) => {
-        const downloader = { ensureDownloaded: jest.fn(async () => undefined) };
-        const resolver = { isInstalled: jest.fn(async () => isInstalled) };
-
-        return {
-            downloader,
-            resolver,
-            preparer: new ScenarioEmbeddingPreparer(
-                downloader as unknown as Downloader,
-                resolver as unknown as ModelConfigResolver,
-            ),
-        };
-    };
-
-    it('does nothing when the embedding model is already installed', async () => {
-        const harness = makePreparer(true);
-
-        await harness.preparer.prepare();
-
-        expect(harness.downloader.ensureDownloaded).not.toHaveBeenCalled();
-    });
-
-    it('downloads the embedding model through the regular catalogue when missing', async () => {
-        const harness = makePreparer(false);
-
-        await harness.preparer.prepare();
-
-        expect(harness.downloader.ensureDownloaded).toHaveBeenCalledWith(EmbeddingModel.CAPABILITY);
-    });
-});
-
 describe('ScenarioTherapistEnroller', () => {
     const makeEnroller = (options: {
         therapist: {
@@ -162,6 +127,7 @@ describe('ScenarioTherapistEnroller', () => {
         getBiocodeModelVersion: () => modelVersion,
         setBiocode: jest.fn(),
         setBiocodeModelVersion: jest.fn(),
+        setFarVector: jest.fn(),
     });
 
     it('is not enrolled without a therapist on file', async () => {
@@ -194,6 +160,7 @@ describe('ScenarioTherapistEnroller', () => {
         expect(harness.voiceCalibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array), ReferenceDistance.Close);
         expect(therapist.setBiocode).toHaveBeenCalledWith([0.3, 0.4]);
         expect(therapist.setBiocodeModelVersion).toHaveBeenCalledWith(SpeakerModelContract.MODEL_VERSION);
+        expect(therapist.setFarVector).toHaveBeenCalledWith([]);
         expect(harness.therapistRepository.persist).toHaveBeenCalledWith(therapist as unknown as Therapist);
     });
 

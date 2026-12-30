@@ -2,7 +2,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { EventLoop } from '@/Util/EventLoop';
+import { EventLoop } from '@/Core/EventLoop';
 import type { Clock } from '../Clock';
 import { AudioDestroyer } from '../Recording/AudioDestroyer';
 import { SystemClock } from '../SystemClock';
@@ -14,7 +14,7 @@ import { PipelineActivity } from './PipelineActivity';
 import { StepGraph } from './StepGraph';
 import { StepJobReserver } from './StepJobReserver';
 import { StepJobRunner } from './StepJobRunner';
-import { ActivityPhase } from './Value/PipelineActivitySnapshot';
+import { ActivityPhase } from './Value/PipelineActivityReading';
 import { StepJobRunResult } from './Value/StepJobRunResult';
 
 /**

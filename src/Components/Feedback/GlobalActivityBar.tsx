@@ -1,4 +1,3 @@
-import { observer } from '@legendapp/state/react';
 import { AlertCircle, AlertTriangle, Check } from 'lucide-react-native';
 import type React from 'react';
 import { useEffect } from 'react';
@@ -7,10 +6,10 @@ import { ActivityIndicator, Surface, useTheme } from 'react-native-paper';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/Components/Primitives';
-import { Container } from '@/Core/Container';
-import { ActivityStatus, GlobalActivityStatus } from '@/State/Activity/GlobalActivityStatus';
+import { ActivityStatus } from '@/Entity';
 import type { ExtendedTheme } from '@/theme/AppTheme';
-import { getStatusColors } from '@/theme/AppTheme';
+import { getThemeColorsForStatusState } from '@/theme/AppTheme';
+import { ActivityStatusState } from '../Status/ActivityStatusState';
 
 // layout/constants for the bar. grouped into one object to keep the
 // top of the file tidy and make it easier to tweak values together.
@@ -66,7 +65,10 @@ export function GlobalActivityBar(props: GlobalActivityBarProps): React.JSX.Elem
         transform: [{ translateY: translateY.value }],
     }));
 
-    const statusColors = getStatusColors(theme, status);
+    const statusColors =
+        status === ActivityStatus.Ready
+            ? null
+            : getThemeColorsForStatusState(theme, ActivityStatusState.get(status));
     const displayMessage = message || '';
 
     const getStatusIcon = () => {
@@ -136,23 +138,6 @@ export function GlobalActivityBar(props: GlobalActivityBarProps): React.JSX.Elem
             )}
         </Animated.View>
     );
-}
-
-/**
- * Observed wrapper — reads the global store and passes values to the
- * presentational component. Use the named `GlobalActivityBar` export when you
- * want the pure component for stories/tests and pass props manually.
- */
-const ObservedGlobalActivityBarInner = observer(function ObservedGlobalActivityBarInner(): React.JSX.Element {
-    const globalActivityStatus = Container.get(GlobalActivityStatus);
-    // readFromStore() is the existing API returning { status, message, icon }
-    const { status, message, icon } = globalActivityStatus.readFromStore();
-
-    return <GlobalActivityBar status={status} message={message} icon={icon} />;
-});
-
-export function ObservedGlobalActivityBar(): React.JSX.Element {
-    return <ObservedGlobalActivityBarInner />;
 }
 
 const STYLES = StyleSheet.create({

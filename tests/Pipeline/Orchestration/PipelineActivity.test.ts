@@ -29,7 +29,7 @@ import {
     StepJobThrottler,
     Policy,
     PipelineActivity,
-    PipelineActivitySnapshot,
+    PipelineActivityReading,
     PipelineWorker,
     ProcessingProfile,
     RecordingReaderCache,
@@ -88,14 +88,14 @@ const ALL_WINDOW_TEXTS = Array.from({ length: 20 }, (_, index) => `turn ${index}
 /** Pumps microtasks until the pass published the phase: a hold resolves on
  * the wait's sleep request, a few ticks before the worker released the
  * reservation and set the wait. */
-const snapshotAtPhase = async (activity: PipelineActivity, phase: ActivityPhase): Promise<PipelineActivitySnapshot> => {
-    let snapshot = activity.getSnapshot();
-    for (let attempt = 0; attempt < 100 && snapshot.phase !== phase; attempt += 1) {
+const readingAtPhase = async (activity: PipelineActivity, phase: ActivityPhase): Promise<PipelineActivityReading> => {
+    let reading = activity.getReading();
+    for (let attempt = 0; attempt < 100 && reading.phase !== phase; attempt += 1) {
         await Promise.resolve();
-        snapshot = activity.getSnapshot();
+        reading = activity.getReading();
     }
 
-    return snapshot;
+    return reading;
 };
 
 const engineRef = { current: new StepTestEngine(ALL_WINDOW_TEXTS) };
@@ -213,7 +213,7 @@ describe('PipelineActivity', () => {
         const activity = new PipelineActivity();
         const phasesSeen: ActivityPhase[] = [];
         activity.subscribe(() => {
-            const phase = activity.getSnapshot().phase;
+            const phase = activity.getReading().phase;
             if (phasesSeen[phasesSeen.length - 1] !== phase) {
                 phasesSeen.push(phase);
             }
@@ -226,27 +226,27 @@ describe('PipelineActivity', () => {
         const hold = clock.whenHolding();
         const processed = worker.processPending();
         const held = await hold;
-        const heldSnapshot = await snapshotAtPhase(activity, ActivityPhase.Waiting);
-        expect(heldSnapshot.phase).toBe(ActivityPhase.Waiting);
-        expect(heldSnapshot.wait?.reason).toBe('model-unavailable');
-        expect(heldSnapshot.wait?.resumeWhen).toBeNull();
-        expect(heldSnapshot.wait?.startedAtMs).toBe(clock.now());
-        expect(heldSnapshot.wait?.totalMs).toBe(Scheduler.RESOURCE_RETRY_DELAY_MS);
-        expect(heldSnapshot.currentStepJob).toBeNull();
-        expect(heldSnapshot.nbProcessables).toBeGreaterThan(0);
-        expect(heldSnapshot.lastDeviceState).not.toBeNull();
+        const heldReading = await readingAtPhase(activity, ActivityPhase.Waiting);
+        expect(heldReading.phase).toBe(ActivityPhase.Waiting);
+        expect(heldReading.wait?.reason).toBe('model-unavailable');
+        expect(heldReading.wait?.resumeWhen).toBeNull();
+        expect(heldReading.wait?.startedAtMs).toBe(clock.now());
+        expect(heldReading.wait?.totalMs).toBe(Scheduler.RESOURCE_RETRY_DELAY_MS);
+        expect(heldReading.currentStepJob).toBeNull();
+        expect(heldReading.nbProcessables).toBeGreaterThan(0);
+        expect(heldReading.lastDeviceState).not.toBeNull();
 
         loader.isVadAvailable = true;
         clock.advance(held.durationMs);
         expect(await processed).toBe(3);
 
-        const finalSnapshot = activity.getSnapshot();
-        expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
-        expect(finalSnapshot.wait).toBeNull();
-        expect(finalSnapshot.currentStepJob).toBeNull();
-        expect(finalSnapshot.pace).not.toBeNull();
-        expect(finalSnapshot.lastDeviceState).not.toBeNull();
-        expect(finalSnapshot.nbProcessables).toBe(0);
+        const finalReading = activity.getReading();
+        expect(finalReading.phase).toBe(ActivityPhase.Idle);
+        expect(finalReading.wait).toBeNull();
+        expect(finalReading.currentStepJob).toBeNull();
+        expect(finalReading.pace).not.toBeNull();
+        expect(finalReading.lastDeviceState).not.toBeNull();
+        expect(finalReading.nbProcessables).toBe(0);
 
         expect(phasesSeen[0]).toBe(ActivityPhase.Processing);
         expect(phasesSeen).toContain(ActivityPhase.Waiting);
@@ -258,22 +258,22 @@ describe('PipelineActivity', () => {
         const worker = buildWorker(activity);
 
         worker.requestStop();
-        expect(activity.getSnapshot().phase).toBe(ActivityPhase.Paused);
+        expect(activity.getReading().phase).toBe(ActivityPhase.Paused);
         expect(await worker.processPending()).toBe(0);
-        expect(activity.getSnapshot().phase).toBe(ActivityPhase.Paused);
-        expect(activity.getSnapshot().currentStepJob).toBeNull();
+        expect(activity.getReading().phase).toBe(ActivityPhase.Paused);
+        expect(activity.getReading().currentStepJob).toBeNull();
 
         worker.resume();
         expect(await worker.processPending()).toBe(3);
-        expect(activity.getSnapshot().phase).toBe(ActivityPhase.Idle);
-        expect(activity.getSnapshot().wait).toBeNull();
+        expect(activity.getReading().phase).toBe(ActivityPhase.Idle);
+        expect(activity.getReading().wait).toBeNull();
     });
 
     it('the current job is visible while a job runs and cleared once it ends', async () => {
         const activity = new PipelineActivity();
         const jobsSeen: Array<{ step: StepKey; offset: number } | null> = [];
         activity.subscribe(() => {
-            const job = activity.getSnapshot().currentStepJob;
+            const job = activity.getReading().currentStepJob;
             const previous = jobsSeen[jobsSeen.length - 1];
             if (job?.step !== previous?.step || job?.offset !== previous?.offset || (job == null) !== (previous == null)) {
                 jobsSeen.push(job == null ? null : { step: job.step, offset: job.offset });
@@ -298,9 +298,9 @@ describe('PipelineActivity', () => {
 
         expect(await worker.processPending()).toBe(6); // the three real steps (3) plus every failed prosody attempt (3)
 
-        const finalSnapshot = activity.getSnapshot();
-        expect(finalSnapshot.phase).toBe(ActivityPhase.Idle);
-        expect(finalSnapshot.currentStepJob).toBeNull();
+        const finalReading = activity.getReading();
+        expect(finalReading.phase).toBe(ActivityPhase.Idle);
+        expect(finalReading.currentStepJob).toBeNull();
         expect(throwing.nbRunCalls).toBe(3); // one attempt per retry budget, then the item stops being processable
     });
 
@@ -330,8 +330,8 @@ describe('PipelineActivity', () => {
 
         // the worker is the only phase writer: a failed pass ends on
         // waiting, the retry publishes the wait detail right after
-        const finalSnapshot = activity.getSnapshot();
-        expect(finalSnapshot.phase).toBe(ActivityPhase.Waiting);
-        expect(finalSnapshot.currentStepJob).toBeNull();
+        const finalReading = activity.getReading();
+        expect(finalReading.phase).toBe(ActivityPhase.Waiting);
+        expect(finalReading.currentStepJob).toBeNull();
     });
 });

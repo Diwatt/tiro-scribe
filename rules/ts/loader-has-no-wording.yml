@@ -1,0 +1,12 @@
+id: loader-has-no-wording
+language: TSX
+severity: error
+message: "A *Loader returns facts (Loaded*): it never imports Localization or a *Formatter - wording belongs to the Presenter."
+files:
+  - "src/**/*Loader.ts"
+rule:
+  kind: import_statement
+  has:
+    field: source
+    kind: string
+    regex: 'Localization|Formatter'

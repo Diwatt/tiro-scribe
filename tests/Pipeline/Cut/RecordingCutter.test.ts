@@ -18,7 +18,7 @@ import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { PipelinePhase, PipelineTimings } from '../../../src/Pipeline/Value/PipelineTimings';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
-import { VadProbabilityTrack } from '../../../src/Pipeline/Cut/Value/VadProbabilityTrack';
+import { VadProbabilityTrack } from '../../../src/Entity/Value/VadProbabilityTrack';
 
 const WINDOW_SAMPLES = 512;
 const SAMPLE_RATE_HZ = 16000;

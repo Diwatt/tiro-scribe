@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckRow, Notice, PillButton, RoundIconButton, SegmentedControl, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { EncounterExportFormat } from '@/Service/Value/EncounterExportOptions';
+import { EncounterExportFormat } from '@/ViewModel/Encounter/Export/Value/EncounterExportOptions';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';

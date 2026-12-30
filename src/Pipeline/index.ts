@@ -48,7 +48,7 @@ export { AudioPhraseFrame } from './Cut/Value/AudioPhraseFrame';
 export { AudioSegment } from './Cut/Value/AudioSegment';
 export { CutPhrase } from './Cut/Value/CutPhrase';
 export { ActiveRecordingTracker } from './DeviceState/ActiveRecordingTracker';
-export { AppStateForegroundObserver } from './DeviceState/AppStateForegroundObserver';
+export { AppStateObserver } from './DeviceState/AppStateObserver';
 export { SystemDeviceStateReader } from './DeviceState/SystemDeviceStateReader';
 export { ThermalDropAwaiter } from './DeviceState/ThermalDropAwaiter';
 export { ThermalStatusMapper } from './DeviceState/ThermalStatusMapper';
@@ -93,8 +93,9 @@ export {
     EncounterProcessingStatusKind,
 } from './Orchestration/Value/EncounterProcessingStatus';
 export { EncounterProgress } from './Orchestration/Value/EncounterProgress';
+export { EncounterReadiness } from './Orchestration/Value/EncounterReadiness';
 export { FinishedStepJob } from './Orchestration/Value/FinishedStepJob';
-export { ActivityPhase, PipelineActivitySnapshot } from './Orchestration/Value/PipelineActivitySnapshot';
+export { ActivityPhase, PipelineActivityReading } from './Orchestration/Value/PipelineActivityReading';
 export { ProcessingProfile } from './Orchestration/Value/ProcessingProfile';
 export { StepJobRunResult } from './Orchestration/Value/StepJobRunResult';
 export { EncounterComparability } from './Prosody/Habit/EncounterComparability';

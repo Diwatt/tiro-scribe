@@ -4,14 +4,16 @@ import { NavigationBar, ScreenFrame, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import type { SubjectEvolutionView, SubjectPassageReading, SubjectPreparationReading } from '@/ViewData';
+import type { SubjectEvolutionView } from '@/ViewModel/SubjectSearch/Value/SubjectEvolutionView';
+import type { SubjectPassageView } from '@/ViewModel/SubjectSearch/Value/SubjectPassageView';
+import type { SubjectPreparationView } from '@/ViewModel/SubjectSearch/Value/SubjectPreparationView';
 import { SubjectEvolutionRow } from './SubjectEvolutionRow';
 import { SubjectPreparationNotice } from './SubjectPreparationNotice';
 
 interface Props {
     view: SubjectEvolutionView;
-    preparation?: SubjectPreparationReading | null;
-    onOpenPassage?: (passage: SubjectPassageReading) => void;
+    preparation?: SubjectPreparationView | null;
+    onOpenPassage?: (passage: SubjectPassageView) => void;
     onOpenEncounterPassages?: (encounterId: string) => void;
     onBack?: () => void;
 }

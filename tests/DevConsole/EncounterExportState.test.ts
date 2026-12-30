@@ -27,10 +27,10 @@ describe(EncounterExportState, () => {
         await state.exportLatest();
 
         expect(exporter.exportFor).toHaveBeenCalledWith([encounter]);
-        const snapshot = state.state$.get();
-        expect(snapshot.lastResult?.filePath).toBe('/x.json');
-        expect(snapshot.notification?.kind).toBe(NotificationKind.Success);
-        expect(snapshot.isLoading).toBe(false);
+        const reading = state.state$.get();
+        expect(reading.lastResult?.filePath).toBe('/x.json');
+        expect(reading.notification?.kind).toBe(NotificationKind.Success);
+        expect(reading.isLoading).toBe(false);
     });
 
     it('reports an error and never calls the exporter when no encounter exists', async () => {
@@ -88,9 +88,9 @@ describe(EncounterExportState, () => {
 
         await state.exportLatest();
 
-        const snapshot = state.state$.get();
-        expect(snapshot.error).toContain('Export failed:');
-        expect(snapshot.notification?.kind).toBe(NotificationKind.Error);
-        expect(snapshot.isLoading).toBe(false);
+        const reading = state.state$.get();
+        expect(reading.error).toContain('Export failed:');
+        expect(reading.notification?.kind).toBe(NotificationKind.Error);
+        expect(reading.isLoading).toBe(false);
     });
 });

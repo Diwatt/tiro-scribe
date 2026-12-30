@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { PipelineException } from '@/Exception';
-import { VadProbabilityTrack } from '@/Pipeline/Cut/Value/VadProbabilityTrack';
+import { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import { AbstractRepository } from './AbstractRepository';
 
 /**

@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { NamedSubject } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
     HabitStatus,
@@ -11,14 +12,14 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
-import {
-    ComparedVoiceReading,
-    VoiceAspect,
-    VoiceChange,
-    VoiceGapLevel,
-    VoiceHistoryFormatter,
-    VoiceSessionCurves,
-} from '@/ViewData';
+import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
+import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Value/VoiceAspect';
+import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
+import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Value/VoiceGapLevel';
+import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Value/VoiceSessionCurves';
+import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
+import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
+import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { EncounterVoiceTab } from '@/Screen/Encounter/Detail/EncounterVoiceTab';
 import { VoiceChangeExplanation } from '@/Screen/Encounter/Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '@/Screen/Encounter/Voice/VoiceComparedOverview';
@@ -27,7 +28,9 @@ import { VoiceHistoryLink } from '@/Screen/Encounter/Voice/VoiceHistoryLink';
 dayjs.extend(utc);
 
 const localization = new Localization();
-const display = new VoiceHistoryFormatter(localization);
+const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
+const display = new VoiceHistoryPresenter(localization, patientFormatter);
+const SUBJECT = new NamedSubject('patient-2', 'Sujet 2');
 
 const EMPTY_TRACK = new ProsodyTrack([], 0, 1);
 const curves = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30);
@@ -35,12 +38,12 @@ const curves = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30)
 const changeOf = (kind: ProsodyMeasureKind): VoiceChange =>
     new VoiceChange(kind, VoiceAspect.Pitch, ShiftDirection.Up, 186, 160, 150, 170, 1, 0.9, VoiceGapLevel.Slight, 3, []);
 
-const readingOf = (changes: readonly VoiceChange[]): ComparedVoiceReading =>
-    new ComparedVoiceReading(changes, [], 5, 30, 0, [], curves);
+const readingOf = (changes: readonly VoiceChange[]): ComparedVoiceView =>
+    new ComparedVoiceView(changes, [], 5, 30, 0, [], curves);
 
 const viewOf = (kind: ProsodyMeasureKind) =>
     display.getView(
-        'Sujet 2',
+        SUBJECT,
         new VoiceHistory(
             new Map([
                 [

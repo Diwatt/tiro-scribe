@@ -1,78 +1,71 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { PillButton, Text } from '@/Components';
-import { useLocalization } from '@/Localization';
-import type { EncounterSummaryFormatter } from '@/ViewData';
+import { ButtonKind, PillButton, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
+import { EncounterSummaryKind, type EncounterSummaryView } from '@/ViewModel/Encounter/Sheet/Value/EncounterSummaryView';
 
 interface Props {
-    summary: EncounterSummaryFormatter | null;
+    summary: EncounterSummaryView;
     onGenerate?: () => void;
 }
 
-/** Clinical summary tab: the free-text paragraphs of the summary, the map
- * progress while the merge has not landed, and the on-demand generation
- * when no summary was prepared. */
+/** Clinical summary tab: the complete summary with its origin, or the one card
+ * that says why there is no summary yet and what the therapist can do. */
 export function EncounterSummaryTab({ summary, onGenerate }: Props): React.JSX.Element {
-    const { LL } = useLocalization();
-
-    if (summary === null) {
+    if (summary.kind === EncounterSummaryKind.Ready) {
         return (
             <View style={STYLES.tab}>
-                <Text style={STYLES.empty}>{LL.encounterScreen.summaryEmpty()}</Text>
-                {onGenerate === undefined ? null : (
-                    <PillButton label={LL.encounterScreen.summaryGenerate()} onPress={onGenerate} />
-                )}
+                {summary.paragraphs.map((paragraph) => (
+                    <Text key={paragraph} style={STYLES.paragraph}>
+                        {paragraph}
+                    </Text>
+                ))}
+                {summary.body === null ? null : <Text style={STYLES.origin}>{summary.body}</Text>}
             </View>
         );
     }
 
     return (
         <View style={STYLES.tab}>
-            {summary.shouldShowProgress() ? (
-                <View style={STYLES.progress}>
-                    <Text style={STYLES.progressText}>
-                        {LL.encounterScreen.summaryInProgress({ count: summary.nbBlocks })}
-                    </Text>
-                </View>
-            ) : null}
-            {summary.shouldShowEmpty() ? (
-                <Text style={STYLES.empty}>{LL.encounterScreen.summaryEmpty()}</Text>
-            ) : (
-                summary.paragraphs.map((paragraph) => (
-                    <Text key={paragraph} style={STYLES.paragraph}>
-                        {paragraph}
-                    </Text>
-                ))
-            )}
+            <View style={STYLES.card}>
+                {summary.title === null ? null : <Text style={STYLES.cardTitle}>{summary.title}</Text>}
+                {summary.body === null ? null : <Text style={STYLES.cardBody}>{summary.body}</Text>}
+                {summary.hasAction() && onGenerate !== undefined ? (
+                    <PillButton
+                        label={summary.actionLabel ?? ''}
+                        kind={summary.isActionPrimary() ? ButtonKind.Primary : ButtonKind.Outline}
+                        onPress={onGenerate}
+                    />
+                ) : null}
+            </View>
         </View>
     );
 }
 
 const STYLES = StyleSheet.create({
-    empty: {
-        color: PaperInk.TEXT_MUTED,
+    card: {
+        gap: 10,
+        padding: 18,
+        borderRadius: 22,
+        borderWidth: 1,
+        borderColor: PaperInk.LINE,
+        backgroundColor: PaperInk.CARD,
+    },
+    cardBody: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED },
+    cardTitle: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: PaperInk.TEXT },
+    origin: {
         fontSize: 13,
         lineHeight: 18,
-        paddingHorizontal: 6,
-        paddingVertical: 28,
-        textAlign: 'center',
+        color: PaperInk.TEXT_MUTED,
+        paddingHorizontal: 4,
+        marginTop: 6,
     },
     paragraph: {
         color: PaperInk.TEXT,
         fontSize: 16,
         lineHeight: 24,
-        marginBottom: 12,
+        marginBottom: 14,
         paddingHorizontal: 4,
     },
-    progress: {
-        backgroundColor: PaperInk.OCHRE_SOFT,
-        borderRadius: 14,
-        marginBottom: 14,
-        marginHorizontal: 4,
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-    },
-    progressText: { color: PaperInk.OCHRE_INK, fontSize: 12, lineHeight: 17 },
     tab: { paddingTop: 2 },
 });

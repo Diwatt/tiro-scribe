@@ -3,7 +3,7 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, GroupedList, PillButton, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { DeviceRequirement } from '@/ViewData';
+import type { DeviceRequirement } from '@/Service/Value/DeviceRequirement';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

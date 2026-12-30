@@ -5,12 +5,12 @@ import { SubjectEvolutionScreen } from '@/Screen/SubjectSearch/SubjectEvolutionS
 import { SubjectNoticeScreen } from '@/Screen/SubjectSearch/SubjectNoticeScreen';
 import { SubjectPassagesScreen } from '@/Screen/SubjectSearch/SubjectPassagesScreen';
 import { SubjectSearchScreen } from '@/Screen/SubjectSearch/SubjectSearchScreen';
-import type { SubjectSearchReading } from '@/ViewData';
-import { SubjectAskFormatter } from '@/ViewData/SubjectSearch/SubjectAskFormatter';
-import { SubjectDateFormatter } from '@/ViewData/SubjectSearch/SubjectDateFormatter';
-import { SubjectEvolutionFormatter } from '@/ViewData/SubjectSearch/SubjectEvolutionFormatter';
-import { SubjectNoticeFormatter } from '@/ViewData/SubjectSearch/SubjectNoticeFormatter';
-import { SubjectPassageFormatter } from '@/ViewData/SubjectSearch/SubjectPassageFormatter';
+import type { SubjectSearchView } from '@/ViewModel/SubjectSearch/Value/SubjectSearchView';
+import { SubjectAskFormatter } from '@/ViewModel/SubjectSearch/SubjectAskFormatter';
+import { SubjectDateFormatter } from '@/ViewModel/SubjectSearch/SubjectDateFormatter';
+import { SubjectEvolutionFormatter } from '@/ViewModel/SubjectSearch/SubjectEvolutionFormatter';
+import { SubjectNoticeFormatter } from '@/ViewModel/SubjectSearch/SubjectNoticeFormatter';
+import { SubjectPassageFormatter } from '@/ViewModel/SubjectSearch/SubjectPassageFormatter';
 
 const localization = new Localization();
 const dateFormatter = new SubjectDateFormatter(localization);
@@ -31,7 +31,7 @@ const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
 );
 const FAILURE_VIEW = noticeFormatter.getFailureView();
 
-const makeProps = (reading: SubjectSearchReading) => ({
+const makeProps = (reading: SubjectSearchView) => ({
     reading,
     question: 'their sister',
     isPassagesExpanded: false,

@@ -4,7 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { LargeTitle, NavigationBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import type { QueuedEncounter, QueueStatus, RunningEncounter } from '@/ViewData';
+import type { QueueStatus } from '@/ViewModel/Queue/Value/QueueStatus';
+import type { QueuedEncounter } from '@/ViewModel/Queue/Value/QueuedEncounter';
+import type { RunningEncounter } from '@/ViewModel/Queue/Value/RunningEncounter';
 import { QueueRunningEncounter } from './QueueRunningEncounter';
 import { QueueStatusBanner } from './QueueStatusBanner';
 import { QueueWaitingEncounters } from './QueueWaitingEncounters';
@@ -13,7 +15,6 @@ interface Props {
     /** Null on an empty queue. */
     status: QueueStatus | null;
     remainingMinutes?: number;
-    isWaitingForRetry?: boolean;
     nbQueuedEncounters: number;
     overallProgress: number;
     current?: RunningEncounter;
@@ -21,6 +22,7 @@ interface Props {
     onBack?: () => void;
     onResume?: (id: string) => void;
     onOpenCurrent?: () => void;
+    onReadCurrent?: () => void;
     onOpenEncounter?: (id: string) => void;
 }
 
@@ -43,8 +45,8 @@ export function QueueScreen(props: Props): React.JSX.Element {
             {props.current ? (
                 <QueueRunningEncounter
                     encounter={props.current}
-                    isWaitingForRetry={props.isWaitingForRetry}
                     onPress={props.onOpenCurrent}
+                    onReadTranscript={props.onReadCurrent}
                 />
             ) : null}
             {props.next.length > 0 ? (

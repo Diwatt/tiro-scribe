@@ -9,10 +9,15 @@ jest.mock('@/Components', () => {
     };
 });
 
+import { ButtonKind } from '@/Components';
 import { Localization } from '@/Localization';
-import { AnalysisStage, AnalysisStatus, AnalysisStatusKind, PatientStatus, PatientSummary, StageState } from '@/ViewData';
+import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
+import { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
+import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
+import { AnalysisStatus, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatus';
 import { AnalysisScreen } from '@/Screen/Encounter/Detail/AnalysisScreen';
-import { EncounterAnalysisConfirmation } from '@/State/Encounter/Value/EncounterAnalysisConfirmation';
+import { EncounterAnalysisConfirmation } from '@/ViewModel/Encounter/Analysis/Value/EncounterAnalysisConfirmation';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();
@@ -32,25 +37,70 @@ const hasProp = (node: unknown, prop: string, expected: string): boolean =>
     findElementsByProp(node, prop, expected).length > 0;
 
 const STAGES = [
-    new AnalysisStage('Voice', '', StageState.Done),
-    new AnalysisStage('Text', '', StageState.Done),
-    new AnalysisStage('Speakers', 'You and another voice', StageState.Done),
-    new AnalysisStage('Audio destroyed', 'No sound trace of the encounter remains', StageState.Done),
-    new AnalysisStage('Subject recognised', 'Your confirmation is needed', StageState.Ask),
-    new AnalysisStage('Mini-summary', 'On demand, from the encounter', StageState.Todo),
+    new AnalysisStage('Voice', '', AnalysisStageStatus.Done),
+    new AnalysisStage('Text', '', AnalysisStageStatus.Done),
+    new AnalysisStage('Speakers', 'You and another voice', AnalysisStageStatus.Done),
+    new AnalysisStage('Audio destroyed', 'No sound trace of the encounter remains', AnalysisStageStatus.Done),
+    new AnalysisStage('Subject recognised', 'Your confirmation is needed', AnalysisStageStatus.Ask),
+    new AnalysisStage('Mini-summary', 'On demand, from the encounter', AnalysisStageStatus.Todo),
 ];
 
 const PATIENTS = [
-    new PatientSummary('patient-a', 'Sujet 2', '', '1 séance', PatientStatus.None, ''),
-    new PatientSummary('patient-b', 'Sujet 3', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
+    new PatientSummary('patient-a', 'Sujet 2', '2', '', '1 séance', PatientStatus.None, ''),
+    new PatientSummary('patient-b', 'Sujet 3', '3', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
 ];
+
+describe('AnalysisScreen read transcript action', () => {
+    it('offers the main read action once the encounter is readable', () => {
+        const element = renderScreen({
+            encounterLabel: 'Tuesday · 28 min',
+            stages: STAGES,
+            isReadable: true,
+            onReadTranscript: jest.fn(),
+        });
+        const buttons = findElementsByProp(element, 'label', LL.analysis.readTranscript());
+
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0].props.kind).toBe(ButtonKind.Primary);
+    });
+
+    it('passes the read action to outline while a confirmation is awaited', () => {
+        const element = renderScreen({
+            encounterLabel: 'Tuesday · 28 min',
+            stages: STAGES,
+            isReadable: true,
+            subjectConfirmation: new EncounterAnalysisConfirmation('Sujet 2'),
+            onReadTranscript: jest.fn(),
+        });
+        const buttons = findElementsByProp(element, 'label', LL.analysis.readTranscript());
+
+        expect(buttons[0].props.kind).toBe(ButtonKind.Outline);
+    });
+
+    it('hides the read action while the encounter is not readable', () => {
+        const element = renderScreen({
+            encounterLabel: 'Tuesday · 28 min',
+            stages: STAGES,
+            isReadable: false,
+            onReadTranscript: jest.fn(),
+        });
+
+        expect(findElementsByProp(element, 'label', LL.analysis.readTranscript())).toHaveLength(0);
+    });
+
+    it('hides the read action without a handler', () => {
+        const element = renderScreen({ encounterLabel: 'Tuesday · 28 min', stages: STAGES, isReadable: true });
+
+        expect(findElementsByProp(element, 'label', LL.analysis.readTranscript())).toHaveLength(0);
+    });
+});
 
 describe('AnalysisScreen confirmation card', () => {
     it('shows the closest subject wording and the three confirmation actions', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', 'patient-a', 'Sujet 2'),
+            subjectConfirmation: new EncounterAnalysisConfirmation('Sujet 2'),
         });
         const texts = collectText(element);
 
@@ -68,7 +118,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', 'patient-a', 'Sujet 2'),
+            subjectConfirmation: new EncounterAnalysisConfirmation('Sujet 2'),
             onIdentify,
         });
 
@@ -79,7 +129,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', 'patient-a', 'Sujet 2'),
+            subjectConfirmation: new EncounterAnalysisConfirmation('Sujet 2'),
         });
 
         expect(hasProp(element, 'label', LL.analysis.identify())).toBe(false);
@@ -89,7 +139,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', null, null),
+            subjectConfirmation: new EncounterAnalysisConfirmation(null),
         });
         const texts = collectText(element);
 
@@ -116,7 +166,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation('provisional-1', null, null),
+            subjectConfirmation: new EncounterAnalysisConfirmation(null),
             isSelectorOpen: true,
             query: '',
             patients: PATIENTS,

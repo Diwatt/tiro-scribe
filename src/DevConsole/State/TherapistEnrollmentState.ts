@@ -8,8 +8,9 @@ import { FixtureException } from '../Exception/FixtureException';
 import { EnrollmentRecording } from '../Seed/EnrollmentRecording';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
 import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
-import { TherapistEnrollmentSnapshot } from '../Value/TherapistEnrollmentSnapshot';
+import { TherapistEnrollmentReading } from '../Value/TherapistEnrollmentReading';
 import { TimeRange } from '../Value/TimeRange';
+import { ErrorMessage } from '@/Exception';
 
 /** ViewModel of the Psy tab: enroll the dev therapist from a time range of a recording. */
 export class TherapistEnrollmentState {
@@ -28,7 +29,7 @@ export class TherapistEnrollmentState {
 
     public static readonly FAR_FILE_NAME = 'onboarding-far-16k.wav';
 
-    public readonly state$ = observable(new TherapistEnrollmentSnapshot());
+    public readonly state$ = observable(new TherapistEnrollmentReading());
 
     private enrollmentInFlight: Promise<void> | null = null;
 
@@ -78,7 +79,7 @@ export class TherapistEnrollmentState {
         } catch (error) {
             this.reportPresetError(error);
             throw new FixtureException(
-                error instanceof Error ? error.message : String(error),
+                ErrorMessage.describe(error),
                 'FIXTURE_NOT_FOUND',
                 error instanceof Error ? error : undefined,
             );
@@ -103,7 +104,7 @@ export class TherapistEnrollmentState {
         } catch (error) {
             this.reportPresetError(error);
             throw new FixtureException(
-                error instanceof Error ? error.message : String(error),
+                ErrorMessage.describe(error),
                 'FIXTURE_NOT_FOUND',
                 error instanceof Error ? error : undefined,
             );
@@ -177,7 +178,7 @@ export class TherapistEnrollmentState {
                 ),
             });
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.state$.assign({
                 error: message,
                 notification: new ConsoleNotification(message, NotificationKind.Error),
@@ -216,7 +217,7 @@ export class TherapistEnrollmentState {
     }
 
     private reportPresetError(error: unknown): void {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = ErrorMessage.describe(error);
         this.state$.assign({
             error: message,
             notification: new ConsoleNotification(message, NotificationKind.Error),

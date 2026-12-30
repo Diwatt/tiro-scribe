@@ -1,6 +1,6 @@
 /**
  * DevOverlayState tests: the state adapts the pipeline activity's
- * subscribe/getSnapshot to its observable, and the enabled switch persists
+ * subscribe/getReading to its observable, and the enabled switch persists
  * its value.
  */
 
@@ -59,7 +59,7 @@ const pumpMicrotasks = async (): Promise<void> => {
 };
 
 describe('DevOverlayState', () => {
-    it('adapts a pipeline activity write into its display snapshot', async () => {
+    it('adapts a pipeline activity write into its display reading', async () => {
         const activity = new PipelineActivity();
         const state = new DevOverlayState(activity, () => makeQueueRepository(), () => makeAsrSegmentRepository(8), makeLogger());
 
@@ -71,21 +71,21 @@ describe('DevOverlayState', () => {
         activity.setPace(Pace.Normal);
         await pumpMicrotasks();
 
-        const snapshot = state.snapshot$.get();
-        expect(snapshot.activity.phase).toBe(ActivityPhase.Processing);
-        expect(snapshot.getJobLabel(1_000)).toBe('Asr · 8 transcribed · 0:00');
-        expect(snapshot.getQueueLabel()).toBeNull(); // the database is closed: no counters yet
+        const reading = state.overlay$.get();
+        expect(reading.activity.phase).toBe(ActivityPhase.Processing);
+        expect(reading.getJobLabel(1_000)).toBe('Asr · 8 transcribed · 0:00');
+        expect(reading.getQueueLabel()).toBeNull(); // the database is closed: no counters yet
     });
 
     it('seeds the live battery and thermal readings once at construction', async () => {
         const state = new DevOverlayState(new PipelineActivity(), () => makeQueueRepository(), () => makeAsrSegmentRepository(0), makeLogger());
         await pumpMicrotasks();
 
-        const snapshot = state.snapshot$.get();
-        expect(snapshot.device.batteryLevel).toBe(0.72);
-        expect(snapshot.device.isCharging).toBe(true);
-        expect(snapshot.device.thermalStatus).toBe(ThermalStatus.Light);
-        expect(snapshot.activity.phase).toBe(ActivityPhase.Idle);
+        const reading = state.overlay$.get();
+        expect(reading.device.batteryLevel).toBe(0.72);
+        expect(reading.device.isCharging).toBe(true);
+        expect(reading.device.thermalStatus).toBe(ThermalStatus.Light);
+        expect(reading.activity.phase).toBe(ActivityPhase.Idle);
     });
 
     it('publishes the wait the throttle recorded', async () => {
@@ -96,9 +96,9 @@ describe('DevOverlayState', () => {
         activity.setPhase(ActivityPhase.Waiting);
         await pumpMicrotasks();
 
-        const snapshot = state.snapshot$.get();
-        expect(snapshot.getWaitingLabel(11_000)).toBe('duty-cycle cooldown · 10s left');
-        expect(snapshot.getCooldownRemainingMs(11_000)).toBe(10_000);
+        const reading = state.overlay$.get();
+        expect(reading.getWaitingLabel(11_000)).toBe('duty-cycle cooldown · 10s left');
+        expect(reading.getCooldownRemainingMs(11_000)).toBe(10_000);
     });
 
     it('clamps the launcher position inside the window', () => {

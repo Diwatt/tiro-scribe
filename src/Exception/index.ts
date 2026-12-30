@@ -35,6 +35,7 @@ export { RecordingFilePathNotAvailableException } from './RecordingFilePathNotAv
 export { RecordingPermissionException } from './RecordingPermissionException';
 export { RecordingTooShortException } from './RecordingTooShortException';
 export { RecordingUriUnavailableException } from './RecordingUriUnavailableException';
+export { RouteParameterMissingException } from './RouteParameterMissingException';
 export { SharingUnavailableException } from './SharingUnavailableException';
 export { SpeakerIdException } from './SpeakerIdException';
 export { SpeakerVectorExtractionException } from './SpeakerVectorExtractionException';

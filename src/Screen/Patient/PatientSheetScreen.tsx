@@ -4,8 +4,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
     ButtonKind,
     Disclosure,
-    type Fact,
-    FactGrid,
     GroupedList,
     NavigationBar,
     Panel,
@@ -20,10 +18,13 @@ import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { SubjectColor } from '@/theme/SubjectColor';
 import { TypeScale } from '@/theme/TypeScale';
-import type { EncounterRow } from '@/ViewData';
+import type { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
+import type { Fact } from '@/ViewModel/Patient/Value/Fact';
+import { FactGrid } from './FactGrid';
 
 interface Props {
     name: string;
+    patientInitial: string;
     patientKey: string;
     recognisedLabel: string;
     facts: readonly Fact[];
@@ -58,7 +59,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
             />
             <View style={STYLES.identity}>
                 <Text style={[STYLES.avatar, SubjectColor.of(props.patientKey).getAvatarStyle()]}>
-                    {props.name.trim().split(' ').pop()?.charAt(0)}
+                    {props.patientInitial}
                 </Text>
                 <View style={STYLES.flex}>
                     <Text style={TypeScale.TITLE} accessibilityRole="header">

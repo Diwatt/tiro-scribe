@@ -1,0 +1,15 @@
+id: reading-is-a-measure
+language: TSX
+severity: error
+message: "Reading is reserved for measurements (sensor, signal, inference). A screen value is a *View; a state is a *State or a Loaded*."
+files:
+  - "src/ViewModel/**"
+rule:
+  any:
+    - kind: class_declaration
+    - kind: interface_declaration
+    - kind: enum_declaration
+    - kind: type_alias_declaration
+  has:
+    field: name
+    regex: 'Reading$'

@@ -86,6 +86,10 @@ export class AppConfig {
         return __DEV__;
     }
 
+    public get isScenarioMode(): boolean {
+        return process.env.EXPO_PUBLIC_SCENARIO_MODE === '1';
+    }
+
     public get isStorybookEnabled(): boolean {
         return this.isDev && this.config.STORYBOOK_ENABLED;
     }

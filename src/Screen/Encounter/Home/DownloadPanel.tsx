@@ -3,11 +3,11 @@ import { Pressable, StyleSheet } from 'react-native';
 import { ButtonKind, Panel, PillButton, ProgressBar, Text } from '@/Components';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
-import type { DownloadPanelReading } from '@/ViewData';
-import { DownloadPanelAction } from '@/ViewData';
+import type { DownloadPanelView } from '@/ViewModel/Home/Value/DownloadPanelView';
+import { DownloadPanelAction } from '@/ViewModel/Home/Value/DownloadPanelAction';
 
 interface Props {
-    reading: DownloadPanelReading | null;
+    reading: DownloadPanelView | null;
     onOpenModels?: () => void;
     onInstall?: () => void;
     onRetry?: () => void;

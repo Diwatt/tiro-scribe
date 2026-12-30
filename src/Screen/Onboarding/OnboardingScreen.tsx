@@ -6,9 +6,9 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization/Localization';
-import { type OnboardingFormInput, OnboardingSchema } from '@/State/Onboarding';
-import { OnboardingState } from '@/State/Onboarding/OnboardingState';
-import { OnboardingStep } from '@/State/Onboarding/OnboardingStep';
+import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
+import { type OnboardingFormInput, OnboardingSchema } from '@/ViewModel/Onboarding/OnboardingSchema';
+import { OnboardingStep } from '@/ViewModel/Onboarding/OnboardingStep';
 import { PaperInk } from '@/theme/PaperInk';
 import { StepRecovery } from './StepRecovery';
 import { StepVault } from './StepVault';
@@ -26,8 +26,8 @@ export const OnboardingScreen = observer((_props: OnboardingScreenProps): React.
     const { locale } = useLocalization();
     const onboarding = Container.get(OnboardingState);
     const step = onboarding.step.get() ?? OnboardingStep.Account;
-    const visibleSteps = [OnboardingStep.Account, OnboardingStep.Voice, OnboardingStep.Recovery];
-    const total = visibleSteps.length;
+    const stepPosition = OnboardingState.getStepPosition(step);
+    const total = OnboardingState.VISIBLE_STEPS.length;
 
     const methods = useForm<OnboardingFormInput>({
         defaultValues: { ...OnboardingSchema.defaults, language: locale },
@@ -43,11 +43,11 @@ export const OnboardingScreen = observer((_props: OnboardingScreenProps): React.
         <FormProvider {...methods}>
             <KeyboardAvoidingView style={STYLES.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
                 {step === OnboardingStep.Voice ? (
-                    <StepVoice step={2} total={total} />
+                    <StepVoice step={stepPosition} total={total} />
                 ) : step === OnboardingStep.Recovery ? (
-                    <StepRecovery step={3} total={total} />
+                    <StepRecovery step={stepPosition} total={total} />
                 ) : (
-                    <StepVault step={1} total={total} />
+                    <StepVault step={stepPosition} total={total} />
                 )}
             </KeyboardAvoidingView>
         </FormProvider>

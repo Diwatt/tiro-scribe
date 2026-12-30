@@ -13,7 +13,8 @@ import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import type { EncryptionRoundTripTiming } from '../Value/EncryptionRoundTripTiming';
 import { WhisperFreeDecodeResult } from '../Value/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSegmentResult } from '../Value/WhisperFreeDecodeSegmentResult';
-import { WhisperFreeDecodeSnapshot } from '../Value/WhisperFreeDecodeSnapshot';
+import { WhisperFreeDecodeReading } from '../Value/WhisperFreeDecodeReading';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * ViewModel of the Whisper free-decode benchmark card: transcribes the 27 v3 podcast segments with the production
@@ -29,7 +30,7 @@ export class WhisperFreeDecodeState {
     private static readonly LANGUAGE_TAG = 'fr';
     private static readonly WINDOW_MANIFEST_SCHEMA = z.object({ segment: z.number() }).array();
 
-    public readonly state$ = observable(new WhisperFreeDecodeSnapshot());
+    public readonly state$ = observable(new WhisperFreeDecodeReading());
 
     public constructor(
         private readonly logger: AppLogger,
@@ -53,7 +54,7 @@ export class WhisperFreeDecodeState {
 
     /** Errors land in the state; they are not rethrown. */
     public async run(encoderPath: string, statePath: string, fixtureDirectory: string): Promise<void> {
-        this.state$.set(new WhisperFreeDecodeSnapshot(true, 'reading segment manifest'));
+        this.state$.set(new WhisperFreeDecodeReading(true, 'reading segment manifest'));
 
         let engine: WhisperEngine | null = null;
         try {
@@ -114,7 +115,7 @@ export class WhisperFreeDecodeState {
                 nbLoopBreaks: result.nbLoopBreaks,
             });
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.state$.assign({ error: message, status: 'failed' });
             this.logger.error('[WhisperFreeDecodeState] failed', { message });
         } finally {

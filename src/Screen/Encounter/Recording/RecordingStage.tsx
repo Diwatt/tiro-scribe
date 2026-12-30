@@ -7,7 +7,7 @@ import type { Event } from '@/Core/Event';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import type { VoiceLevelReading } from '@/ViewData';
+import type { VoiceLevelView } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelView';
 import { VoiceLevelCircle } from './VoiceLevelCircle';
 import { VoiceLevelIndicator } from './VoiceLevelIndicator';
 
@@ -15,7 +15,7 @@ interface Props {
     elapsed: string;
     startedAt: string;
     isPaused: boolean;
-    voiceLevel: VoiceLevelReading;
+    voiceLevel: VoiceLevelView;
     error?: string | null;
     voiceMotion?: Event<number> | null;
     initialVoiceMotionRatio?: number;

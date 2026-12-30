@@ -2,13 +2,14 @@ import type React from 'react';
 import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
-import type { VoiceHistoryMeasureFormatter, VoiceHistoryPointFormatter } from '@/ViewData';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceHistoryChartGeometry } from './VoiceHistoryChartGeometry';
+import { VoiceHistoryChartGeometry } from '@/ViewModel/Voice/History/Value/VoiceHistoryChartGeometry';
+import type { VoiceHistoryMeasureView } from '@/ViewModel/Voice/History/Value/VoiceHistoryMeasureView';
+import type { VoiceHistoryPointView } from '@/ViewModel/Voice/History/Value/VoiceHistoryPointView';
 import { VoiceHistoryDot } from './VoiceHistoryDot';
 
 interface Props {
-    measure: VoiceHistoryMeasureFormatter;
+    measure: VoiceHistoryMeasureView;
     label: string;
     height?: number;
 }
@@ -36,8 +37,7 @@ export function VoiceHistoryChart({ measure, label, height = 150 }: Props): Reac
                             width={width}
                             height={Math.max(
                                 2,
-                                geometry.getY(measure.habitLow, height) -
-                                    geometry.getY(measure.habitHigh, height),
+                                geometry.getY(measure.habitLow, height) - geometry.getY(measure.habitHigh, height),
                             )}
                             fill={PaperInk.ACCENT_SOFT}
                         />
@@ -50,7 +50,7 @@ export function VoiceHistoryChart({ measure, label, height = 150 }: Props): Reac
                         stroke={PaperInk.LINE}
                         strokeWidth={1}
                     />
-                    {measure.points.map((point: VoiceHistoryPointFormatter, index: number) => (
+                    {measure.points.map((point: VoiceHistoryPointView, index: number) => (
                         <VoiceHistoryDot
                             key={point.encounterId}
                             point={point}

@@ -265,20 +265,6 @@ describe('EncounterRepository scoped status writes', () => {
     });
 });
 
-describe('EncounterRepository findRecent', () => {
-    test('returns the newest encounters first, up to the limit', async () => {
-        const { repository, therapistUuid, close } = await makeRepository();
-        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-old', createdAt: dayjs.utc('2026-01-01T10:00:00Z') }));
-        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-mid', createdAt: dayjs.utc('2026-02-01T10:00:00Z') }));
-        await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-new', createdAt: dayjs.utc('2026-03-01T10:00:00Z') }));
-
-        const recent = await repository.findRecent(2);
-
-        expect(recent.map((encounter) => encounter.getUuid())).toEqual(['enc-new', 'enc-mid']);
-        await close();
-    });
-});
-
 describe('EncounterRepository findAllNewestFirst', () => {
     test('returns every encounter newest first without a limit', async () => {
         const { repository, therapistUuid, close } = await makeRepository();
@@ -408,16 +394,7 @@ describe('EncounterRepository getRankForPatient', () => {
         await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-3', ...at('2026-03-01T10:00:00Z') }));
         await repository.persist(makeEncounter(therapistUuid, { uuid: 'enc-other', createdAt: dayjs.utc('2026-01-15T10:00:00Z') }));
 
-        expect(await repository.getRankForPatient(second)).toBe(2);
-        await close();
-    });
-
-    test('has no rank while no patient is attached', async () => {
-        const { repository, therapistUuid, close } = await makeRankRepository();
-        const encounter = makeEncounter(therapistUuid, { uuid: 'enc-alone' });
-        await repository.persist(encounter);
-
-        expect(await repository.getRankForPatient(encounter)).toBeNull();
+        expect(await repository.getRankForPatient(second, patientUuid)).toBe(2);
         await close();
     });
 });

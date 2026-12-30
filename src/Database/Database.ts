@@ -13,6 +13,7 @@ import { DatabaseWriteQueue } from './DatabaseWriteQueue';
 import { SchemaMigrationChain } from './SchemaMigrationChain';
 import { SchemaMigrator } from './SchemaMigrator';
 import { SqlCipherConnection } from './SqlCipherConnection';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * Database: MikroORM singleton over the expo-sqlite connection (kysely-expo dialect).
@@ -115,7 +116,7 @@ export class Database {
             await deleteDatabaseAsync(appConfig.databaseName);
         } catch (error: unknown) {
             Container.get(AppLogger).warn('[Database] native delete refused, erasing the files directly', {
-                error: error instanceof Error ? error.message : String(error),
+                error: ErrorMessage.describe(error),
             });
         }
         await SqlCipherConnection.deleteDatabaseFiles(appConfig.databaseName);

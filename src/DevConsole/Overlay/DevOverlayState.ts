@@ -8,10 +8,11 @@ import { QueueItemStatus, StepKey } from '@/Entity';
 import { PipelineActivity, ThermalStatusMapper } from '@/Pipeline';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { DevOverlaySnapshot } from './DevOverlaySnapshot';
+import { DevOverlayReading } from './DevOverlayReading';
 import { LiveSignals } from './LiveSignals';
 import { PhoneReading } from './PhoneReading';
 import { QueueCounts } from './QueueCounts';
+import { ErrorMessage } from '@/Exception';
 
 /** Where the floating dev-console button sits, in window points. */
 export interface LauncherPosition {
@@ -20,7 +21,7 @@ export interface LauncherPosition {
 }
 
 /**
- * DevOverlayState - adapts the pipeline activity's subscribe/getSnapshot to a
+ * DevOverlayState - adapts the pipeline activity's subscribe/getReading to a
  * Legend-State observable for the overlay, and completes it with the phone's
  * existing push signals (battery state and level events, thermal level
  * events) plus the queue counters read from the repository. The memory has no
@@ -32,7 +33,7 @@ export class DevOverlayState {
     private static readonly STORAGE_KEY = 'dev-overlay-enabled';
     private static readonly LAUNCHER_POSITION_STORAGE_KEY = 'dev-overlay-launcher-position';
 
-    public readonly snapshot$: Observable<DevOverlaySnapshot> = observable(DevOverlaySnapshot.idle());
+    public readonly overlay$: Observable<DevOverlayReading> = observable(DevOverlayReading.idle());
     public readonly isEnabled$: Observable<boolean> = observable(false);
     public readonly launcherPosition$: Observable<LauncherPosition | null> = observable(null);
 
@@ -124,7 +125,7 @@ export class DevOverlayState {
         } catch (error: unknown) {
             // the database opens at the unlock: the overlay renders before it and reads nothing yet
             this.logger.debug('[DevOverlayState] queue counters unavailable', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
 
             return this.queue;
@@ -132,21 +133,21 @@ export class DevOverlayState {
     }
 
     private async refresh(): Promise<void> {
-        const activitySnapshot = this.activity.getSnapshot();
-        const currentStepJob = activitySnapshot.currentStepJob;
+        const activityReading = this.activity.getReading();
+        const currentStepJob = activityReading.currentStepJob;
         const queue = await this.getQueueCounts();
         const nbAsrSegments =
             currentStepJob == null || currentStepJob.step !== StepKey.Asr
                 ? null
                 : await this.countAsrSegments(currentStepJob.encounterId);
 
-        const snapshot = new DevOverlaySnapshot(
-            activitySnapshot,
+        const reading = new DevOverlayReading(
+            activityReading,
             nbAsrSegments,
-            PhoneReading.fromDeviceState(activitySnapshot.lastDeviceState).setLive(this.liveSignals$.get()),
+            PhoneReading.fromDeviceState(activityReading.lastDeviceState).setLive(this.liveSignals$.get()),
             queue,
         );
-        this.snapshot$.set(snapshot);
+        this.overlay$.set(reading);
     }
 
     private restoreLauncherPosition(): void {

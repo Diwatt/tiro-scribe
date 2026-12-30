@@ -2,6 +2,7 @@ import { openDatabaseAsync } from 'expo-sqlite';
 import { Container } from '@/Core/Container';
 import { AppConfig } from '@/Core/AppConfig';
 import type { AppLogger } from '@/Core/AppLogger';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * DatabaseSurvivalProbe – durability diagnostic: writes a marker row through a
@@ -36,7 +37,7 @@ export class DatabaseSurvivalProbe {
             });
         } catch (error: unknown) {
             logger.error('[DatabaseSurvivalProbe] failed', {
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
         }
     }

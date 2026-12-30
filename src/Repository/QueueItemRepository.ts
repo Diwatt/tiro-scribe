@@ -23,10 +23,29 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         return true;
     }
 
+    /** How many queue items still await processing: the processable ones plus
+     * the job currently reserved. A Running item is invisible to
+     * findProcessable yet must keep the background grant alive while it runs. */
+    public async countUnfinishedItems(): Promise<number> {
+        const [processable, running] = await Promise.all([
+            this.findProcessable(),
+            this.find({ status: QueueItemStatus.Running }),
+        ]);
+
+        return processable.length + running.length;
+    }
+
     /** Every queue item of one encounter, any status: the UI derives the
      * encounter's processing state from them. */
     public async findByEncounter(encounterId: string): Promise<QueueItem[]> {
         return this.find({ encounterId });
+    }
+
+    /** Every queue item of a batch of encounters, any status, in one read. */
+    public async findByEncounters(encounterIds: readonly string[]): Promise<QueueItem[]> {
+        const wantedIds = new Set(encounterIds);
+
+        return (await this.find({})).filter((item) => wantedIds.has(item.getEncounterId()));
     }
 
     /** The encounters whose queue still holds work (pending, running or

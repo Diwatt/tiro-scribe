@@ -1,6 +1,7 @@
 import type { LoggerInstance } from 'react-native-logs';
 import { AppConfig } from '@/Core/AppConfig';
 import { Container } from '@/Core/Container';
+import { DeviceLogLocation } from '@/Core/DeviceLogLocation';
 import { TiroScribeException } from '@/Exception';
 import { LogChannel } from './LogChannel';
 
@@ -18,9 +19,9 @@ export class AppLogger {
 
     private readonly channels: ReadonlyMap<string, LogChannel>;
 
-    public constructor(config: AppConfig) {
+    public constructor(config: AppConfig, deviceLogLocation: DeviceLogLocation) {
         this.channels = new Map<string, LogChannel>([
-            [AppLogger.DEFAULT_CHANNEL, LogChannel.createConsole(config.isDev ? 'debug' : 'error')],
+            [AppLogger.DEFAULT_CHANNEL, AppLogger.createAppChannel(config, deviceLogLocation)],
             [AppLogger.TUNING_CHANNEL, LogChannel.createTuning(AppLogger.TUNING_FILE_NAME)],
         ]);
     }
@@ -75,6 +76,23 @@ export class AppLogger {
     public patchConsole(): void {
         this.getChannel().patchConsole();
     }
+
+    /** The app channel: human lines, their own file behind adb in dev and in
+     * scenario builds, errors only in a standard release. */
+    private static createAppChannel(config: AppConfig, deviceLogLocation: DeviceLogLocation): LogChannel {
+        if (!config.isDev && !config.isScenarioMode) {
+            return LogChannel.createConsole('error');
+        }
+
+        return LogChannel.createConsole(
+            'debug',
+            deviceLogLocation.getLogPath(),
+            deviceLogLocation.getPreviousLogPath(),
+        );
+    }
 }
 
-Container.register(AppLogger, () => new AppLogger(Container.get(AppConfig)));
+Container.register(
+    AppLogger,
+    () => new AppLogger(Container.get(AppConfig), Container.get(DeviceLogLocation)),
+);

@@ -5,7 +5,7 @@ import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { RecordingCutter } from '../Cut/RecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
-import type { VadProbabilityTrack } from '../Cut/Value/VadProbabilityTrack';
+import type { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
 import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
 import { EncounterDiarizer } from './EncounterDiarizer';
 import { VoiceRecognizer } from './VoiceRecognizer';

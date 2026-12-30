@@ -4,7 +4,7 @@ import type { PipelineTimings } from '../Value/PipelineTimings';
 import { ResumableRecordingCutter } from './ResumableRecordingCutter';
 import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 import type { CutPhrase } from './Value/CutPhrase';
-import type { VadProbabilityTrack } from './Value/VadProbabilityTrack';
+import type { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
 
 /**
  * RecordingCutter - the shared cut path of every pass: opens the encrypted

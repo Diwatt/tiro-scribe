@@ -1,6 +1,3 @@
-export type { AsyncButtonProps } from './AsyncButton';
-export { AsyncButton } from './AsyncButton';
-export { AsyncButtonLabel } from './AsyncButtonLabel';
 export { CheckRow } from './CheckRow';
 export { Disclosure } from './Disclosure';
 export { ListRow } from './ListRow';

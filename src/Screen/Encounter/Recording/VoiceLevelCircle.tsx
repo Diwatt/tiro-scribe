@@ -12,14 +12,16 @@ import Animated, {
 import Svg, { Circle } from 'react-native-svg';
 import type { Event } from '@/Core/Event';
 import { useLocalization } from '@/Localization';
-import type { VoiceLevelReading } from '@/ViewData';
-import { VoiceLevel, VoiceLevelGeometry, VoiceLevelMotion } from '@/ViewData';
+import type { VoiceLevelView } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelView';
+import { VoiceLevel } from '@/ViewModel/Encounter/Recording/Value/VoiceLevel';
+import { VoiceLevelGeometry } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelGeometry';
+import { VoiceLevelMotion } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelMotion';
 import { VoiceLevelScaleRing } from './VoiceLevelScaleRing';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface Props {
-    reading: VoiceLevelReading;
+    reading: VoiceLevelView;
     voiceMotion?: Event<number> | null;
     initialMotionRatio?: number;
 }

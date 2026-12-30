@@ -1,15 +1,17 @@
-import { useRouter } from 'expo-router';
 import type React from 'react';
 import type { ComponentType } from 'react';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { ENTITY_CLASSES } from '@/Entity';
+import { Routes } from '@/Navigation';
 import { Cryptography, DatabaseKeyfileStore } from '@/Security';
-import { UnlockState } from '@/State/Start/UnlockState';
+import { UnlockState } from '@/ViewModel/Start/Unlock/UnlockState';
 import { PaperInk } from '@/theme/PaperInk';
+import { ErrorMessage } from '@/Exception';
 
 export default function DevConsoleRoute(): React.JSX.Element {
     return <DevConsoleLoader />;
@@ -21,7 +23,6 @@ export default function DevConsoleRoute(): React.JSX.Element {
  * Metro blocks this file from release bundles (metro.config.js, proved by `pnpm proof:bundle`).
  */
 function DevConsoleLoader(): React.JSX.Element {
-    const router = useRouter();
     const [devConsoleScreen, setDevConsoleScreen] = useState<ComponentType | null>(null);
     const [failureMessage, setFailureMessage] = useState<string | null>(null);
 
@@ -35,8 +36,8 @@ function DevConsoleLoader(): React.JSX.Element {
             } catch {
                 if (await Container.get(DatabaseKeyfileStore).exists()) {
                     // cold deep link skipped the boot gate: unlock there, then land back here
-                    Container.get(UnlockState).postUnlockRoute.set('/dev-console');
-                    router.replace('/');
+                    Container.get(UnlockState).postUnlockRoute.set(Routes.DEV_CONSOLE);
+                    Container.get(AppRouter).replace(Routes.ROOT);
                     return;
                 }
                 databaseKey = Container.get(Cryptography).randomKey(32);
@@ -48,9 +49,9 @@ function DevConsoleLoader(): React.JSX.Element {
             setDevConsoleScreen(devConsole.DevConsoleScreen);
         };
         bootstrap().catch((error: unknown) => {
-            setFailureMessage(error instanceof Error ? error.message : String(error));
+            setFailureMessage(ErrorMessage.describe(error));
         });
-    }, [router.replace]);
+    }, []);
 
     if (failureMessage != null) {
         return (

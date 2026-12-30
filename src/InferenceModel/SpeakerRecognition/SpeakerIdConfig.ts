@@ -6,6 +6,7 @@
 import { load } from 'js-yaml';
 import { z } from 'zod';
 import { InferenceModelDownloaderException } from '@/Exception';
+import { ErrorMessage } from '@/Exception';
 
 export class SpeakerIdConfig {
     public static readonly yamlSchema = z
@@ -41,7 +42,7 @@ export class SpeakerIdConfig {
             raw = load(text);
         } catch (error) {
             throw new InferenceModelDownloaderException(
-                `CAM++ config.yaml is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+                `CAM++ config.yaml is not valid YAML: ${ErrorMessage.describe(error)}`,
             );
         }
 

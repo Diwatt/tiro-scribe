@@ -3,7 +3,7 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LargeTitle, Notice, PillButton, ProgressBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { KitPasswordResult } from '@/State/Start/KitPasswordResult';
+import { KitPasswordResult } from '@/ViewModel/Start/KitRecovery/Value/KitPasswordResult';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';

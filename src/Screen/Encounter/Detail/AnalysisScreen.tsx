@@ -1,12 +1,12 @@
 import { Check, X } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { PatientRow } from '@/Components';
 import {
     ButtonKind,
     GroupedList,
     LargeTitle,
     NavigationBar,
+    PatientRow,
     PillButton,
     RoundIconButton,
     ScreenFrame,
@@ -14,18 +14,22 @@ import {
     Text,
 } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterAnalysisConfirmation } from '@/State/Encounter/Value/EncounterAnalysisConfirmation';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import type { AnalysisStage, AnalysisStatus, PatientSummary } from '@/ViewData';
-import { StageState } from '@/ViewData';
+import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import type { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
+import type { AnalysisStatus } from '@/ViewModel/Queue/Value/AnalysisStatus';
+import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
+import type { EncounterAnalysisConfirmation } from '@/ViewModel/Encounter/Analysis/Value/EncounterAnalysisConfirmation';
 
 interface Props {
     encounterLabel: string;
     stages: readonly AnalysisStage[];
     status?: AnalysisStatus | null;
     subjectConfirmation?: EncounterAnalysisConfirmation | null;
+    isReadable?: boolean;
+    onReadTranscript?: () => void;
     isSelectorOpen?: boolean;
     query?: string;
     patients?: readonly PatientSummary[];
@@ -51,6 +55,13 @@ export function AnalysisScreen(props: Props): React.JSX.Element {
             <ScreenFrame>
                 <NavigationBar backLabel={LL.shell.back()} onBack={props.onBack} />
                 <LargeTitle title={LL.analysis.title()} subtitle={props.encounterLabel} isCompact />
+                {props.isReadable === true && props.onReadTranscript !== undefined ? (
+                    <PillButton
+                        label={LL.analysis.readTranscript()}
+                        kind={confirmation === null ? ButtonKind.Primary : ButtonKind.Outline}
+                        onPress={props.onReadTranscript}
+                    />
+                ) : null}
                 {status === null ? null : <StatusBanner status={status} />}
                 <StageList stages={props.stages} />
                 {confirmation === null ? null : (
@@ -118,8 +129,10 @@ function StageRow({ stage, isLast }: StageRowProps): React.JSX.Element {
     return (
         <View style={[STYLES.stage, isLast ? null : STYLES.line]}>
             <View style={[STYLES.dot, STYLES[stage.state]]}>
-                {stage.state === StageState.Done ? <Check size={12} color={PaperInk.WHITE} strokeWidth={3.4} /> : null}
-                {stage.state === StageState.Ask ? <Text style={STYLES.question}>?</Text> : null}
+                {stage.state === AnalysisStageStatus.Done ? (
+                    <Check size={12} color={PaperInk.WHITE} strokeWidth={3.4} />
+                ) : null}
+                {stage.state === AnalysisStageStatus.Ask ? <Text style={STYLES.question}>?</Text> : null}
             </View>
             <View style={STYLES.flex}>
                 <Text style={STYLES.title}>{stage.title}</Text>
@@ -242,10 +255,10 @@ function SubjectSelectorSheet({
 }
 
 const STYLES = StyleSheet.create({
-    [StageState.Ask]: { backgroundColor: PaperInk.OCHRE },
-    [StageState.Done]: { backgroundColor: PaperInk.PROGRESS },
-    [StageState.Running]: { borderWidth: 2, borderColor: PaperInk.PROGRESS },
-    [StageState.Todo]: { borderWidth: 2, borderColor: PaperInk.LINE_STRONG },
+    [AnalysisStageStatus.Ask]: { backgroundColor: PaperInk.OCHRE },
+    [AnalysisStageStatus.Done]: { backgroundColor: PaperInk.PROGRESS },
+    [AnalysisStageStatus.Running]: { borderWidth: 2, borderColor: PaperInk.PROGRESS },
+    [AnalysisStageStatus.Todo]: { borderWidth: 2, borderColor: PaperInk.LINE_STRONG },
     confirmation: {
         gap: 8,
         padding: 16,

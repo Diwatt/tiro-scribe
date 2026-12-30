@@ -7,27 +7,28 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/Value/StepKey';
-import { PipelineActivity, PipelineLifecycle } from '@/Pipeline';
-import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { Biocode, SpeakerVector, SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
+import { PipelineActivity, PipelineLifecycle } from '@/Pipeline';
 import { DiarizationCalibration } from '@/Pipeline/Diarize/Value/DiarizationCalibration';
+import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { EncounterRepository } from '@/Repository';
-import { EncounterScreenFormatter } from '@/ViewData/Encounter/EncounterScreenFormatter';
 import { EncounterRecorder, TherapistVoiceReferenceLoader } from '@/Service';
+import { EncounterTranscriptFormatter } from '@/ViewModel/Encounter/Sheet/EncounterTranscriptFormatter';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
-import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
 import { E2eEncounterPurge } from '../E2e/E2eEncounterPurge';
 import { ScenarioRunDirectory } from '../E2e/ScenarioRunDirectory';
 import { BenchmarkException } from '../Exception/BenchmarkException';
+import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import { EnrollmentRecording } from '../Seed/EnrollmentRecording';
 import { TherapistSeeder } from '../Seed/TherapistSeeder';
-import { BenchCheckSnapshot } from '../Value/BenchCheckSnapshot';
+import { BenchCheckReading } from '../Value/BenchCheckReading';
 import { SimilarityCell } from '../Value/SimilarityCell';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Value/SmokeCheck';
 import { SpeakerLineSimilarity } from '../Value/SpeakerLineSimilarity';
 import { TimeRange } from '../Value/TimeRange';
 import { TherapistEnrollmentState } from './TherapistEnrollmentState';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * TwoVoiceDiarizationState - the DevConsole bench of the real two-voice
@@ -59,7 +60,7 @@ export class TwoVoiceDiarizationState {
         return `diarization-2voices-${now.format('YYYY-MM-DD HH:mm')}`;
     }
 
-    public readonly state$ = observable(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks()));
+    public readonly state$ = observable(new BenchCheckReading(TwoVoiceDiarizationState.createPendingChecks()));
     public readonly enrollmentWavFileName = observable(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
     /** Optional far capture: an empty name enrolls the therapist close-only. */
     public readonly enrollmentFarWavFileName = observable('');
@@ -73,7 +74,9 @@ export class TwoVoiceDiarizationState {
     public readonly purgeReport = observable<string | null>(null);
 
     /** The calibration section's own check list, independent of the diarization run above. */
-    public readonly calibrationState$ = observable(new BenchCheckSnapshot(TwoVoiceDiarizationState.createCalibrationPendingChecks()));
+    public readonly calibrationState$ = observable(
+        new BenchCheckReading(TwoVoiceDiarizationState.createCalibrationPendingChecks()),
+    );
 
     public readonly therapistStartMs = observable('0');
 
@@ -160,7 +163,7 @@ export class TwoVoiceDiarizationState {
             this.state$.error.set(null);
             this.purgeReport.set(`purged ${nbLeftovers + nbNamedTargets} bench encounters`);
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.purgeReport.set(null);
             this.state$.error.set(message);
         }
@@ -187,7 +190,7 @@ export class TwoVoiceDiarizationState {
         enrollmentFarWavPath: string | null,
         isTherapistReseedEnabled = true,
     ): Promise<void> {
-        this.state$.set(new BenchCheckSnapshot(TwoVoiceDiarizationState.createPendingChecks(), true));
+        this.state$.set(new BenchCheckReading(TwoVoiceDiarizationState.createPendingChecks(), true));
         const runDirectory = new ScenarioRunDirectory();
         await runDirectory.open(TwoVoiceDiarizationState.RUN_SCENARIO_NAME);
         // the attribution wall spans the capture AND the whole pipeline: the
@@ -202,7 +205,7 @@ export class TwoVoiceDiarizationState {
             const encounter = await this.captureReplay(sessionWavPath, runDirectory);
             await this.reportAttribution(encounter, sessionWavPath);
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.state$.error.set(message);
             this.logger.error('[TwoVoiceDiarizationState] failed', { message });
             throw error;
@@ -232,7 +235,9 @@ export class TwoVoiceDiarizationState {
     }
 
     public async runCalibration(wavPath: string, therapistRange: TimeRange, patientRange: TimeRange): Promise<void> {
-        this.calibrationState$.set(new BenchCheckSnapshot(TwoVoiceDiarizationState.createCalibrationPendingChecks(), true));
+        this.calibrationState$.set(
+            new BenchCheckReading(TwoVoiceDiarizationState.createCalibrationPendingChecks(), true),
+        );
 
         try {
             await this.seedCalibrationReference(wavPath, therapistRange);
@@ -240,7 +245,7 @@ export class TwoVoiceDiarizationState {
             this.writeCalibrationMetrics(cells, wavPath);
             this.reportCalibrationSeparation(cells);
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.calibrationState$.error.set(message);
             this.logger.error('[TwoVoiceDiarizationState] calibration failed', { message });
             throw error;
@@ -286,7 +291,7 @@ export class TwoVoiceDiarizationState {
             }
             if (
                 turn.speakerConfidence !== null &&
-                turn.speakerConfidence < EncounterScreenFormatter.UNCERTAIN_SPEAKER_BELOW
+                turn.speakerConfidence < EncounterTranscriptFormatter.UNCERTAIN_SPEAKER_BELOW
             ) {
                 nbUncertainTurns += 1;
             }
@@ -577,8 +582,8 @@ export class TwoVoiceDiarizationState {
      * wall time from the first reservation of the job to its last update. */
     private trackAttributionJob(): () => void {
         let jobStartedAtMs = 0;
-        return this.pipelineActivity.subscribe((snapshot) => {
-            const job = snapshot.currentStepJob;
+        return this.pipelineActivity.subscribe((reading) => {
+            const job = reading.currentStepJob;
             if (job?.step !== StepKey.SpeakerAttribution) {
                 return;
             }

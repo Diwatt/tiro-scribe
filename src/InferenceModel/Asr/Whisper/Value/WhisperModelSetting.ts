@@ -1,6 +1,7 @@
 import { TokenRule } from 'tiro-dsp';
 import { z } from 'zod';
 import { AsrException } from '@/Exception';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * WhisperModelSetting - the special-token ids and decode rules an exported
@@ -149,7 +150,7 @@ export class WhisperModelSetting {
             return schema.parse(assets);
         } catch (error: unknown) {
             throw new AsrException(
-                `Whisper ${fileName} does not match the expected shape: ${error instanceof Error ? error.message : String(error)}`,
+                `Whisper ${fileName} does not match the expected shape: ${ErrorMessage.describe(error)}`,
             );
         }
     }

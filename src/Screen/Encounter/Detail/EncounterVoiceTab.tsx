@@ -1,7 +1,9 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import { type VoiceHistoryView, type VoiceReading, VoiceReadingVerdict } from '@/ViewData';
+import { VoiceTabVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabVerdict';
+import type { VoiceTabView } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabView';
+import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
 import { VoiceChangeExplanation } from '../Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '../Voice/VoiceComparedOverview';
 import { VoiceHistoryLink } from '../Voice/VoiceHistoryLink';
@@ -10,7 +12,7 @@ import { VoiceSessionCurveList } from '../Voice/VoiceSessionCurveList';
 import { VoiceStateCard } from '../Voice/VoiceStateCard';
 
 interface Props {
-    reading: VoiceReading;
+    reading: VoiceTabView;
     selectedKind: ProsodyMeasureKind | null;
     voiceHistory?: VoiceHistoryView | null;
     onSelectChange?: (kind: ProsodyMeasureKind) => void;
@@ -27,10 +29,10 @@ export function EncounterVoiceTab({
     onCloseChange,
     onOpenVoiceHistory,
 }: Props): React.JSX.Element {
-    if (reading.verdict === VoiceReadingVerdict.Unavailable || reading.verdict === VoiceReadingVerdict.Processing) {
+    if (reading.verdict === VoiceTabVerdict.Unavailable || reading.verdict === VoiceTabVerdict.Processing) {
         return <VoiceStateCard reading={reading} />;
     }
-    if (reading.verdict !== VoiceReadingVerdict.Compared) {
+    if (reading.verdict !== VoiceTabVerdict.Compared) {
         return (
             <View style={STYLES.tab}>
                 <VoiceStateCard reading={reading} />

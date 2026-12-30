@@ -10,6 +10,9 @@ import type { Release } from 'background-execution';
  */
 export class BackgroundLeaseReport {
     public static readonly SESSION_ENDED = 'session_ended';
+    public static readonly PROCESSING_STARTED = 'processing_started';
+    public static readonly APP_RESUMED = 'app_resumed';
+    public static readonly APP_BACKGROUNDED = 'app_backgrounded';
 
     public constructor(
         public readonly source: string,

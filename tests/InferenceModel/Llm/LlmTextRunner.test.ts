@@ -137,7 +137,7 @@ function makeRunner(
 
 const executeAsyncCalls = (model: FakeModel): unknown[][] => model.executeAsync.mock.calls as unknown[][];
 
-/** Snapshots the inputs at call time: the decode loop reuses its token and
+/** Copies the inputs at call time: the decode loop reuses its token and
  * position tensors across steps. */
 function makeRecordingExecuteAsync(): {
     calls: Array<{ inputs: Array<{ data?: Float32Array | BigInt64Array; shape: number[] }>; method: string }>;

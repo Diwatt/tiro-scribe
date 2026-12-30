@@ -1,0 +1,8 @@
+id: loader-has-no-wording
+valid:
+  - "import { Container } from '@/Core/Container';"
+  - "import { EncounterRepository } from '@/Repository/EncounterRepository';"
+  - "import type { LoadedEncounter } from './Value/LoadedEncounter';"
+invalid:
+  - "import { Localization } from '@/Localization';"
+  - "import { EncounterPreviewFormatter } from './EncounterPreviewFormatter';"

@@ -1,7 +1,7 @@
 import { ButtonKind } from '@/Components/Primitives/ButtonKind';
 import { Localization } from '@/Localization';
 import { VaultRecoveryScreen } from '@/Screen/Start/VaultRecoveryScreen';
-import { VaultRecoveryCause } from '@/State/Start/VaultRecoveryCause';
+import { VaultRecoveryCause } from '@/ViewModel/Start/Recovery/Value/VaultRecoveryCause';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();

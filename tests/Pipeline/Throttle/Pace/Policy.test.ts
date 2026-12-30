@@ -318,7 +318,7 @@ describe('Policy', () => {
     });
 
     describe('the wait reasons and the kept refusals', () => {
-        it('a Severe-or-worse snapshot waits with its thermal reason (cooling)', () => {
+        it('a Severe-or-worse reading waits with its thermal reason (cooling)', () => {
             const choice = decide(true, stateOf(ThermalStatus.Severe, null, false, false, false, null), ExecutionMode.Background);
 
             expect(choice.verdict).toBe(Verdict.Waiting);
@@ -349,7 +349,7 @@ describe('Policy', () => {
             expect(choice).toMatchObject({ resumeWhen: ResumeCondition.DeviceCooled });
         });
 
-        it('a cooldown snapshot under the low level waits on the charger with the battery reason', () => {
+        it('a cooldown reading under the low level waits on the charger with the battery reason', () => {
             const choice = decide(true, stateOf(ThermalStatus.Nominal, null, false, false, false, 0.1), ExecutionMode.Background);
 
             expect(choice.verdict).toBe(Verdict.Waiting);
@@ -357,7 +357,7 @@ describe('Policy', () => {
             expect(choice).toMatchObject({ resumeWhen: ResumeCondition.ChargerConnected });
         });
 
-        it('a Moderate cooldown snapshot runs gentle instead of waiting', () => {
+        it('a Moderate cooldown reading runs gentle instead of waiting', () => {
             expect(decide(true, stateOf(ThermalStatus.Moderate, null, false, false, false, null), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Gentle));
         });
 

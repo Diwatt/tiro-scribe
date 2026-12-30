@@ -17,6 +17,7 @@ import { WhisperModelSetting } from './Value/WhisperModelSetting';
 import { WhisperEngine } from './WhisperEngine';
 import { WhisperModel } from './WhisperModel';
 import { WhisperTokenDecoder } from './WhisperTokenDecoder';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * Whisper - the catalogue-installed AsrEngine: the installer's artifacts read
@@ -118,7 +119,7 @@ export class Whisper extends AbstractInferenceModel implements AsrEngine {
             return JSON.parse(text);
         } catch (error: unknown) {
             throw new AsrException(
-                `The installed ${fileName} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+                `The installed ${fileName} is not valid JSON: ${ErrorMessage.describe(error)}`,
             );
         }
     }

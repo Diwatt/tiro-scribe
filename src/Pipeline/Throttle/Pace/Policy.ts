@@ -157,7 +157,7 @@ export class Policy {
         }
         if (state.thermalStatus === ThermalStatus.Unknown) {
             // Unknown thermal: never block on a guess, never run full either -
-            // Gentle bounds the heating the snapshot could not read.
+            // Gentle bounds the heating the reading could not measure.
             return this.strainSlowdown.apply(state, Pace.Gentle, strainLatch);
         }
 

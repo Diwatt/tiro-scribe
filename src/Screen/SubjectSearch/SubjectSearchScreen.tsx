@@ -1,22 +1,24 @@
 import type React from 'react';
-import type { SubjectPassageReading, SubjectPreparationReading, SubjectSearchReading } from '@/ViewData';
-import { SubjectSearchViewKind } from '@/ViewData';
+import type { SubjectPassageView } from '@/ViewModel/SubjectSearch/Value/SubjectPassageView';
+import type { SubjectPreparationView } from '@/ViewModel/SubjectSearch/Value/SubjectPreparationView';
+import type { SubjectSearchView } from '@/ViewModel/SubjectSearch/Value/SubjectSearchView';
+import { SubjectSearchViewKind } from '@/ViewModel/SubjectSearch/Value/SubjectSearchViewKind';
 import { SubjectAskScreen } from './SubjectAskScreen';
 import { SubjectEvolutionScreen } from './SubjectEvolutionScreen';
 import { SubjectNoticeScreen } from './SubjectNoticeScreen';
 import { SubjectPassagesScreen } from './SubjectPassagesScreen';
 
 interface Props {
-    reading: SubjectSearchReading;
+    reading: SubjectSearchView;
     question: string;
     isPassagesExpanded: boolean;
-    preparation: SubjectPreparationReading | null;
+    preparation: SubjectPreparationView | null;
     onQuestionChange: (text: string) => void;
     onAsk: () => void;
     onPickExample: (example: string) => void;
     onBack: () => void;
     onToggleExpanded: () => void;
-    onOpenPassage: (passage: SubjectPassageReading) => void;
+    onOpenPassage: (passage: SubjectPassageView) => void;
     onOpenEvolution: () => void;
     onOpenEncounterPassages: (encounterId: string) => void;
     onRetry: () => void;

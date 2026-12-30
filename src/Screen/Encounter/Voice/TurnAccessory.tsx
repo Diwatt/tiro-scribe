@@ -2,7 +2,7 @@ import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { PaceKind, type PaceNote } from '@/ViewData';
+import { PaceKind, type PaceNote } from '@/ViewModel/Encounter/Sheet/Value/PaceNote';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

@@ -9,8 +9,9 @@ import type { PitchConfig } from '@/InferenceModel/Pitch/PitchConfig';
 import { Vad } from '@/InferenceModel/Vad';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
-import { BenchCheckSnapshot } from '../Value/BenchCheckSnapshot';
+import { BenchCheckReading } from '../Value/BenchCheckReading';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Value/SmokeCheck';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * ViewModel of the VAD/Pitch smoke test card: loads the real models through the registry and checks them on known
@@ -32,7 +33,7 @@ export class VadPitchSmokeState {
         [880, SmokeCheckId.PitchTone880],
     ]);
 
-    public readonly state$ = observable(new BenchCheckSnapshot(VadPitchSmokeState.createPendingChecks()));
+    public readonly state$ = observable(new BenchCheckReading(VadPitchSmokeState.createPendingChecks()));
     public readonly voiceWavPath$ = observable(
         `${Paths.document.uri.replace('file://', '')}${VadPitchSmokeState.DEFAULT_WAV_FILE_NAME}`,
     );
@@ -57,7 +58,7 @@ export class VadPitchSmokeState {
 
     /** @throws {BenchmarkException} When the voice audio is empty, after reporting it in the state. */
     public async run(voiceWavPath: string): Promise<void> {
-        this.state$.set(new BenchCheckSnapshot(VadPitchSmokeState.createPendingChecks(), true));
+        this.state$.set(new BenchCheckReading(VadPitchSmokeState.createPendingChecks(), true));
 
         try {
             const voiceSamples = await this.audioFileDecoder.decodeFile(voiceWavPath);
@@ -68,7 +69,7 @@ export class VadPitchSmokeState {
             await this.checkVad(voiceSamples);
             await this.checkPitch();
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = ErrorMessage.describe(error);
             this.state$.error.set(message);
             this.logger.error('[VadPitchSmokeState] failed', { message });
             throw error;

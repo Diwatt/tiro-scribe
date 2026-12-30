@@ -17,7 +17,8 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { RecordingPermissionException } from '@/Exception/RecordingPermissionException';
 import { RecordingTooShortException } from '@/Exception/RecordingTooShortException';
-import { Timer } from '@/Util/Timer';
+import { Timer } from '@/Core/Timer';
+import { ErrorMessage } from '@/Exception';
 
 type SecureRecorderFactory = (sessionId: string) => SecureRecorder;
 
@@ -65,7 +66,7 @@ export class VoiceCalibrationRecorder {
             this.logger.error('Voice calibration capture failed.', {
                 sessionId,
                 durationMs,
-                error: error instanceof Error ? error.message : String(error),
+                error: ErrorMessage.describe(error),
             });
 
             throw error;
@@ -90,7 +91,7 @@ export class VoiceCalibrationRecorder {
             this.logger.error('Voice calibration decryption failed.', {
                 encryptedFilePath,
                 durationMs: duration,
-                error: error instanceof Error ? error.message : String(error),
+                error: ErrorMessage.describe(error),
             });
 
             throw error;

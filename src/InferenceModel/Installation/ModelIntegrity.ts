@@ -3,6 +3,7 @@ import { Container } from '@/Core/Container';
 import { ChecksumVerifier } from './ChecksumVerifier';
 import { ModelArtifactStorage } from './ModelArtifactStorage';
 import { ModelConfigResolver } from './ModelConfigResolver';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * ModelIntegrity - answers whether an installed bundle still matches its install
@@ -29,7 +30,7 @@ export class ModelIntegrity {
                 this.logger.warn('[ModelIntegrity] checksum mismatch on an installed artifact', {
                     capability,
                     configId: config.id,
-                    message: error instanceof Error ? error.message : String(error),
+                    message: ErrorMessage.describe(error),
                 });
 
                 return true;

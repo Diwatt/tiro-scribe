@@ -2,8 +2,8 @@ import type { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 
 /**
  * LiveSignals - what the phone's push sources know right now: the battery
- * level and charger state, the thermal level and headroom. The snapshot
- * overlays them on the processing-time readings.
+ * level and charger state, the thermal level and headroom. The overlay
+ * merges them onto the processing-time readings.
  */
 export class LiveSignals {
     public constructor(

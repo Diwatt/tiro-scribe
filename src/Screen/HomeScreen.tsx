@@ -1,95 +1,58 @@
 import { observer } from '@legendapp/state/react';
 import { useFocusEffect } from 'expo-router';
 import type React from 'react';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { Container } from '@/Core/Container';
-import { useLocalization } from '@/Localization';
-import { HomeState } from '@/State/Home/HomeState';
-import { QueueState } from '@/State/Queue/QueueState';
-import { HomeFormatter, QueueFormatter } from '@/ViewData';
+import { ModelInstallState } from '@/ViewModel/Models/ModelInstallState';
+import { HomeState } from '@/ViewModel/Home/HomeState';
 import { EncountersHomeScreen } from './Encounter/Home/EncountersHomeScreen';
 
-export const Home = observer((): React.JSX.Element => {
-    const { locale } = useLocalization();
+export const HomeScreen = observer((): React.JSX.Element => {
     const homeState = Container.get(HomeState);
-    const queueSnapshot = Container.get(QueueState).snapshot$.get();
-    const queueFormatter = Container.get(QueueFormatter);
-    const homeFormatter = Container.get(HomeFormatter);
-    const availableDiskBytes = homeState.availableDiskBytes.get();
-    const setupModalVisible = homeState.setupModalVisible.get();
-    const isUnknownConnection = homeState.isUnknownConnection.get();
-    const downloadSizeMB = homeState.downloadSizeMB.get();
-    const dateLabel = useMemo(
-        () => new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }),
-        [locale],
-    );
+    const modelInstall = Container.get(ModelInstallState);
+    const view = homeState.view$.get();
 
     useEffect(() => {
-        homeState.ensureSetupComplete();
+        void homeState.ensureSetupComplete();
     }, [homeState]);
 
     useFocusEffect(
         useCallback(() => {
-            void homeState.reloadRecentEncounters();
-            void homeState.reloadSubjectPrompt();
+            void homeState.refreshFeed();
         }, [homeState]),
     );
-
-    const isCharging = homeState.isCharging.get();
-    const runningPercent = queueSnapshot.running?.progress.getPercent() ?? null;
-    let runningDetail: string | null = null;
-    if (queueSnapshot.running !== null) {
-        runningDetail = queueFormatter.getRunningDetail(queueSnapshot.running);
-    }
-    const runningTitle = queueFormatter.getRunningTitle(queueSnapshot, isCharging);
-    const nbWaitingEncounters = queueSnapshot.waiting.length;
-    const recentEncounters = homeState.recentEncounters.get();
-    const subjectPrompt = homeState.subjectPrompt.get();
-    let freeSpace: string | null = null;
-    if (availableDiskBytes !== null) {
-        freeSpace = homeFormatter.getFreeSpace(availableDiskBytes);
-    }
-    const installSummary = homeState.getInstallSummary();
-    const installPanel = homeFormatter.getDownloadPanel(installSummary);
-    const recordHero = homeFormatter.getRecordHero(installSummary, freeSpace);
-    const openEncounter = (id: string): void => {
-        const isPending =
-            queueSnapshot.running?.encounter.getUuid() === id ||
-            queueSnapshot.waiting.some((entry) => entry.encounter.getUuid() === id);
-        homeState.openEncounter(id, isPending);
-    };
 
     return (
         <View style={{ flex: 1 }}>
             <EncountersHomeScreen
-                dateLabel={dateLabel}
-                recent={recentEncounters}
-                subjectPrompt={subjectPrompt}
-                runningPercent={runningPercent}
-                runningTitle={runningTitle}
-                runningDetail={runningDetail}
-                nbWaitingEncounters={nbWaitingEncounters}
-                isCharging={isCharging}
-                installPanel={installPanel}
-                recordHero={recordHero}
+                dateLabel={view.dateLabel}
+                recent={view.recent}
+                subjectCard={view.subjectCard}
+                runningPercent={view.runningPercent}
+                runningTitle={view.runningTitle}
+                runningDetail={view.runningDetail}
+                nbWaitingEncounters={view.nbWaitingEncounters}
+                isCharging={view.isCharging}
+                installPanel={view.installPanel}
+                recordHero={view.recordHero}
                 onOpenQueue={() => homeState.openQueue()}
                 onOpenModels={() => homeState.openModels()}
-                onOpenEncounter={openEncounter}
+                onOpenEncounter={(id) => homeState.openEncounter(id)}
                 onOpenIdentify={(encounterId) => homeState.openIdentification(encounterId)}
                 onSeeAllEncounters={() => homeState.openAllEncounters()}
                 onRecord={() => homeState.openPreEncounter()}
-                onInstall={() => void homeState.startInstallation()}
-                onRetry={() => void homeState.retryInstallation()}
+                onInstall={() => void modelInstall.startInstallation()}
+                onRetry={() => void modelInstall.retryInstallation()}
             />
             <WifiRequiredModal
-                visible={setupModalVisible}
-                downloadSizeMB={downloadSizeMB}
-                isUnknownConnection={isUnknownConnection}
-                onOpenWifiSettings={() => homeState.openWifiSettings()}
-                onDownloadAnyway={() => homeState.proceedWithCellularDownload()}
-                onClose={() => homeState.closeSetupModal()}
+                visible={modelInstall.setupModalVisible.get()}
+                downloadSizeMB={modelInstall.downloadSizeMB.get()}
+                isUnknownConnection={modelInstall.isUnknownConnection.get()}
+                onOpenWifiSettings={() => void modelInstall.openWifiSettings()}
+                onDownloadAnyway={() => void modelInstall.proceedWithCellularDownload()}
+                onClose={() => modelInstall.closeSetupModal()}
             />
         </View>
     );

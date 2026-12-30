@@ -21,7 +21,7 @@ import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { Typeface } from '@/theme/Typeface';
 import { TypeScale } from '@/theme/TypeScale';
-import type { PatientSummary } from '@/ViewData';
+import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
 
 interface Props {
     encounterTitle: string;

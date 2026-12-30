@@ -1,7 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { DevSetupState } from '@/DevConsole/State/DevSetupState';
 import type { SyntheticMicrophoneState } from '@/DevConsole/State/SyntheticMicrophoneState';
-import { DevTherapistEnrollmentStatus } from '@/DevConsole/Value/DevSetupSnapshot';
+import { DevTherapistEnrollmentStatus } from '@/DevConsole/Value/DevSetupReading';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 
@@ -30,11 +30,11 @@ describe('DevSetupState', () => {
 
         await state.load();
 
-        const snapshot = state.state$.get();
-        expect(snapshot.therapistStatus).toBe(DevTherapistEnrollmentStatus.Absent);
-        expect(snapshot.nbEncounters).toBe(3);
-        expect(snapshot.syntheticSummary).toBeNull();
-        expect(snapshot.error).toBeNull();
+        const reading = state.state$.get();
+        expect(reading.therapistStatus).toBe(DevTherapistEnrollmentStatus.Absent);
+        expect(reading.nbEncounters).toBe(3);
+        expect(reading.syntheticSummary).toBeNull();
+        expect(reading.error).toBeNull();
     });
 
     it('reports close-only enrollment', async () => {
@@ -53,9 +53,9 @@ describe('DevSetupState', () => {
 
         await state.load();
 
-        const snapshot = state.state$.get();
-        expect(snapshot.therapistStatus).toBe(DevTherapistEnrollmentStatus.CloseFar);
-        expect(snapshot.syntheticSummary).toBe('podcast_16k.wav · x10');
+        const reading = state.state$.get();
+        expect(reading.therapistStatus).toBe(DevTherapistEnrollmentStatus.CloseFar);
+        expect(reading.syntheticSummary).toBe('podcast_16k.wav · x10');
     });
 
     it('keeps an error in the state when the repositories fail', async () => {

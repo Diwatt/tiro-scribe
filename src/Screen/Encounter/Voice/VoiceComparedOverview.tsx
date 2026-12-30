@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import type { ComparedVoiceReading } from '@/ViewData';
+import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceChangeRow } from './VoiceChangeRow';
 import { VoiceHeadlineCard } from './VoiceHeadlineCard';
@@ -13,7 +13,7 @@ import { VoiceSessionCurveList } from './VoiceSessionCurveList';
 import { VoiceUsualList } from './VoiceUsualList';
 
 interface Props {
-    reading: ComparedVoiceReading;
+    reading: ComparedVoiceView;
     onSelectChange?: (kind: ProsodyMeasureKind) => void;
     onOpenVoiceHistory?: () => void;
 }

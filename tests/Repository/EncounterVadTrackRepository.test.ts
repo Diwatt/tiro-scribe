@@ -11,7 +11,7 @@ import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { Therapist } from '@/Entity/Therapist';
 import { PipelineException } from '@/Exception';
 import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
-import { VadProbabilityTrack } from '@/Pipeline/Cut/Value/VadProbabilityTrack';
+import { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import { createTestOrm } from '../helpers/mikroOrm';
 
 const MODEL_VERSION = 'silero-vad@6.3';

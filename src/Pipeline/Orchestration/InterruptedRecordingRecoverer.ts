@@ -6,6 +6,7 @@ import { ActiveRecordingTracker } from '@/Pipeline/DeviceState/ActiveRecordingTr
 import type { RecordedAudioInspector } from '@/Pipeline/Recording/RecordedAudioInspector';
 import { SecureRecordedAudioInspector } from '@/Pipeline/Recording/SecureRecordedAudioInspector';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * InterruptedRecordingRecoverer - the boot-time handling of a session a crash cut short:
@@ -54,7 +55,7 @@ export class InterruptedRecordingRecoverer {
         } catch (error: unknown) {
             this.logger.error('[InterruptedRecordingRecoverer] recovery failed', {
                 encounterUuid: encounter.getUuid(),
-                message: error instanceof Error ? error.message : String(error),
+                message: ErrorMessage.describe(error),
             });
         }
     }

@@ -13,6 +13,7 @@ import {
     WhisperTokenDecoder,
 } from '@/InferenceModel/Asr';
 import type { AsrEngineFactory } from '@/Pipeline';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * DocumentsWhisperEngineFactory - the free-decode bench's engine builder: it
@@ -80,7 +81,7 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
         } catch (error: unknown) {
             throw new AsrException(
                 `The free-decode bench needs generation_config.json, added_tokens.json and vocab.json pushed to ` +
-                    `Documents next to the programs (${documents}): ${error instanceof Error ? error.message : String(error)}`,
+                    `Documents next to the programs (${documents}): ${ErrorMessage.describe(error)}`,
             );
         }
     }

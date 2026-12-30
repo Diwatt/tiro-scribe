@@ -1,20 +1,19 @@
 import { observer } from '@legendapp/state/react';
-import { useRouter } from 'expo-router';
 import type React from 'react';
 import { Container } from '@/Core/Container';
-import { ProfilePageScreen } from '@/Screen/Setting/ProfilePageScreen';
-import { SettingsState } from '@/State/Settings/SettingsState';
+import { ProfilePageScreen } from '@/Screen/Settings/ProfilePageScreen';
+import { SettingsState } from '@/ViewModel/Settings/SettingsState';
 
 /** Settings profile route: the therapist's working language and email. */
 export const SettingsProfileRoute = observer(function SettingsProfileRoute(): React.JSX.Element {
-    const router = useRouter();
     const settings = Container.get(SettingsState);
+    const view = settings.profileView$.get();
 
     return (
         <ProfilePageScreen
-            language={settings.languageLabel.get()}
-            email={settings.email.get()}
-            onBack={() => router.back()}
+            language={view.language}
+            email={view.email}
+            onBack={() => settings.goBack()}
         />
     );
 });

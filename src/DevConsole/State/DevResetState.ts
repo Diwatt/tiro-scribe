@@ -3,12 +3,12 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
 import { DevDatabaseResetter } from '../Reset/DevDatabaseResetter';
-import { DevResetPhase, DevResetSnapshot } from '../Value/DevResetSnapshot';
+import { DevResetPhase, DevResetReading } from '../Value/DevResetReading';
 
 /** ViewModel of the Reset card: explicit confirmation first, then the wipe; a
  * failure is shown on the card, a success hands back to the gate route. */
 export class DevResetState {
-    public readonly state$ = observable(new DevResetSnapshot());
+    public readonly state$ = observable(new DevResetReading());
 
     public constructor(
         private readonly resetter: DevDatabaseResetter,

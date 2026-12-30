@@ -31,6 +31,24 @@ describe('Transcription', () => {
         expect(new Transcription({ encounterId: 'encounter-1' }).getTotalDurationMs()).toBe(0);
     });
 
+    describe('getOpeningWords', () => {
+        it('returns the text of the first speech turn', () => {
+            const transcription = new Transcription({
+                encounterId: 'encounter-1',
+                speechTurns: [
+                    new SpeechTurn('turn-1', 0, 800, 'first words', 'unassigned', 1),
+                    new SpeechTurn('turn-2', 1200, 2500, 'second', 'unassigned', 1),
+                ],
+            });
+
+            expect(transcription.getOpeningWords()).toBe('first words');
+        });
+
+        it('returns an empty string without speech turns', () => {
+            expect(new Transcription({ encounterId: 'encounter-1' }).getOpeningWords()).toBe('');
+        });
+    });
+
     describe('replaceSegmentTurns', () => {
         it('replaces the turns of a segment without duplicating them on replay', () => {
             const transcription = new Transcription({ encounterId: 'encounter-1', speechTurns: [] });

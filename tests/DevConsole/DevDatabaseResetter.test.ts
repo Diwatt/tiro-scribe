@@ -19,8 +19,8 @@ import type { SyntheticMicrophoneState } from '@/DevConsole/State/SyntheticMicro
 import { ModelCache, PipelineActivity, PipelineLifecycle, PipelineWorker, StepJobThrottler } from '@/Pipeline';
 import { StepByStepRunner } from '@/DevConsole/StepRun/StepByStepRunner';
 import { StepRunState } from '@/DevConsole/State/StepRunState';
-import { AppStartup } from '@/State/Start/AppStartup';
-import type { VaultLifecycle } from '@/State/Start/VaultLifecycle';
+import { AppStartup } from '@/ViewModel/Start/AppStartup';
+import type { VaultLifecycle } from '@/ViewModel/Start/VaultLifecycle';
 
 const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
 

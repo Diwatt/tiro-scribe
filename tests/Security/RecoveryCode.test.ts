@@ -26,6 +26,34 @@ describe('RecoveryCode', () => {
         });
     });
 
+    describe('getGroups', () => {
+        it('splits a canonical code into its four-character blocks', () => {
+            expect(RecoveryCode.getGroups('ABCD-EFGH-JKLM')).toEqual(['ABCD', 'EFGH', 'JKLM']);
+        });
+
+        it('regroups loose input before splitting', () => {
+            expect(RecoveryCode.getGroups('abcd efgh jklm')).toEqual(['ABCD', 'EFGH', 'JKLM']);
+        });
+
+        it('returns no group for an empty code', () => {
+            expect(RecoveryCode.getGroups('')).toEqual([]);
+        });
+    });
+
+    describe('getDisplayGroups', () => {
+        it('fills the three display boxes of a complete code', () => {
+            expect(RecoveryCode.getDisplayGroups('ABCD-EFGH-JKLM')).toEqual(['ABCD', 'EFGH', 'JKLM']);
+        });
+
+        it('pads the missing boxes with empty groups', () => {
+            expect(RecoveryCode.getDisplayGroups('ABCD-EF')).toEqual(['ABCD', 'EF', '']);
+        });
+
+        it('returns three empty groups for an empty code', () => {
+            expect(RecoveryCode.getDisplayGroups('')).toEqual(['', '', '']);
+        });
+    });
+
     describe('canonicalize', () => {
         it('uppercases and regroups in blocks of four', () => {
             expect(RecoveryCode.canonicalize('abcd efgh jklm')).toBe('ABCD-EFGH-JKLM');

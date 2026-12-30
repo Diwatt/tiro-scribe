@@ -13,13 +13,11 @@ import { SubjectAskScreen } from '../../src/Screen/SubjectSearch/SubjectAskScree
 import { SubjectEvolutionScreen } from '../../src/Screen/SubjectSearch/SubjectEvolutionScreen';
 import { SubjectNoticeScreen } from '../../src/Screen/SubjectSearch/SubjectNoticeScreen';
 import { SubjectPassagesScreen } from '../../src/Screen/SubjectSearch/SubjectPassagesScreen';
-import {
-    SubjectAskFormatter,
-    SubjectDateFormatter,
-    SubjectEvolutionFormatter,
-    SubjectNoticeFormatter,
-    SubjectPassageFormatter,
-} from '../../src/ViewData';
+import { SubjectAskFormatter } from '../../src/ViewModel/SubjectSearch/SubjectAskFormatter';
+import { SubjectDateFormatter } from '../../src/ViewModel/SubjectSearch/SubjectDateFormatter';
+import { SubjectEvolutionFormatter } from '../../src/ViewModel/SubjectSearch/SubjectEvolutionFormatter';
+import { SubjectNoticeFormatter } from '../../src/ViewModel/SubjectSearch/SubjectNoticeFormatter';
+import { SubjectPassageFormatter } from '../../src/ViewModel/SubjectSearch/SubjectPassageFormatter';
 
 dayjs.extend(utc);
 

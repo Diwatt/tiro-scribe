@@ -1,0 +1,52 @@
+id: prompt-is-a-model-input
+snapshots:
+  "class HomeSubjectPrompt {}":
+    labels:
+    - source: class HomeSubjectPrompt {}
+      style: primary
+      start: 0
+      end: 26
+    - source: HomeSubjectPrompt
+      style: secondary
+      start: 6
+      end: 23
+  "enum HomeSubjectPromptKind { NewVoice = 'new-voice' }":
+    labels:
+    - source: enum HomeSubjectPromptKind { NewVoice = 'new-voice' }
+      style: primary
+      start: 0
+      end: 53
+    - source: HomeSubjectPromptKind
+      style: secondary
+      start: 5
+      end: 26
+  "function SubjectPromptPanel(): void {}":
+    labels:
+    - source: "function SubjectPromptPanel(): void {}"
+      style: primary
+      start: 0
+      end: 38
+    - source: SubjectPromptPanel
+      style: secondary
+      start: 9
+      end: 27
+  "interface NotificationPrompt { label: string; }":
+    labels:
+    - source: "interface NotificationPrompt { label: string; }"
+      style: primary
+      start: 0
+      end: 47
+    - source: NotificationPrompt
+      style: secondary
+      start: 10
+      end: 28
+  type UnlockPromptView = string;:
+    labels:
+    - source: type UnlockPromptView = string;
+      style: primary
+      start: 0
+      end: 31
+    - source: UnlockPromptView
+      style: secondary
+      start: 5
+      end: 21

@@ -3,8 +3,7 @@ import type React from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 import { LargeTitle, PillButton, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { RecoveryCode } from '@/Security';
-import { KitCodeResult } from '@/State/Start/KitCodeResult';
+import { KitCodeResult } from '@/ViewModel/Start/KitRecovery/Value/KitCodeResult';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
@@ -15,6 +14,8 @@ import { KitCodeRefusedNotice } from './KitCodeRefusedNotice';
 
 interface Props {
     code: string;
+    codeGroups: readonly string[];
+    isCodeValid: boolean;
     result: KitCodeResult;
     onCodeChange?: (value: string) => void;
     onContinue?: () => void;
@@ -64,8 +65,6 @@ export function KitCodeScreen(props: Props): React.JSX.Element {
         );
     }
 
-    const isValidCode = RecoveryCode.isValidCode(props.code);
-
     return (
         <ScreenFrame
             footer={
@@ -73,7 +72,7 @@ export function KitCodeScreen(props: Props): React.JSX.Element {
                     <PillButton
                         label={LL.kitRecovery.continue()}
                         onPress={props.onContinue}
-                        isDisabled={!isValidCode}
+                        isDisabled={!props.isCodeValid}
                     />
                     <KitCodeMissingLink onPress={props.onOpenMissing} />
                 </>
@@ -87,7 +86,7 @@ export function KitCodeScreen(props: Props): React.JSX.Element {
                 />
             ) : null}
             <View style={STYLES.form}>
-                <KitCodeBoxes code={props.code} />
+                <KitCodeBoxes groups={props.codeGroups} />
                 <TextInput
                     value={props.code}
                     onChangeText={props.onCodeChange}

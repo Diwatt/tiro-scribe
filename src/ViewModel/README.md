@@ -1,0 +1,56 @@
+# ViewModel
+
+Everything a screen renders, prepared before React: the observable state that drives the screen, the
+reads that fill it, and the wording that turns values into a view. Screens stay dumb and bind actions;
+this folder owns the chain `Route → State → Loader → Loaded*` and `State → Presenter → *View`.
+
+There is no barrel: import the sub-path (`@/ViewModel/Encounter/Sheet/EncounterScreenState`).
+
+## Roles
+
+| Role | Holds | Never does |
+|---|---|---|
+| `XState` | public observables, `view$`, actions, navigation | read a repository for display, compose wording directly |
+| `XLoader` | repository and service reads, returns a `LoadedX` | import `Localization` or a formatter |
+| `LoadedX` | the read facts | carry labels |
+| `XPresenter` | pure mapping `LoadedX` + live state → `*View` | I/O |
+| `XFormatter` | one value → one text fragment | build a whole screen view |
+| `*View` | everything the screen displays (`Value/`) | expose an entity |
+| `Value/` | immutable classes, `readonly` fields only | store mutable state |
+
+Rules that follow:
+
+- Only the `State` calls the `Presenter`; a route reads `state.view$` and binds the actions.
+- A small screen does not need every role: a `Loader` or a `Presenter` exists only when it has work.
+- Public observables carry the `$` suffix (`view$`, `selectedTab$`, `queue$`).
+- A screen loading its data uses `ScreenLoadState` + `ScreenLoadFrame` (`ScreenLoad/`); Legend-State
+  distributes `Observable<Union>` across union members, so the one cast lives in `ScreenLoadState`.
+- A screen with a live reading (home, queue, models, settings, unlock) computes its view with
+  `computed(...)` instead of a loading union.
+
+## Folders
+
+One folder per screen, mirroring `src/Screen/`. A domain with several screens groups them under its
+name, with the screen folder as the next level.
+
+| Domain | Screens and actors |
+|---|---|
+| `Encounter/Sheet/` | fiche de séance: `EncounterScreenState`, loader, presenter, formatters, voice tab, `Value/` |
+| `Encounter/Analysis/` | suivi d'analyse: state, loader, presenter, `Value/` |
+| `Encounter/Recording/` | avant-séance and capture: `PreEncounterState`, `RecordingScreenState`, `AudioRecording`, `VoiceLevelTracker`, voice level values |
+| `Encounter/List/` | encounters list and previews: `EncounterListState`, `EncounterPreviewLoader`, `EncounterPreviewFormatter` |
+| `Encounter/Export/` | `EncounterExportState` |
+| `Voice/History/`, `Voice/Identification/` | voice history and identification |
+| `Patient/Sheet/`, `Patient/List/` | patient sheet and list (`PatientSummary`, `PatientStatus` in `Patient/Value/`) |
+| `Queue/` | background queue: `QueueState`, `QueueScreenState`, `QueueFormatter`, analysis stages |
+| `Home/`, `Models/`, `Settings/` | home feed, models page, settings pages |
+| `Onboarding/`, `Start/`, `SubjectSearch/`, `Scenario/` | onboarding wizard, unlock and recovery, subject search, scenario loader |
+| `Wording/` | shared formatters used by two screens or more: `PatientFormatter`, `EncounterHeadingFormatter` |
+| `Device/` | `DeviceMonitor`, `DiskSpaceAvailability` |
+| `Activity/` | `GlobalActivityStatus` |
+| `ScreenLoad/` | `ScreenLoadState`, `ScreenLoad`, `ReadyScreen`, `LoadingScreen`, `FailedScreen` and the `ScreenLoadFrame` component |
+
+## Not here
+
+Domain entities and persistence stay in `src/Entity/` and `src/Repository/`. Screen components live in
+`src/Screen/` and never compute wording or read repositories.

@@ -1,0 +1,9 @@
+id: formatter-is-not-a-value
+valid:
+  - "class EncounterFormatter { public format(value: string): string { return value; } }"
+  - "class EncounterFormatter { public static readonly MAX_LENGTH = 2; }"
+  - "class EncounterFormatter { public constructor(private readonly localization: Localization) {} }"
+  - "class EncounterView { public constructor(public readonly label: string) {} }"
+invalid:
+  - "class EncounterFormatter { public readonly label = 'x'; }"
+  - "class EncounterFormatter { public constructor(public readonly suffix: string) {} }"

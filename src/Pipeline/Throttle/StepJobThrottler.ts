@@ -173,7 +173,7 @@ export class StepJobThrottler {
 
     /** The learned calibration as the persisted entity, stamped with this
      * device identity. */
-    public getCalibrationSnapshot(): AdaptiveDutyCycleCalibration {
+    public getCalibration(): AdaptiveDutyCycleCalibration {
         return this.learnedCalibration.toCalibration(
             this.calibrationRepository.getModelId(),
             this.calibrationRepository.getPlatform(),
@@ -196,7 +196,7 @@ export class StepJobThrottler {
         return new PassReport(
             this.passAccumulator.getNbJobsByThermalStatus(),
             this.lastCooldown.factor,
-            this.getCalibrationSnapshot(),
+            this.getCalibration(),
         );
     }
 

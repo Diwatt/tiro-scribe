@@ -3,10 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { BarChart, LineChart, SectionLabel } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceSessionCurves } from '@/ViewData';
+import type { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Value/VoiceSessionCurves';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceCurveCard } from './VoiceCurveCard';
-import { VoiceWording } from './VoiceWording';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
 
 interface Props {
     curves: VoiceSessionCurves;
@@ -31,6 +31,7 @@ export function VoiceSessionCurveList({ curves }: Props): React.JSX.Element | nu
                         unit: VoiceWording.getUnit(LL, ProsodyMeasureKind.MedianPitch),
                     })}
                     durationMinutes={curves.durationMinutes}
+                    midMinutes={curves.getAxisMidMinutes()}
                     footnote={pitch.hasBand() ? LL.voiceTab.curveBand() : undefined}
                 >
                     <LineChart
@@ -56,6 +57,7 @@ export function VoiceSessionCurveList({ curves }: Props): React.JSX.Element | nu
                         unit: VoiceWording.getUnit(LL, ProsodyMeasureKind.ArticulationRate),
                     })}
                     durationMinutes={curves.durationMinutes}
+                    midMinutes={curves.getAxisMidMinutes()}
                 >
                     <BarChart
                         values={articulation.values}
@@ -70,6 +72,7 @@ export function VoiceSessionCurveList({ curves }: Props): React.JSX.Element | nu
                     title={LL.voiceTab.curveVolume()}
                     meta={LL.voiceTab.curveRelative()}
                     durationMinutes={curves.durationMinutes}
+                    midMinutes={curves.getAxisMidMinutes()}
                 >
                     <LineChart
                         values={intensity.values}

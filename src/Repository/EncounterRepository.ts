@@ -203,10 +203,6 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     }
 
     /** The most recent encounters, newest first: the home's recent list. */
-    public async findRecent(limit: number): Promise<Encounter[]> {
-        return this.find({}, { orderBy: { createdAt: 'desc' }, limit });
-    }
-
     /** Every encounter of the device, newest first: the full encounters list. */
     public async findAllNewestFirst(): Promise<Encounter[]> {
         return this.find({}, { orderBy: { createdAt: 'desc' } });
@@ -275,11 +271,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
 
     /** The encounter's rank among its patient's encounters (1 for the first),
      * counted in creation order; null while no patient is attached. */
-    public async getRankForPatient(encounter: Encounter): Promise<number | null> {
-        const patientId = encounter.getPatientId();
-        if (patientId === null) {
-            return null;
-        }
+    public async getRankForPatient(encounter: Encounter, patientId: string): Promise<number> {
         const patientEncounters = await this.find({ patientId });
         const createdAt = encounter.getCreatedAt().valueOf();
 

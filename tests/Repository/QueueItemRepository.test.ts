@@ -90,6 +90,25 @@ describe('QueueItemRepository', () => {
         expect(steps).toEqual([StepKey.Asr, StepKey.Segmenting, StepKey.Vad]);
     });
 
+    it('countUnfinishedItems counts the processable items and the reserved job', async () => {
+        const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
+        const running = makeItem(StepKey.Segmenting, '2026-01-02T00:00:00Z');
+        running.setStatus(QueueItemStatus.Running);
+        const failedRetryLeft = makeItem(StepKey.Asr, '2026-01-03T00:00:00Z');
+        failedRetryLeft.setStatus(QueueItemStatus.Failed);
+        failedRetryLeft.setNbRetries(1);
+        const failedExhausted = makeItem(StepKey.Prosody, '2026-01-04T00:00:00Z');
+        failedExhausted.setStatus(QueueItemStatus.Failed);
+        failedExhausted.setNbRetries(3);
+        const completed = makeItem(StepKey.EncounterSummary, '2026-01-05T00:00:00Z');
+        completed.setStatus(QueueItemStatus.Completed);
+        for (const item of [pending, running, failedRetryLeft, failedExhausted, completed]) {
+            await repository.persist(item);
+        }
+
+        expect(await repository.countUnfinishedItems()).toBe(3);
+    });
+
     it('isProcessable covers pending and failed items under the retry budget', async () => {
         const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
         const running = makeItem(StepKey.Segmenting, '2026-01-02T00:00:00Z');
@@ -149,5 +168,36 @@ describe('QueueItemRepository', () => {
             olderEncounter.getUuid(),
             encounter.getUuid(),
         ]);
+    });
+
+    it('findByEncounters returns the items of the requested encounters only', async () => {
+        const otherEncounter = new Encounter({
+            encryptedAudioPaths: ['/audio/other.dat'],
+            therapistId: encounter.getTherapistId(),
+        });
+        await orm.em.persist(otherEncounter);
+        await orm.em.flush();
+        await repository.persist(makeItem(StepKey.Vad, '2026-01-01T00:00:00Z'));
+        await repository.persist(makeItem(StepKey.Asr, '2026-01-02T00:00:00Z'));
+        await repository.persist(
+            QueueItem.createForStep(
+                otherEncounter.getUuid(),
+                '/audio/other.dat',
+                StepKey.Vad,
+                CursorUnit.Ms,
+                ExecutionMode.Background,
+            ),
+        );
+
+        const items = await repository.findByEncounters([encounter.getUuid()]);
+
+        expect(items).toHaveLength(2);
+        expect(items.every((item) => item.getEncounterId() === encounter.getUuid())).toBe(true);
+    });
+
+    it('findByEncounters returns nothing without encounter ids', async () => {
+        await repository.persist(makeItem(StepKey.Vad, '2026-01-01T00:00:00Z'));
+
+        expect(await repository.findByEncounters([])).toEqual([]);
     });
 });

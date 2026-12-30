@@ -3,7 +3,9 @@ import type { SharedValue } from 'react-native-reanimated';
 import Animated, { useAnimatedProps } from 'react-native-reanimated';
 import { Circle, Text as SvgText } from 'react-native-svg';
 import { PaperInk } from '@/theme/PaperInk';
-import { type VoiceLevel, VoiceLevelGeometry, VoiceLevelPalette } from '@/ViewData';
+import { type VoiceLevel } from '@/ViewModel/Encounter/Recording/Value/VoiceLevel';
+import { VoiceLevelGeometry } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelGeometry';
+import { VoiceLevelPalette } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelPalette';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 

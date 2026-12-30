@@ -12,7 +12,7 @@ import { BenchmarkException } from '../Exception/BenchmarkException';
 /**
  * TuningConsoleState - the DevConsole tuning section's state: shows the
  * learned adaptive profile and the tuning journal size, exports the journal
- * (profile snapshot header + every retained line) through the system share
+ * (calibration header + every retained line) through the system share
  * sheet, and resets both so a bench campaign starts clean.
  */
 export class TuningConsoleState {
@@ -32,7 +32,7 @@ export class TuningConsoleState {
 
     public async load(): Promise<void> {
         try {
-            const calibration = this.stepJobThrottler.getCalibrationSnapshot();
+            const calibration = this.stepJobThrottler.getCalibration();
             this.chargingSummary.set(
                 `charging: pause ratio ${calibration.getChargingRatio().toFixed(2)} (${calibration.getChargingSessionsObserved()} sessions)`,
             );
@@ -56,7 +56,7 @@ export class TuningConsoleState {
         }
     }
 
-    /** Builds the timestamped export file (profile snapshot header first)
+    /** Builds the timestamped export file (calibration header first)
      * and opens the system share sheet on it. */
     public async exportLogs(): Promise<void> {
         try {
@@ -65,7 +65,7 @@ export class TuningConsoleState {
             if (!canShare) {
                 throw new BenchmarkException('Sharing is not available on this device', 'SHARING_UNAVAILABLE');
             }
-            const calibration = this.stepJobThrottler.getCalibrationSnapshot();
+            const calibration = this.stepJobThrottler.getCalibration();
             const uri = await this.prepareExportFile(calibration.modelId, calibration);
             await Sharing.shareAsync(uri, { mimeType: 'application/json' });
             this.error.set(null);
@@ -90,7 +90,7 @@ export class TuningConsoleState {
             }
             await this.calibrationRepository.deleteCalibration();
             this.stepJobThrottler.resetLearning();
-            await this.bootTuningReporter.report(this.stepJobThrottler.getCalibrationSnapshot());
+            await this.bootTuningReporter.report(this.stepJobThrottler.getCalibration());
             await tuningChannel.flush();
             this.error.set(null);
             await this.load();
@@ -104,13 +104,13 @@ export class TuningConsoleState {
     }
 
     /** Builds the one-click export: a header line with the calibration
-     * snapshot followed by every retained journal line, in a timestamped
+     * reading followed by every retained journal line, in a timestamped
      * file. Answers the export file URI for the share sheet. */
     private async prepareExportFile(modelId: string, calibration: object): Promise<string> {
         const now = new Date();
         const stamp = TuningConsoleState.getStamp(now);
         const exportFile = new File(Paths.document, `tiro-tuning-${modelId}-${stamp}.jsonl`);
-        const header = `${JSON.stringify({ ts: now.toISOString(), type: 'calibration_snapshot', calibration })}\n`;
+        const header = `${JSON.stringify({ ts: now.toISOString(), type: 'calibration', calibration })}\n`;
         const tuningChannel = this.logger.getChannel(AppLogger.TUNING_CHANNEL);
         await tuningChannel.flush();
         const tuningLogFile = tuningChannel.getFile();

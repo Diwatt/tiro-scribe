@@ -14,7 +14,7 @@ import { DevOverlayState } from './DevOverlayState';
 export const DevOverlay = observer((): React.JSX.Element | null => {
     const overlayState = Container.get(DevOverlayState);
     const isEnabled = overlayState.isEnabled$.get();
-    const snapshot = overlayState.snapshot$.get();
+    const reading = overlayState.overlay$.get();
     const [isExpanded, setIsExpanded] = React.useState<boolean>(false);
 
     if (!isEnabled) {
@@ -24,9 +24,9 @@ export const DevOverlay = observer((): React.JSX.Element | null => {
     return (
         <View pointerEvents="box-none" style={STYLES.anchor}>
             {isExpanded ? (
-                <DevOverlayCard snapshot={snapshot} onCollapse={() => setIsExpanded(false)} />
+                <DevOverlayCard reading={reading} onCollapse={() => setIsExpanded(false)} />
             ) : (
-                <DevOverlayPill snapshot={snapshot} onExpand={() => setIsExpanded(true)} />
+                <DevOverlayPill reading={reading} onExpand={() => setIsExpanded(true)} />
             )}
         </View>
     );

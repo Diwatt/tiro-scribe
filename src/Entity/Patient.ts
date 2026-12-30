@@ -108,8 +108,14 @@ export class Patient extends Schema.class {
         return this.isConfirmed;
     }
 
+    /** The stored label, trimmed; a blank stored row (legacy data) reads as no label. */
     public getMemorableLabel(): string | null {
-        return this.memorableLabel;
+        const trimmed = (this.memorableLabel ?? '').trim();
+        if (trimmed === '') {
+            return null;
+        }
+
+        return trimmed;
     }
 
     public getServerPatientUuid(): string | null {

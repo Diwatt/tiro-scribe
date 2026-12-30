@@ -1,6 +1,9 @@
-import { Fact } from '../../src/Components/DataDisplay';
-import { Speaker } from '../../src/Components/Primitives';
-import { EncounterPreview, PatientStatus, PatientSummary, TranscriptLine } from '../../src/ViewData';
+import { Speaker } from '../../src/Entity';
+import { Fact } from '../../src/ViewModel/Patient/Value/Fact';
+import { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine';
+import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
+import { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
 
 /** Sample data for stories only. Pseudonyms and excerpts are invented. */
 export class StoryFixture {
@@ -22,17 +25,17 @@ export class StoryFixture {
     ];
 
     public static readonly RECENT: ReadonlyArray<EncounterPreview> = [
-        new EncounterPreview('r1', 'Subject Lotus', 'Yesterday', 'Back on the week, more regular sleep, work…'),
-        new EncounterPreview('r2', 'Subject Cedar', 'Tue.', 'First encounter. Reason for consulting, context…'),
-        new EncounterPreview('r3', 'Subject Lotus', '28 Oct.', 'Conflict with his sister, how it feels…'),
+        new EncounterPreview('r1', 'Subject Lotus', 'L', 'Yesterday', 'Back on the week, more regular sleep, work…'),
+        new EncounterPreview('r2', 'Subject Cedar', 'C', 'Tue.', 'First encounter. Reason for consulting, context…'),
+        new EncounterPreview('r3', 'Subject Lotus', 'L', '28 Oct.', 'Conflict with his sister, how it feels…'),
     ];
 
     public static readonly PATIENTS: ReadonlyArray<PatientSummary> = [
-        new PatientSummary('a', 'Subject Lotus', '6 days ago', '12 encounters since March · every 15 days', PatientStatus.Analysing, 'Analysis running'),
-        new PatientSummary('b', 'Subject Cedar', '9 days ago', '1 encounter', PatientStatus.NewVoice, 'New voice to confirm'),
-        new PatientSummary('c', 'Subject Amber', '3 weeks ago', '7 encounters since January · every month'),
-        new PatientSummary('d', 'Subject Willow', '2 months ago', '3 encounters since May'),
-        new PatientSummary('e', 'Subject Elm', '6 months ago', '5 encounters since 2024 · every 6 months'),
+        new PatientSummary('a', 'Subject Lotus', 'L', '6 days ago', '12 encounters since March · every 15 days', PatientStatus.Analysing, 'Analysis running'),
+        new PatientSummary('b', 'Subject Cedar', 'C', '9 days ago', '1 encounter', PatientStatus.NewVoice, 'New voice to confirm'),
+        new PatientSummary('c', 'Subject Amber', 'A', '3 weeks ago', '7 encounters since January · every month'),
+        new PatientSummary('d', 'Subject Willow', 'W', '2 months ago', '3 encounters since May'),
+        new PatientSummary('e', 'Subject Elm', 'E', '6 months ago', '5 encounters since 2024 · every 6 months'),
     ];
 
     public static readonly SUMMARY =

@@ -3,13 +3,13 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { ModelInstallationAnnouncer } from '@/InferenceModel';
-import { ErrorMessage } from '@/Util/ErrorMessage';
+import { ErrorMessage } from '@/Exception';
 import { BackgroundLeaseCoordinator } from '../Background/BackgroundLeaseCoordinator';
 import { BackgroundLeaseJournal } from '../Background/BackgroundLeaseJournal';
 import { BackgroundLeaseSession } from '../Background/BackgroundLeaseSession';
 import type { Clock } from '../Clock';
 import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
-import { AppStateForegroundObserver } from '../DeviceState/AppStateForegroundObserver';
+import { AppStateObserver } from '../DeviceState/AppStateObserver';
 import { SystemClock } from '../SystemClock';
 import { FailedStepRetrier } from './FailedStepRetrier';
 import { PipelineBootstrapper } from './PipelineBootstrapper';
@@ -41,7 +41,7 @@ export class PipelineLifecycle {
         private readonly queue: StepQueue,
         private readonly recordingStatus: ActiveRecordingTracker,
         private readonly modelInstallationAnnouncer: ModelInstallationAnnouncer,
-        private readonly foregroundFeed: AppStateForegroundObserver,
+        private readonly appStateObserver: AppStateObserver,
         private readonly backgroundLeaseObserver: BackgroundLeaseCoordinator,
         private readonly clock: Clock,
         private readonly backgroundLeaseJournal: BackgroundLeaseJournal,
@@ -71,7 +71,7 @@ export class PipelineLifecycle {
             this.recordingStatus.onRecordingStarted(() => this.loop.pause()),
             this.recordingStatus.onRecordingStopped(() => this.resumeAfterAnnouncement()),
             this.modelInstallationAnnouncer.onModelInstalled(() => this.resumeAfterAnnouncement()),
-            this.foregroundFeed.onForeground(() => this.resumeAfterAnnouncement()),
+            this.appStateObserver.onForeground(() => this.resumeAfterAnnouncement()),
             this.backgroundLeaseObserver.onLeaseOpened((source) => this.openBackgroundLeaseSession(source)),
             this.backgroundLeaseObserver.onLeaseClosing((release) => this.closeBackgroundLeaseSession(release)),
         );
@@ -175,7 +175,7 @@ export class PipelineLifecycle {
         try {
             await task();
         } catch (error: unknown) {
-            this.logger.error(`[PipelineLifecycle] ${event} failed`, { message: ErrorMessage.toString(error) });
+            this.logger.error(`[PipelineLifecycle] ${event} failed`, { message: ErrorMessage.describe(error) });
 
             return;
         }
@@ -193,7 +193,7 @@ Container.register(
             Container.get(StepQueue),
             Container.get(ActiveRecordingTracker),
             Container.get(ModelInstallationAnnouncer),
-            Container.get(AppStateForegroundObserver),
+            Container.get(AppStateObserver),
             Container.get(BackgroundLeaseCoordinator),
             Container.get(SystemClock),
             Container.get(BackgroundLeaseJournal),

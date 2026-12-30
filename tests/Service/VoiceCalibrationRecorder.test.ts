@@ -6,7 +6,7 @@ import { VoiceCalibrationRecorder } from '@/Service/VoiceCalibrationRecorder';
 import { createFakeRecorder } from '../helpers/FakeVoiceRecorder';
 import { RecordingPermissionException } from '@/Exception/RecordingPermissionException';
 import { RecordingTooShortException } from '@/Exception/RecordingTooShortException';
-import { Timer } from '@/Util/Timer';
+import { Timer } from '@/Core/Timer';
 
 // simple logger stub, we only care that methods exist
 const mockLogger = {

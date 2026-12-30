@@ -16,7 +16,7 @@ import type { AsrPassSummaryBuilder } from './AsrPassSummaryBuilder';
 import type { EncounterFinalizer } from './EncounterFinalizer';
 import type { PipelineActivity } from './PipelineActivity';
 import { FinishedStepJob } from './Value/FinishedStepJob';
-import { ActivityPhase } from './Value/PipelineActivitySnapshot';
+import { ActivityPhase } from './Value/PipelineActivityReading';
 import type { ReservedStepJob } from './Value/ReservedStepJob';
 import { StepJobRunResult } from './Value/StepJobRunResult';
 

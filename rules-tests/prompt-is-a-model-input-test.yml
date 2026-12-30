@@ -1,0 +1,12 @@
+id: prompt-is-a-model-input
+valid:
+  - "class EncounterCard { public readonly kind = 'new'; }"
+  - "class EncounterSummary { public getPromptVersion(): string { return '1'; } }"
+  - "function showUnlock(): void {}"
+  - "enum UnlockActionKind { Biometric = 'biometric' }"
+invalid:
+  - "class HomeSubjectPrompt {}"
+  - "enum HomeSubjectPromptKind { NewVoice = 'new-voice' }"
+  - "type UnlockPromptView = string;"
+  - "interface NotificationPrompt { label: string; }"
+  - "function SubjectPromptPanel(): void {}"

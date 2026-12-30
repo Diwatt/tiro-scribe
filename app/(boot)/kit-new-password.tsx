@@ -1,20 +1,20 @@
 import { observer } from '@legendapp/state/react';
-import { useRouter } from 'expo-router';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
+import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
+import { Routes } from '@/Navigation';
 import { KitNewPasswordScreen } from '@/Screen';
-import { KitRecoveryState } from '@/State/Start/KitRecoveryState';
-import { PasswordStrengthFormatter } from '@/ViewData';
+import { KitRecoveryState } from '@/ViewModel/Start/KitRecovery/KitRecoveryState';
 
 /**
  * Kit new-password route – replaces the forgotten master password after an
- * accepted kit code (Expo Router). Logic lives in src/State/Start/KitRecoveryState.ts.
+ * accepted kit code (Expo Router). Logic lives in
+ * src/ViewModel/Start/KitRecovery/KitRecoveryState.ts.
  */
 const KitNewPasswordRoute = observer(function KitNewPasswordRoute(): React.JSX.Element | null {
-    const router = useRouter();
     const state = Container.get(KitRecoveryState);
-    const reading = Container.get(PasswordStrengthFormatter).getReading(state.password.get());
+    const view = state.newPasswordView$.get();
     const hasGuardedEntry = useRef(false);
 
     useEffect(() => {
@@ -27,9 +27,9 @@ const KitNewPasswordRoute = observer(function KitNewPasswordRoute(): React.JSX.E
         }
         hasGuardedEntry.current = true;
         if (!state.isCodeVerified.get()) {
-            router.replace('/kit-code');
+            Container.get(AppRouter).replace(Routes.KIT_CODE);
         }
-    }, [state, router]);
+    }, [state]);
 
     if (!state.isCodeVerified.get()) {
         return null;
@@ -37,12 +37,12 @@ const KitNewPasswordRoute = observer(function KitNewPasswordRoute(): React.JSX.E
 
     return (
         <KitNewPasswordScreen
-            password={state.password.get()}
-            confirmation={state.confirmation.get()}
-            strength={reading.progress}
-            strengthLabel={reading.label}
-            result={state.passwordResult.get()}
-            validationError={state.validationError.get()}
+            password={view.password}
+            confirmation={view.confirmation}
+            strength={view.strength.progress}
+            strengthLabel={view.strength.label}
+            result={view.result}
+            validationError={view.validationError}
             onPasswordChange={(value) => state.setPassword(value)}
             onConfirmationChange={(value) => state.setConfirmation(value)}
             onSubmit={() => void state.saveNewPassword()}

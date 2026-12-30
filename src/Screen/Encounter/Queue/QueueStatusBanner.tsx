@@ -3,7 +3,7 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ProgressBar, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { type QueueStatus, QueueStatusKind } from '@/ViewData';
+import { type QueueStatus, QueueStatusKind } from '@/ViewModel/Queue/Value/QueueStatus';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {

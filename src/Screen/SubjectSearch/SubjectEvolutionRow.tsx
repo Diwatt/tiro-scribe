@@ -2,12 +2,14 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, PillButton, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
-import { SubjectEvolutionEntryKind, type SubjectEvolutionEntryReading, type SubjectPassageReading } from '@/ViewData';
+import { SubjectEvolutionEntryKind } from '@/ViewModel/SubjectSearch/Value/SubjectEvolutionEntryKind';
+import type { SubjectEvolutionEntryView } from '@/ViewModel/SubjectSearch/Value/SubjectEvolutionEntryView';
+import type { SubjectPassageView } from '@/ViewModel/SubjectSearch/Value/SubjectPassageView';
 import { SubjectPassageCard } from './SubjectPassageCard';
 
 interface Props {
-    entry: SubjectEvolutionEntryReading;
-    onOpenPassage?: (passage: SubjectPassageReading) => void;
+    entry: SubjectEvolutionEntryView;
+    onOpenPassage?: (passage: SubjectPassageView) => void;
     onSeePassages?: (encounterId: string) => void;
 }
 

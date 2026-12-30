@@ -1,6 +1,7 @@
 import { Container } from '@/Core/Container';
 import { Localization, useLocalization } from './Localization';
 
+export { DecimalLabel } from './DecimalLabel';
 export type { Locales, TranslationFunctions } from './i18n-types';
 export type { UseLocalizationReturn } from './Localization';
 export { Localization, useLocalization };

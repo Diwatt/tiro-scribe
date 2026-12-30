@@ -90,7 +90,7 @@ export class FailedStepRetrier {
     }
 
     private clearWait(): void {
-        const wait = this.activity.getSnapshot().wait;
+        const wait = this.activity.getReading().wait;
         if (wait?.reason === WaitReason.ProcessingFailed) {
             this.activity.setWait(null);
         }

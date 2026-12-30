@@ -104,6 +104,15 @@ jest.mock('react-native-device-info', () => ({
 }));
 
 /**
+ * react-native-blob-util - Mock to prevent native module errors at import time.
+ * SDCardDir stays empty so the log file falls back to the documents directory.
+ */
+jest.mock('react-native-blob-util', () => ({
+  __esModule: true,
+  default: { fs: { dirs: { SDCardDir: '', DocumentDir: '/documents' } } },
+}));
+
+/**
  * expo-audio - Direct module import for recording functionality.
  * Code imports: import { requestRecordingPermissionsAsync } from 'expo-audio';
  */

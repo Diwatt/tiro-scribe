@@ -10,10 +10,10 @@ import { colord, extend } from 'colord';
 import mixPlugin from 'colord/plugins/mix';
 import type { MD3Theme } from 'react-native-paper';
 import { MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
-import type { StatusColors } from '@/Components/Status/Status';
 import { StatusState } from '@/Components/Status/StatusTypes';
-import { ActivityStatus } from '@/State/Activity/GlobalActivityStatus';
+
 import { PaperInk } from '@/theme/PaperInk';
+import type { StatusColors } from '@/theme/SemanticStatusColors';
 import { SemanticStatusColors } from '@/theme/SemanticStatusColors';
 import { Typeface } from '@/theme/Typeface';
 
@@ -329,46 +329,4 @@ export function getThemeColorsForStatusState(theme: ExtendedTheme, state: Status
     return colors ?? theme.colors.statusIdle;
 }
 
-// Map ActivityStatus -> StatusState so COLOR_MAP can be derived from a single source of truth.
-// This is a complete mapping (not partial). All ActivityStatus values must map to
-// a StatusState to ensure callers of `getStatusColors` never receive null or
-// experience a silent fallback.
-export const ACTIVITY_STATUS_TO_STATE: Record<ActivityStatus, StatusState> = {
-    [ActivityStatus.Ready]: StatusState.Ready,
-    [ActivityStatus.Pending]: StatusState.Processing,
-    [ActivityStatus.Success]: StatusState.Ready,
-    [ActivityStatus.Warning]: StatusState.Warning,
-    [ActivityStatus.Error]: StatusState.Error,
-};
 
-/**
- * Derive COLOR_MAP from ACTIVITY_STATUS_TO_STATE so we don't duplicate
- * status key logic across the codebase. Each entry is a getter that returns
- * the appropriate `StatusColors` for the theme.
- *
- * Exported so other modules can inspect or reuse the mapping if needed.
- */
-export const COLOR_MAP: Record<ActivityStatus, (theme: ExtendedTheme) => StatusColors> = Object.fromEntries(
-    Object.entries(ACTIVITY_STATUS_TO_STATE).map(([activityKey, statusState]) => [
-        activityKey as ActivityStatus,
-        (theme: ExtendedTheme) => getThemeColorsForStatusState(theme, statusState as StatusState),
-    ]),
-) as Record<ActivityStatus, (theme: ExtendedTheme) => StatusColors>;
-
-/**
- * Returns the `StatusColors` for an ActivityStatus. This is strict and will
- * throw if an ActivityStatus does not have a mapping (programming error).
- */
-export function getStatusColors(theme: ExtendedTheme, status: ActivityStatus): StatusColors | null {
-    // For the Ready/idle activity state we intentionally return null so callers
-    // can treat it as "no active status" (UI components may hide the activity bar).
-    if (status === ActivityStatus.Ready) {
-        return null;
-    }
-
-    const getter = COLOR_MAP[status];
-    if (!getter) {
-        throw new Error(`Missing color mapping for ActivityStatus: ${status}`);
-    }
-    return getter(theme);
-}

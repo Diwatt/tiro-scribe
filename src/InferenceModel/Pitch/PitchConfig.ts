@@ -6,6 +6,7 @@
 import { load } from 'js-yaml';
 import { z } from 'zod';
 import { InferenceModelDownloaderException } from '@/Exception';
+import { ErrorMessage } from '@/Exception';
 
 export class PitchConfig {
     /** torchcrepe default; caps the legacy 0.6 still served by a cached remote config. */
@@ -41,7 +42,7 @@ export class PitchConfig {
             raw = load(text);
         } catch (error) {
             throw new InferenceModelDownloaderException(
-                `CREPE config.yaml is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+                `CREPE config.yaml is not valid YAML: ${ErrorMessage.describe(error)}`,
             );
         }
 

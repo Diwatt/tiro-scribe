@@ -45,7 +45,7 @@ export class AsrPassSummaryBuilder {
     }
 
     /** The encounter finished every queued step: its summary waits for the
-     * pass end so the calibration snapshot carries the folded profile. */
+     * pass end so the calibration carries the folded profile. */
     public markEncounterCompleted(encounterUuid: string): void {
         this.completedEncounterUuids.push(encounterUuid);
     }

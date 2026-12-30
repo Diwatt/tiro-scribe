@@ -17,6 +17,7 @@ import type { Clock } from '../Clock';
 import { TrackMode } from '../Collation/Value/TrackMode';
 import { SystemClock } from '../SystemClock';
 import { LivePcmBatch } from './LivePcmBatch';
+import { ErrorMessage } from '@/Exception';
 
 /**
  * LiveSpeechTrackWriter - the native speech track of the live capture (J3.2 tranche B2):
@@ -194,7 +195,7 @@ export class LiveSpeechTrackWriter {
     private logError(error: unknown): void {
         this.logger.debug('[LiveSpeechTrackWriter] native speech track stopped', {
             encounterUuid: this.encounterId,
-            message: error instanceof Error ? error.message : String(error),
+            message: ErrorMessage.describe(error),
         });
     }
 }
