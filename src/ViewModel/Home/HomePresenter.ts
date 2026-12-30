@@ -11,7 +11,7 @@ import type { LoadedHome } from './Value/LoadedHome';
 import type { LoadedHomeSubjectCard } from './Value/LoadedHomeSubjectCard';
 
 /** HomePresenter - the home screen's wording: it assembles the formatter output
- * and the live loaded into the one view the screen renders. */
+ * and the loaded facts into the one view the screen renders. */
 export class HomePresenter {
     public constructor(
         private readonly homeFormatter: HomeFormatter,

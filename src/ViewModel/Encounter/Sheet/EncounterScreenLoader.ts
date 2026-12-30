@@ -83,7 +83,7 @@ export class EncounterScreenLoader {
         return new WrittenSummary(summary);
     }
 
-    /** A voice report that cannot be read leaves the voice tab absent, never the fiche in error. */
+    /** A voice report that cannot be read leaves the voice tab absent, never the encounter sheet in error. */
     private async loadVoice(encounter: Encounter): Promise<EncounterVoice> {
         try {
             const prosody = await this.prosodyComparator.compare(encounter);

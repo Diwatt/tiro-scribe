@@ -155,7 +155,7 @@ export class AppStartup {
         await this.downloadSpeakerId(bootStart);
     }
 
-    public get stateObservable(): Observable<StartupState> {
+    public get state$(): Observable<StartupState> {
         return this.state;
     }
 

@@ -8,7 +8,6 @@ import type { NotComparableVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/V
 import type { ProcessingVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ProcessingVoiceView';
 import type { UnavailableVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/UnavailableVoiceView';
 import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 
 interface Props {
     view: BuildingVoiceView | NotComparableVoiceView | ProcessingVoiceView | UnavailableVoiceView;
@@ -61,8 +60,8 @@ export function VoiceStateCard({ view }: Props): React.JSX.Element {
                 <View style={[STYLES.card, STYLES.dashed]}>
                     <Text style={STYLES.title}>{LL.voiceTab.notComparableTitle()}</Text>
                     {view.issues.map((issue) => (
-                        <Text key={issue} style={STYLES.issue}>
-                            {VoiceWording.getIssue(LL, issue)}
+                        <Text key={issue.issue} style={STYLES.issue}>
+                            {issue.label}
                         </Text>
                     ))}
                     <Text style={STYLES.body}>{LL.voiceTab.notComparableBody()}</Text>

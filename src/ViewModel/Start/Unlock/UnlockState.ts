@@ -303,7 +303,7 @@ export class UnlockState extends AbstractState {
             return;
         }
 
-        const state = this.appStartup.stateObservable.get();
+        const state = this.appStartup.state$.get();
         const route = state === StartupState.Onboarding ? Routes.RECOVERY : AppStartup.routeFor(state);
         if (route !== null) {
             this.router.replace(route);

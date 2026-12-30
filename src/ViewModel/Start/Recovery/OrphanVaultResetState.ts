@@ -77,7 +77,7 @@ export class OrphanVaultResetState extends AbstractState {
             this.error$.set(undefined);
             const startup = this.getStartup();
             await startup.start();
-            const state = startup.stateObservable.get();
+            const state = startup.state$.get();
             if (state === StartupState.Recovery) {
                 return;
             }
@@ -128,7 +128,7 @@ export class OrphanVaultResetState extends AbstractState {
 
             const startup = this.getStartup();
             await startup.run();
-            const state = startup.stateObservable.get();
+            const state = startup.state$.get();
             // A fresh vault never holds a session, so this lands on onboarding;
             // home is only defensive (device rejected after the files were wiped).
             if (state === StartupState.Onboarding) {

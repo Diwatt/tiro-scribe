@@ -2,32 +2,32 @@ import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import type { VoiceFigureView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceFigureView';
 
 interface Props {
-    change: VoiceChange;
+    figure: VoiceFigureView;
     isLarge?: boolean;
 }
 
 /** The change in figures: usual value → today's value, unit last. */
-export function VoiceFigure({ change, isLarge = false }: Props): React.JSX.Element {
-    const { LL, locale } = useLocalization();
-    const usual = VoiceWording.formatValue(change.kind, change.usualValue, locale);
-    const value = VoiceWording.formatValue(change.kind, change.value, locale);
-    const unit = VoiceWording.getUnit(LL, change.kind);
+export function VoiceFigure({ figure, isLarge = false }: Props): React.JSX.Element {
+    const { LL } = useLocalization();
 
     return (
         <Text
             style={[STYLES.figure, isLarge && STYLES.figureLarge]}
-            accessibilityLabel={LL.voiceTab.figureLabel({ usual, value, unit })}
+            accessibilityLabel={LL.voiceTab.figureLabel({
+                usual: figure.usual,
+                value: figure.value,
+                unit: figure.unit,
+            })}
         >
-            {usual}
+            {figure.usual}
             <Text style={STYLES.arrow}>{' → '}</Text>
-            <Text style={STYLES.value}>{value}</Text>
-            <Text style={[STYLES.unit, isLarge && STYLES.unitLarge]}>{` ${unit}`}</Text>
+            <Text style={STYLES.value}>{figure.value}</Text>
+            <Text style={[STYLES.unit, isLarge && STYLES.unitLarge]}>{` ${figure.unit}`}</Text>
         </Text>
     );
 }

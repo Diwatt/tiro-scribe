@@ -194,7 +194,7 @@ describe('EncounterScreenLoader', () => {
         expect(getMeasuredVoice(loaded).prosody).toBe(report);
     });
 
-    it('keeps the fiche readable when the prosody cannot be read', async () => {
+    it('keeps the encounter sheet readable when the prosody cannot be read', async () => {
         encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
         encounterRepositoryMock.findTranscription.mockResolvedValue(null);
         queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
@@ -222,7 +222,7 @@ describe('EncounterScreenLoader', () => {
         expect(getMeasuredVoice(loaded).history).toBe('history');
     });
 
-    it('keeps the fiche readable when the voice history cannot be read', async () => {
+    it('keeps the encounter sheet readable when the voice history cannot be read', async () => {
         encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
         encounterRepositoryMock.findTranscription.mockResolvedValue(null);
         queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
@@ -237,7 +237,7 @@ describe('EncounterScreenLoader', () => {
         });
     });
 
-    it('exposes the patient creation rank that names the fiche subject', async () => {
+    it('exposes the patient creation rank that names the encounter sheet subject', async () => {
         encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter('patient-a'));
         encounterRepositoryMock.findTranscription.mockResolvedValue(null);
         patientRepositoryMock.findOne.mockResolvedValueOnce(new Patient({ uuid: 'patient-a' }));

@@ -22,7 +22,7 @@ import { EncounterScreenPresenter } from './EncounterScreenPresenter';
 import type { EncounterScreenView } from './Value/EncounterScreenView';
 
 /**
- * EncounterScreenState - ViewModel of the encounter fiche: it loads the
+ * EncounterScreenState - ViewModel of the encounter sheet: it loads the
  * encounter through EncounterScreenLoader, follows the queue and the pipeline
  * activity, and publishes the view the screen renders.
  */

@@ -203,7 +203,7 @@ describe('HomeState navigation', () => {
         expect(appRouter.open).toHaveBeenCalledWith(Routes.MODELS);
     });
 
-    it('opens the fiche of a recent encounter', () => {
+    it('opens the encounter sheet of a recent encounter', () => {
         const { state, appRouter } = makeState();
 
         state.openEncounter('enc-1');

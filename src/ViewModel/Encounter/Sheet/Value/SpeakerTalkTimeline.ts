@@ -3,7 +3,7 @@ import { SpeakerTalk } from './SpeakerTalk';
 import { SpeakerTalkSpan } from './SpeakerTalkSpan';
 
 /**
- * SpeakerTalkTimeline - the fiche's speaking-time facts, read from the stored
+ * SpeakerTalkTimeline - the encounter sheet's speaking-time facts, read from the stored
  * turns (nothing new persisted): who spoke when (merged runs on the encounter
  * time base), how long and in how many turns each speaker holds the floor,
  * and the patient's share of the spoken time. The display's binary speaker

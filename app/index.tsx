@@ -31,7 +31,7 @@ export default observer(function GateScreen(): React.JSX.Element | null {
             .then(() => appStartup.start());
     }, [appStartup.start]);
 
-    const state = appStartup.stateObservable.get();
+    const state = appStartup.state$.get();
 
     useEffect(() => {
         if (state === StartupState.Booting) {

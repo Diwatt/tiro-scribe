@@ -61,7 +61,7 @@ export class HomeState {
         this.appRouter.open(Routes.ENCOUNTERS);
     }
 
-    /** The home only lists readable encounters: every row opens the fiche directly. */
+    /** The home only lists readable encounters: every row opens the encounter sheet directly. */
     public openEncounter(encounterUuid: string): void {
         this.appRouter.open(Routes.ENCOUNTER, { encounterUuid });
     }

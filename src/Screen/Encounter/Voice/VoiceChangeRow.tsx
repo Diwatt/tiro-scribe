@@ -2,22 +2,18 @@ import { ChevronRight } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
-import { useLocalization } from '@/Localization';
-import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
 import { PaperInk } from '@/theme/PaperInk';
+import type { VoiceChangeView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChangeView';
 import { VoiceFigure } from './VoiceFigure';
 import { VoiceGapScale } from './VoiceGapScale';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 
 interface Props {
-    change: VoiceChange;
+    change: VoiceChangeView;
     onPress?: () => void;
 }
 
 /** One change in words, with its small figure, its gap level and how long it lasts; opens the detail. */
 export function VoiceChangeRow({ change, onPress }: Props): React.JSX.Element {
-    const { LL } = useLocalization();
-
     return (
         <Pressable
             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
@@ -26,12 +22,12 @@ export function VoiceChangeRow({ change, onPress }: Props): React.JSX.Element {
         >
             <View style={STYLES.body}>
                 <View style={STYLES.line}>
-                    <Text style={STYLES.title}>{VoiceWording.getTitle(LL, change.kind, change.direction)}</Text>
-                    <Text style={STYLES.since}>{VoiceWording.getSince(LL, change.nbEncounters)}</Text>
+                    <Text style={STYLES.title}>{change.title}</Text>
+                    <Text style={STYLES.since}>{change.since}</Text>
                 </View>
                 <View style={STYLES.line}>
-                    <VoiceFigure change={change} />
-                    <VoiceGapScale level={change.level} />
+                    <VoiceFigure figure={change.figure} />
+                    <VoiceGapScale gap={change.gap} />
                 </View>
             </View>
             <ChevronRight size={18} color={PaperInk.OCHRE} strokeWidth={2.4} />

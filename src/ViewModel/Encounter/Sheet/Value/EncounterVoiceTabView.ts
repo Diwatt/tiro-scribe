@@ -1,7 +1,7 @@
 import type { VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
 import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
 
-/** The encounter fiche's voice tab: the comparison verdict, the voice history
+/** The encounter sheet's voice tab: the comparison verdict, the voice history
  * series, the tab badge and the not-ready label. */
 export class EncounterVoiceTabView {
     public constructor(

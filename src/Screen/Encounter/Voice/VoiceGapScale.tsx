@@ -2,28 +2,29 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import type { VoiceGapView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapView';
 
 interface Props {
-    level: VoiceGapLevel;
+    gap: VoiceGapView;
     isLarge?: boolean;
 }
 
 /** Three-step reading scale of a gap (slight, clear, strong), with its word. */
-export function VoiceGapScale({ level, isLarge = false }: Props): React.JSX.Element {
+export function VoiceGapScale({ gap, isLarge = false }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const levelName = VoiceWording.getLevelName(LL, level);
 
     return (
-        <View style={STYLES.row} accessible accessibilityLabel={LL.voiceTab.levelLabel({ level: levelName })}>
+        <View style={STYLES.row} accessible accessibilityLabel={LL.voiceTab.levelLabel({ level: gap.name })}>
             <View style={STYLES.steps}>
                 {[1, 2, 3].map((step) => (
-                    <View key={step} style={[STYLES.step, isLarge && STYLES.stepLarge, level >= step && STYLES.on]} />
+                    <View
+                        key={step}
+                        style={[STYLES.step, isLarge && STYLES.stepLarge, gap.level >= step && STYLES.on]}
+                    />
                 ))}
             </View>
-            <Text style={[STYLES.word, isLarge && STYLES.wordLarge]}>{levelName}</Text>
+            <Text style={[STYLES.word, isLarge && STYLES.wordLarge]}>{gap.name}</Text>
         </View>
     );
 }

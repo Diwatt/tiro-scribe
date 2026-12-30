@@ -53,4 +53,9 @@ describe('VoiceWording', () => {
         expect(VoiceWording.getSince(LL, 1)).toBe('cette séance');
         expect(VoiceWording.getSince(LL, 3)).toBe('3 séances');
     });
+
+    it('says for how long a change stays out of the habit, one encounter or several', () => {
+        expect(VoiceWording.getRecentSince(LL, 1)).toBe('Hors de son habitude à cette séance.');
+        expect(VoiceWording.getRecentSince(LL, 3)).toBe('Hors de son habitude depuis 3 séances.');
+    });
 });

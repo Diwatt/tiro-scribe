@@ -1,0 +1,14 @@
+id: screen-has-no-wording
+language: TSX
+severity: error
+message: "A screen renders views: it never imports a *Formatter, *Wording or *Presenter - the ViewModel prepares the words."
+files:
+  - "src/Screen/**"
+  - "src/Components/**"
+  - "app/**"
+rule:
+  kind: import_statement
+  has:
+    field: source
+    kind: string
+    regex: "(Formatter|Wording|Presenter)['\"]$"

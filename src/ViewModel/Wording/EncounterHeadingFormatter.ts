@@ -9,7 +9,7 @@ import type { EncounterStanding } from '@/ViewModel/Encounter/Sheet/Value/Encoun
 
 dayjs.extend(duration);
 
-/** EncounterHeadingFormatter - the fiche heading: title, duration, rank, device tag and recovery notice. */
+/** EncounterHeadingFormatter - the encounter sheet heading: title, duration, rank, device tag and recovery notice. */
 export class EncounterHeadingFormatter {
     public constructor(private readonly localization: Localization) {}
 
@@ -23,14 +23,14 @@ export class EncounterHeadingFormatter {
         return `${screen.processedOnDevice()} · ${screen.audioDestroyed()}`;
     }
 
-    /** The readable fiche duration ('52 min'). */
+    /** The readable encounter sheet duration ('52 min'). */
     public getDuration(totalDurationMs: number): string {
         return this.localization.getLL().encounterScreen.durationMinutes({
             nb: this.getMinutes(dayjs.duration(totalDurationMs)),
         });
     }
 
-    /** The fiche's rank caption ('3ᵉ séance'). */
+    /** The encounter sheet's rank caption ('3ᵉ séance'). */
     public getRank(rank: number): string {
         return this.localization.getLL().encounter.nth({ rank });
     }
@@ -44,7 +44,7 @@ export class EncounterHeadingFormatter {
         return this.localization.getLL().encounterScreen.recoveredRecordingNotice();
     }
 
-    /** The fiche's heading title, in the app's date wording. */
+    /** The encounter sheet's heading title, in the app's date wording. */
     public getTitle(createdAt: Dayjs): string {
         return createdAt.local().format(this.localization.getLL().encounterScreen.titleFormat());
     }

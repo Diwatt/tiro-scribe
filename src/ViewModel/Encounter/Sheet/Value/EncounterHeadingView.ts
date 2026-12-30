@@ -1,4 +1,4 @@
-/** The encounter fiche's heading: its subject, date, duration, rank and the
+/** The encounter sheet's heading: its subject, date, duration, rank and the
  * two tags that tell how the encounter was processed. */
 export class EncounterHeadingView {
     public constructor(

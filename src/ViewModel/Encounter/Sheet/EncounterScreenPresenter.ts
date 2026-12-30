@@ -21,7 +21,7 @@ import { EncounterSummaryTabView } from './Value/EncounterSummaryTabView';
 import { EncounterTranscriptTabView } from './Value/EncounterTranscriptTabView';
 import { EncounterVoiceTabView } from './Value/EncounterVoiceTabView';
 
-/** EncounterScreenPresenter - assembles the whole encounter fiche view, section
+/** EncounterScreenPresenter - assembles the whole encounter sheet view, section
  * by section, in one pure place. */
 export class EncounterScreenPresenter {
     public constructor(

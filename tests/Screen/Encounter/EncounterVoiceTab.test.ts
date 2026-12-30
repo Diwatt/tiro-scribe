@@ -6,16 +6,17 @@ import {
     HabitStatus,
     ProsodyMeasureKind,
     ProsodyTrack,
-    ShiftDirection,
     VoiceHistory,
     VoiceHistoryBand,
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
-import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
-import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
+import { VoiceChangeView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChangeView';
+import { VoiceFigureView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceFigureView';
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
+import { VoiceGapView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapView';
+import { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline';
 import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
@@ -33,13 +34,25 @@ const display = new VoiceHistoryPresenter(localization, patientFormatter);
 const SUBJECT = new NamedSubject('patient-2', 'Sujet 2');
 
 const EMPTY_TRACK = new ProsodyTrack([], 0, 1);
-const curves = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30);
+const curves = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30, 'méd. 0 Hz', 'méd. 0 Hz');
 
-const changeOf = (kind: ProsodyMeasureKind): VoiceChange =>
-    new VoiceChange(kind, VoiceAspect.Pitch, ShiftDirection.Up, 186, 160, 150, 170, 1, 0.9, VoiceGapLevel.Slight, 3, []);
+const changeOf = (kind: ProsodyMeasureKind): VoiceChangeView =>
+    new VoiceChangeView(
+        kind,
+        'Voix plus aiguë',
+        'cette séance',
+        new VoiceFigureView('160', '186', 'Hz'),
+        new VoiceGapView(VoiceGapLevel.Slight, 'léger'),
+        'La hauteur habituelle de sa voix.',
+        'Aujourd’hui 186 Hz, d’habitude autour de 160 Hz.',
+        [],
+        'Hors de son habitude à cette séance.',
+        '0 des 0 dernières séances hors de son habitude',
+        [],
+    );
 
-const comparisonOf = (changes: readonly VoiceChange[]): ComparedVoiceView =>
-    new ComparedVoiceView(changes, [], 5, 30, 0, [], curves);
+const comparisonOf = (changes: readonly VoiceChangeView[]): ComparedVoiceView =>
+    new ComparedVoiceView(changes, [], new VoiceHeadline('Sa voix est stable.', null, true), 5, 30, 0, [], curves);
 
 const viewOf = (kind: ProsodyMeasureKind) =>
     display.getView(

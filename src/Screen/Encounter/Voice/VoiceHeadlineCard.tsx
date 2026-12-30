@@ -3,9 +3,8 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
 
 interface Props {
     view: ComparedVoiceView;
@@ -14,7 +13,7 @@ interface Props {
 /** The one sentence the therapist reads first: the strongest change, or that the voice is as usual. */
 export function VoiceHeadlineCard({ view }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const headline = VoiceWording.getHeadline(LL, view.changes);
+    const headline = view.headline;
 
     return (
         <View style={STYLES.card}>

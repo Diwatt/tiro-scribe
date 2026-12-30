@@ -12,7 +12,7 @@ export enum EncounterProgressAction {
     OpenAnalysis = 'open-analysis',
 }
 
-/** The single line the fiche shows under its title while something remains; its look follows its kind. */
+/** The single line the encounter sheet shows under its title while something remains; its look follows its kind. */
 export class EncounterProgressLine {
     public constructor(
         public readonly kind: EncounterProgressLineKind,

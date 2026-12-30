@@ -1,7 +1,7 @@
 import type { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
 import type { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine';
 
-/** The encounter fiche's transcript tab: the lines with their timing cues,
+/** The encounter sheet's transcript tab: the lines with their timing cues,
  * the speaker timeline and the line the passage focuses on. */
 export class EncounterTranscriptTabView {
     public constructor(

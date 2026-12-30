@@ -1,0 +1,48 @@
+id: screen-has-no-wording
+snapshots:
+  "import type { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';":
+    labels:
+    - source: >-
+        import type { VoiceTabPresenter } from
+        '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
+      style: primary
+      start: 0
+      end: 93
+    - source: "'@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter'"
+      style: secondary
+      start: 39
+      end: 92
+  "import { EncounterHeadingFormatter } from \"@/ViewModel/Wording/EncounterHeadingFormatter\";":
+    labels:
+    - source: >-
+        import { EncounterHeadingFormatter } from
+        "@/ViewModel/Wording/EncounterHeadingFormatter";
+      style: primary
+      start: 0
+      end: 90
+    - source: "\"@/ViewModel/Wording/EncounterHeadingFormatter\""
+      style: secondary
+      start: 42
+      end: 89
+  "import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter';":
+    labels:
+    - source: >-
+        import { VoiceTechnicalFormatter } from
+        '@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter';
+      style: primary
+      start: 0
+      end: 100
+    - source: "'@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter'"
+      style: secondary
+      start: 40
+      end: 99
+  "import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';":
+    labels:
+    - source: import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+      style: primary
+      start: 0
+      end: 78
+    - source: "'@/ViewModel/Encounter/Sheet/Voice/VoiceWording'"
+      style: secondary
+      start: 29
+      end: 77

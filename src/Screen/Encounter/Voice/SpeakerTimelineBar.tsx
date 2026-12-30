@@ -11,7 +11,7 @@ interface Props {
     timeline: SpeakerTalkTimeline;
 }
 
-/** The fiche's speaking-time facts: one bar of who spoke when on the
+/** The encounter sheet's speaking-time facts: one bar of who spoke when on the
  * encounter time base, then each speaker's minutes, turns and share.
  * Measured facts only - the app never interprets them. */
 export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | null {

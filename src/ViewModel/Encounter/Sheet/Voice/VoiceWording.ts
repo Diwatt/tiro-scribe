@@ -154,6 +154,10 @@ export class VoiceWording {
         return VoiceWording.getRequired(VoiceWording.NAMES, kind)(Ll);
     }
 
+    public static getRecentSince(Ll: TranslationFunctions, nbEncounters: number): string {
+        return nbEncounters > 1 ? Ll.voiceTab.recentSinceMany({ count: nbEncounters }) : Ll.voiceTab.recentSinceOne();
+    }
+
     public static getSince(Ll: TranslationFunctions, nbEncounters: number): string {
         return nbEncounters > 1 ? Ll.voiceTab.sinceMany({ count: nbEncounters }) : Ll.voiceTab.sinceOne();
     }

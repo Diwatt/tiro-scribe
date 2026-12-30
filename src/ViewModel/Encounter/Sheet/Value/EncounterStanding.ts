@@ -37,7 +37,7 @@ export class EncounterStanding {
     }
 
     public constructor(
-        /** Text and speakers are whole: the fiche opens on the transcript. */
+        /** Text and speakers are whole: the encounter sheet opens on the transcript. */
         public readonly isReadable: boolean,
         public readonly isVoiceMeasured: boolean,
         /** A summary is complete, or none was queued: nothing awaits the summary. */

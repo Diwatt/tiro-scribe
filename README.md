@@ -113,7 +113,7 @@ Dependency direction: `Screen → State → Service → Entity → Exception`. O
 | Folder | Purpose |
 |--------|---------|
 | `app/` | expo-router routes (onboarding, unlock, recovery, main tabs) |
-| `src/Screen/` · `src/State/` | Dumb screens + observable view models |
+| `src/Screen/` · `src/ViewModel/` | Dumb screens + observable view models |
 | `src/Service/` | Capabilities (recording, catalogue, model install, pipeline orchestration) |
 | `src/Pipeline/` | Step graph, compute budget, VAD/cut/ASR steps, model loading |
 | `src/Entity/` · `src/Repository/` | MikroORM entities and aggregate repositories |

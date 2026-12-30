@@ -60,7 +60,7 @@ describe('EncounterHeadingFormatter', () => {
         expect(display.getTitle(createdAt)).toContain(expectedLocalTime);
     });
 
-    it('titles the fiche from the encounter creation date and duration read from the locale', () => {
+    it('titles the encounter sheet from the encounter creation date and duration read from the locale', () => {
         expect(display.getTitle(makeEncounter().getCreatedAt())).toBe(
             makeEncounter().getCreatedAt().local().format('dddd D MMM · HH:mm'),
         );
@@ -83,7 +83,7 @@ describe('EncounterHeadingFormatter', () => {
         expect(display.getRecoveryNotice(null)).toBeNull();
     });
 
-    it('formats the fiche rank caption from the locale', () => {
+    it('formats the encounter sheet rank caption from the locale', () => {
         expect(display.getRank(3)).toBe(localized((translation) => translation.encounter.nth({ rank: 3 })));
     });
 });

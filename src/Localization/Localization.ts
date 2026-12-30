@@ -36,7 +36,7 @@ export class Localization {
 
     public constructor() {
         this.locale = this.getDeviceLocale();
-        // The date-time wording (fiche titles, timestamps) follows the app locale
+        // The date-time wording (encounter sheet titles, timestamps) follows the app locale
         dayjs.locale(this.locale);
     }
 

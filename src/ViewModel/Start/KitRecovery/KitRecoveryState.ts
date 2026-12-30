@@ -208,7 +208,7 @@ export class KitRecoveryState {
             this.router.replace(Routes.RECOVERY);
             return;
         }
-        const state = this.appStartup.stateObservable.get();
+        const state = this.appStartup.state$.get();
         const route = state === StartupState.Onboarding ? Routes.RECOVERY : AppStartup.routeFor(state);
         this.reset();
         if (route !== null) {

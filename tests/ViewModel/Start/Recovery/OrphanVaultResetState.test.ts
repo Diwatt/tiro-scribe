@@ -21,7 +21,7 @@ describe(OrphanVaultResetState, () => {
     const mockOrchestrator = {
         run: jest.fn(),
         start: jest.fn(async (): Promise<void> => {}),
-        stateObservable: { get: jest.fn(() => StartupState.Onboarding) },
+        state$: { get: jest.fn(() => StartupState.Onboarding) },
     } as unknown as AppStartup;
     const mockRouter = { replace: jest.fn() } as unknown as AppRouter;
 
@@ -45,7 +45,7 @@ describe(OrphanVaultResetState, () => {
     });
 
     it('routes to main when the fresh vault is already ready', async () => {
-        (mockOrchestrator as { stateObservable: unknown }).stateObservable = {
+        (mockOrchestrator as { state$: unknown }).state$ = {
             get: jest.fn(() => StartupState.Ready),
         };
         const recovery = create();
@@ -104,7 +104,7 @@ describe(OrphanVaultResetState, () => {
     });
 
     it('retries the boot and routes to the unlock screen once the vault is healthy again', async () => {
-        (mockOrchestrator as { stateObservable: unknown }).stateObservable = {
+        (mockOrchestrator as { state$: unknown }).state$ = {
             get: jest.fn(() => StartupState.Unlock),
         };
         const recovery = create();
@@ -143,7 +143,7 @@ describe(OrphanVaultResetState, () => {
     });
 
     it('stays on the recovery screen when the retried boot still fails', async () => {
-        (mockOrchestrator as { stateObservable: unknown }).stateObservable = {
+        (mockOrchestrator as { state$: unknown }).state$ = {
             get: jest.fn(() => StartupState.Recovery),
         };
         const recovery = create();

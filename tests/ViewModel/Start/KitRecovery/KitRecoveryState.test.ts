@@ -99,7 +99,7 @@ const createHarness = (options: HarnessOptions = {}) => {
     const keyEncryption = { decryptWithRecoveryCode, changePassword } as unknown as DatabaseKeyCipher;
     const appStartup = {
         run: jest.fn().mockResolvedValue(undefined),
-        stateObservable: { get: jest.fn(() => options.startupState ?? StartupState.Ready) },
+        state$: { get: jest.fn(() => options.startupState ?? StartupState.Ready) },
     } as unknown as AppStartup;
     const router = makeRouter();
     const orphanVaultReset = {
@@ -273,7 +273,7 @@ describe(KitRecoveryState, () => {
             } as unknown as DatabaseKeyfileStore;
             const appStartup = {
                 run: jest.fn().mockResolvedValue(undefined),
-                stateObservable: { get: jest.fn(() => StartupState.Ready) },
+                state$: { get: jest.fn(() => StartupState.Ready) },
             } as unknown as AppStartup;
             const router = makeRouter();
             const orphanVaultReset = {

@@ -1,13 +1,16 @@
-import { Localization } from '@/Localization';
-import { ProsodyMeasureKind, ProsodyTrack, ShiftDirection } from '@/Pipeline';
+import { DecimalLabel, Localization } from '@/Localization';
+import {
+    EncounterProsodyComparison,
+    HabitStatus,
+    ProsodyMeasureKind,
+    ProsodyTrack,
+    ShiftDirection,
+} from '@/Pipeline';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
-import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
 import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter';
 import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
-import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
-import { DecimalLabel } from '@/Localization';
 
 const localization = new Localization();
 const locale = localization.getLocale();
@@ -31,12 +34,20 @@ const changeOf = (robustZScore: number): VoiceChange =>
         [],
     );
 
-const readingOf = (): ComparedVoiceView =>
-    new ComparedVoiceView([], [], 5, 30, 2, [], new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30));
+const reportOf = (): EncounterProsodyComparison =>
+    new EncounterProsodyComparison(
+        new HabitStatus(5, 30, true),
+        [],
+        EMPTY_TRACK,
+        EMPTY_TRACK,
+        EMPTY_TRACK,
+        30,
+        2,
+    );
 
 describe('VoiceTechnicalFormatter', () => {
     it('lists the six technical rows in order with their labels', () => {
-        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), readingOf());
+        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), reportOf());
 
         expect(rows.map((row) => row.label)).toEqual([
             Ll.voiceTab.technicalValue(),
@@ -49,14 +60,14 @@ describe('VoiceTechnicalFormatter', () => {
     });
 
     it('formats the value with the measure unit', () => {
-        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), readingOf());
+        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), reportOf());
         const unit = VoiceWording.getUnit(Ll, ProsodyMeasureKind.MedianPitch);
 
         expect(rows[0].value).toBe(`${VoiceWording.formatValue(ProsodyMeasureKind.MedianPitch, 186, locale)} ${unit}`);
     });
 
     it('formats the habit range with its low and high bounds', () => {
-        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), readingOf());
+        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), reportOf());
         const unit = VoiceWording.getUnit(Ll, ProsodyMeasureKind.MedianPitch);
 
         expect(rows[1].value).toBe(
@@ -69,7 +80,7 @@ describe('VoiceTechnicalFormatter', () => {
     });
 
     it('formats the gap with the absolute robust z-score', () => {
-        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(-1.26), readingOf());
+        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(-1.26), reportOf());
 
         expect(rows[2].value).toBe(
             Ll.voiceTab.technicalGapValue({ amount: DecimalLabel.format(1.26, locale, 1) }),
@@ -77,14 +88,14 @@ describe('VoiceTechnicalFormatter', () => {
     });
 
     it('counts the habit encounters and the excluded turns', () => {
-        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), readingOf());
+        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), reportOf());
 
         expect(rows[3].value).toBe('5');
         expect(rows[5].value).toBe('2');
     });
 
     it('words the spoken time in minutes', () => {
-        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), readingOf());
+        const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), reportOf());
 
         expect(rows[4].value).toBe(Ll.voiceTab.minutes({ minutes: 30 }));
     });

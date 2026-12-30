@@ -17,7 +17,7 @@ interface Props {
     recoveryNotice?: string | null;
 }
 
-/** The fiche heading: subject chip and rank, date title, duration with the device tag, recovery notice. */
+/** The encounter sheet heading: subject chip and rank, date title, duration with the device tag, recovery notice. */
 export function EncounterHeading(props: Props): React.JSX.Element {
     const subjectColor = SubjectColor.of(props.patientKey);
 

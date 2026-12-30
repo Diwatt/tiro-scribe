@@ -6,9 +6,7 @@ import { useLocalization } from '@/Localization';
 import { RecentMark } from '@/Pipeline';
 import { VoiceHistoryChart } from '@/Screen/Voice/VoiceHistoryChart';
 import { PaperInk } from '@/theme/PaperInk';
-import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
-import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import type { VoiceChangeView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChangeView';
 import type { VoiceHistoryMeasureView } from '@/ViewModel/Voice/History/Value/VoiceHistoryMeasureView';
 import { VoiceFigure } from './VoiceFigure';
 import { VoiceGapScale } from './VoiceGapScale';
@@ -16,8 +14,7 @@ import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceTechnicalFigures } from './VoiceTechnicalFigures';
 
 interface Props {
-    change: VoiceChange;
-    view: ComparedVoiceView;
+    change: VoiceChangeView;
     historyMeasure?: VoiceHistoryMeasureView | null;
     onOpenHistory?: () => void;
     onBack?: () => void;
@@ -26,14 +23,12 @@ interface Props {
 /** One change opened: its figure and gap, a plain sentence, its last encounters, what is counted, then the folded technical figures. */
 export function VoiceChangeExplanation({
     change,
-    view,
     historyMeasure,
     onOpenHistory,
     onBack,
 }: Props): React.JSX.Element {
     const hasHistory = historyMeasure != null && historyMeasure.getPlottedPoints().length > 0;
-    const { LL, locale } = useLocalization();
-    const unit = VoiceWording.getUnit(LL, change.kind);
+    const { LL } = useLocalization();
     const marks = change.recent.map((mark) => {
         if (mark === RecentMark.OutOfRange) {
             return RecentStripMark.OutOfRange;
@@ -50,19 +45,13 @@ export function VoiceChangeExplanation({
             </Pressable>
             <View style={STYLES.heading}>
                 <Text style={STYLES.title} accessibilityRole="header">
-                    {VoiceWording.getTitle(LL, change.kind, change.direction)}
+                    {change.title}
                 </Text>
                 <View style={STYLES.figureLine}>
-                    <VoiceFigure change={change} isLarge />
-                    <VoiceGapScale level={change.level} isLarge />
+                    <VoiceFigure figure={change.figure} isLarge />
+                    <VoiceGapScale gap={change.gap} isLarge />
                 </View>
-                <Text style={STYLES.sentence}>
-                    {LL.voiceTab.detailToday({
-                        value: VoiceWording.formatValue(change.kind, change.value, locale),
-                        usual: VoiceWording.formatValue(change.kind, change.usualValue, locale),
-                        unit,
-                    })}
-                </Text>
+                <Text style={STYLES.sentence}>{change.todaySentence}</Text>
             </View>
             {hasHistory && historyMeasure != null ? (
                 <Panel>
@@ -75,31 +64,20 @@ export function VoiceChangeExplanation({
                     {historyMeasure.habitRangeLabel !== null ? (
                         <Text style={STYLES.body}>{historyMeasure.habitRangeLabel}</Text>
                     ) : null}
-                    <Text style={STYLES.body}>
-                        {change.nbEncounters > 1
-                            ? LL.voiceTab.recentSinceMany({ count: change.nbEncounters })
-                            : LL.voiceTab.recentSinceOne()}
-                    </Text>
+                    <Text style={STYLES.body}>{change.recentSince}</Text>
                 </Panel>
             ) : change.recent.length > 0 ? (
                 <Panel>
                     <Text style={STYLES.cardTitle}>{LL.voiceTab.recentTitle()}</Text>
-                    <RecentStrip
-                        marks={marks}
-                        label={LL.voiceTab.recentLabel({ count: change.getNbRecentOut(), total: change.recent.length })}
-                    />
-                    <Text style={STYLES.body}>
-                        {change.nbEncounters > 1
-                            ? LL.voiceTab.recentSinceMany({ count: change.nbEncounters })
-                            : LL.voiceTab.recentSinceOne()}
-                    </Text>
+                    <RecentStrip marks={marks} label={change.recentLabel} />
+                    <Text style={STYLES.body}>{change.recentSince}</Text>
                 </Panel>
             ) : null}
             <View style={STYLES.definition}>
                 <Text style={STYLES.definitionTitle}>{LL.voiceTab.definitionTitle()}</Text>
-                <Text style={STYLES.body}>{VoiceWording.getDefinition(LL, change.kind)}</Text>
+                <Text style={STYLES.body}>{change.definition}</Text>
             </View>
-            <VoiceTechnicalFigures change={change} view={view} />
+            <VoiceTechnicalFigures rows={change.technicalRows} />
             <VoiceHistoryLink onPress={onOpenHistory} />
             <Text style={STYLES.footnote}>{LL.voiceTab.disclaimer()}</Text>
         </View>

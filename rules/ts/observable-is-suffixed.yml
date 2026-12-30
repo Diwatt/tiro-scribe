@@ -21,6 +21,13 @@ rule:
             - regex: ':\s*Observable(?:Computed)?\s*<'
             - regex: '=\s*(?:observable|computed)\s*[<(]'
     - all:
+        - kind: method_definition
+        - regex: '^\s*(public\s+)?get\s'
+        - has:
+            field: name
+            regex: '[^$]$'
+        - regex: '\)\s*:\s*Observable(?:Computed)?\s*<'
+    - all:
         - kind: property_signature
         - has:
             field: name

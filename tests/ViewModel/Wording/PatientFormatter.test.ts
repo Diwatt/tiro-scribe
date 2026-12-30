@@ -178,7 +178,7 @@ describe('PatientFormatter', () => {
         expect(display.getInitial('   ')).toBe('');
     });
 
-    it('titles the last encounter like the encounter fiche', () => {
+    it('titles the last encounter like the encounter sheet', () => {
         expect(display.getTitle(NEWEST)).toBe(headingFormatter.getTitle(NEWEST.getCreatedAt()));
     });
 });

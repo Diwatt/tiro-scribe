@@ -7,6 +7,8 @@ export class VoiceSessionCurves {
         public readonly articulation: ProsodyTrack,
         public readonly intensity: ProsodyTrack,
         public readonly durationMinutes: number,
+        public readonly pitchMedianLabel: string,
+        public readonly articulationMedianLabel: string,
     ) {}
 
     /** The middle of the minutes axis the curve card labels. */

@@ -136,7 +136,7 @@ export class PatientFormatter {
         );
     }
 
-    /** The last encounter's heading, in the encounter fiche's wording. */
+    /** The last encounter's heading, in the encounter sheet's wording. */
     public getTitle(encounter: Encounter): string {
         return this.headingFormatter.getTitle(encounter.getCreatedAt());
     }

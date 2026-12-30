@@ -8,5 +8,7 @@ export class VoiceMeasureValue {
         /** The reading aspect of the measure, or null for session context (talk time). */
         public readonly aspect: VoiceAspect | null,
         public readonly value: number,
+        public readonly name: string,
+        public readonly valueLabel: string,
     ) {}
 }

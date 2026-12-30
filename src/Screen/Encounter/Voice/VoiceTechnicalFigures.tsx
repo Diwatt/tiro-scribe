@@ -6,21 +6,17 @@ import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
-import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
-import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
-import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter';
+import type { VoiceTechnicalRow } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceTechnicalRow';
 
 interface Props {
-    change: VoiceChange;
-    view: ComparedVoiceView;
+    rows: readonly VoiceTechnicalRow[];
 }
 
 /** The exact figures behind a change, folded by default: the therapist never needs them to read the screen. */
-export function VoiceTechnicalFigures({ change, view }: Props): React.JSX.Element {
-    const { LL, locale } = useLocalization();
+export function VoiceTechnicalFigures({ rows }: Props): React.JSX.Element {
+    const { LL } = useLocalization();
     const [isOpen, setIsOpen] = useState(false);
     const Chevron = isOpen ? ChevronUp : ChevronDown;
-    const rows = VoiceTechnicalFormatter.getRows(LL, locale, change, view);
 
     return (
         <View style={STYLES.card}>

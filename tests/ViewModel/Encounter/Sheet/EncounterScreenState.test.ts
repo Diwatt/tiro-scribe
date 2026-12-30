@@ -80,7 +80,7 @@ const presenter = new EncounterScreenPresenter(
     new EncounterSummaryFormatter(localization),
     patientFormatter,
     new VoiceHistoryPresenter(localization, patientFormatter),
-    new VoiceTabPresenter(),
+    new VoiceTabPresenter(localization),
 );
 
 const encounterRepositoryMock = {
@@ -212,7 +212,7 @@ const buildState = (
 const viewOf = (state: EncounterScreenState) => {
     const load = state.view$.get();
     if (load.verdict !== ScreenLoadVerdict.Ready) {
-        throw new Error('The encounter fiche is not ready');
+        throw new Error('The encounter sheet is not ready');
     }
 
     return load.view;

@@ -173,7 +173,7 @@ describe('AppStartup', () => {
 
         await orchestrator.run();
 
-        expect(orchestrator.stateObservable.get()).toBe(StartupState.HardwareRejected);
+        expect(orchestrator.state$.get()).toBe(StartupState.HardwareRejected);
         expect(mockTherapistRepository.getAccessStatus).not.toHaveBeenCalled();
         expect(mockDownloader.download).not.toHaveBeenCalled();
         expect(pipelineStart).not.toHaveBeenCalled();
@@ -181,14 +181,14 @@ describe('AppStartup', () => {
 
     it('updates state$ to Onboarding when no active session exists', async () => {
         await orchestrator.run();
-        expect(orchestrator.stateObservable.get()).toBe(StartupState.Onboarding);
+        expect(orchestrator.state$.get()).toBe(StartupState.Onboarding);
     });
 
     it('sets Ready state when a session already exists', async () => {
         mockTherapistRepository.getAccessStatus.mockResolvedValue(TherapistAccessStatus.Active);
 
         await orchestrator.run();
-        expect(orchestrator.stateObservable.get()).toBe(StartupState.Ready);
+        expect(orchestrator.state$.get()).toBe(StartupState.Ready);
     });
 
     it('starts the pipeline when the session is active', async () => {
@@ -241,7 +241,7 @@ describe('AppStartup', () => {
 
             await orchestrator.start();
 
-            expect(orchestrator.stateObservable.get()).toBe(StartupState.HardwareRejected);
+            expect(orchestrator.state$.get()).toBe(StartupState.HardwareRejected);
             expect(mockVaultLifecycle.getFileState).not.toHaveBeenCalled();
             expect(mockVaultLifecycle.createVault).not.toHaveBeenCalled();
         });
@@ -249,7 +249,7 @@ describe('AppStartup', () => {
         it('lands on unlock when the vault files are coherent', async () => {
             await orchestrator.start();
 
-            expect(orchestrator.stateObservable.get()).toBe(StartupState.Unlock);
+            expect(orchestrator.state$.get()).toBe(StartupState.Unlock);
             expect(mockRecoveryState.markOrphanState).not.toHaveBeenCalled();
             expect(mockVaultLifecycle.createVault).not.toHaveBeenCalled();
         });
@@ -262,7 +262,7 @@ describe('AppStartup', () => {
             expect(mockVaultLifecycle.resetVaultFiles).toHaveBeenCalledTimes(1);
             expect(mockVaultLifecycle.createVault).toHaveBeenCalledTimes(1);
             expect(mockTherapistRepository.getAccessStatus).toHaveBeenCalledTimes(1);
-            expect(orchestrator.stateObservable.get()).toBe(StartupState.Onboarding);
+            expect(orchestrator.state$.get()).toBe(StartupState.Onboarding);
             expect(mockRecoveryState.markOrphanState).not.toHaveBeenCalled();
             expect(mockLogger.warn).toHaveBeenCalledWith('[Gate] wiping an interrupted empty vault');
         });
@@ -272,7 +272,7 @@ describe('AppStartup', () => {
 
             await orchestrator.start();
 
-            expect(orchestrator.stateObservable.get()).toBe(StartupState.Recovery);
+            expect(orchestrator.state$.get()).toBe(StartupState.Recovery);
             expect(mockRecoveryState.markOrphanState).toHaveBeenCalledWith(VaultFileState.KeyfileOrphan);
             expect(mockVaultLifecycle.createVault).not.toHaveBeenCalled();
         });
@@ -284,7 +284,7 @@ describe('AppStartup', () => {
 
             expect(mockVaultLifecycle.createVault).toHaveBeenCalledTimes(1);
             expect(mockTherapistRepository.getAccessStatus).toHaveBeenCalledTimes(1);
-            expect(orchestrator.stateObservable.get()).toBe(StartupState.Onboarding);
+            expect(orchestrator.state$.get()).toBe(StartupState.Onboarding);
         });
 
         it('carries a boot failure to the recovery state with its detail', async () => {
@@ -292,7 +292,7 @@ describe('AppStartup', () => {
 
             await orchestrator.start();
 
-            expect(orchestrator.stateObservable.get()).toBe(StartupState.Recovery);
+            expect(orchestrator.state$.get()).toBe(StartupState.Recovery);
             expect(mockRecoveryState.markBootAsFailed).toHaveBeenCalledWith('Database key does not match');
             expect(mockLogger.error).toHaveBeenCalledWith('[Gate] boot failed', {
                 message: 'Database key does not match',

@@ -2,25 +2,21 @@ import { Check } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
-import { useLocalization } from '@/Localization';
-import type { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import type { VoiceUsualAspectView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceUsualAspectView';
 
 interface Props {
-    aspects: readonly VoiceAspect[];
+    aspects: readonly VoiceUsualAspectView[];
 }
 
 /** The aspects of the voice that stay within the patient's habit, ticked, without figures. */
 export function VoiceUsualList({ aspects }: Props): React.JSX.Element {
-    const { LL } = useLocalization();
-
     return (
         <View style={STYLES.card}>
             {aspects.map((aspect, index) => (
-                <View key={aspect} style={[STYLES.row, index > 0 && STYLES.divided]}>
+                <View key={aspect.aspect} style={[STYLES.row, index > 0 && STYLES.divided]}>
                     <Check size={18} color={PaperInk.PROGRESS_INK} strokeWidth={2.6} />
-                    <Text style={STYLES.label}>{VoiceWording.getAspectName(LL, aspect)}</Text>
+                    <Text style={STYLES.label}>{aspect.label}</Text>
                 </View>
             ))}
         </View>

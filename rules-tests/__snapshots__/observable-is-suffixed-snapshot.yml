@@ -40,6 +40,36 @@ snapshots:
       style: secondary
       start: 27
       end: 32
+  "class Startup { get state(): Observable<string> { return this.state; } }":
+    labels:
+    - source: "get state(): Observable<string> { return this.state; }"
+      style: primary
+      start: 16
+      end: 70
+    - source: state
+      style: secondary
+      start: 20
+      end: 25
+  "class Startup { public get state(): Observable<string> { return this.state; } }":
+    labels:
+    - source: "public get state(): Observable<string> { return this.state; }"
+      style: primary
+      start: 16
+      end: 77
+    - source: state
+      style: secondary
+      start: 27
+      end: 32
+  "class Startup { public get view(): ObservableComputed<string> { return this.view; } }":
+    labels:
+    - source: "public get view(): ObservableComputed<string> { return this.view; }"
+      style: primary
+      start: 16
+      end: 83
+    - source: view
+      style: secondary
+      start: 27
+      end: 31
   "interface DownloadActions { readonly downloadProgress: Observable<number>; }":
     labels:
     - source: "readonly downloadProgress: Observable<number>"

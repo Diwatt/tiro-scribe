@@ -4,7 +4,7 @@ import type { EncounterSummaryTabView } from './EncounterSummaryTabView';
 import type { EncounterTranscriptTabView } from './EncounterTranscriptTabView';
 import type { EncounterVoiceTabView } from './EncounterVoiceTabView';
 
-/** Everything the encounter fiche displays, split by section: the heading, the
+/** Everything the encounter sheet displays, split by section: the heading, the
  * progress line, the voice-changes banner and the three tabs. */
 export class EncounterScreenView {
     public constructor(

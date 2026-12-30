@@ -48,7 +48,7 @@ const makeQueued = (items: QueueItem[], runningStep: StepKey | null): QueuedEnco
     );
 
 describe('EncounterStanding.fromLoaded', () => {
-    it('copies what the fiche read and leaves the wait reason empty while not queued', () => {
+    it('copies what the encounter sheet read and leaves the wait reason empty while not queued', () => {
         const items = [
             makeItem(StepKey.Asr, QueueItemStatus.Completed),
             makeItem(StepKey.SpeakerAttribution, QueueItemStatus.Completed),

@@ -44,7 +44,7 @@ describe('UnlockState', () => {
     } as unknown as BiometricKeyVault;
     const mockOrchestrator = {
         run: jest.fn(),
-        stateObservable: { get: jest.fn(() => StartupState.Ready) },
+        state$: { get: jest.fn(() => StartupState.Ready) },
     } as unknown as AppStartup;
     const replace = jest.fn();
     const open = jest.fn();
@@ -215,7 +215,7 @@ describe('UnlockState', () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
             mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
             mockOrchestrator.run = jest.fn().mockImplementation(async () => {
-                (mockOrchestrator.stateObservable.get as jest.Mock).mockReturnValue(StartupState.Onboarding);
+                (mockOrchestrator.state$.get as jest.Mock).mockReturnValue(StartupState.Onboarding);
             });
 
             await unlockState.unlock();
@@ -238,7 +238,7 @@ describe('UnlockState', () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
             mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
             // a prior suite step left run()/state on another scenario: re-arm both
-            mockOrchestrator.stateObservable.get = jest.fn(() => StartupState.Ready);
+            mockOrchestrator.state$.get = jest.fn(() => StartupState.Ready);
             mockOrchestrator.run = jest.fn().mockResolvedValue(undefined);
             unlockState.postUnlockRoute$.set(Routes.DEV_CONSOLE);
             await unlockState.unlock();

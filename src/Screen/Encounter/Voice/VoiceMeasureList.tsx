@@ -4,10 +4,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceMeasureValue } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceMeasureValue';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import type { VoiceMeasureValue } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceMeasureValue';
 
 interface Props {
     measures: readonly VoiceMeasureValue[];
@@ -15,7 +14,7 @@ interface Props {
 
 /** The encounter's raw figures behind a button, whatever the comparison says: always reachable, never in the way. */
 export function VoiceMeasureList({ measures }: Props): React.JSX.Element | null {
-    const { LL, locale } = useLocalization();
+    const { LL } = useLocalization();
     const [isOpen, setIsOpen] = useState(false);
     if (measures.length === 0) {
         return null;
@@ -38,10 +37,8 @@ export function VoiceMeasureList({ measures }: Props): React.JSX.Element | null 
                     <Text style={STYLES.note}>{LL.voiceTab.measuresNote()}</Text>
                     {measures.map((measure) => (
                         <View key={measure.kind} style={STYLES.row}>
-                            <Text style={STYLES.label}>{VoiceWording.getMeasureName(LL, measure.kind)}</Text>
-                            <Text style={STYLES.value}>
-                                {`${VoiceWording.formatValue(measure.kind, measure.value, locale)} ${VoiceWording.getUnit(LL, measure.kind)}`}
-                            </Text>
+                            <Text style={STYLES.label}>{measure.name}</Text>
+                            <Text style={STYLES.value}>{measure.valueLabel}</Text>
                         </View>
                     ))}
                 </>

@@ -45,7 +45,7 @@ const presenter = new EncounterScreenPresenter(
     new EncounterSummaryFormatter(localization),
     patientFormatter,
     new VoiceHistoryPresenter(localization, patientFormatter),
-    new VoiceTabPresenter(),
+    new VoiceTabPresenter(localization),
 );
 
 const ENCOUNTER = new Encounter({

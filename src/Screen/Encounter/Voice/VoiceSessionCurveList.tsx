@@ -2,11 +2,9 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BarChart, LineChart, SectionLabel } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
 import { PaperInk } from '@/theme/PaperInk';
+import type { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
 import { VoiceCurveCard } from './VoiceCurveCard';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 
 interface Props {
     curves: VoiceSessionCurves;
@@ -14,7 +12,7 @@ interface Props {
 
 /** The encounter over time: pitch and volume per minute, articulation per five minutes, with the habit band when known. */
 export function VoiceSessionCurveList({ curves }: Props): React.JSX.Element | null {
-    const { LL, locale } = useLocalization();
+    const { LL } = useLocalization();
     if (curves.isEmpty()) {
         return null;
     }
@@ -26,10 +24,7 @@ export function VoiceSessionCurveList({ curves }: Props): React.JSX.Element | nu
             {pitch.values.length > 1 ? (
                 <VoiceCurveCard
                     title={LL.voiceTab.curvePitch()}
-                    meta={LL.voiceTab.curveMedian({
-                        value: VoiceWording.formatValue(ProsodyMeasureKind.MedianPitch, pitch.getMedian(), locale),
-                        unit: VoiceWording.getUnit(LL, ProsodyMeasureKind.MedianPitch),
-                    })}
+                    meta={curves.pitchMedianLabel}
                     durationMinutes={curves.durationMinutes}
                     midMinutes={curves.getAxisMidMinutes()}
                     footnote={pitch.hasBand() ? LL.voiceTab.curveBand() : undefined}
@@ -48,14 +43,7 @@ export function VoiceSessionCurveList({ curves }: Props): React.JSX.Element | nu
             {articulation.values.length > 0 ? (
                 <VoiceCurveCard
                     title={LL.voiceTab.curvePace()}
-                    meta={LL.voiceTab.curveMedian({
-                        value: VoiceWording.formatValue(
-                            ProsodyMeasureKind.ArticulationRate,
-                            articulation.getMedian(),
-                            locale,
-                        ),
-                        unit: VoiceWording.getUnit(LL, ProsodyMeasureKind.ArticulationRate),
-                    })}
+                    meta={curves.articulationMedianLabel}
                     durationMinutes={curves.durationMinutes}
                     midMinutes={curves.getAxisMidMinutes()}
                 >
