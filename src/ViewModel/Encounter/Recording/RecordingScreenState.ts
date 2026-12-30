@@ -38,8 +38,8 @@ export class RecordingScreenState {
         private readonly clock: Clock,
     ) {
         this.elapsed$ = audioRecording.formattedDuration$;
-        this.isPaused$ = computed(() => audioRecording.isPaused.get());
-        this.voiceLevel$ = computed(() => voiceLevelFormatter.getView(audioRecording.voiceLevel.get()));
+        this.isPaused$ = computed(() => audioRecording.isPaused$.get());
+        this.voiceLevel$ = computed(() => voiceLevelFormatter.getView(audioRecording.voiceLevel$.get()));
         this.error$ = computed(() => this.getPermissionError());
         this.voiceMotion = audioRecording.voiceMotion;
     }
@@ -73,7 +73,7 @@ export class RecordingScreenState {
             !this.autoStartDecision.shouldStart(
                 autoStart,
                 this.audioRecording.isRecording$.get(),
-                this.audioRecording.isPaused.get(),
+                this.audioRecording.isPaused$.get(),
             )
         ) {
             return;
@@ -94,7 +94,7 @@ export class RecordingScreenState {
     }
 
     public async togglePause(): Promise<void> {
-        if (this.audioRecording.isPaused.get()) {
+        if (this.audioRecording.isPaused$.get()) {
             await this.audioRecording.resume();
 
             return;
@@ -112,7 +112,7 @@ export class RecordingScreenState {
     }
 
     private getPermissionError(): string | null {
-        if (!this.audioRecording.isPermissionDenied.get()) {
+        if (!this.audioRecording.isPermissionDenied$.get()) {
             return null;
         }
 

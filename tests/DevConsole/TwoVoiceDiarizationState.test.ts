@@ -48,7 +48,7 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
     it('pre-fills the real close capture as the default enrollment file', () => {
         const state = makeState();
 
-        expect(state.enrollmentWavFileName.get()).toBe(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
+        expect(state.enrollmentWavFileName$.get()).toBe(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
     });
 
     it('dates the metrics run id with a readable sortable timestamp', () => {
@@ -60,7 +60,7 @@ describe('TwoVoiceDiarizationState.summarizeTurns', () => {
     it('pre-fills the therapist re-seed switch as enabled', () => {
         const state = makeState();
 
-        expect(state.isTherapistReseedEnabled.get()).toBe(true);
+        expect(state.isTherapistReseedEnabled$.get()).toBe(true);
     });
     it('counts an unknown label as unattributed', () => {
         const summary = TwoVoiceDiarizationState.summarizeTurns([makeTurn('something-else', 1)]);
@@ -393,7 +393,7 @@ describe('TwoVoiceDiarizationState.purgeBenchEncounters', () => {
         expect(encounterPurge.purgeLeftovers).toHaveBeenCalledTimes(1);
         expect(findOne).toHaveBeenCalledWith({ uuid: 'bench-encounter-1' });
         expect(encounterPurge.purgeEncounter).toHaveBeenCalledWith(encounter);
-        expect(state.purgeReport.get()).toBe('purged 3 bench encounters');
+        expect(state.purgeReport$.get()).toBe('purged 3 bench encounters');
         expect(state.state$.error.get()).toBeNull();
     });
 
@@ -407,7 +407,7 @@ describe('TwoVoiceDiarizationState.purgeBenchEncounters', () => {
         await state.purgeBenchEncounters();
 
         expect(encounterPurge.purgeEncounter).not.toHaveBeenCalled();
-        expect(state.purgeReport.get()).toBe('purged 2 bench encounters');
+        expect(state.purgeReport$.get()).toBe('purged 2 bench encounters');
     });
 
     it('reports an unknown purge uuid on the error channel', async () => {
@@ -421,7 +421,7 @@ describe('TwoVoiceDiarizationState.purgeBenchEncounters', () => {
 
         await state.purgeBenchEncounters();
 
-        expect(state.purgeReport.get()).toBeNull();
+        expect(state.purgeReport$.get()).toBeNull();
         expect(state.state$.error.get()).toContain('No encounter bench-encounter-1 to purge');
         expect(encounterPurge.purgeEncounter).not.toHaveBeenCalled();
     });

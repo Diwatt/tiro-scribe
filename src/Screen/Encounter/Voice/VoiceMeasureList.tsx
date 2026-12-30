@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceMeasureValue } from '@/ViewModel/Encounter/Sheet/Value/VoiceMeasureValue';
+import type { VoiceMeasureValue } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceMeasureValue';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 
 interface Props {
     measures: readonly VoiceMeasureValue[];

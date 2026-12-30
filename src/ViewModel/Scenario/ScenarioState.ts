@@ -1,5 +1,4 @@
-import type { Observable } from '@legendapp/state';
-import { observable } from '@legendapp/state';
+import type { ObservableObject } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
@@ -13,11 +12,12 @@ import {
     ScenarioRunEraser,
     ScenarioTherapistEnroller,
 } from '@/Scenario';
-import { ScenarioFormatter } from '@/ViewModel/Scenario/ScenarioFormatter';
+import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
 import type { ScenarioLoaderView } from '@/ViewModel/Scenario/Value/ScenarioLoaderView';
 import type { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
 import { ScenarioRunPhase } from '@/ViewModel/Scenario/Value/ScenarioRunPhase';
-import { ScenarioScreenView } from './Value/ScenarioScreenView';
+import type { ScreenLoad } from '../ScreenLoad/ScreenLoad';
+import { ScreenLoadState } from '../ScreenLoad/ScreenLoadState';
 
 /**
  * ScenarioState - the pack loader screen: reads the pushed pack and the
@@ -26,7 +26,9 @@ import { ScenarioScreenView } from './Value/ScenarioScreenView';
  * the progress of the session being encrypted.
  */
 export class ScenarioState {
-    public readonly scenario$: Observable<ScenarioScreenView> = observable(ScenarioScreenView.createLoading());
+    public readonly view$: ObservableObject<ScreenLoad<ScenarioLoaderView>>;
+
+    private readonly loadState = new ScreenLoadState<ScenarioLoaderView>();
 
     private pack: ScenarioPack | null = null;
     private ingestedSessionIds: ReadonlySet<string> = new Set();
@@ -42,10 +44,12 @@ export class ScenarioState {
         private readonly journal: ScenarioIngestJournal,
         private readonly ingestor: ScenarioIngestor,
         private readonly therapistEnroller: ScenarioTherapistEnroller,
-        private readonly formatter: ScenarioFormatter,
+        private readonly presenter: ScenarioPresenter,
         private readonly runEraser: ScenarioRunEraser,
         private readonly logger: AppLogger,
-    ) {}
+    ) {
+        this.view$ = this.loadState.load$;
+    }
 
     public async dispose(): Promise<void> {
         if (this.phase === ScenarioRunPhase.Running) {
@@ -97,7 +101,7 @@ export class ScenarioState {
         this.failureMessage = null;
         this.phase = ScenarioRunPhase.Idle;
         this.progress = null;
-        this.scenario$.set(ScenarioScreenView.createLoading());
+        this.loadState.showLoading();
         try {
             this.pack = await this.packReader.read();
             if (this.pack === null) {
@@ -144,7 +148,7 @@ export class ScenarioState {
         this.publishView();
         try {
             const onProgress = (progress: ScenarioIngestProgress): void => {
-                this.progress = this.formatter.getProgressView(progress);
+                this.progress = this.presenter.getProgressView(progress);
                 this.publishView();
             };
             const result =
@@ -191,10 +195,10 @@ export class ScenarioState {
     private getView(): ScenarioLoaderView {
         const directory = this.packLocation.getDirectoryPath();
         if (this.pack === null) {
-            return this.formatter.getMissingPackView(directory, this.failureMessage);
+            return this.presenter.getMissingPackView(directory, this.failureMessage);
         }
 
-        return this.formatter.getPackView(
+        return this.presenter.getPackView(
             directory,
             this.pack,
             this.ingestedSessionIds,
@@ -206,7 +210,7 @@ export class ScenarioState {
     }
 
     private publishView(): void {
-        this.scenario$.set(new ScenarioScreenView(this.getView(), false));
+        this.loadState.showReady(this.getView());
     }
 }
 
@@ -219,7 +223,7 @@ Container.register(
             Container.get(ScenarioIngestJournal),
             Container.get(ScenarioIngestor),
             Container.get(ScenarioTherapistEnroller),
-            Container.get(ScenarioFormatter),
+            Container.get(ScenarioPresenter),
             Container.get(ScenarioRunEraser),
             Container.get(AppLogger),
         ),

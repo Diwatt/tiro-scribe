@@ -43,7 +43,7 @@ import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingF
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 
 import { EncounterAnalysisPresenter } from '@/ViewModel/Encounter/Analysis/EncounterAnalysisPresenter';
-import type { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
+import type { EncryptedAudioPresence } from '@/Pipeline';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { EncounterAnalysisView } from '@/ViewModel/Encounter/Analysis/Value/EncounterAnalysisView';
@@ -192,7 +192,7 @@ const makeState = (options: {
     };
     const patientListState = {
         load: jest.fn(async (): Promise<void> => {}),
-        patients: observable(options.patients ?? []),
+        patients$: observable(options.patients ?? []),
     };
     const encryptedAudioPresence = {
         hasAudioOnDisk: jest.fn((): boolean => options.hasAudioOnDisk ?? false),
@@ -688,7 +688,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
         await state.load(ENCOUNTER_UUID);
         await state.openSelector();
         state.setQuery('sujet');
-        expect(state.isSelectorOpen.get()).toBe(true);
+        expect(state.isSelectorOpen$.get()).toBe(true);
         expect(patientListState.load).toHaveBeenCalled();
 
         await state.assignToPatient('patient-closest');
@@ -697,8 +697,8 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
             ENCOUNTER_UUID,
             'patient-closest',
         );
-        expect(state.isSelectorOpen.get()).toBe(false);
-        expect(state.query.get()).toBe('');
+        expect(state.isSelectorOpen$.get()).toBe(false);
+        expect(state.query$.get()).toBe('');
     });
 
     it('does nothing without an encounter uuid', async () => {
@@ -744,7 +744,7 @@ describe('EncounterAnalysisState new-voice confirmation', () => {
 
         await state.openSelector();
 
-        expect(state.isSelectorOpen.get()).toBe(false);
+        expect(state.isSelectorOpen$.get()).toBe(false);
         expect(patientListState.load).not.toHaveBeenCalled();
     });
 });
@@ -811,6 +811,6 @@ describe('EncounterAnalysisState assignable patients', () => {
         state.setQuery('sujet 5');
         expect(state.getAssignablePatients().map((patient) => patient.id)).toEqual(['patient-analysing']);
         state.closeSelector();
-        expect(state.query.get()).toBe('');
+        expect(state.query$.get()).toBe('');
     });
 });

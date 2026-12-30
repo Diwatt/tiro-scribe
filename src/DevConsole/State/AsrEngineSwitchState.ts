@@ -15,9 +15,9 @@ import { ModelCache, PipelineLifecycle } from '@/Pipeline';
  * wakes the pipeline once the bundle is ready.
  */
 export class AsrEngineSwitchState {
-    public readonly downloadSummary = observable<string | null>(null);
-    public readonly error = observable<string | null>(null);
-    public readonly isDownloading = observable(false);
+    public readonly downloadSummary$ = observable<string | null>(null);
+    public readonly error$ = observable<string | null>(null);
+    public readonly isDownloading$ = observable(false);
 
     public constructor(
         private readonly asrEngineSetting: AsrEngineSetting,
@@ -29,8 +29,8 @@ export class AsrEngineSwitchState {
     ) {}
 
     public async select(kind: AsrEngineKind): Promise<void> {
-        this.error.set(null);
-        this.downloadSummary.set(null);
+        this.error$.set(null);
+        this.downloadSummary$.set(null);
         await this.asrEngineSetting.select(kind);
         try {
             await this.modelCache.unloadCapabilities([AsrEngineProfile.CAPABILITY]);
@@ -39,27 +39,27 @@ export class AsrEngineSwitchState {
             this.pipelineLifecycle.requestProcessing();
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
-            this.error.set(message);
-            this.isDownloading.set(false);
+            this.error$.set(message);
+            this.isDownloading$.set(false);
             this.logger.warn('[AsrEngineSwitchState] engine switch failed', { message });
         }
     }
 
     private applyDownloadState(download: ModelDownload, variantId: string, state: DownloadState): void {
         if (state === DownloadState.Completed) {
-            this.isDownloading.set(false);
-            this.downloadSummary.set(`${variantId} installed`);
+            this.isDownloading$.set(false);
+            this.downloadSummary$.set(`${variantId} installed`);
 
             return;
         }
         if (state === DownloadState.Failed || state === DownloadState.Cancelled) {
-            this.isDownloading.set(false);
-            this.error.set(download.getError() ?? `${variantId} download ${state}`);
+            this.isDownloading$.set(false);
+            this.error$.set(download.getError() ?? `${variantId} download ${state}`);
 
             return;
         }
-        this.isDownloading.set(true);
-        this.downloadSummary.set(`${variantId} · ${Math.round(download.progress$.get())}%`);
+        this.isDownloading$.set(true);
+        this.downloadSummary$.set(`${variantId} · ${Math.round(download.progress$.get())}%`);
     }
 
     private watchDownload(download: ModelDownload, variantId: string): void {
@@ -69,7 +69,7 @@ export class AsrEngineSwitchState {
             return;
         }
         download.progress$.onChange(({ value }) => {
-            this.downloadSummary.set(`${variantId} · ${Math.round(value)}%`);
+            this.downloadSummary$.set(`${variantId} · ${Math.round(value)}%`);
         });
         download.state$.onChange(({ value }) => {
             this.applyDownloadState(download, variantId, value);

@@ -25,8 +25,8 @@ import type { LoadedEncounterAnalysis } from './Value/LoadedEncounterAnalysis';
  */
 export class EncounterAnalysisState {
     public readonly view$: ObservableObject<ScreenLoad<EncounterAnalysisView>>;
-    public readonly isSelectorOpen: Observable<boolean> = observable(false);
-    public readonly query: Observable<string> = observable('');
+    public readonly isSelectorOpen$: Observable<boolean> = observable(false);
+    public readonly query$: Observable<string> = observable('');
 
     private readonly loadState = new ScreenLoadState<EncounterAnalysisView>();
     private encounterUuid: string | null = null;
@@ -75,8 +75,8 @@ export class EncounterAnalysisState {
     }
 
     public closeSelector(): void {
-        this.isSelectorOpen.set(false);
-        this.query.set('');
+        this.isSelectorOpen$.set(false);
+        this.query$.set('');
     }
 
     public async confirmAsNewSubject(): Promise<void> {
@@ -104,9 +104,9 @@ export class EncounterAnalysisState {
 
     public getAssignablePatients(): PatientSummary[] {
         const provisionalPatientId = this.analyzed?.subjectConfirmation?.provisionalPatientId ?? null;
-        const query = this.query.get().trim().toLocaleLowerCase();
+        const query = this.query$.get().trim().toLocaleLowerCase();
 
-        return this.patientListState.patients
+        return this.patientListState.patients$
             .get()
             .filter(
                 (patient) =>
@@ -149,7 +149,7 @@ export class EncounterAnalysisState {
         if (this.analyzed?.subjectConfirmation == null) {
             return;
         }
-        this.isSelectorOpen.set(true);
+        this.isSelectorOpen$.set(true);
         await this.patientListState.load();
     }
 
@@ -162,7 +162,7 @@ export class EncounterAnalysisState {
     }
 
     public setQuery(query: string): void {
-        this.query.set(query);
+        this.query$.set(query);
     }
 
     private listenForUpdates(): void {

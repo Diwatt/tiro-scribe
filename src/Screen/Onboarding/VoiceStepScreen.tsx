@@ -25,10 +25,10 @@ interface Props {
 
 /** The round record button: the icon tells the calibration phase. */
 function RecordButton({
-    reading,
+    view,
     onStart,
 }: {
-    reading: CalibrationStatusView;
+    view: CalibrationStatusView;
     onStart?: () => void;
 }): React.JSX.Element {
     const { LL } = useLocalization();
@@ -36,14 +36,14 @@ function RecordButton({
     return (
         <Pressable
             onPress={onStart}
-            disabled={!reading.isStartEnabled()}
+            disabled={!view.isStartEnabled()}
             accessibilityRole="button"
             accessibilityLabel={LL.onboarding.startCalibration()}
-            style={[STYLES.record, !reading.isStartEnabled() && !reading.isRecording() && STYLES.dimmed]}
+            style={[STYLES.record, !view.isStartEnabled() && !view.isRecording() && STYLES.dimmed]}
         >
-            {reading.isWaiting() ? (
+            {view.isWaiting() ? (
                 <ActivityIndicator color={PaperInk.WHITE} />
-            ) : reading.isRecording() ? (
+            ) : view.isRecording() ? (
                 <Square size={22} color={PaperInk.WHITE} fill={PaperInk.WHITE} />
             ) : (
                 <Mic size={26} color={PaperInk.WHITE} strokeWidth={2.2} />
@@ -70,7 +70,7 @@ export function VoiceStepScreen({
     children,
 }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const reading = CalibrationStatusView.of(LL, status);
+    const view = CalibrationStatusView.of(LL, status);
 
     return (
         <OnboardingStepFrame
@@ -82,12 +82,12 @@ export function VoiceStepScreen({
             onBack={onBack}
             footer={
                 <View style={STYLES.footer}>
-                    {reading.isPermissionRequired() ? (
+                    {view.isPermissionRequired() ? (
                         <PillButton label={LL.onboarding.grantPermission()} icon={Mic} onPress={onGrantPermission} />
                     ) : (
-                        <RecordButton reading={reading} onStart={onStart} />
+                        <RecordButton view={view} onStart={onStart} />
                     )}
-                    <StatusText label={reading.statusLabel} />
+                    <StatusText label={view.statusLabel} />
                     <View style={STYLES.privacy}>
                         <Lock size={13} color={PaperInk.TEXT_MUTED} strokeWidth={2.4} />
                         <Text style={STYLES.privacyText}>{LL.voiceStep.footnote()}</Text>

@@ -3,6 +3,8 @@ import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
 import type { CreateTherapistInput } from '@/Security/TherapistAccount';
 import { TherapistAccount } from '@/Security/TherapistAccount';
+import { PasswordStrengthFormatter } from '@/ViewModel/Start/PasswordStrengthFormatter';
+import type { PasswordStrengthView } from '@/ViewModel/Start/Value/PasswordStrengthView';
 import { AbstractState } from './AbstractState';
 import type { OnboardingFormInput } from './OnboardingSchema';
 import type { AccountSuccessCallback } from './OnboardingStep';
@@ -19,8 +21,14 @@ export class AccountState extends AbstractState {
     public constructor(
         logger: AppLogger,
         private readonly therapistAccount: TherapistAccount,
+        private readonly passwordStrengthFormatter: PasswordStrengthFormatter,
     ) {
         super(logger);
+    }
+
+    /** The master-password gauge of the typed password, shared with the vault recovery. */
+    public getPasswordStrengthView(password: string): PasswordStrengthView {
+        return this.passwordStrengthFormatter.getView(password);
     }
 
     public setOnSuccess(handler: AccountSuccessCallback): void {
@@ -55,5 +63,5 @@ export class AccountState extends AbstractState {
 Container.register(AccountState, () => {
     const logger = Container.get(AppLogger);
     const therapistAccount = Container.get(TherapistAccount);
-    return new AccountState(logger, therapistAccount);
+    return new AccountState(logger, therapistAccount, Container.get(PasswordStrengthFormatter));
 });

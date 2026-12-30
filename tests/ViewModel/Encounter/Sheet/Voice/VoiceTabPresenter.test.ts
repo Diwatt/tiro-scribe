@@ -12,14 +12,14 @@ import {
     RecentMark,
     ShiftDirection,
 } from '@/Pipeline';
-import { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Value/BuildingVoiceView';
-import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
-import { NotComparableVoiceView } from '@/ViewModel/Encounter/Sheet/Value/NotComparableVoiceView';
-import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Value/VoiceAspect';
-import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Value/VoiceGapLevel';
-import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Value/VoiceSessionCurves';
-import { VoiceTabVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabVerdict';
-import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/VoiceTabPresenter';
+import { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BuildingVoiceView';
+import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
+import { NotComparableVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/NotComparableVoiceView';
+import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
+import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
+import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
+import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
 
 const builder = new VoiceTabPresenter();
 const EMPTY_TRACK = new ProsodyTrack([], 0, 0);
@@ -70,20 +70,20 @@ const makeInRange = (kind: ProsodyMeasureKind): ProsodyMeasure =>
 describe('VoiceTabPresenter', () => {
     describe('build', () => {
         it('reads as unavailable without a report', () => {
-            expect(builder.build(null).verdict).toBe(VoiceTabVerdict.Unavailable);
+            expect(builder.build(null).verdict).toBe(VoiceComparisonVerdict.Unavailable);
         });
 
         it('reads as unavailable when the report holds no measure', () => {
-            expect(builder.build(makeReport([])).verdict).toBe(VoiceTabVerdict.Unavailable);
+            expect(builder.build(makeReport([])).verdict).toBe(VoiceComparisonVerdict.Unavailable);
         });
 
         it('reads as processing while the encounter is in the pipeline without a usable report', () => {
-            expect(builder.build(null, true).verdict).toBe(VoiceTabVerdict.Processing);
-            expect(builder.build(makeReport([]), true).verdict).toBe(VoiceTabVerdict.Processing);
+            expect(builder.build(null, true).verdict).toBe(VoiceComparisonVerdict.Processing);
+            expect(builder.build(makeReport([]), true).verdict).toBe(VoiceComparisonVerdict.Processing);
         });
 
         it('reads the verdict from the report once it holds measures, even while processing', () => {
-            expect(builder.build(makeReport([makePitch(170)]), true).verdict).toBe(VoiceTabVerdict.Compared);
+            expect(builder.build(makeReport([makePitch(170)]), true).verdict).toBe(VoiceComparisonVerdict.Compared);
         });
 
         it('sets aside an encounter the pipeline marked as noisy', () => {
@@ -111,7 +111,7 @@ describe('VoiceTabPresenter', () => {
         it('compares an encounter the pipeline marked as comparable', () => {
             const reading = builder.build(makeReport([makePitch(170)], COMPARABLE, 12));
 
-            expect(reading.verdict).toBe(VoiceTabVerdict.Compared);
+            expect(reading.verdict).toBe(VoiceComparisonVerdict.Compared);
         });
 
         it('sets aside an encounter the pipeline marked as recorded on another device', () => {
@@ -161,7 +161,7 @@ describe('VoiceTabPresenter', () => {
                 ]),
             );
 
-            expect(reading.verdict).toBe(VoiceTabVerdict.NotComparable);
+            expect(reading.verdict).toBe(VoiceComparisonVerdict.NotComparable);
         });
 
         it('reads as building while the habit has too few encounters', () => {

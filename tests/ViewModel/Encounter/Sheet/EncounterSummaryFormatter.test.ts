@@ -3,7 +3,7 @@ import { EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/Enco
 import { EncounterStanding } from '@/ViewModel/Encounter/Sheet/Value/EncounterStanding';
 import { MissingSummary } from '@/ViewModel/Encounter/Sheet/Value/MissingSummary';
 import { WrittenSummary } from '@/ViewModel/Encounter/Sheet/Value/WrittenSummary';
-import { EncounterSummaryAction, EncounterSummaryKind } from '@/ViewModel/Encounter/Sheet/Value/EncounterSummaryView';
+import { EncounterSummaryAction, EncounterSummaryKind } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
 import { EncounterSummaryFormatter } from '@/ViewModel/Encounter/Sheet/EncounterSummaryFormatter';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';

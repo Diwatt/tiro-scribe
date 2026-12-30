@@ -10,6 +10,16 @@ snapshots:
       style: secondary
       start: 13
       end: 29
+  "export class HomeViewReadings {}":
+    labels:
+    - source: class HomeViewReadings {}
+      style: primary
+      start: 7
+      end: 32
+    - source: HomeViewReadings
+      style: secondary
+      start: 13
+      end: 29
   "export enum PaceReading { High = 'high' }":
     labels:
     - source: enum PaceReading { High = 'high' }

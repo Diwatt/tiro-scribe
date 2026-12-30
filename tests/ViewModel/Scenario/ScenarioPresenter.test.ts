@@ -10,12 +10,12 @@ import { ScenarioGuest } from '@/Scenario/Value/ScenarioGuest';
 import { ScenarioIngestProgress } from '@/Scenario/Value/ScenarioIngestProgress';
 import { ScenarioPack } from '@/Scenario/Value/ScenarioPack';
 import { ScenarioSession } from '@/Scenario/Value/ScenarioSession';
-import { ScenarioFormatter } from '@/ViewModel/Scenario/ScenarioFormatter';
+import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
 import { ScenarioRunPhase } from '@/ViewModel/Scenario/Value/ScenarioRunPhase';
 
 const localization = new Localization();
 const LL = localization.getLL();
-const formatter = new ScenarioFormatter(localization);
+const formatter = new ScenarioPresenter(localization);
 
 const makePack = (): ScenarioPack =>
     ScenarioPack.fromJson({
@@ -41,7 +41,7 @@ const makePack = (): ScenarioPack =>
         practitionerSample: { file: 'practitioner.wav', durationSec: 45 },
     });
 
-describe('ScenarioFormatter', () => {
+describe('ScenarioPresenter', () => {
     it('shows the missing pack notice with the push command and retry action', () => {
         const view = formatter.getMissingPackView('/sdcard/files/scenario');
 

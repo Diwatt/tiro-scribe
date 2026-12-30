@@ -26,15 +26,15 @@ dayjs.extend(duration);
 export class AudioRecording {
     private static readonly DURATION_TICK_MS = 100;
 
-    public readonly state: Observable<RecorderState> = observable(RecorderState.Inactive);
-    public readonly filePath: Observable<string | null> = observable(null);
-    public readonly durationMs: Observable<number> = observable(0);
-    public readonly encounterUuid: Observable<string | null> = observable(null);
-    public readonly isPaused: Observable<boolean> = observable(false);
+    public readonly state$: Observable<RecorderState> = observable(RecorderState.Inactive);
+    public readonly filePath$: Observable<string | null> = observable(null);
+    public readonly durationMs$: Observable<number> = observable(0);
+    public readonly encounterUuid$: Observable<string | null> = observable(null);
+    public readonly isPaused$: Observable<boolean> = observable(false);
     /** True when the platform refused the microphone: the screen offers the system settings link. */
-    public readonly isPermissionDenied: Observable<boolean> = observable(false);
+    public readonly isPermissionDenied$: Observable<boolean> = observable(false);
     /** Stable microphone reading shown by the recording circles. */
-    public readonly voiceLevel: Observable<VoiceLevel> = observable(VoiceLevel.Unavailable);
+    public readonly voiceLevel$: Observable<VoiceLevel> = observable(VoiceLevel.Unavailable);
     /** 0-to-1 disc motion target emitted at the level cadence, about 30 Hz. */
     public readonly voiceMotion: Event<number> = new Event<number>();
 
@@ -54,41 +54,33 @@ export class AudioRecording {
     ) {
         this.recorder.onVoiceLevel((levelDbfs) => this.acceptVoiceLevel(levelDbfs));
         this.isRecording$ = computed(() => {
-            return this.state.get() === RecorderState.Recording;
+            return this.state$.get() === RecorderState.Recording;
         });
 
         this.formattedDuration$ = computed(() => {
-            return AudioRecording.formatDuration(this.durationMs.get());
+            return AudioRecording.formatDuration(this.durationMs$.get());
         });
 
         // True while the native capture session is open (recording or paused): the signal the screen
         // uses to close a session left open by a system-gesture dismissal instead of leaking it orphaned.
         this.isSessionOpen$ = computed(() => {
-            const state = this.state.get();
-            return state === RecorderState.Recording || state === RecorderState.Paused || this.isPaused.get();
+            const state = this.state$.get();
+            return state === RecorderState.Recording || state === RecorderState.Paused || this.isPaused$.get();
         });
-    }
-
-    public get isPaused$(): ObservableComputed<boolean> {
-        return computed(() => this.isPaused.get());
-    }
-
-    public get encounterUuid$(): ObservableComputed<string | null> {
-        return computed(() => this.encounterUuid.get());
     }
 
     public async start(patientId?: string): Promise<void> {
         this.logger.debug('▶️ [AudioRecording] start called');
-        this.isPermissionDenied.set(false);
+        this.isPermissionDenied$.set(false);
         this.resetVoiceLevel();
 
         try {
             const encounterUuid = await this.recorder.start(patientId);
-            this.encounterUuid.set(encounterUuid);
-            this.state.set(RecorderState.Recording);
+            this.encounterUuid$.set(encounterUuid);
+            this.state$.set(RecorderState.Recording);
 
             const filePath = await this.recorder.getFilePath();
-            this.filePath.set(filePath);
+            this.filePath$.set(filePath);
 
             this.startDurationTicker();
 
@@ -98,7 +90,7 @@ export class AudioRecording {
             });
         } catch (error: unknown) {
             if (error instanceof RecordingPermissionException) {
-                this.isPermissionDenied.set(true);
+                this.isPermissionDenied$.set(true);
             }
             this.logger.error('❌ [AudioRecording] Failed to start recording', {
                 error: this.serializeError(error),
@@ -109,7 +101,7 @@ export class AudioRecording {
     }
 
     public async pause(): Promise<void> {
-        if (this.state.get() !== RecorderState.Recording) {
+        if (this.state$.get() !== RecorderState.Recording) {
             this.logger.warn('⚠️ [AudioRecording] Cannot pause: not recording');
             return;
         }
@@ -119,12 +111,12 @@ export class AudioRecording {
         try {
             await this.recorder.pause();
             this.stopDurationTicker();
-            this.isPaused.set(true);
+            this.isPaused$.set(true);
             this.publishVoiceLevel(this.voiceLevelTracker.setPaused(true));
             this.emitVoiceMotion(0);
 
             this.logger.debug('📝 [AudioRecording] Recording paused', {
-                durationMs: this.durationMs.get(),
+                durationMs: this.durationMs$.get(),
             });
         } catch (error: unknown) {
             this.logger.error('❌ [AudioRecording] Failed to pause recording', {
@@ -135,7 +127,7 @@ export class AudioRecording {
     }
 
     public async resume(): Promise<void> {
-        if (!this.isPaused.get()) {
+        if (!this.isPaused$.get()) {
             this.logger.warn('⚠️ [AudioRecording] Cannot resume: not paused');
             return;
         }
@@ -144,8 +136,8 @@ export class AudioRecording {
 
         try {
             const filePath = await this.recorder.resume();
-            this.filePath.set(filePath);
-            this.isPaused.set(false);
+            this.filePath$.set(filePath);
+            this.isPaused$.set(false);
             this.publishVoiceLevel(this.voiceLevelTracker.setPaused(false));
             this.emitVoiceMotion(0);
 
@@ -168,13 +160,13 @@ export class AudioRecording {
         try {
             this.stopDurationTicker();
 
-            const finalDuration = this.durationMs.get();
+            const finalDuration = this.durationMs$.get();
             const filePath = await this.recorder.stop();
 
-            this.state.set(RecorderState.Stopped);
-            this.isPaused.set(false);
-            this.filePath.set(filePath);
-            this.durationMs.set(0);
+            this.state$.set(RecorderState.Stopped);
+            this.isPaused$.set(false);
+            this.filePath$.set(filePath);
+            this.durationMs$.set(0);
             this.accumulatedDuration = 0;
             this.resetVoiceLevel();
 
@@ -190,11 +182,11 @@ export class AudioRecording {
             });
             // Handle NoActiveRecordingException gracefully - recording may already be stopped
             // Don't re-throw - let State layer handle errors gracefully
-            this.state.set(RecorderState.Stopped);
-            this.isPaused.set(false);
+            this.state$.set(RecorderState.Stopped);
+            this.isPaused$.set(false);
             this.stopDurationTicker();
             this.resetVoiceLevel();
-            return this.filePath.get();
+            return this.filePath$.get();
         }
     }
 
@@ -203,18 +195,18 @@ export class AudioRecording {
         this.stopDurationTicker();
         this.recorder.cleanup();
 
-        this.state.set(RecorderState.Inactive);
-        this.filePath.set(null);
-        this.durationMs.set(0);
-        this.encounterUuid.set(null);
-        this.isPaused.set(false);
-        this.isPermissionDenied.set(false);
+        this.state$.set(RecorderState.Inactive);
+        this.filePath$.set(null);
+        this.durationMs$.set(0);
+        this.encounterUuid$.set(null);
+        this.isPaused$.set(false);
+        this.isPermissionDenied$.set(false);
         this.accumulatedDuration = 0;
         this.resetVoiceLevel();
     }
 
     private acceptVoiceLevel(levelDbfs: number): void {
-        if (this.state.get() !== RecorderState.Recording || this.isPaused.get()) {
+        if (this.state$.get() !== RecorderState.Recording || this.isPaused$.get()) {
             return;
         }
         this.publishVoiceLevel(this.voiceLevelTracker.accept(levelDbfs, Date.now()));
@@ -230,14 +222,14 @@ export class AudioRecording {
     }
 
     private publishVoiceLevel(level: VoiceLevel): void {
-        if (this.voiceLevel.get() !== level) {
-            this.voiceLevel.set(level);
+        if (this.voiceLevel$.get() !== level) {
+            this.voiceLevel$.set(level);
         }
     }
 
     private resetVoiceLevel(): void {
         this.voiceLevelTracker.reset();
-        this.voiceLevel.set(VoiceLevel.Unavailable);
+        this.voiceLevel$.set(VoiceLevel.Unavailable);
         this.lastEmittedMotionRatio = null;
         this.emitVoiceMotion(0);
     }
@@ -254,12 +246,12 @@ export class AudioRecording {
 
     private startDurationTicker(): void {
         this.stopDurationTicker();
-        this.accumulatedDuration = this.durationMs.get();
+        this.accumulatedDuration = this.durationMs$.get();
         this.recordingStartTime = Date.now();
         this.durationIntervalId = setInterval(() => {
             if (this.recordingStartTime !== null) {
                 const currentRecordingDuration = Date.now() - this.recordingStartTime;
-                this.durationMs.set(this.accumulatedDuration + currentRecordingDuration);
+                this.durationMs$.set(this.accumulatedDuration + currentRecordingDuration);
             }
         }, AudioRecording.DURATION_TICK_MS);
     }
@@ -271,7 +263,7 @@ export class AudioRecording {
         }
         if (this.recordingStartTime !== null) {
             const currentRecordingDuration = Date.now() - this.recordingStartTime;
-            this.durationMs.set(this.accumulatedDuration + currentRecordingDuration);
+            this.durationMs$.set(this.accumulatedDuration + currentRecordingDuration);
             this.recordingStartTime = null;
         }
     }

@@ -1,10 +1,9 @@
 import { Container } from '@/Core/Container';
 import type { Encounter, EncounterSummary, Patient } from '@/Entity';
 import { PatientNotFoundException } from '@/Exception';
-import type { EncounterReadiness } from '@/Pipeline';
+import { type EncounterReadiness, EncounterReadinessReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
-import { EncounterReadinessReader } from '@/Service/EncounterReadinessReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { LoadedPatientEncounter } from './Value/LoadedPatientEncounter';
 import { LoadedPatientSheet } from './Value/LoadedPatientSheet';

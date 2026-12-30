@@ -25,8 +25,8 @@ describe('NotificationPermissionState', () => {
         await state.request();
 
         expect(request).toHaveBeenCalledTimes(1);
-        expect(state.hasAnswered.get()).toBe(true);
-        expect(state.isGranted.get()).toBe(true);
+        expect(state.hasAnswered$.get()).toBe(true);
+        expect(state.isGranted$.get()).toBe(true);
     });
 
     it('answers with the refused system dialog', async () => {
@@ -36,8 +36,8 @@ describe('NotificationPermissionState', () => {
 
         await state.request();
 
-        expect(state.hasAnswered.get()).toBe(true);
-        expect(state.isGranted.get()).toBe(false);
+        expect(state.hasAnswered$.get()).toBe(true);
+        expect(state.isGranted$.get()).toBe(false);
     });
 
     it('declines without opening the dialog', () => {
@@ -47,8 +47,8 @@ describe('NotificationPermissionState', () => {
         state.decline();
 
         expect(request).not.toHaveBeenCalled();
-        expect(state.hasAnswered.get()).toBe(true);
-        expect(state.isGranted.get()).toBe(false);
+        expect(state.hasAnswered$.get()).toBe(true);
+        expect(state.isGranted$.get()).toBe(false);
     });
 
     it('answers once: a second request keeps the first answer', async () => {
@@ -61,7 +61,7 @@ describe('NotificationPermissionState', () => {
         await state.request();
 
         expect(request).not.toHaveBeenCalled();
-        expect(state.isGranted.get()).toBe(true);
+        expect(state.isGranted$.get()).toBe(true);
     });
 
     it('decline keeps an already given answer', async () => {
@@ -72,8 +72,8 @@ describe('NotificationPermissionState', () => {
         await state.request();
         state.decline();
 
-        expect(state.isGranted.get()).toBe(true);
-        expect(state.hasAnswered.get()).toBe(true);
+        expect(state.isGranted$.get()).toBe(true);
+        expect(state.hasAnswered$.get()).toBe(true);
     });
 
     it('reset reopens the unanswered card', async () => {
@@ -84,7 +84,7 @@ describe('NotificationPermissionState', () => {
         await state.request();
         state.reset();
 
-        expect(state.hasAnswered.get()).toBe(false);
-        expect(state.isGranted.get()).toBe(false);
+        expect(state.hasAnswered$.get()).toBe(false);
+        expect(state.isGranted$.get()).toBe(false);
     });
 });

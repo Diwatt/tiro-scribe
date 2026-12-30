@@ -3,10 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { BarChart, LineChart, SectionLabel } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Value/VoiceSessionCurves';
+import type { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
 import { PaperInk } from '@/theme/PaperInk';
 import { VoiceCurveCard } from './VoiceCurveCard';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 
 interface Props {
     curves: VoiceSessionCurves;

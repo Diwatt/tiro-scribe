@@ -21,7 +21,7 @@ import {
     Transcription,
 } from '@/Entity';
 import type { AppLogger } from '@/Core/AppLogger';
-import { EncounterProcessingStatusKind } from '@/Pipeline';
+import { type EncryptedAudioPresence, EncounterProcessingStatusKind } from '@/Pipeline';
 import type {
     EncounterProsodyComparator,
     EncounterProsodyComparison,
@@ -31,7 +31,6 @@ import type {
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { EncounterScreenLoader } from '@/ViewModel/Encounter/Sheet/EncounterScreenLoader';

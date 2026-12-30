@@ -16,12 +16,12 @@ import { BenchmarkException } from '../Exception/BenchmarkException';
  * sheet, and resets both so a bench campaign starts clean.
  */
 export class TuningConsoleState {
-    public readonly chargingSummary = observable('pause ratio —');
-    public readonly batterySummary = observable('pause ratio —');
-    public readonly baselineSummary = observable('baseline long RTF —');
-    public readonly logSizeSummary = observable('logs 0 B');
-    public readonly isLoading = observable(false);
-    public readonly error = observable<string | null>(null);
+    public readonly chargingSummary$ = observable('pause ratio —');
+    public readonly batterySummary$ = observable('pause ratio —');
+    public readonly baselineSummary$ = observable('baseline long RTF —');
+    public readonly logSizeSummary$ = observable('logs 0 B');
+    public readonly isLoading$ = observable(false);
+    public readonly error$ = observable<string | null>(null);
 
     public constructor(
         private readonly logger: AppLogger,
@@ -33,25 +33,25 @@ export class TuningConsoleState {
     public async load(): Promise<void> {
         try {
             const calibration = this.stepJobThrottler.getCalibration();
-            this.chargingSummary.set(
+            this.chargingSummary$.set(
                 `charging: pause ratio ${calibration.getChargingRatio().toFixed(2)} (${calibration.getChargingSessionsObserved()} sessions)`,
             );
-            this.batterySummary.set(
+            this.batterySummary$.set(
                 `battery: pause ratio ${calibration.getBatteryRatio().toFixed(2)} (${calibration.getBatterySessionsObserved()} sessions)`,
             );
             const baselineLongRtf = calibration.getBaselineLongRtf();
             if (baselineLongRtf === null) {
-                this.baselineSummary.set('baseline long RTF: —');
+                this.baselineSummary$.set('baseline long RTF: —');
             } else {
-                this.baselineSummary.set(`baseline long RTF: ${baselineLongRtf.toFixed(3)}`);
+                this.baselineSummary$.set(`baseline long RTF: ${baselineLongRtf.toFixed(3)}`);
             }
             const tuningLogFile = this.logger.getChannel(AppLogger.TUNING_CHANNEL).getFile();
             const sizeBytes = tuningLogFile.exists ? tuningLogFile.size : 0;
-            this.logSizeSummary.set(`tuning logs: ${TuningConsoleState.formatBytes(sizeBytes)}`);
-            this.error.set(null);
+            this.logSizeSummary$.set(`tuning logs: ${TuningConsoleState.formatBytes(sizeBytes)}`);
+            this.error$.set(null);
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
-            this.error.set(message);
+            this.error$.set(message);
             this.logger.error('[TuningConsoleState] load failed', { message });
         }
     }
@@ -60,7 +60,7 @@ export class TuningConsoleState {
      * and opens the system share sheet on it. */
     public async exportLogs(): Promise<void> {
         try {
-            this.isLoading.set(true);
+            this.isLoading$.set(true);
             const canShare = await Sharing.isAvailableAsync();
             if (!canShare) {
                 throw new BenchmarkException('Sharing is not available on this device', 'SHARING_UNAVAILABLE');
@@ -68,13 +68,13 @@ export class TuningConsoleState {
             const calibration = this.stepJobThrottler.getCalibration();
             const uri = await this.prepareExportFile(calibration.modelId, calibration);
             await Sharing.shareAsync(uri, { mimeType: 'application/json' });
-            this.error.set(null);
+            this.error$.set(null);
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
-            this.error.set(message);
+            this.error$.set(message);
             this.logger.error('[TuningConsoleState] export failed', { message });
         } finally {
-            this.isLoading.set(false);
+            this.isLoading$.set(false);
         }
     }
 
@@ -82,7 +82,7 @@ export class TuningConsoleState {
      * line: the next pass relearns from the neutral ratios. */
     public async resetData(): Promise<void> {
         try {
-            this.isLoading.set(true);
+            this.isLoading$.set(true);
             const tuningChannel = this.logger.getChannel(AppLogger.TUNING_CHANNEL);
             const tuningLogFile = tuningChannel.getFile();
             if (tuningLogFile.exists) {
@@ -92,14 +92,14 @@ export class TuningConsoleState {
             this.stepJobThrottler.resetLearning();
             await this.bootTuningReporter.report(this.stepJobThrottler.getCalibration());
             await tuningChannel.flush();
-            this.error.set(null);
+            this.error$.set(null);
             await this.load();
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
-            this.error.set(message);
+            this.error$.set(message);
             this.logger.error('[TuningConsoleState] reset failed', { message });
         } finally {
-            this.isLoading.set(false);
+            this.isLoading$.set(false);
         }
     }
 

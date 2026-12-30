@@ -161,7 +161,7 @@ describe('AudioRecording', () => {
 
             await state.start();
 
-            expect(state.isPermissionDenied.get()).toBe(true);
+            expect(state.isPermissionDenied$.get()).toBe(true);
             expect(state.isSessionOpen$.get()).toBe(false);
         });
 
@@ -171,7 +171,7 @@ describe('AudioRecording', () => {
 
             await state.start();
 
-            expect(state.isPermissionDenied.get()).toBe(false);
+            expect(state.isPermissionDenied$.get()).toBe(false);
         });
 
         it('clears a previous refusal before the next start', async () => {
@@ -179,11 +179,11 @@ describe('AudioRecording', () => {
             recorderMock.getFilePath.mockResolvedValue('/recordings/encounter.dat');
             const state = buildState();
             await state.start();
-            expect(state.isPermissionDenied.get()).toBe(true);
+            expect(state.isPermissionDenied$.get()).toBe(true);
 
             await state.start();
 
-            expect(state.isPermissionDenied.get()).toBe(false);
+            expect(state.isPermissionDenied$.get()).toBe(false);
         });
 
         it('clears the refusal on cleanup', async () => {
@@ -193,7 +193,7 @@ describe('AudioRecording', () => {
 
             state.cleanup();
 
-            expect(state.isPermissionDenied.get()).toBe(false);
+            expect(state.isPermissionDenied$.get()).toBe(false);
         });
     });
 
@@ -224,7 +224,7 @@ describe('AudioRecording', () => {
         it('starts with the level unavailable', () => {
             const state = buildState();
 
-            expect(state.voiceLevel.get()).toBe(VoiceLevel.Unavailable);
+            expect(state.voiceLevel$.get()).toBe(VoiceLevel.Unavailable);
         });
 
         it('reaches the ideal level after one second of speech', async () => {
@@ -233,7 +233,7 @@ describe('AudioRecording', () => {
 
             feedSpeech(-20, 1100);
 
-            expect(state.voiceLevel.get()).toBe(VoiceLevel.Ideal);
+            expect(state.voiceLevel$.get()).toBe(VoiceLevel.Ideal);
         });
 
         it('emits a non-zero motion ratio while speech is present', async () => {
@@ -252,7 +252,7 @@ describe('AudioRecording', () => {
 
             feedSpeech(-20, 2000);
 
-            expect(state.voiceLevel.get()).toBe(VoiceLevel.Unavailable);
+            expect(state.voiceLevel$.get()).toBe(VoiceLevel.Unavailable);
         });
 
         it('switches to paused and ignores levels while paused', async () => {
@@ -263,7 +263,7 @@ describe('AudioRecording', () => {
             await state.pause();
             feedSpeech(-20, 1500);
 
-            expect(state.voiceLevel.get()).toBe(VoiceLevel.Paused);
+            expect(state.voiceLevel$.get()).toBe(VoiceLevel.Paused);
         });
 
         it('returns to silence on resume after a measurement', async () => {
@@ -274,7 +274,7 @@ describe('AudioRecording', () => {
 
             await state.resume();
 
-            expect(state.voiceLevel.get()).toBe(VoiceLevel.Silence);
+            expect(state.voiceLevel$.get()).toBe(VoiceLevel.Silence);
         });
 
         it('resets to unavailable on stop and emits a zero motion', async () => {
@@ -286,7 +286,7 @@ describe('AudioRecording', () => {
 
             await state.stop();
 
-            expect(state.voiceLevel.get()).toBe(VoiceLevel.Unavailable);
+            expect(state.voiceLevel$.get()).toBe(VoiceLevel.Unavailable);
             expect(ratios[ratios.length - 1]).toBe(0);
         });
 
@@ -297,7 +297,7 @@ describe('AudioRecording', () => {
 
             state.cleanup();
 
-            expect(state.voiceLevel.get()).toBe(VoiceLevel.Unavailable);
+            expect(state.voiceLevel$.get()).toBe(VoiceLevel.Unavailable);
         });
     });
 });

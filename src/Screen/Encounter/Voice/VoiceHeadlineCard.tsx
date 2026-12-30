@@ -3,18 +3,18 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
+import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 
 interface Props {
-    reading: ComparedVoiceView;
+    view: ComparedVoiceView;
 }
 
 /** The one sentence the therapist reads first: the strongest change, or that the voice is as usual. */
-export function VoiceHeadlineCard({ reading }: Props): React.JSX.Element {
+export function VoiceHeadlineCard({ view }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const headline = VoiceWording.getHeadline(LL, reading.changes);
+    const headline = VoiceWording.getHeadline(LL, view.changes);
 
     return (
         <View style={STYLES.card}>
@@ -30,7 +30,7 @@ export function VoiceHeadlineCard({ reading }: Props): React.JSX.Element {
             ) : headline.detail !== null ? (
                 <Text style={STYLES.more}>{headline.detail}</Text>
             ) : null}
-            {reading.changes.length > 0 && reading.usualAspects.length > 0 ? (
+            {view.changes.length > 0 && view.usualAspects.length > 0 ? (
                 <Text style={STYLES.rest}>{LL.voiceTab.restUsual()}</Text>
             ) : null}
         </View>

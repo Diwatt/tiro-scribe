@@ -5,19 +5,19 @@ import { PaperInk } from '@/theme/PaperInk';
 import type { ScenarioTherapistView } from '@/ViewModel/Scenario/Value/ScenarioTherapistView';
 
 interface Props {
-    reading: ScenarioTherapistView;
+    view: ScenarioTherapistView;
     isDisabled?: boolean;
     onEnroll?: () => void;
 }
 
 /** Practitioner enrollment line of the pack: the state, and the enroll action while no voice reference exists. */
-export function ScenarioTherapistRow({ reading, isDisabled = false, onEnroll }: Props): React.JSX.Element {
+export function ScenarioTherapistRow({ view, isDisabled = false, onEnroll }: Props): React.JSX.Element {
     return (
         <Panel isTonal style={STYLES.panel}>
-            <Text style={STYLES.label}>{reading.label}</Text>
-            {reading.actionLabel === null ? null : (
+            <Text style={STYLES.label}>{view.label}</Text>
+            {view.actionLabel === null ? null : (
                 <PillButton
-                    label={reading.actionLabel}
+                    label={view.actionLabel}
                     kind={ButtonKind.Outline}
                     isCompact
                     isDisabled={isDisabled}

@@ -64,17 +64,17 @@ export class LlmRuntimeBenchState {
 
     private static readonly SHORT_PROMPT_TEXT = 'Réponds OK.';
 
-    public readonly error = observable<string | null>(null);
+    public readonly error$ = observable<string | null>(null);
 
-    public readonly isRunning = observable(false);
+    public readonly isRunning$ = observable(false);
 
-    public readonly localBundlePath = observable<string | null>(null);
+    public readonly localBundlePath$ = observable<string | null>(null);
 
-    public readonly outputsPath = observable<string | null>(null);
+    public readonly outputsPath$ = observable<string | null>(null);
 
-    public readonly report = observable<string | null>(null);
+    public readonly report$ = observable<string | null>(null);
 
-    public readonly status = observable('idle');
+    public readonly status$ = observable('idle');
 
     public constructor(
         private readonly clock: Clock,
@@ -93,19 +93,19 @@ export class LlmRuntimeBenchState {
      * load, without touching the network. */
     public refreshLocalBundle(): void {
         const bundle = this.bundleResolver.findLocal();
-        this.localBundlePath.set(bundle === null ? null : bundle.modelPath);
+        this.localBundlePath$.set(bundle === null ? null : bundle.modelPath);
     }
 
     /** Runs the three prompts on one loaded bundle, then frees it. Errors land in
      * the state, never as a rejection. */
     public async run(): Promise<void> {
-        if (this.isRunning.get()) {
+        if (this.isRunning$.get()) {
             return;
         }
-        this.error.set(null);
-        this.report.set(null);
-        this.isRunning.set(true);
-        this.status.set('freeing the resident models');
+        this.error$.set(null);
+        this.report$.set(null);
+        this.isRunning$.set(true);
+        this.status$.set('freeing the resident models');
         let bundle: LlmBenchBundle | null = null;
         let llmRunner: LlmRunner | null = null;
         let metricsWriter: BenchMetricsWriter | null = null;
@@ -118,16 +118,16 @@ export class LlmRuntimeBenchState {
         try {
             await this.modelCache.freeExcept([]);
             availableBytesBefore = await this.getAvailableBytes();
-            this.status.set('resolving the llm bundle');
+            this.status$.set('resolving the llm bundle');
             bundle = await this.bundleResolver.resolve();
-            this.localBundlePath.set(bundle.source === LlmBenchBundleSource.Local ? bundle.modelPath : null);
+            this.localBundlePath$.set(bundle.source === LlmBenchBundleSource.Local ? bundle.modelPath : null);
             runId = LlmRuntimeBenchState.getRunId(dayjs.utc());
             metricsWriter = new BenchMetricsWriter(
                 runId,
                 `${LlmRuntimeBenchState.getDocumentsPath()}bench/${runId}/${LlmRuntimeBenchState.METRICS_FILE_NAME}`,
             );
             llmRunner = this.createLlmRunner();
-            this.status.set('loading the llm bundle');
+            this.status$.set('loading the llm bundle');
             await llmRunner.load(bundle);
             availableBytesAfterLoad = await this.getAvailableBytes();
             LlmRuntimeBenchState.recordLoadMetrics(
@@ -140,7 +140,7 @@ export class LlmRuntimeBenchState {
             );
             const prompts = await this.getPrompts();
             for (const [index, prompt] of prompts.entries()) {
-                this.status.set(`generating ${index + 1}/${prompts.length} (${prompt.kind})`);
+                this.status$.set(`generating ${index + 1}/${prompts.length} (${prompt.kind})`);
                 const promptRun = await this.measurePrompt(llmRunner, metricsWriter, prompt, bundle, availableBytesBefore);
                 promptSummaries.push(promptRun.summary);
                 if (promptRun.failure !== null) {
@@ -152,10 +152,10 @@ export class LlmRuntimeBenchState {
             }
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
-            this.error.set(message);
+            this.error$.set(message);
             this.logger.error('[LlmRuntimeBenchState] run failed', { message });
         } finally {
-            this.status.set('disposing the llm bundle');
+            this.status$.set('disposing the llm bundle');
             llmRunner?.dispose();
             const availableBytesAfterDispose = await this.getAvailableBytes();
             await this.clock.sleep(LlmRuntimeBenchState.SETTLE_DELAY_MS);
@@ -177,10 +177,10 @@ export class LlmRuntimeBenchState {
                 await this.writeOutputs(runId, bundle, promptOutputs);
             }
             if (promptFailures.length > 0 && promptFailures.length === promptSummaries.length) {
-                this.error.set(promptFailures[0]);
+                this.error$.set(promptFailures[0]);
             }
-            if (this.error.get() === null && bundle !== null && llmRunner !== null) {
-                this.report.set(
+            if (this.error$.get() === null && bundle !== null && llmRunner !== null) {
+                this.report$.set(
                     LlmRuntimeBenchState.getReport(
                         bundle,
                         llmRunner.getLoadMs(),
@@ -190,8 +190,8 @@ export class LlmRuntimeBenchState {
                     ),
                 );
             }
-            this.isRunning.set(false);
-            this.status.set('idle');
+            this.isRunning$.set(false);
+            this.status$.set('idle');
         }
     }
 
@@ -337,7 +337,7 @@ export class LlmRuntimeBenchState {
         const file = new File(`file://${filePath}`);
         file.parentDirectory.create({ intermediates: true, idempotent: true });
         await file.write(`${lines.join('\n')}\n`);
-        this.outputsPath.set(filePath);
+        this.outputsPath$.set(filePath);
     }
 
     private static formatMegabytes(megabytes: number | null): string {

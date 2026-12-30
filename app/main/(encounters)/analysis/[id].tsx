@@ -15,8 +15,8 @@ function EncounterAnalysisRoute(): React.JSX.Element {
     const { id } = useLocalSearchParams<{ id?: string }>();
     const state = Container.get(EncounterAnalysisState);
     const load = state.view$.get();
-    const isSelectorOpen = state.isSelectorOpen.get();
-    const query = state.query.get();
+    const isSelectorOpen = state.isSelectorOpen$.get();
+    const query = state.query$.get();
     const patients = state.getAssignablePatients();
 
     useEffect(() => {

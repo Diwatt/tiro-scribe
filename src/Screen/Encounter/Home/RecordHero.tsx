@@ -6,20 +6,20 @@ import { PaperInk } from '@/theme/PaperInk';
 import type { RecordHeroView } from '@/ViewModel/Home/Value/RecordHeroView';
 
 interface Props {
-    reading: RecordHeroView;
+    view: RecordHeroView;
     onRecord: () => void;
 }
 
 /** The record button: the tab's primary action, or the reason recording stays blocked. */
-export function RecordHero({ reading, onRecord }: Props): React.JSX.Element {
-    const isLocked = reading.isLocked;
+export function RecordHero({ view, onRecord }: Props): React.JSX.Element {
+    const isLocked = view.isLocked;
 
     return (
         <Pressable
             onPress={isLocked ? undefined : onRecord}
             disabled={isLocked}
             accessibilityRole="button"
-            accessibilityLabel={reading.title}
+            accessibilityLabel={view.title}
             accessibilityState={{ disabled: isLocked }}
             style={({ pressed }) => [
                 STYLES.hero,
@@ -45,8 +45,8 @@ export function RecordHero({ reading, onRecord }: Props): React.JSX.Element {
                         />
                     </View>
                     <View style={STYLES.texts}>
-                        <Text style={isLocked ? STYLES.heroTitleLocked : STYLES.heroTitle}>{reading.title}</Text>
-                        <Text style={isLocked ? STYLES.heroDetailLocked : STYLES.heroDetail}>{reading.detail}</Text>
+                        <Text style={isLocked ? STYLES.heroTitleLocked : STYLES.heroTitle}>{view.title}</Text>
+                        <Text style={isLocked ? STYLES.heroDetailLocked : STYLES.heroDetail}>{view.detail}</Text>
                     </View>
                 </>
             )}

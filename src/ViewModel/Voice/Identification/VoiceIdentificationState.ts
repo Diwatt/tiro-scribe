@@ -26,15 +26,15 @@ import { VoiceIdentificationPresenter } from './VoiceIdentificationPresenter';
  */
 export class VoiceIdentificationState {
     public readonly view$: ObservableObject<ScreenLoad<VoiceIdentificationView>>;
-    public readonly isSelectorOpen: Observable<boolean> = observable(false);
-    public readonly query: Observable<string> = observable('');
-    public readonly isNameZoneOpen: Observable<boolean> = observable(false);
-    public readonly proposals: Observable<readonly string[]> = observable<readonly string[]>([]);
-    public readonly isGenerating: Observable<boolean> = observable(false);
-    public readonly selectedProposal: Observable<string | null> = observable<string | null>(null);
-    public readonly freeName: Observable<string> = observable('');
-    public readonly isBusy: Observable<boolean> = observable(false);
-    public readonly error: Observable<string | null> = observable<string | null>(null);
+    public readonly isSelectorOpen$: Observable<boolean> = observable(false);
+    public readonly query$: Observable<string> = observable('');
+    public readonly isNameZoneOpen$: Observable<boolean> = observable(false);
+    public readonly proposals$: Observable<readonly string[]> = observable<readonly string[]>([]);
+    public readonly isGenerating$: Observable<boolean> = observable(false);
+    public readonly selectedProposal$: Observable<string | null> = observable<string | null>(null);
+    public readonly freeName$: Observable<string> = observable('');
+    public readonly isBusy$: Observable<boolean> = observable(false);
+    public readonly error$: Observable<string | null> = observable<string | null>(null);
 
     private readonly loadState = new ScreenLoadState<VoiceIdentificationView>();
     private loaded: LoadedVoiceIdentification | null = null;
@@ -91,8 +91,8 @@ export class VoiceIdentificationState {
         if (encounterUuid === null || this.loaded === null) {
             return;
         }
-        this.error.set(null);
-        this.isBusy.set(true);
+        this.error$.set(null);
+        this.isBusy$.set(true);
         try {
             await this.encounterRepository.reassignPatientAndPruneProvisional(encounterUuid, targetPatientId);
             this.closeSelector();
@@ -105,13 +105,13 @@ export class VoiceIdentificationState {
                 this.presenter.getAssociationFailureMessage(),
             );
         } finally {
-            this.isBusy.set(false);
+            this.isBusy$.set(false);
         }
     }
 
     public closeSelector(): void {
-        this.isSelectorOpen.set(false);
-        this.query.set('');
+        this.isSelectorOpen$.set(false);
+        this.query$.set('');
     }
 
     public dispose(): void {
@@ -119,31 +119,31 @@ export class VoiceIdentificationState {
         this.loaded = null;
         this.isProvisionalConfirmed = false;
         this.closeSelector();
-        this.isNameZoneOpen.set(false);
-        this.proposals.set([]);
-        this.isGenerating.set(false);
-        this.selectedProposal.set(null);
-        this.freeName.set('');
-        this.isBusy.set(false);
-        this.error.set(null);
+        this.isNameZoneOpen$.set(false);
+        this.proposals$.set([]);
+        this.isGenerating$.set(false);
+        this.selectedProposal$.set(null);
+        this.freeName$.set('');
+        this.isBusy$.set(false);
+        this.error$.set(null);
     }
 
     /** The chosen name, free text first: null while nothing usable is entered. */
     public getChosenName(): string | null {
-        const free = this.freeName.get().trim();
+        const free = this.freeName$.get().trim();
         if (free !== '') {
             return free.length <= Patient.MEMORABLE_LABEL_MAX_LENGTH ? free : null;
         }
 
-        return this.selectedProposal.get();
+        return this.selectedProposal$.get();
     }
 
     /** The confirmed subjects the selector offers, filtered by the search query. */
     public getAssignablePatients(): PatientSummary[] {
         const currentId = this.loaded?.patientUuid ?? null;
-        const query = this.query.get().trim().toLocaleLowerCase();
+        const query = this.query$.get().trim().toLocaleLowerCase();
 
-        return this.patientListState.patients
+        return this.patientListState.patients$
             .get()
             .filter(
                 (patient) =>
@@ -162,7 +162,7 @@ export class VoiceIdentificationState {
         if (!(this.loaded?.isProvisional ?? false)) {
             return;
         }
-        this.isSelectorOpen.set(true);
+        this.isSelectorOpen$.set(true);
         await this.patientListState.load();
     }
 
@@ -172,14 +172,14 @@ export class VoiceIdentificationState {
         if (loaded === null || !this.canOpenNameZone()) {
             return;
         }
-        this.error.set(null);
+        this.error$.set(null);
         if (loaded.isProvisional && !this.isProvisionalConfirmed) {
             const isConfirmed = await this.confirmProvisionalSubject();
             if (!isConfirmed) {
                 return;
             }
         }
-        this.isNameZoneOpen.set(true);
+        this.isNameZoneOpen$.set(true);
         await this.suggestNames();
     }
 
@@ -197,38 +197,38 @@ export class VoiceIdentificationState {
     }
 
     public selectProposal(name: string): void {
-        this.selectedProposal.set(name);
-        this.freeName.set('');
+        this.selectedProposal$.set(name);
+        this.freeName$.set('');
     }
 
     public setFreeName(value: string): void {
-        this.freeName.set(value);
-        this.selectedProposal.set(null);
+        this.freeName$.set(value);
+        this.selectedProposal$.set(null);
     }
 
     public setQuery(query: string): void {
-        this.query.set(query);
+        this.query$.set(query);
     }
 
     /** Asks for three new symbolic pseudonyms; without a summary, nothing is requested. */
     public async suggestNames(): Promise<void> {
-        this.selectedProposal.set(null);
+        this.selectedProposal$.set(null);
         const summaryText = this.loaded?.summaryParagraphs.join('\n\n') ?? '';
         if (summaryText.trim() === '') {
-            this.proposals.set([]);
+            this.proposals$.set([]);
 
             return;
         }
-        this.isGenerating.set(true);
+        this.isGenerating$.set(true);
         try {
-            this.proposals.set([...(await this.suggester.suggest(summaryText))]);
+            this.proposals$.set([...(await this.suggester.suggest(summaryText))]);
         } catch (error: unknown) {
             this.logger.warn('[VoiceIdentificationState] name suggestion failed', {
                 message: ErrorMessage.describe(error),
             });
-            this.proposals.set([]);
+            this.proposals$.set([]);
         } finally {
-            this.isGenerating.set(false);
+            this.isGenerating$.set(false);
         }
     }
 
@@ -236,11 +236,11 @@ export class VoiceIdentificationState {
     public async saveName(): Promise<void> {
         const chosen = this.getChosenName();
         const patientUuid = this.loaded?.patientUuid ?? null;
-        if (chosen === null || patientUuid === null || this.isBusy.get()) {
+        if (chosen === null || patientUuid === null || this.isBusy$.get()) {
             return;
         }
-        this.error.set(null);
-        this.isBusy.set(true);
+        this.error$.set(null);
+        this.isBusy$.set(true);
         try {
             await this.patientRepository.setMemorableLabel(patientUuid, chosen);
             this.appRouter.back();
@@ -252,13 +252,13 @@ export class VoiceIdentificationState {
                 this.presenter.getSaveFailureMessage(),
             );
         } finally {
-            this.isBusy.set(false);
+            this.isBusy$.set(false);
         }
     }
 
     /** True while the zone is closed and an identification is loaded. */
     private canOpenNameZone(): boolean {
-        if (this.isNameZoneOpen.get() || this.isBusy.get()) {
+        if (this.isNameZoneOpen$.get() || this.isBusy$.get()) {
             return false;
         }
 
@@ -271,7 +271,7 @@ export class VoiceIdentificationState {
         if (encounterUuid === null) {
             return false;
         }
-        this.isBusy.set(true);
+        this.isBusy$.set(true);
         try {
             await this.encounterRepository.confirmProvisionalPatient(encounterUuid);
             this.isProvisionalConfirmed = true;
@@ -287,13 +287,13 @@ export class VoiceIdentificationState {
 
             return false;
         } finally {
-            this.isBusy.set(false);
+            this.isBusy$.set(false);
         }
     }
 
     private publishError(label: string, encounterUuid: string, error: unknown, message: string): void {
         this.logger.error(label, { encounterUuid, message: ErrorMessage.describe(error) });
-        this.error.set(message);
+        this.error$.set(message);
     }
 
     private publishFailure(label: string, encounterUuid: string, error: unknown): void {

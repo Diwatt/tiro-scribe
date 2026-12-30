@@ -36,7 +36,7 @@ function DevConsoleLoader(): React.JSX.Element {
             } catch {
                 if (await Container.get(DatabaseKeyfileStore).exists()) {
                     // cold deep link skipped the boot gate: unlock there, then land back here
-                    Container.get(UnlockState).postUnlockRoute.set(Routes.DEV_CONSOLE);
+                    Container.get(UnlockState).postUnlockRoute$.set(Routes.DEV_CONSOLE);
                     Container.get(AppRouter).replace(Routes.ROOT);
                     return;
                 }

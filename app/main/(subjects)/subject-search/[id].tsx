@@ -37,7 +37,7 @@ function SubjectSearchRoute(): React.JSX.Element {
         >
             {(screen) => (
                 <SubjectSearchScreen
-                    reading={screen.content}
+                    view={screen.content}
                     question={question}
                     isPassagesExpanded={isPassagesExpanded}
                     preparation={screen.preparation}

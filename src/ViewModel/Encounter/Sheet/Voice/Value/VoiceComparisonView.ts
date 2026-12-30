@@ -5,7 +5,7 @@ import type { ProcessingVoiceView } from './ProcessingVoiceView';
 import type { UnavailableVoiceView } from './UnavailableVoiceView';
 
 /** Everything the Voice tab shows for one encounter, discriminated on its verdict. */
-export type VoiceTabView =
+export type VoiceComparisonView =
     | BuildingVoiceView
     | ComparedVoiceView
     | NotComparableVoiceView

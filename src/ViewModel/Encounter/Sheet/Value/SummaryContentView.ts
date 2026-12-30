@@ -17,7 +17,7 @@ export enum EncounterSummaryAction {
 }
 
 /** What the summary tab displays: one case of the six, its wording, the complete paragraphs and its action. */
-export class EncounterSummaryView {
+export class SummaryContentView {
     public constructor(
         public readonly kind: EncounterSummaryKind,
         public readonly title: string | null = null,
@@ -27,8 +27,8 @@ export class EncounterSummaryView {
         public readonly action: EncounterSummaryAction = EncounterSummaryAction.None,
     ) {}
 
-    public static failed(title: string, body: string, actionLabel: string): EncounterSummaryView {
-        return new EncounterSummaryView(
+    public static failed(title: string, body: string, actionLabel: string): SummaryContentView {
+        return new SummaryContentView(
             EncounterSummaryKind.Failed,
             title,
             body,
@@ -38,12 +38,12 @@ export class EncounterSummaryView {
         );
     }
 
-    public static nothing(title: string, body: string | null = null): EncounterSummaryView {
-        return new EncounterSummaryView(EncounterSummaryKind.NothingToSummarize, title, body);
+    public static nothing(title: string, body: string | null = null): SummaryContentView {
+        return new SummaryContentView(EncounterSummaryKind.NothingToSummarize, title, body);
     }
 
-    public static onDemand(title: string, body: string, actionLabel: string): EncounterSummaryView {
-        return new EncounterSummaryView(
+    public static onDemand(title: string, body: string, actionLabel: string): SummaryContentView {
+        return new SummaryContentView(
             EncounterSummaryKind.OnDemand,
             title,
             body,
@@ -53,16 +53,16 @@ export class EncounterSummaryView {
         );
     }
 
-    public static preparing(title: string, body: string): EncounterSummaryView {
-        return new EncounterSummaryView(EncounterSummaryKind.Preparing, title, body);
+    public static preparing(title: string, body: string): SummaryContentView {
+        return new SummaryContentView(EncounterSummaryKind.Preparing, title, body);
     }
 
-    public static ready(origin: string, paragraphs: readonly string[]): EncounterSummaryView {
-        return new EncounterSummaryView(EncounterSummaryKind.Ready, null, origin, paragraphs);
+    public static ready(origin: string, paragraphs: readonly string[]): SummaryContentView {
+        return new SummaryContentView(EncounterSummaryKind.Ready, null, origin, paragraphs);
     }
 
-    public static waitingForCharge(title: string, body: string, actionLabel: string): EncounterSummaryView {
-        return new EncounterSummaryView(
+    public static waitingForCharge(title: string, body: string, actionLabel: string): SummaryContentView {
+        return new SummaryContentView(
             EncounterSummaryKind.WaitingForCharge,
             title,
             body,

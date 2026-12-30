@@ -18,8 +18,8 @@ const makeState = (therapist: unknown, nbEncounters: number, synthetic: { isArme
         { findCurrent: jest.fn(async () => therapist) } as unknown as TherapistRepository,
         { listAll: jest.fn(async () => Array.from({ length: nbEncounters })) } as unknown as EncounterRepository,
         {
-            isArmed: { get: () => synthetic.isArmed },
-            armedSummary: { get: () => synthetic.summary },
+            isArmed$: { get: () => synthetic.isArmed },
+            armedSummary$: { get: () => synthetic.summary },
         } as unknown as SyntheticMicrophoneState,
         logger,
     );
@@ -63,8 +63,8 @@ describe('DevSetupState', () => {
             { findCurrent: jest.fn(async () => { throw new Error('db locked'); }) } as unknown as TherapistRepository,
             { listAll: jest.fn(async () => []) } as unknown as EncounterRepository,
             {
-                isArmed: { get: () => false },
-                armedSummary: { get: () => null },
+                isArmed$: { get: () => false },
+                armedSummary$: { get: () => null },
             } as unknown as SyntheticMicrophoneState,
             logger,
         );

@@ -3,7 +3,7 @@ import type { StorageFootprint } from '@/Service/StorageFootprint';
 import type { LoadedSettingsProfile } from './LoadedSettingsProfile';
 
 /** What the settings presenter reads to build the settings tab view. */
-export class SettingsReadings {
+export class LoadedSettings {
     public constructor(
         public readonly profile: LoadedSettingsProfile | null,
         public readonly isSecurityRead: boolean,

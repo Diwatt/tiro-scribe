@@ -3,37 +3,37 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import type { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Value/BuildingVoiceView';
-import type { NotComparableVoiceView } from '@/ViewModel/Encounter/Sheet/Value/NotComparableVoiceView';
-import type { ProcessingVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ProcessingVoiceView';
-import type { UnavailableVoiceView } from '@/ViewModel/Encounter/Sheet/Value/UnavailableVoiceView';
-import { VoiceTabVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabVerdict';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
+import type { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BuildingVoiceView';
+import type { NotComparableVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/NotComparableVoiceView';
+import type { ProcessingVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ProcessingVoiceView';
+import type { UnavailableVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/UnavailableVoiceView';
+import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 
 interface Props {
-    reading: BuildingVoiceView | NotComparableVoiceView | ProcessingVoiceView | UnavailableVoiceView;
+    view: BuildingVoiceView | NotComparableVoiceView | ProcessingVoiceView | UnavailableVoiceView;
 }
 
 /** When nothing is compared, one sentence says why: not analysed yet, habit still learned, or encounter set aside. */
-export function VoiceStateCard({ reading }: Props): React.JSX.Element {
+export function VoiceStateCard({ view }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
-    switch (reading.verdict) {
-        case VoiceTabVerdict.Processing:
+    switch (view.verdict) {
+        case VoiceComparisonVerdict.Processing:
             return (
                 <View style={STYLES.card}>
                     <Text style={STYLES.title}>{LL.voiceTab.processingTitle()}</Text>
                     <Text style={STYLES.body}>{LL.voiceTab.processingBody()}</Text>
                 </View>
             );
-        case VoiceTabVerdict.Unavailable:
+        case VoiceComparisonVerdict.Unavailable:
             return (
                 <View style={STYLES.card}>
                     <Text style={STYLES.title}>{LL.voiceTab.unavailableTitle()}</Text>
                     <Text style={STYLES.body}>{LL.voiceTab.unavailableBody()}</Text>
                 </View>
             );
-        case VoiceTabVerdict.Building:
+        case VoiceComparisonVerdict.Building:
             return (
                 <View style={STYLES.card}>
                     <Text style={STYLES.title}>{LL.voiceTab.buildingTitle()}</Text>
@@ -41,26 +41,26 @@ export function VoiceStateCard({ reading }: Props): React.JSX.Element {
                         style={STYLES.steps}
                         accessible
                         accessibilityLabel={LL.voiceTab.buildingProgress({
-                            current: reading.nbComparableEncounters,
-                            total: reading.nbRequiredEncounters,
+                            current: view.nbComparableEncounters,
+                            total: view.nbRequiredEncounters,
                         })}
                     >
-                        {Array.from({ length: reading.nbRequiredEncounters }, (_, index) => (
+                        {Array.from({ length: view.nbRequiredEncounters }, (_, index) => (
                             <View
                                 // biome-ignore lint/suspicious/noArrayIndexKey: steps are positional and never reordered
                                 key={index}
-                                style={[STYLES.step, index < reading.nbComparableEncounters && STYLES.stepDone]}
+                                style={[STYLES.step, index < view.nbComparableEncounters && STYLES.stepDone]}
                             />
                         ))}
                     </View>
-                    <Text style={STYLES.body}>{LL.voiceTab.buildingBody({ missing: reading.getNbMissing() })}</Text>
+                    <Text style={STYLES.body}>{LL.voiceTab.buildingBody({ missing: view.getNbMissing() })}</Text>
                 </View>
             );
-        case VoiceTabVerdict.NotComparable:
+        case VoiceComparisonVerdict.NotComparable:
             return (
                 <View style={[STYLES.card, STYLES.dashed]}>
                     <Text style={STYLES.title}>{LL.voiceTab.notComparableTitle()}</Text>
-                    {reading.issues.map((issue) => (
+                    {view.issues.map((issue) => (
                         <Text key={issue} style={STYLES.issue}>
                             {VoiceWording.getIssue(LL, issue)}
                         </Text>

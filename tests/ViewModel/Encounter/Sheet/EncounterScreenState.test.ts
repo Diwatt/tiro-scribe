@@ -23,7 +23,7 @@ import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Localization } from '@/Localization';
 import { Routes } from '@/Navigation';
-import { PipelineActivityReading } from '@/Pipeline';
+import { type EncryptedAudioPresence, PipelineActivityReading } from '@/Pipeline';
 import type {
     EncounterProsodyComparator,
     EncounterProsodyComparison,
@@ -35,7 +35,6 @@ import type {
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import type { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
 import type { FailureNotice } from '@/Service/FailureNotice';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
@@ -55,7 +54,7 @@ import { EncounterTranscriptFormatter } from '@/ViewModel/Encounter/Sheet/Encoun
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolver';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
-import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/VoiceTabPresenter';
+import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
 import { EncounterScreenPresenter } from '@/ViewModel/Encounter/Sheet/EncounterScreenPresenter';
 import { EncounterScreenState } from '@/ViewModel/Encounter/Sheet/EncounterScreenState';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';

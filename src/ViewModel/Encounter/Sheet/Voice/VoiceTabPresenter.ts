@@ -15,7 +15,7 @@ import { VoiceAspect } from './Value/VoiceAspect';
 import { VoiceChange } from './Value/VoiceChange';
 import { VoiceGapLevel } from './Value/VoiceGapLevel';
 import { VoiceMeasureValue } from './Value/VoiceMeasureValue';
-import type { VoiceTabView } from './Value/VoiceTabView';
+import type { VoiceComparisonView } from './Value/VoiceComparisonView';
 import { VoiceSessionCurves } from './Value/VoiceSessionCurves';
 
 /**
@@ -49,7 +49,7 @@ export class VoiceTabPresenter {
         return VoiceTabPresenter.ASPECTS[kind] ?? null;
     }
 
-    public build(report: EncounterProsodyComparison | null, isProcessing = false): VoiceTabView {
+    public build(report: EncounterProsodyComparison | null, isProcessing = false): VoiceComparisonView {
         if (report === null || report.measures.length === 0) {
             return isProcessing ? new ProcessingVoiceView() : new UnavailableVoiceView();
         }

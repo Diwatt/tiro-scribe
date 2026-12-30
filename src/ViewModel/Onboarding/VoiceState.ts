@@ -17,18 +17,18 @@ import { VoiceCalibrationWording } from './VoiceCalibrationWording';
 export class VoiceState extends AbstractState {
     public static readonly ROUTE_WATCH_INTERVAL_MS = 1000;
 
-    public readonly calibrationPhase = observable<'idle' | 'recording' | 'processing'>('idle');
+    public readonly calibrationPhase$ = observable<'idle' | 'recording' | 'processing'>('idle');
     /** The capture distance the calibration sequence is currently taking, null when idle. */
-    public readonly calibrationDistance = observable<ReferenceDistance | null>(null);
+    public readonly calibrationDistance$ = observable<ReferenceDistance | null>(null);
     /** True between the close capture and the far one: the derived status
      * shows the step-away invitation before the second tap. */
-    public readonly isAwaitingFarCapture = observable<boolean>(false);
-    public readonly hasPermission = observable<boolean>(false);
-    public readonly isSpeakerModelDownloading = observable<boolean>(false);
-    public readonly isSpeakerModelReady = observable<boolean>(false);
-    public readonly speakerModelProgress = observable<number>(0);
-    public readonly isCalibrated = observable<boolean>(false);
-    public readonly microphoneRoute = observable<MicrophoneRouteKind>(MicrophoneRouteKind.Unknown);
+    public readonly isAwaitingFarCapture$ = observable<boolean>(false);
+    public readonly hasPermission$ = observable<boolean>(false);
+    public readonly isSpeakerModelDownloading$ = observable<boolean>(false);
+    public readonly isSpeakerModelReady$ = observable<boolean>(false);
+    public readonly speakerModelProgress$ = observable<number>(0);
+    public readonly isCalibrated$ = observable<boolean>(false);
+    public readonly microphoneRoute$ = observable<MicrophoneRouteKind>(MicrophoneRouteKind.Unknown);
 
     private onCalibrationSuccess?: () => void;
     private routeWatchTimer: ReturnType<typeof setInterval> | null = null;
@@ -57,19 +57,19 @@ export class VoiceState extends AbstractState {
     public async calibrateVoice(therapist: Therapist | null): Promise<void> {
         this.logger.debug('[VoiceState] calibrateVoice', {
             hasTherapist: therapist !== null,
-            hasPermission: this.hasPermission.get(),
+            hasPermission: this.hasPermission$.get(),
         });
 
-        if (this.isSpeakerModelDownloading.get()) {
+        if (this.isSpeakerModelDownloading$.get()) {
             return;
         }
-        if (!this.hasPermission.get()) {
+        if (!this.hasPermission$.get()) {
             this.logger.error('[VoiceState] calibrateVoice called without permission');
             return;
         }
 
-        this.error.set(undefined);
-        this.isCalibrated.set(false);
+        this.error$.set(undefined);
+        this.isCalibrated$.set(false);
         try {
             await this.runAsyncAction(async () => {
                 if (therapist === null) {
@@ -79,30 +79,30 @@ export class VoiceState extends AbstractState {
                 const closeBiocode = await this.captureDistance(therapist, ReferenceDistance.Close);
                 therapist.setBiocode(closeBiocode.getVector());
                 therapist.setBiocodeModelVersion(SpeakerModelContract.MODEL_VERSION);
-                this.isAwaitingFarCapture.set(true);
+                this.isAwaitingFarCapture$.set(true);
             });
         } catch (error: unknown) {
-            this.isAwaitingFarCapture.set(false);
+            this.isAwaitingFarCapture$.set(false);
             this.logCalibrationFailure(error, therapist);
-            this.error.set(VoiceCalibrationWording.getMessage(this.localization, error));
+            this.error$.set(VoiceCalibrationWording.getMessage(this.localization, error));
         } finally {
-            this.calibrationPhase.set('idle');
-            this.calibrationDistance.set(null);
+            this.calibrationPhase$.set('idle');
+            this.calibrationDistance$.set(null);
         }
     }
 
     /** The second calibration tap, once the therapist stepped away: the far
      * capture completes the enrollment and moves onboarding forward. */
     public async captureFarVoice(therapist: Therapist | null): Promise<void> {
-        if (!this.isAwaitingFarCapture.get()) {
+        if (!this.isAwaitingFarCapture$.get()) {
             return;
         }
         this.logger.debug('[VoiceState] captureFarVoice', {
             hasTherapist: therapist !== null,
-            hasPermission: this.hasPermission.get(),
+            hasPermission: this.hasPermission$.get(),
         });
 
-        this.error.set(undefined);
+        this.error$.set(undefined);
         try {
             await this.runAsyncAction(async () => {
                 if (therapist === null) {
@@ -111,16 +111,16 @@ export class VoiceState extends AbstractState {
 
                 const farBiocode = await this.captureDistance(therapist, ReferenceDistance.Far);
                 therapist.setFarVector(farBiocode.getVector());
-                this.isAwaitingFarCapture.set(false);
+                this.isAwaitingFarCapture$.set(false);
                 this.onCalibrationSuccess?.();
             });
-            this.isCalibrated.set(true);
+            this.isCalibrated$.set(true);
         } catch (error: unknown) {
             this.logCalibrationFailure(error, therapist);
-            this.error.set(VoiceCalibrationWording.getMessage(this.localization, error));
+            this.error$.set(VoiceCalibrationWording.getMessage(this.localization, error));
         } finally {
-            this.calibrationPhase.set('idle');
-            this.calibrationDistance.set(null);
+            this.calibrationPhase$.set('idle');
+            this.calibrationDistance$.set(null);
         }
     }
 
@@ -128,12 +128,12 @@ export class VoiceState extends AbstractState {
         this.refreshMicrophoneRoute();
         try {
             const granted = await SecureRecorder.hasPermission();
-            this.hasPermission.set(granted);
+            this.hasPermission$.set(granted);
         } catch (error: unknown) {
             this.logger.error('[VoiceState] permission check failed', {
                 error: ErrorMessage.describe(error),
             });
-            this.hasPermission.set(false);
+            this.hasPermission$.set(false);
         }
     }
 
@@ -141,28 +141,28 @@ export class VoiceState extends AbstractState {
         this.refreshMicrophoneRoute();
         try {
             const granted = await SecureRecorder.requestPermission();
-            this.hasPermission.set(granted);
+            this.hasPermission$.set(granted);
         } catch (error: unknown) {
             this.logger.error('[VoiceState] permission request failed', {
                 error: ErrorMessage.describe(error),
             });
-            this.hasPermission.set(false);
+            this.hasPermission$.set(false);
         }
     }
 
     /** Downloads the speaker model once; the preparation owns the download
      * mechanics, the flags here feed the onboarding screens only. */
     public async ensureSpeakerModel(): Promise<void> {
-        if (this.isSpeakerModelReady.get()) {
+        if (this.isSpeakerModelReady$.get()) {
             return;
         }
-        this.isSpeakerModelDownloading.set(true);
+        this.isSpeakerModelDownloading$.set(true);
 
         try {
-            await this.speakerModelPreparer.prepare((progress) => this.speakerModelProgress.set(progress));
-            this.isSpeakerModelReady.set(true);
+            await this.speakerModelPreparer.prepare((progress) => this.speakerModelProgress$.set(progress));
+            this.isSpeakerModelReady$.set(true);
         } finally {
-            this.isSpeakerModelDownloading.set(false);
+            this.isSpeakerModelDownloading$.set(false);
         }
     }
 
@@ -170,20 +170,20 @@ export class VoiceState extends AbstractState {
      * distance in recording and the far wait between captures; reactive as
      * long as read inside an observer render. */
     public getCalibrationStatus(): CalibrationStatus {
-        if (this.isSpeakerModelDownloading.get()) {
+        if (this.isSpeakerModelDownloading$.get()) {
             return CalibrationStatus.Downloading;
         }
-        if (!this.hasPermission.get()) {
+        if (!this.hasPermission$.get()) {
             return CalibrationStatus.NeedsPermission;
         }
-        if (!this.isBusy.get()) {
-            return this.isAwaitingFarCapture.get() ? CalibrationStatus.AwaitingFarCapture : CalibrationStatus.Ready;
+        if (!this.isBusy$.get()) {
+            return this.isAwaitingFarCapture$.get() ? CalibrationStatus.AwaitingFarCapture : CalibrationStatus.Ready;
         }
-        if (this.calibrationPhase.get() !== 'recording') {
+        if (this.calibrationPhase$.get() !== 'recording') {
             return CalibrationStatus.Processing;
         }
 
-        return this.calibrationDistance.get() === ReferenceDistance.Far
+        return this.calibrationDistance$.get() === ReferenceDistance.Far
             ? CalibrationStatus.RecordingFar
             : CalibrationStatus.RecordingClose;
     }
@@ -206,12 +206,12 @@ export class VoiceState extends AbstractState {
     /** True when the OS reports Bluetooth audio connected: the microphone may
      * be routed to the headset instead of the phone. */
     public isMicrophoneOnBluetooth(): boolean {
-        return this.microphoneRoute.get() === MicrophoneRouteKind.Bluetooth;
+        return this.microphoneRoute$.get() === MicrophoneRouteKind.Bluetooth;
     }
 
     /** Re-reads the audio route; the calibration screens call it on focus. */
     public refreshMicrophoneRoute(): void {
-        this.microphoneRoute.set(this.microphoneRouteReader.read());
+        this.microphoneRoute$.set(this.microphoneRouteReader.read());
     }
 
     public reset(): void {
@@ -219,15 +219,15 @@ export class VoiceState extends AbstractState {
         this.speakerModelPreparer.cancel();
         this.stopMicrophoneRouteWatch();
 
-        this.calibrationPhase.set('idle');
-        this.calibrationDistance.set(null);
-        this.isAwaitingFarCapture.set(false);
-        this.hasPermission.set(false);
-        this.isSpeakerModelDownloading.set(false);
-        this.isSpeakerModelReady.set(false);
-        this.microphoneRoute.set(MicrophoneRouteKind.Unknown);
-        this.speakerModelProgress.set(0);
-        this.isCalibrated.set(false);
+        this.calibrationPhase$.set('idle');
+        this.calibrationDistance$.set(null);
+        this.isAwaitingFarCapture$.set(false);
+        this.hasPermission$.set(false);
+        this.isSpeakerModelDownloading$.set(false);
+        this.isSpeakerModelReady$.set(false);
+        this.microphoneRoute$.set(MicrophoneRouteKind.Unknown);
+        this.speakerModelProgress$.set(0);
+        this.isCalibrated$.set(false);
     }
 
     /** Watches the audio route while the calibration screen is on screen, so
@@ -252,12 +252,12 @@ export class VoiceState extends AbstractState {
     /** The calibration capture for one distance: record, then the raw
      * unit-length embedding; the phases feed the onboarding progress UI. */
     private async captureDistance(therapist: Therapist, distance: ReferenceDistance): Promise<Biocode> {
-        this.calibrationDistance.set(distance);
-        this.calibrationPhase.set('recording');
+        this.calibrationDistance$.set(distance);
+        this.calibrationPhase$.set('recording');
         this.logger.debug('[VoiceState] captureVoiceSample', { therapistUuid: therapist.uuid, distance });
         const pcm = await this.voiceCalibrator.captureVoiceSample(this.appConfig.voiceCalibrationDurationMs);
 
-        this.calibrationPhase.set('processing');
+        this.calibrationPhase$.set('processing');
         // yield to allow UI to update before the compute-heavy biocode step
         await EventLoop.yield();
 

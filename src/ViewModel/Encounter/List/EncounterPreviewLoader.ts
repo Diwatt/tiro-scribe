@@ -2,10 +2,10 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
-import { EncounterReadinessReader } from '@/Service/EncounterReadinessReader';
+import { EncounterReadinessReader } from '@/Pipeline';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { EncounterPreviewSource } from '@/ViewModel/Encounter/List/Value/EncounterPreviewSource';
-import { ReadableEncounter } from '../Sheet/Value/ReadableEncounter';
+import { ReadableEncounter } from './Value/ReadableEncounter';
 
 /** EncounterPreviewLoader - reads the readable encounters into the home's preview
  * sources; the ones whose analysis still runs carry the "analysis in progress" flag. */

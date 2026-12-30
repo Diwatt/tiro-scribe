@@ -10,12 +10,12 @@ import { ScenarioRunPhase } from './Value/ScenarioRunPhase';
 import { ScenarioTherapistView } from './Value/ScenarioTherapistView';
 
 /**
- * ScenarioFormatter - the wording of the scenario pack loader: the missing
+ * ScenarioPresenter - the wording of the scenario pack loader: the missing
  * pack notice with the adb command, one row per guest with its session span
  * and remaining count, the practitioner enrollment line and the live progress
  * of the session being encrypted.
  */
-export class ScenarioFormatter {
+export class ScenarioPresenter {
     private static readonly SECONDS_PAD = 2;
 
     public constructor(private readonly localization: Localization) {}
@@ -105,14 +105,14 @@ export class ScenarioFormatter {
         const minutes = Math.floor(totalSeconds / 60);
         const seconds = totalSeconds % 60;
 
-        return `${String(minutes).padStart(ScenarioFormatter.SECONDS_PAD, '0')}:${String(seconds).padStart(
-            ScenarioFormatter.SECONDS_PAD,
+        return `${String(minutes).padStart(ScenarioPresenter.SECONDS_PAD, '0')}:${String(seconds).padStart(
+            ScenarioPresenter.SECONDS_PAD,
             '0',
         )}`;
     }
 
     private getGuestDetail(guest: ScenarioGuest, Ll: TranslationFunctions): string {
-        const sessions = ScenarioFormatter.getOrderedSessions(guest);
+        const sessions = ScenarioPresenter.getOrderedSessions(guest);
         const first = sessions[0] as ScenarioSession;
         const last = sessions[sessions.length - 1] as ScenarioSession;
         if (sessions.length === 1) {
@@ -187,4 +187,4 @@ export class ScenarioFormatter {
     }
 }
 
-Container.register(ScenarioFormatter, () => new ScenarioFormatter(Container.get(Localization)));
+Container.register(ScenarioPresenter, () => new ScenarioPresenter(Container.get(Localization)));

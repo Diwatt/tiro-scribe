@@ -2,10 +2,10 @@ import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
+import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 
 interface Props {
     change: VoiceChange;

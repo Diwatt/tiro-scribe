@@ -145,7 +145,7 @@ describe('TuningConsoleState', () => {
                 baselineLongRtf: null,
             }),
         );
-        expect(state.logSizeSummary.get()).not.toBe('tuning logs: 0 B');
+        expect(state.logSizeSummary$.get()).not.toBe('tuning logs: 0 B');
     });
 
     it('exports the boot line first after a reset, without an app reload', async () => {

@@ -31,8 +31,8 @@ const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
 );
 const FAILURE_VIEW = noticeFormatter.getFailureView();
 
-const makeProps = (reading: SubjectSearchView) => ({
-    reading,
+const makeProps = (view: SubjectSearchView) => ({
+    view,
     question: 'their sister',
     isPassagesExpanded: false,
     preparation: null,

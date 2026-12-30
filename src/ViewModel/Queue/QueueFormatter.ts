@@ -67,13 +67,13 @@ export class QueueFormatter {
 
     /** The home running tile's title: a held queue reads as paused whatever the
      * stage, so the tile never promises progress while the worker waits. */
-    public getRunningTitle(reading: QueueContent, isCharging: boolean): string | null {
-        if (reading.running === null) {
+    public getRunningTitle(queueContent: QueueContent, isCharging: boolean): string | null {
+        if (queueContent.running === null) {
             return null;
         }
         const home = this.localization.getLL().homeScreen;
-        const percent = reading.running.progress.getPercent();
-        const status = this.getStatus(reading, isCharging);
+        const percent = queueContent.running.progress.getPercent();
+        const status = this.getStatus(queueContent, isCharging);
         if (status === null || status.isActive()) {
             return home.running({ percent });
         }
@@ -82,12 +82,12 @@ export class QueueFormatter {
     }
 
     /** Why the queue runs or holds, null when it is empty. */
-    public getStatus(reading: QueueContent, isCharging: boolean): QueueStatus | null {
-        if (reading.getNbQueuedEncounters() === 0) {
+    public getStatus(queueContent: QueueContent, isCharging: boolean): QueueStatus | null {
+        if (queueContent.getNbQueuedEncounters() === 0) {
             return null;
         }
         const queue = this.localization.getLL().queue;
-        const category = WaitReasonCategoryReader.getCategory(reading.waitReason, isCharging);
+        const category = WaitReasonCategoryReader.getCategory(queueContent.waitReason, isCharging);
         if (category === WaitReasonCategory.Retrying) {
             return new QueueStatus(QueueStatusKind.Retrying, queue.retrying(), queue.retryingDetail());
         }
@@ -101,7 +101,7 @@ export class QueueFormatter {
                 queue.waitingForChargeDetail(),
             );
         }
-        if (reading.waitReason !== null || reading.running === null) {
+        if (queueContent.waitReason !== null || queueContent.running === null) {
             return new QueueStatus(QueueStatusKind.Queued, queue.queued(), queue.queuedDetail());
         }
 

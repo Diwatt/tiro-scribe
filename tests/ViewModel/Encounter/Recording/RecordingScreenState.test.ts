@@ -44,11 +44,11 @@ const makeState = (options: {
     const appRouter = { replace: jest.fn(), back: jest.fn(), open: jest.fn() };
     const audioRecording = {
         formattedDuration$: { get: jest.fn(() => '01:12') },
-        isPaused: { get: jest.fn(() => options.isPaused ?? false) },
+        isPaused$: { get: jest.fn(() => options.isPaused ?? false) },
         isRecording$: { get: jest.fn(() => options.isRecording ?? false) },
         isSessionOpen$: { get: jest.fn(() => options.isSessionOpen ?? false) },
-        isPermissionDenied: { get: jest.fn(() => options.isPermissionDenied ?? false) },
-        voiceLevel: { get: jest.fn(() => 0) },
+        isPermissionDenied$: { get: jest.fn(() => options.isPermissionDenied ?? false) },
+        voiceLevel$: { get: jest.fn(() => 0) },
         voiceMotion: {} as Event<number>,
         start: jest.fn().mockResolvedValue(undefined),
         stop: jest.fn().mockResolvedValue(undefined),

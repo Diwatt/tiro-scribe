@@ -10,9 +10,9 @@ import { EncounterSummaryFormatter } from '@/ViewModel/Encounter/Sheet/Encounter
 import { EncounterTranscriptFormatter } from '@/ViewModel/Encounter/Sheet/EncounterTranscriptFormatter';
 import { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
-import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/VoiceTabPresenter';
-import { VoiceTabVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabVerdict';
-import type { VoiceTabView } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabView';
+import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
+import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
+import type { VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
 import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { EncounterHeadingView } from './Value/EncounterHeadingView';
@@ -46,7 +46,8 @@ export class EncounterScreenPresenter {
         const patientName = this.patientFormatter.getSubjectName(subject);
         const voice = this.getVoiceView(loaded, standing);
         const summary = this.summaryFormatter.getSummaryView(loaded.summary, standing);
-        const nbVoiceChanges = voice.reading.verdict === VoiceTabVerdict.Compared ? voice.reading.changes.length : 0;
+        const nbVoiceChanges =
+            voice.comparison.verdict === VoiceComparisonVerdict.Compared ? voice.comparison.changes.length : 0;
         const notReadyLabel = this.localization.getLL().encounterScreen.tabNotReady();
 
         return new EncounterScreenView(
@@ -70,7 +71,7 @@ export class EncounterScreenPresenter {
                 this.transcriptFormatter.getFocusLineId(lines, focusStartMs),
             ),
             new EncounterVoiceTabView(
-                voice.reading,
+                voice.comparison,
                 voice.history,
                 subject !== null,
                 nbVoiceChanges > 0 ? String(nbVoiceChanges) : null,
@@ -92,18 +93,18 @@ export class EncounterScreenPresenter {
     private getVoiceView(
         loaded: LoadedEncounter,
         standing: EncounterStanding,
-    ): { reading: VoiceTabView; history: VoiceHistoryView | null } {
+    ): { comparison: VoiceComparisonView; history: VoiceHistoryView | null } {
         const voice = loaded.voice;
         if (voice.verdict === EncounterVoiceVerdict.Measured) {
             return {
-                reading: this.voiceTabPresenter.build(voice.prosody, false),
+                comparison: this.voiceTabPresenter.build(voice.prosody, false),
                 history: this.voiceHistoryPresenter.getView(loaded.subject, voice.history),
             };
         }
         const isProcessing =
             !standing.isVoiceMeasured && loaded.queue.status !== EncounterProcessingStatusKind.Transcribed;
 
-        return { reading: this.voiceTabPresenter.build(null, isProcessing), history: null };
+        return { comparison: this.voiceTabPresenter.build(null, isProcessing), history: null };
     }
 }
 

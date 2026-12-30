@@ -21,7 +21,7 @@ import {
 import { PatientNotFoundException } from '@/Exception';
 import type { QueueItemRepository } from '@/Repository';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
-import { EncounterReadinessReader } from '@/Service/EncounterReadinessReader';
+import { EncounterReadinessReader } from '@/Pipeline';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { PatientSheetLoader } from '@/ViewModel/Patient/Sheet/PatientSheetLoader';
 

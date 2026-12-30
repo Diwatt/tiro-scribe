@@ -218,9 +218,9 @@ describe(LlmRuntimeBenchState, () => {
         expect(llmRunner.dispose).toHaveBeenCalledTimes(1);
         expect(downloader.ensureDownloaded).not.toHaveBeenCalled();
         expect(artifactStorage.getArtifact).not.toHaveBeenCalled();
-        expect(bench.error.get()).toBeNull();
-        expect(bench.isRunning.get()).toBe(false);
-        expect(bench.report.get()).toContain('local bundle');
+        expect(bench.error$.get()).toBeNull();
+        expect(bench.isRunning$.get()).toBe(false);
+        expect(bench.report$.get()).toContain('local bundle');
         const metrics = getWriter().records.map((record) => record.metric);
         expect(metrics).toContain('load_ms');
         expect(metrics).toContain('prompt_chars');
@@ -232,7 +232,7 @@ describe(LlmRuntimeBenchState, () => {
         expect(metrics).toContain('used_bytes_after_settle');
         expect(metrics).not.toContain('prompt_failed');
         expect(getWriter().flush).toHaveBeenCalledTimes(1);
-        expect(bench.report.get()).toContain('"ok"');
+        expect(bench.report$.get()).toContain('"ok"');
         expect(llmRunner.generateChat).toHaveBeenCalledWith(
             expect.any(String),
             expect.objectContaining({ enableThinking: false, maxNewTokens: LlmRuntimeBenchState.MAX_NEW_TOKENS }),
@@ -246,7 +246,7 @@ describe(LlmRuntimeBenchState, () => {
 
         await bench.run();
 
-        const outputsPath = bench.outputsPath.get();
+        const outputsPath = bench.outputsPath$.get();
         expect(outputsPath).not.toBeNull();
         const lines = (await new File(`file://${outputsPath}`).text()).trim().split('\n');
         const outputs = lines.map((line) => JSON.parse(line) as { prompt: string; text: string });
@@ -272,7 +272,7 @@ describe(LlmRuntimeBenchState, () => {
 
         await bench.run();
 
-        expect(bench.outputsPath.get()).toBeNull();
+        expect(bench.outputsPath$.get()).toBeNull();
     });
 
     it('omits the TTFT when the runner emits no token', async () => {
@@ -295,7 +295,7 @@ describe(LlmRuntimeBenchState, () => {
         expect(llmRunner.load).toHaveBeenCalledWith(
             expect.objectContaining({ modelPath: '/models/model', tokenizerPath: '/models/tokenizer' }),
         );
-        expect(bench.report.get()).toContain('catalog bundle');
+        expect(bench.report$.get()).toContain('catalog bundle');
     });
 
     it('skips the delta prompt when no encounter exists', async () => {
@@ -305,7 +305,7 @@ describe(LlmRuntimeBenchState, () => {
         await bench.run();
 
         expect(llmRunner.generateChat).toHaveBeenCalledTimes(2);
-        expect(bench.report.get()).not.toContain('delta');
+        expect(bench.report$.get()).not.toContain('delta');
     });
 
     it('keeps the other prompts running when one fails', async () => {
@@ -319,8 +319,8 @@ describe(LlmRuntimeBenchState, () => {
         await bench.run();
 
         expect(llmRunner.generateChat).toHaveBeenCalledTimes(3);
-        expect(bench.error.get()).toBeNull();
-        expect(bench.report.get()).toContain('failed');
+        expect(bench.error$.get()).toBeNull();
+        expect(bench.report$.get()).toContain('failed');
         expect(getWriter().records.some((record) => record.metric === 'prompt_failed')).toBe(true);
     });
 
@@ -331,8 +331,8 @@ describe(LlmRuntimeBenchState, () => {
 
         await bench.run();
 
-        expect(bench.error.get()).toContain('kv cache full');
-        expect(bench.report.get()).toBeNull();
+        expect(bench.error$.get()).toContain('kv cache full');
+        expect(bench.report$.get()).toBeNull();
     });
 
     it('lands the bundle resolution failure in the state without throwing', async () => {
@@ -340,8 +340,8 @@ describe(LlmRuntimeBenchState, () => {
 
         await expect(bench.run()).resolves.toBeUndefined();
 
-        expect(bench.error.get()).toContain('llm capability missing');
-        expect(bench.isRunning.get()).toBe(false);
+        expect(bench.error$.get()).toContain('llm capability missing');
+        expect(bench.isRunning$.get()).toBe(false);
         expect(llmRunner.load).not.toHaveBeenCalled();
         expect(modelCache.freeExcept).toHaveBeenCalledTimes(2);
     });
@@ -360,12 +360,12 @@ describe(LlmRuntimeBenchState, () => {
     it('refuses a second run while one is in progress', async () => {
         seedLocalBundle();
         const { bench, llmRunner } = createBench();
-        bench.isRunning.set(true);
+        bench.isRunning$.set(true);
 
         await bench.run();
 
         expect(llmRunner.load).not.toHaveBeenCalled();
-        expect(bench.isRunning.get()).toBe(true);
+        expect(bench.isRunning$.get()).toBe(true);
     });
 
     it('exposes the local bundle folder when its two files are on disk', () => {
@@ -374,7 +374,7 @@ describe(LlmRuntimeBenchState, () => {
 
         bench.refreshLocalBundle();
 
-        expect(bench.localBundlePath.get()).toContain(LlmBenchBundleResolver.MODEL_FILE_NAME);
+        expect(bench.localBundlePath$.get()).toContain(LlmBenchBundleResolver.MODEL_FILE_NAME);
     });
 
     it('exposes no local bundle when a file is missing', () => {
@@ -382,6 +382,6 @@ describe(LlmRuntimeBenchState, () => {
 
         bench.refreshLocalBundle();
 
-        expect(bench.localBundlePath.get()).toBeNull();
+        expect(bench.localBundlePath$.get()).toBeNull();
     });
 });

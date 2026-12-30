@@ -27,14 +27,14 @@ const EncounterExportRoute = observer(function EncounterExportRoute(): React.JSX
 
     return (
         <ExportSheet
-            format={state.format.get()}
-            isTranscriptAvailable={state.isTranscriptAvailable.get()}
-            isSummaryAvailable={state.isSummaryAvailable.get()}
-            hasTranscript={state.hasTranscript.get()}
-            hasSummary={state.hasSummary.get()}
-            hasMetadata={state.hasMetadata.get()}
-            isBusy={state.isBusy.get()}
-            error={state.error.get()}
+            format={state.format$.get()}
+            isTranscriptAvailable={state.isTranscriptAvailable$.get()}
+            isSummaryAvailable={state.isSummaryAvailable$.get()}
+            hasTranscript={state.hasTranscript$.get()}
+            hasSummary={state.hasSummary$.get()}
+            hasMetadata={state.hasMetadata$.get()}
+            isBusy={state.isBusy$.get()}
+            error={state.error$.get()}
             onFormatChange={(format) => state.selectFormat(format)}
             onTranscriptChange={(isOn) => state.setHasTranscript(isOn)}
             onSummaryChange={(isOn) => state.setHasSummary(isOn)}

@@ -24,21 +24,21 @@ import type { RecordingReadiness } from './RecordingReadiness';
  * required model lives on disk.
  */
 export class ModelInstallState implements ModelDownloadActions, RecordingReadiness {
-    public readonly downloadProgress: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
-    public readonly setupModalVisible: Observable<boolean> = observable(false);
+    public readonly downloadProgress$: Observable<ModelDownloadProgress> = observable(new ModelDownloadProgress());
+    public readonly setupModalVisible$: Observable<boolean> = observable(false);
     /** Which warning the setup modal shows: the Wi-Fi demand, or the honest
      * fallback when the interface type could not be confirmed. */
-    public readonly isUnknownConnection: Observable<boolean> = observable(false);
-    public readonly downloadSizeMB: Observable<number> = observable(0);
-    public readonly initialized: Observable<boolean> = observable(false);
+    public readonly isUnknownConnection$: Observable<boolean> = observable(false);
+    public readonly downloadSizeMB$: Observable<number> = observable(0);
+    public readonly initialized$: Observable<boolean> = observable(false);
     /** Whether the installer confirmed every required model on disk at boot. */
-    public readonly isAllModelsInstalled: Observable<boolean> = observable(false);
+    public readonly isAllModelsInstalled$: Observable<boolean> = observable(false);
     /** Whether the device currently has no usable connection. */
-    public readonly isOffline: Observable<boolean> = observable(false);
+    public readonly isOffline$: Observable<boolean> = observable(false);
     /** Whether starting the installation itself failed (unreachable catalogue, start error). */
-    public readonly isInstallStartFailed: Observable<boolean> = observable(false);
+    public readonly isInstallStartFailed$: Observable<boolean> = observable(false);
     /** Whole catalogue size in bytes, read from the API when no download list exists yet. */
-    public readonly catalogueTotalBytes: Observable<number> = observable(0);
+    public readonly catalogueTotalBytes$: Observable<number> = observable(0);
 
     private wifiRetryUnsubscribe: (() => void) | null = null;
 
@@ -67,31 +67,31 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
      * Safe to call multiple times - only runs once.
      */
     public async ensureSetupComplete(): Promise<void> {
-        if (this.initialized.get()) {
+        if (this.initialized$.get()) {
             return;
         }
 
         try {
             const modelsReady = await this.isAllModelsReady();
-            this.isAllModelsInstalled.set(modelsReady);
+            this.isAllModelsInstalled$.set(modelsReady);
             if (!modelsReady) {
                 await this.refreshCatalogueTotalBytes();
                 await this.beginDownloadOrSurfaceRefusal();
             }
-            this.initialized.set(true);
+            this.initialized$.set(true);
         } catch (error: unknown) {
             // the boot never rejects: an unreachable API reads like a failed
             // installation start, so the panel shows the retry and the next
             // attempt starts it again
             const message = ErrorMessage.describe(error);
             this.logger.warn('[ModelInstallState] setup check failed, marking the installation failed', { message });
-            this.isInstallStartFailed.set(true);
+            this.isInstallStartFailed$.set(true);
         }
     }
 
     /** Starts the installation when the models are not installed yet (panel Install action). */
     public async startInstallation(): Promise<void> {
-        this.isInstallStartFailed.set(false);
+        this.isInstallStartFailed$.set(false);
         try {
             await this.beginDownloadOrSurfaceRefusal();
         } catch (error: unknown) {
@@ -101,8 +101,8 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
 
     /** Retries the failed or paused downloads (panel Retry action), or starts from scratch. */
     public async retryInstallation(): Promise<void> {
-        this.isInstallStartFailed.set(false);
-        const downloads = this.downloadProgress.get().getDownloads();
+        this.isInstallStartFailed$.set(false);
+        const downloads = this.downloadProgress$.get().getDownloads();
         const retryable = downloads.filter((download) => ModelInstallState.isRetryableState(download.getState()));
         if (retryable.length === 0) {
             await this.startInstallation();
@@ -146,35 +146,35 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
      * Begin the model download process.
      */
     public async beginModelDownload(): Promise<void> {
-        this.setupModalVisible.set(false);
-        this.isInstallStartFailed.set(false);
-        this.downloadProgress.set(await this.modelSetup.getDownloadProgress());
+        this.setupModalVisible$.set(false);
+        this.isInstallStartFailed$.set(false);
+        this.downloadProgress$.set(await this.modelSetup.getDownloadProgress());
     }
 
     /**
      * Show the setup modal.
      */
     public presentSetupModal(): void {
-        this.setupModalVisible.set(true);
+        this.setupModalVisible$.set(true);
     }
 
     /**
      * Close the setup modal without starting download.
      */
     public closeSetupModal(): void {
-        this.setupModalVisible.set(false);
+        this.setupModalVisible$.set(false);
     }
 
     /** The overall model installation reading driving the panel and the record hero. */
     public getInstallSummary(): ModelInstallSummary {
-        const downloads = this.downloadProgress.get().getDownloads();
+        const downloads = this.downloadProgress$.get().getDownloads();
 
         return this.modelsFormatter.getInstallSummary(
             downloads,
-            this.isAllModelsInstalled.get(),
-            this.isOffline.get(),
-            this.isInstallStartFailed.get(),
-            this.catalogueTotalBytes.get(),
+            this.isAllModelsInstalled$.get(),
+            this.isOffline$.get(),
+            this.isInstallStartFailed$.get(),
+            this.catalogueTotalBytes$.get(),
         );
     }
 
@@ -197,7 +197,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
     }
 
     private handleConnectionChange(connection: ConnectionKind): void {
-        this.isOffline.set(connection === ConnectionKind.Offline);
+        this.isOffline$.set(connection === ConnectionKind.Offline);
         if (connection === ConnectionKind.Offline && this.isRecordingBlocked()) {
             this.startWifiMonitoring();
         }
@@ -206,7 +206,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
     private handleInstallStartFailure(error: unknown, context: string): void {
         const message = ErrorMessage.describe(error);
         this.logger.warn(context, { message });
-        this.isInstallStartFailed.set(true);
+        this.isInstallStartFailed$.set(true);
     }
 
     private async handleRetryFailure(error: unknown): Promise<void> {
@@ -221,7 +221,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
     private async refreshCatalogueTotalBytes(): Promise<void> {
         const totalBytes = await this.modelSetup.getTotalDownloadBytes();
         if (totalBytes > 0) {
-            this.catalogueTotalBytes.set(totalBytes);
+            this.catalogueTotalBytes$.set(totalBytes);
         }
     }
 
@@ -230,7 +230,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
         if (!this.isRecordingBlocked()) {
             return;
         }
-        const downloads = this.downloadProgress.get().getDownloads();
+        const downloads = this.downloadProgress$.get().getDownloads();
         if (downloads.length > 0 && !downloads.some((download) => ModelInstallState.isRetryableState(download.getState()))) {
             return;
         }
@@ -253,13 +253,13 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
 
     private async surfaceNetworkRefusal(refusal: DownloadNetworkRefusal): Promise<void> {
         if (refusal === DownloadNetworkRefusal.WifiRequired || refusal === DownloadNetworkRefusal.UnknownConnection) {
-            this.isUnknownConnection.set(refusal === DownloadNetworkRefusal.UnknownConnection);
-            this.downloadSizeMB.set(Math.round((await this.modelSetup.getTotalDownloadBytes()) / (1024 * 1024)));
+            this.isUnknownConnection$.set(refusal === DownloadNetworkRefusal.UnknownConnection);
+            this.downloadSizeMB$.set(Math.round((await this.modelSetup.getTotalDownloadBytes()) / (1024 * 1024)));
             this.presentSetupModal();
 
             return;
         }
-        this.isOffline.set(true);
+        this.isOffline$.set(true);
         this.startWifiMonitoring();
     }
 

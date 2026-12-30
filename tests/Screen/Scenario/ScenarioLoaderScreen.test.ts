@@ -2,7 +2,7 @@ jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 
 import { Localization } from '@/Localization';
 import { ScenarioLoaderScreen } from '@/Scenario/Screen/ScenarioLoaderScreen';
-import { ScenarioFormatter } from '@/ViewModel/Scenario/ScenarioFormatter';
+import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
 import { ScenarioLoaderView } from '@/ViewModel/Scenario/Value/ScenarioLoaderView';
 import { ScenarioGuestView } from '@/ViewModel/Scenario/Value/ScenarioGuestView';
 import { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
@@ -10,7 +10,7 @@ import { ScenarioTherapistView } from '@/ViewModel/Scenario/Value/ScenarioTherap
 
 const localization = new Localization();
 const LL = localization.getLL();
-const formatter = new ScenarioFormatter(localization);
+const formatter = new ScenarioPresenter(localization);
 
 const makePackView = (options: { isRunning?: boolean; pauseLabel?: string | null } = {}): ScenarioLoaderView =>
     new ScenarioLoaderView(

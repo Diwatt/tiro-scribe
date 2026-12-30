@@ -65,13 +65,13 @@ describe('EncounterExportState.load', () => {
         await state.load(ENCOUNTER_UUID);
 
         expect(repository.findOne).toHaveBeenCalledWith({ uuid: ENCOUNTER_UUID });
-        expect(state.format.get()).toBe(EncounterExportFormat.Pdf);
-        expect(state.isTranscriptAvailable.get()).toBe(true);
-        expect(state.isSummaryAvailable.get()).toBe(true);
-        expect(state.hasTranscript.get()).toBe(true);
-        expect(state.hasSummary.get()).toBe(true);
-        expect(state.hasMetadata.get()).toBe(false);
-        expect(state.error.get()).toBeNull();
+        expect(state.format$.get()).toBe(EncounterExportFormat.Pdf);
+        expect(state.isTranscriptAvailable$.get()).toBe(true);
+        expect(state.isSummaryAvailable$.get()).toBe(true);
+        expect(state.hasTranscript$.get()).toBe(true);
+        expect(state.hasSummary$.get()).toBe(true);
+        expect(state.hasMetadata$.get()).toBe(false);
+        expect(state.error$.get()).toBeNull();
     });
 
     it('disables an absent transcription and an incomplete summary', async () => {
@@ -81,10 +81,10 @@ describe('EncounterExportState.load', () => {
 
         await state.load(ENCOUNTER_UUID);
 
-        expect(state.isTranscriptAvailable.get()).toBe(false);
-        expect(state.isSummaryAvailable.get()).toBe(false);
-        expect(state.hasTranscript.get()).toBe(false);
-        expect(state.hasSummary.get()).toBe(false);
+        expect(state.isTranscriptAvailable$.get()).toBe(false);
+        expect(state.isSummaryAvailable$.get()).toBe(false);
+        expect(state.hasTranscript$.get()).toBe(false);
+        expect(state.hasSummary$.get()).toBe(false);
     });
 
     it('resets the previous choices before loading another encounter', async () => {
@@ -95,8 +95,8 @@ describe('EncounterExportState.load', () => {
 
         await state.load(ENCOUNTER_UUID);
 
-        expect(state.format.get()).toBe(EncounterExportFormat.Pdf);
-        expect(state.hasMetadata.get()).toBe(false);
+        expect(state.format$.get()).toBe(EncounterExportFormat.Pdf);
+        expect(state.hasMetadata$.get()).toBe(false);
     });
 
     it('shows the load failure notice and logs it', async () => {
@@ -105,8 +105,8 @@ describe('EncounterExportState.load', () => {
 
         await state.load(ENCOUNTER_UUID);
 
-        expect(state.error.get()).toBe(ll.exportSheet.loadFailed());
-        expect(state.isTranscriptAvailable.get()).toBe(false);
+        expect(state.error$.get()).toBe(ll.exportSheet.loadFailed());
+        expect(state.isTranscriptAvailable$.get()).toBe(false);
         expect(logger.error).toHaveBeenCalledWith('[EncounterExportState] load failed', {
             encounterUuid: ENCOUNTER_UUID,
             message: `Encounter not found: ${ENCOUNTER_UUID}`,
@@ -121,7 +121,7 @@ describe('EncounterExportState choices', () => {
 
         state.selectFormat(EncounterExportFormat.Text);
 
-        expect(state.format.get()).toBe(EncounterExportFormat.Text);
+        expect(state.format$.get()).toBe(EncounterExportFormat.Text);
     });
 
     it('toggles the metadata section', async () => {
@@ -130,7 +130,7 @@ describe('EncounterExportState choices', () => {
 
         state.setHasMetadata(true);
 
-        expect(state.hasMetadata.get()).toBe(true);
+        expect(state.hasMetadata$.get()).toBe(true);
     });
 
     it('accepts a summary choice only when the summary is available', async () => {
@@ -140,7 +140,7 @@ describe('EncounterExportState choices', () => {
 
         state.setHasSummary(true);
 
-        expect(state.hasSummary.get()).toBe(false);
+        expect(state.hasSummary$.get()).toBe(false);
     });
 
     it('keeps the summary choice when the summary is available', async () => {
@@ -150,7 +150,7 @@ describe('EncounterExportState choices', () => {
         state.setHasSummary(false);
         state.setHasSummary(true);
 
-        expect(state.hasSummary.get()).toBe(true);
+        expect(state.hasSummary$.get()).toBe(true);
     });
 
     it('accepts a transcript choice only when the transcript is available', async () => {
@@ -160,7 +160,7 @@ describe('EncounterExportState choices', () => {
 
         state.setHasTranscript(true);
 
-        expect(state.hasTranscript.get()).toBe(false);
+        expect(state.hasTranscript$.get()).toBe(false);
     });
 
     it('keeps the transcript choice when the transcript is available', async () => {
@@ -170,7 +170,7 @@ describe('EncounterExportState choices', () => {
         state.setHasTranscript(false);
         state.setHasTranscript(true);
 
-        expect(state.hasTranscript.get()).toBe(true);
+        expect(state.hasTranscript$.get()).toBe(true);
     });
 
     it('has a selection only for a checked and available section', async () => {
@@ -197,7 +197,7 @@ describe('EncounterExportState.share', () => {
         await state.share();
 
         expect(exporter.share).not.toHaveBeenCalled();
-        expect(state.isBusy.get()).toBe(false);
+        expect(state.isBusy$.get()).toBe(false);
     });
 
     it('does nothing before any load', async () => {
@@ -211,20 +211,20 @@ describe('EncounterExportState.share', () => {
     it('shares the chosen options, flags busy during the call and clears the previous notice', async () => {
         const { state, exporter } = makeState();
         await state.load(ENCOUNTER_UUID);
-        state.error.set('previous failure');
+        state.error$.set('previous failure');
         state.selectFormat(EncounterExportFormat.Text);
         state.setHasSummary(false);
         state.setHasMetadata(true);
         let isBusyDuringShare = false;
         exporter.share.mockImplementation(async () => {
-            isBusyDuringShare = state.isBusy.get();
+            isBusyDuringShare = state.isBusy$.get();
         });
 
         await state.share();
 
         expect(isBusyDuringShare).toBe(true);
-        expect(state.isBusy.get()).toBe(false);
-        expect(state.error.get()).toBeNull();
+        expect(state.isBusy$.get()).toBe(false);
+        expect(state.error$.get()).toBeNull();
         expect(exporter.share).toHaveBeenCalledWith(
             ENCOUNTER,
             TRANSCRIPTION,
@@ -260,10 +260,10 @@ describe('EncounterExportState.share', () => {
 
         await state.share();
 
-        expect(state.error.get()).toBe(ll.exportSheet.shareUnavailable());
-        expect(state.hasTranscript.get()).toBe(true);
-        expect(state.hasMetadata.get()).toBe(true);
-        expect(state.isBusy.get()).toBe(false);
+        expect(state.error$.get()).toBe(ll.exportSheet.shareUnavailable());
+        expect(state.hasTranscript$.get()).toBe(true);
+        expect(state.hasMetadata$.get()).toBe(true);
+        expect(state.isBusy$.get()).toBe(false);
         expect(logger.warn).toHaveBeenCalledWith('[EncounterExportState] sharing unavailable');
     });
 
@@ -274,8 +274,8 @@ describe('EncounterExportState.share', () => {
 
         await state.share();
 
-        expect(state.error.get()).toBe(ll.exportSheet.shareFailed());
-        expect(state.isBusy.get()).toBe(false);
+        expect(state.error$.get()).toBe(ll.exportSheet.shareFailed());
+        expect(state.isBusy$.get()).toBe(false);
         expect(logger.error).toHaveBeenCalledWith('[EncounterExportState] share failed', {
             message: 'share failed',
         });

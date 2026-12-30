@@ -11,8 +11,8 @@ import { AbstractState } from './AbstractState';
  * service runs without the notification anyway.
  */
 export class NotificationPermissionState extends AbstractState {
-    public readonly hasAnswered = observable<boolean>(false);
-    public readonly isGranted = observable<boolean>(false);
+    public readonly hasAnswered$ = observable<boolean>(false);
+    public readonly isGranted$ = observable<boolean>(false);
 
     /** The platform never changes at runtime, so the eligibility is read once. */
     public readonly isEligible: boolean;
@@ -28,13 +28,13 @@ export class NotificationPermissionState extends AbstractState {
     /** The main card button: opens the system dialog and records whatever
      * the user answered - granted or refused, the card is done either way. */
     public async request(): Promise<void> {
-        if (this.hasAnswered.get()) {
+        if (this.hasAnswered$.get()) {
             return;
         }
         await this.runAsyncAction(async () => {
             const granted = (await this.permission.request()) === NotificationPermissionAnswer.Granted;
-            this.isGranted.set(granted);
-            this.hasAnswered.set(true);
+            this.isGranted$.set(granted);
+            this.hasAnswered$.set(true);
             this.logger.debug('[NotificationPermissionState] answered', { granted });
         });
     }
@@ -42,18 +42,18 @@ export class NotificationPermissionState extends AbstractState {
     /** The later button: refuses the card without the dialog, the wizard
      * goes on - the answer is given without the permission being asked. */
     public decline(): void {
-        if (this.hasAnswered.get()) {
+        if (this.hasAnswered$.get()) {
             return;
         }
-        this.isGranted.set(false);
-        this.hasAnswered.set(true);
+        this.isGranted$.set(false);
+        this.hasAnswered$.set(true);
         this.logger.debug('[NotificationPermissionState] declined');
     }
 
     public reset(): void {
         super.reset();
-        this.hasAnswered.set(false);
-        this.isGranted.set(false);
+        this.hasAnswered$.set(false);
+        this.isGranted$.set(false);
     }
 }
 

@@ -22,14 +22,14 @@ import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingF
 import { EncounterProgressLineKind } from '@/ViewModel/Encounter/Sheet/Value/EncounterProgressLine';
 import { EncounterProgressLineFormatter } from '@/ViewModel/Encounter/Sheet/EncounterProgressLineFormatter';
 import { EncounterScreenPresenter } from '@/ViewModel/Encounter/Sheet/EncounterScreenPresenter';
-import { EncounterSummaryKind } from '@/ViewModel/Encounter/Sheet/Value/EncounterSummaryView';
+import { EncounterSummaryKind } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
 import { EncounterSummaryFormatter } from '@/ViewModel/Encounter/Sheet/EncounterSummaryFormatter';
 import { EncounterTranscriptFormatter } from '@/ViewModel/Encounter/Sheet/EncounterTranscriptFormatter';
 import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolver';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
-import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/VoiceTabPresenter';
-import { VoiceTabVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabVerdict';
+import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
+import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
 
 dayjs.extend(utc);
 
@@ -120,7 +120,7 @@ describe('EncounterScreenPresenter', () => {
         expect(view.heading.rank).toBeNull();
         expect(view.transcriptTab.lines).toHaveLength(0);
         expect(view.transcriptTab.timingNote).toBeNull();
-        expect(view.voiceTab.reading.verdict).toBe(VoiceTabVerdict.Processing);
+        expect(view.voiceTab.comparison.verdict).toBe(VoiceComparisonVerdict.Processing);
         expect(view.voiceTab.history).toBeNull();
         expect(view.summaryTab.summary.kind).toBe(EncounterSummaryKind.NothingToSummarize);
         expect(view.heading.deviceTag).toBe(headingFormatter.getDeviceTag(standing));
@@ -162,7 +162,7 @@ describe('EncounterScreenPresenter', () => {
         expect(view.heading.patientKey).toBe('patient-a');
         expect(view.heading.rank).toBe(headingFormatter.getRank(2));
         expect(view.transcriptTab.lines).toHaveLength(1);
-        expect(view.voiceTab.reading.verdict).toBe(VoiceTabVerdict.Unavailable);
+        expect(view.voiceTab.comparison.verdict).toBe(VoiceComparisonVerdict.Unavailable);
         expect(view.voiceTab.history).not.toBeNull();
         expect(view.summaryTab.summary.kind).toBe(EncounterSummaryKind.Ready);
         expect(view.voiceTab.notReady).toBeNull();
@@ -193,7 +193,7 @@ describe('EncounterScreenPresenter', () => {
             Number.NaN,
         );
 
-        expect(view.voiceTab.reading.verdict).toBe(VoiceTabVerdict.Compared);
+        expect(view.voiceTab.comparison.verdict).toBe(VoiceComparisonVerdict.Compared);
         expect(view.voiceChangesBanner).toBe(Ll.voiceTab.bannerOne());
         expect(view.voiceTab.badge).toBe('1');
     });
@@ -227,7 +227,7 @@ describe('EncounterScreenPresenter', () => {
             Number.NaN,
         );
 
-        expect(view.voiceTab.reading.verdict).toBe(VoiceTabVerdict.Building);
+        expect(view.voiceTab.comparison.verdict).toBe(VoiceComparisonVerdict.Building);
         expect(view.voiceChangesBanner).toBeNull();
         expect(view.voiceTab.badge).toBeNull();
     });

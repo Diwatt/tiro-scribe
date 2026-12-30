@@ -22,10 +22,10 @@ import type { ModelsScreenView } from './Value/ModelsScreenView';
  * home, the failure retry and the network refusal that opens the Wi-Fi modal.
  */
 export class ModelsScreenState {
-    public readonly isWifiModalVisible: Observable<boolean> = observable(false);
-    public readonly isUnknownConnection: Observable<boolean> = observable(false);
-    public readonly downloadSizeMB: Observable<number> = observable(0);
-    public readonly isLoadFailed: Observable<boolean> = observable(false);
+    public readonly isWifiModalVisible$: Observable<boolean> = observable(false);
+    public readonly isUnknownConnection$: Observable<boolean> = observable(false);
+    public readonly downloadSizeMB$: Observable<number> = observable(0);
+    public readonly isLoadFailed$: Observable<boolean> = observable(false);
     public readonly view$: ObservableComputed<ModelsScreenView>;
     public readonly storageRows$: ObservableComputed<readonly ModelStorageRow[]>;
 
@@ -38,16 +38,16 @@ export class ModelsScreenState {
         private readonly logger: AppLogger,
         private readonly presenter: ModelsPresenter,
     ) {
-        this.view$ = computed(() => this.presenter.getView(this.getDownloads(), this.isLoadFailed.get()));
+        this.view$ = computed(() => this.presenter.getView(this.getDownloads(), this.isLoadFailed$.get()));
         this.storageRows$ = computed(() => this.presenter.getStorageRows(this.getDownloads()));
     }
 
     public closeWifiModal(): void {
-        this.isWifiModalVisible.set(false);
+        this.isWifiModalVisible$.set(false);
     }
 
     public async downloadAnyway(): Promise<void> {
-        this.isWifiModalVisible.set(false);
+        this.isWifiModalVisible$.set(false);
         try {
             await this.modelInstall.proceedWithCellularDownload();
         } catch (error: unknown) {
@@ -57,7 +57,7 @@ export class ModelsScreenState {
 
     /** The live downloads owned by the home: the page never starts a second queue. */
     public getDownloads(): readonly ModelDownload[] {
-        return this.modelInstall.downloadProgress.get().getDownloads();
+        return this.modelInstall.downloadProgress$.get().getDownloads();
     }
 
     public goBack(): void {
@@ -65,7 +65,7 @@ export class ModelsScreenState {
     }
 
     public async load(): Promise<void> {
-        this.isLoadFailed.set(false);
+        this.isLoadFailed$.set(false);
         if (this.getDownloads().length > 0) {
             return;
         }
@@ -77,13 +77,13 @@ export class ModelsScreenState {
     }
 
     public async openWifiSettings(): Promise<void> {
-        this.isWifiModalVisible.set(false);
+        this.isWifiModalVisible$.set(false);
         await this.modelInstall.openWifiSettings();
     }
 
     /** Retries the failed downloads of one row, of every row when no row is named, or loads again when nothing loaded. */
     public async retry(modelKey?: ModelGroupKey): Promise<void> {
-        this.isLoadFailed.set(false);
+        this.isLoadFailed$.set(false);
         const downloads = this.getDownloads();
         if (downloads.length === 0) {
             await this.load();
@@ -111,7 +111,7 @@ export class ModelsScreenState {
     }
 
     private async getDownloadSizeMB(): Promise<number> {
-        const installSize = this.modelInstall.downloadSizeMB.get();
+        const installSize = this.modelInstall.downloadSizeMB$.get();
         if (installSize > 0) {
             return installSize;
         }
@@ -131,7 +131,7 @@ export class ModelsScreenState {
         }
         this.logger.warn(context, { message: ErrorMessage.describe(error) });
         if (shouldSetError) {
-            this.isLoadFailed.set(true);
+            this.isLoadFailed$.set(true);
         }
     }
 
@@ -140,9 +140,9 @@ export class ModelsScreenState {
     }
 
     private async presentRefusal(refusal: DownloadNetworkRefusal): Promise<void> {
-        this.isUnknownConnection.set(refusal === DownloadNetworkRefusal.UnknownConnection);
-        this.downloadSizeMB.set(await this.getDownloadSizeMB());
-        this.isWifiModalVisible.set(true);
+        this.isUnknownConnection$.set(refusal === DownloadNetworkRefusal.UnknownConnection);
+        this.downloadSizeMB$.set(await this.getDownloadSizeMB());
+        this.isWifiModalVisible$.set(true);
     }
 }
 

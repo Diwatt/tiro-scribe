@@ -43,9 +43,9 @@ describe(SyntheticMicrophoneState, () => {
     it('defaults to the podcast fixture at real-time speed', () => {
         const state = makeState();
 
-        expect(state.wavFileName.get()).toBe('podcast_16k.wav');
-        expect(state.isAccelerated.get()).toBe(false);
-        expect(state.isArmed.get()).toBe(false);
+        expect(state.wavFileName$.get()).toBe('podcast_16k.wav');
+        expect(state.isAccelerated$.get()).toBe(false);
+        expect(state.isArmed$.get()).toBe(false);
     });
 
     it('arms the fixture resolved against device Documents without the file:// prefix', async () => {
@@ -55,10 +55,10 @@ describe(SyntheticMicrophoneState, () => {
         await state.installWithFormValues();
 
         expect(installSpy).toHaveBeenCalledWith('/data/files/podcast_16k.wav', 1);
-        expect(state.isArmed.get()).toBe(true);
-        expect(state.armedSummary.get()).toBe('podcast_16k.wav · x1');
-        expect(state.error.get()).toBeNull();
-        expect(state.isLoading.get()).toBe(false);
+        expect(state.isArmed$.get()).toBe(true);
+        expect(state.armedSummary$.get()).toBe('podcast_16k.wav · x1');
+        expect(state.error$.get()).toBeNull();
+        expect(state.isLoading$.get()).toBe(false);
     });
 
     it('arms at ten times the real-time speed when acceleration is on', async () => {
@@ -69,7 +69,7 @@ describe(SyntheticMicrophoneState, () => {
         await state.installWithFormValues();
 
         expect(installSpy).toHaveBeenCalledWith('/data/files/podcast_16k.wav', 10);
-        expect(state.armedSummary.get()).toBe('podcast_16k.wav · x10');
+        expect(state.armedSummary$.get()).toBe('podcast_16k.wav · x10');
     });
 
     it('refuses a fixture missing from the device and installs nothing', async () => {
@@ -78,8 +78,8 @@ describe(SyntheticMicrophoneState, () => {
         await expect(state.installWithFormValues()).rejects.toMatchObject({ code: 'FIXTURE_NOT_FOUND' });
 
         expect(installSpy).not.toHaveBeenCalled();
-        expect(state.isArmed.get()).toBe(false);
-        expect(state.error.get()).toContain('podcast_16k.wav');
+        expect(state.isArmed$.get()).toBe(false);
+        expect(state.error$.get()).toContain('podcast_16k.wav');
     });
 
     it('disarms and reports the real microphone again', async () => {
@@ -90,9 +90,9 @@ describe(SyntheticMicrophoneState, () => {
         await state.uninstall();
 
         expect(uninstallSpy).toHaveBeenCalledTimes(1);
-        expect(state.isArmed.get()).toBe(false);
-        expect(state.armedSummary.get()).toBeNull();
-        expect(state.error.get()).toBeNull();
-        expect(state.isLoading.get()).toBe(false);
+        expect(state.isArmed$.get()).toBe(false);
+        expect(state.armedSummary$.get()).toBeNull();
+        expect(state.error$.get()).toBeNull();
+        expect(state.isLoading$.get()).toBe(false);
     });
 });

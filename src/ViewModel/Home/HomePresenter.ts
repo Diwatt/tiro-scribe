@@ -7,11 +7,11 @@ import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { HomeScreenView } from './Value/HomeScreenView';
 import { HomeSubjectCard } from './Value/HomeSubjectCard';
-import type { HomeViewReadings } from './Value/HomeViewReadings';
+import type { LoadedHome } from './Value/LoadedHome';
 import type { LoadedHomeSubjectCard } from './Value/LoadedHomeSubjectCard';
 
 /** HomePresenter - the home screen's wording: it assembles the formatter output
- * and the live readings into the one view the screen renders. */
+ * and the live loaded into the one view the screen renders. */
 export class HomePresenter {
     public constructor(
         private readonly homeFormatter: HomeFormatter,
@@ -38,8 +38,8 @@ export class HomePresenter {
         );
     }
 
-    public getView(readings: HomeViewReadings): HomeScreenView {
-        const queueContent = readings.queueContent;
+    public getView(loaded: LoadedHome): HomeScreenView {
+        const queueContent = loaded.queueContent;
         const running = queueContent.running;
         let runningPercent: number | null = null;
         let runningDetail: string | null = null;
@@ -48,21 +48,21 @@ export class HomePresenter {
             runningDetail = this.queueFormatter.getRunningDetail(running);
         }
         let freeSpace: string | null = null;
-        if (readings.availableDiskBytes !== null) {
-            freeSpace = this.homeFormatter.getFreeSpace(readings.availableDiskBytes);
+        if (loaded.availableDiskBytes !== null) {
+            freeSpace = this.homeFormatter.getFreeSpace(loaded.availableDiskBytes);
         }
 
         return new HomeScreenView(
-            this.homeFormatter.getDateLabel(readings.nowMs),
-            readings.recent,
-            this.getSubjectCard(readings.subjectCard),
+            this.homeFormatter.getDateLabel(loaded.nowMs),
+            loaded.recent,
+            this.getSubjectCard(loaded.subjectCard),
             runningPercent,
-            this.queueFormatter.getRunningTitle(queueContent, readings.isCharging),
+            this.queueFormatter.getRunningTitle(queueContent, loaded.isCharging),
             runningDetail,
             queueContent.waiting.length,
-            readings.isCharging,
-            this.homeFormatter.getDownloadPanel(readings.installSummary),
-            this.homeFormatter.getRecordHero(readings.installSummary, freeSpace),
+            loaded.isCharging,
+            this.homeFormatter.getDownloadPanel(loaded.installSummary),
+            this.homeFormatter.getRecordHero(loaded.installSummary, freeSpace),
         );
     }
 }

@@ -60,7 +60,7 @@ const makeState = (options: {
         options.availableDiskBytes === undefined ? 41 * 1024 ** 3 : options.availableDiskBytes,
     );
     const diskSpace: DiskSpaceAvailability = { getAvailableDiskBytes: () => availableDiskBytes.get() };
-    const patientList = { patients, load: jest.fn().mockResolvedValue(undefined) };
+    const patientList = { patients$: patients, load: jest.fn().mockResolvedValue(undefined) };
     const appRouter = { back: jest.fn(), replace: jest.fn() };
     const encounterRepository = {
         findByPatient: jest.fn().mockResolvedValue([]),
@@ -101,12 +101,12 @@ describe('PreEncounterState.load', () => {
         await state.load();
 
         expect(patientList.load).toHaveBeenCalledTimes(1);
-        expect(state.isManual.get()).toBe(false);
-        expect(state.isSelectorOpen.get()).toBe(false);
-        expect(state.selectedPatientId.get()).toBeNull();
-        expect(state.lastSummary.get()).toBeNull();
-        expect(state.query.get()).toBe('');
-        expect(state.checks.get()).toEqual([
+        expect(state.isManual$.get()).toBe(false);
+        expect(state.isSelectorOpen$.get()).toBe(false);
+        expect(state.selectedPatientId$.get()).toBeNull();
+        expect(state.lastSummary$.get()).toBeNull();
+        expect(state.query$.get()).toBe('');
+        expect(state.checks$.get()).toEqual([
             ll.preEncounter.battery({ percent: 64 }),
             display.getFreeSpace(41 * 1024 ** 3),
         ]);
@@ -117,7 +117,7 @@ describe('PreEncounterState.load', () => {
 
         await state.load();
 
-        expect(state.checks.get()).toEqual([display.getFreeSpace(41 * 1024 ** 3)]);
+        expect(state.checks$.get()).toEqual([display.getFreeSpace(41 * 1024 ** 3)]);
     });
 
     it('skips the storage check when the free space is unknown', async () => {
@@ -125,7 +125,7 @@ describe('PreEncounterState.load', () => {
 
         await state.load();
 
-        expect(state.checks.get()).toEqual([ll.preEncounter.battery({ percent: 64 })]);
+        expect(state.checks$.get()).toEqual([ll.preEncounter.battery({ percent: 64 })]);
     });
 
     it('logs an unreadable battery and still lists the storage check', async () => {
@@ -133,7 +133,7 @@ describe('PreEncounterState.load', () => {
 
         await state.load();
 
-        expect(state.checks.get()).toEqual([display.getFreeSpace(41 * 1024 ** 3)]);
+        expect(state.checks$.get()).toEqual([display.getFreeSpace(41 * 1024 ** 3)]);
         expect(logger.warn).toHaveBeenCalledWith('[PreEncounterState] battery check failed', { message: 'sensor down' });
     });
 
@@ -154,8 +154,8 @@ describe('PreEncounterState mode', () => {
 
         state.setMode(true);
 
-        expect(state.isManual.get()).toBe(false);
-        expect(state.isSelectorOpen.get()).toBe(false);
+        expect(state.isManual$.get()).toBe(false);
+        expect(state.isSelectorOpen$.get()).toBe(false);
     });
 
     it('opens the selector when the manual mode is chosen without a selected patient', () => {
@@ -163,8 +163,8 @@ describe('PreEncounterState mode', () => {
 
         state.setMode(true);
 
-        expect(state.isManual.get()).toBe(true);
-        expect(state.isSelectorOpen.get()).toBe(true);
+        expect(state.isManual$.get()).toBe(true);
+        expect(state.isSelectorOpen$.get()).toBe(true);
     });
 
     it('keeps the selector closed when the manual mode is chosen with a selected patient', async () => {
@@ -173,8 +173,8 @@ describe('PreEncounterState mode', () => {
 
         state.setMode(true);
 
-        expect(state.isManual.get()).toBe(true);
-        expect(state.isSelectorOpen.get()).toBe(false);
+        expect(state.isManual$.get()).toBe(true);
+        expect(state.isSelectorOpen$.get()).toBe(false);
     });
 
     it('clears the selection, the last summary and the selector when switching back to automatic', async () => {
@@ -183,10 +183,10 @@ describe('PreEncounterState mode', () => {
 
         state.setMode(false);
 
-        expect(state.isManual.get()).toBe(false);
-        expect(state.isSelectorOpen.get()).toBe(false);
-        expect(state.selectedPatientId.get()).toBeNull();
-        expect(state.lastSummary.get()).toBeNull();
+        expect(state.isManual$.get()).toBe(false);
+        expect(state.isSelectorOpen$.get()).toBe(false);
+        expect(state.selectedPatientId$.get()).toBeNull();
+        expect(state.lastSummary$.get()).toBeNull();
     });
 
     it('opens the selector when patients exist', () => {
@@ -194,7 +194,7 @@ describe('PreEncounterState mode', () => {
 
         state.openSelector();
 
-        expect(state.isSelectorOpen.get()).toBe(true);
+        expect(state.isSelectorOpen$.get()).toBe(true);
     });
 
     it('keeps the selector closed when no patient exists', () => {
@@ -202,7 +202,7 @@ describe('PreEncounterState mode', () => {
 
         state.openSelector();
 
-        expect(state.isSelectorOpen.get()).toBe(false);
+        expect(state.isSelectorOpen$.get()).toBe(false);
     });
 
     it('closes the selector and keeps the manual mode when a patient is selected', async () => {
@@ -212,8 +212,8 @@ describe('PreEncounterState mode', () => {
 
         state.closeSelector();
 
-        expect(state.isSelectorOpen.get()).toBe(false);
-        expect(state.isManual.get()).toBe(true);
+        expect(state.isSelectorOpen$.get()).toBe(false);
+        expect(state.isManual$.get()).toBe(true);
     });
 
     it('closes the selector and falls back to automatic when no patient is selected', () => {
@@ -222,8 +222,8 @@ describe('PreEncounterState mode', () => {
 
         state.closeSelector();
 
-        expect(state.isSelectorOpen.get()).toBe(false);
-        expect(state.isManual.get()).toBe(false);
+        expect(state.isSelectorOpen$.get()).toBe(false);
+        expect(state.isManual$.get()).toBe(false);
     });
 });
 
@@ -245,13 +245,13 @@ describe('PreEncounterState.selectPatient', () => {
 
         await state.selectPatient('patient-a');
 
-        expect(state.isManual.get()).toBe(true);
-        expect(state.selectedPatientId.get()).toBe('patient-a');
-        expect(state.isSelectorOpen.get()).toBe(false);
+        expect(state.isManual$.get()).toBe(true);
+        expect(state.selectedPatientId$.get()).toBe('patient-a');
+        expect(state.isSelectorOpen$.get()).toBe(false);
         expect(encounterRepository.findByPatient).toHaveBeenCalledWith('patient-a');
         expect(encounterRepository.findEncounterSummary).toHaveBeenCalledWith('newer');
         expect(encounterRepository.findEncounterSummary).toHaveBeenCalledWith('older');
-        expect(state.lastSummary.get()).toBe('First paragraph.');
+        expect(state.lastSummary$.get()).toBe('First paragraph.');
     });
 
     it('clears the last summary when no complete summary exists', async () => {
@@ -263,7 +263,7 @@ describe('PreEncounterState.selectPatient', () => {
 
         await state.selectPatient('patient-a');
 
-        expect(state.lastSummary.get()).toBeNull();
+        expect(state.lastSummary$.get()).toBeNull();
     });
 
     it('logs and clears the last summary when the repository fails', async () => {
@@ -272,7 +272,7 @@ describe('PreEncounterState.selectPatient', () => {
 
         await state.selectPatient('patient-a');
 
-        expect(state.lastSummary.get()).toBeNull();
+        expect(state.lastSummary$.get()).toBeNull();
         expect(logger.warn).toHaveBeenCalledWith('[PreEncounterState] last summary unreadable', {
             patientId: 'patient-a',
             message: 'locked',
@@ -316,7 +316,7 @@ describe('PreEncounterState search and selection', () => {
     it('returns null when the selected id is no longer in the list', async () => {
         const { state, patientList } = makeState();
         await state.selectPatient('patient-a');
-        patientList.patients.set([PATIENT_B]);
+        patientList.patients$.set([PATIENT_B]);
 
         expect(state.view$.get().patient).toBeNull();
     });
@@ -332,7 +332,7 @@ describe('PreEncounterState search and selection', () => {
         expect(view.hasPatients).toBe(true);
         expect(view.patient).toEqual(PATIENT_A);
         expect(view.lastSummary).toBeNull();
-        expect(view.checks).toEqual(state.checks.get());
+        expect(view.checks).toEqual(state.checks$.get());
         expect(view.isSelectorOpen).toBe(false);
     });
 });
@@ -363,7 +363,7 @@ describe('PreEncounterState.start', () => {
 
     it('passes the chosen patient id as is to the router', async () => {
         const { state, appRouter, patientList } = makeState();
-        patientList.patients.set([new PatientSummary('patient/1', 'Subject 1', '1', '', '')]);
+        patientList.patients$.set([new PatientSummary('patient/1', 'Subject 1', '1', '', '')]);
         await state.selectPatient('patient/1');
 
         state.start();
@@ -377,7 +377,7 @@ describe('PreEncounterState.start', () => {
     it('omits the patient id when the selected patient disappeared', async () => {
         const { state, appRouter, patientList } = makeState();
         await state.selectPatient('patient-a');
-        patientList.patients.set([]);
+        patientList.patients$.set([]);
 
         state.start();
 

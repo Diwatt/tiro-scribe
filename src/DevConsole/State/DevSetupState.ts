@@ -25,7 +25,7 @@ export class DevSetupState {
             this.state$.assign({
                 therapistStatus: DevSetupState.getTherapistStatus(therapist?.getBiocode() ?? [], therapist?.getFarVector() ?? []),
                 nbEncounters: encounters.length,
-                syntheticSummary: this.syntheticMicrophone.isArmed.get() ? this.syntheticMicrophone.armedSummary.get() : null,
+                syntheticSummary: this.syntheticMicrophone.isArmed$.get() ? this.syntheticMicrophone.armedSummary$.get() : null,
                 error: null,
             });
         } catch (error) {

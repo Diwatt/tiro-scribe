@@ -31,7 +31,7 @@ import * as FileSystem from 'expo-file-system';
 import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter, QueueItem, StepKey } from '@/Entity';
 import type { StepGraph } from '@/Pipeline';
-import { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
+import { EncryptedAudioPresence } from '@/Pipeline';
 
 const mockFileState = (FileSystem as unknown as {
     __mockFileState: { existing: Set<string>; throwing: Set<string> };

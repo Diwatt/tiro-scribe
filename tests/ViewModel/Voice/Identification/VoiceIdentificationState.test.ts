@@ -82,7 +82,7 @@ const makeState = (options: StateOptions = {}) => {
     const patientRepository = { setMemorableLabel: jest.fn(async () => {}) };
     const patientListState = {
         load: jest.fn(async () => {}),
-        patients: { get: (): readonly PatientSummary[] => SUMMARY_PATIENT_SUMMARIES },
+        patients$: { get: (): readonly PatientSummary[] => SUMMARY_PATIENT_SUMMARIES },
     };
     const suggest = options.suggestionFailure
         ? jest.fn(async (): Promise<readonly string[]> => {
@@ -170,7 +170,7 @@ describe('VoiceIdentificationState', () => {
 
             expect(viewOf(state).isProvisional).toBe(false);
             expect(suggest).toHaveBeenCalledWith('First paragraph.\n\nSecond paragraph.');
-            expect(state.proposals.get()).toEqual(['The open door', 'The long winter', 'The wolf man']);
+            expect(state.proposals$.get()).toEqual(['The open door', 'The long winter', 'The wolf man']);
         });
 
         it('keeps the proposals empty when the suggester fails during load', async () => {
@@ -181,7 +181,7 @@ describe('VoiceIdentificationState', () => {
 
             await state.load('enc-1');
 
-            expect(state.proposals.get()).toEqual([]);
+            expect(state.proposals$.get()).toEqual([]);
             expect(state.view$.get().verdict).toBe(ScreenLoadVerdict.Ready);
         });
 
@@ -243,8 +243,8 @@ describe('VoiceIdentificationState', () => {
                 'patient-other',
             );
             expect(appRouter.replace).toHaveBeenCalledWith(Routes.PATIENT, { patientUuid: 'patient-other' });
-            expect(state.isSelectorOpen.get()).toBe(false);
-            expect(state.query.get()).toBe('');
+            expect(state.isSelectorOpen$.get()).toBe(false);
+            expect(state.query$.get()).toBe('');
         });
 
         it('exposes the association error without navigating when the reassignment fails', async () => {
@@ -254,9 +254,9 @@ describe('VoiceIdentificationState', () => {
 
             await state.assignToPatient('patient-other');
 
-            expect(state.error.get()).toBe(localization.getLL().voiceIdentification.associateFailed());
+            expect(state.error$.get()).toBe(localization.getLL().voiceIdentification.associateFailed());
             expect(appRouter.replace).not.toHaveBeenCalled();
-            expect(state.isBusy.get()).toBe(false);
+            expect(state.isBusy$.get()).toBe(false);
         });
 
         it('does nothing before the encounter is loaded', async () => {
@@ -276,7 +276,7 @@ describe('VoiceIdentificationState', () => {
 
             await state.openSelector();
 
-            expect(state.isSelectorOpen.get()).toBe(true);
+            expect(state.isSelectorOpen$.get()).toBe(true);
             expect(patientListState.load).toHaveBeenCalledTimes(1);
         });
 
@@ -288,7 +288,7 @@ describe('VoiceIdentificationState', () => {
 
             await state.openSelector();
 
-            expect(state.isSelectorOpen.get()).toBe(false);
+            expect(state.isSelectorOpen$.get()).toBe(false);
             expect(patientListState.load).not.toHaveBeenCalled();
         });
 
@@ -316,9 +316,9 @@ describe('VoiceIdentificationState', () => {
             await state.openNameZone();
 
             expect(encounterRepository.confirmProvisionalPatient).toHaveBeenCalledWith('enc-1');
-            expect(state.isNameZoneOpen.get()).toBe(true);
+            expect(state.isNameZoneOpen$.get()).toBe(true);
             expect(suggest).toHaveBeenCalledTimes(1);
-            expect(state.proposals.get()).toHaveLength(3);
+            expect(state.proposals$.get()).toHaveLength(3);
         });
 
         it('never confirms twice when the zone is opened again', async () => {
@@ -341,7 +341,7 @@ describe('VoiceIdentificationState', () => {
             await state.openNameZone();
 
             expect(encounterRepository.confirmProvisionalPatient).not.toHaveBeenCalled();
-            expect(state.isNameZoneOpen.get()).toBe(true);
+            expect(state.isNameZoneOpen$.get()).toBe(true);
             expect(suggest).toHaveBeenCalledTimes(1);
         });
 
@@ -352,9 +352,9 @@ describe('VoiceIdentificationState', () => {
 
             await state.openNameZone();
 
-            expect(state.isNameZoneOpen.get()).toBe(false);
-            expect(state.error.get()).toBe(localization.getLL().voiceIdentification.confirmFailed());
-            expect(state.isBusy.get()).toBe(false);
+            expect(state.isNameZoneOpen$.get()).toBe(false);
+            expect(state.error$.get()).toBe(localization.getLL().voiceIdentification.confirmFailed());
+            expect(state.isBusy$.get()).toBe(false);
         });
 
         it('ignores the request while nothing is loaded yet', async () => {
@@ -363,7 +363,7 @@ describe('VoiceIdentificationState', () => {
             await state.openNameZone();
 
             expect(encounterRepository.confirmProvisionalPatient).not.toHaveBeenCalled();
-            expect(state.isNameZoneOpen.get()).toBe(false);
+            expect(state.isNameZoneOpen$.get()).toBe(false);
         });
 
         it('ignores the request on a settled identification', async () => {
@@ -373,7 +373,7 @@ describe('VoiceIdentificationState', () => {
             await state.openNameZone();
 
             expect(encounterRepository.confirmProvisionalPatient).not.toHaveBeenCalled();
-            expect(state.isNameZoneOpen.get()).toBe(false);
+            expect(state.isNameZoneOpen$.get()).toBe(false);
         });
 
         it('requests no name without a summary', async () => {
@@ -383,7 +383,7 @@ describe('VoiceIdentificationState', () => {
             await state.suggestNames();
 
             expect(suggest).not.toHaveBeenCalled();
-            expect(state.proposals.get()).toEqual([]);
+            expect(state.proposals$.get()).toEqual([]);
         });
 
         it('keeps the proposals empty when a regeneration fails', async () => {
@@ -393,8 +393,8 @@ describe('VoiceIdentificationState', () => {
 
             await state.suggestNames();
 
-            expect(state.proposals.get()).toEqual([]);
-            expect(state.isGenerating.get()).toBe(false);
+            expect(state.proposals$.get()).toEqual([]);
+            expect(state.isGenerating$.get()).toBe(false);
         });
 
         it('clears the selection on a regeneration', async () => {
@@ -405,7 +405,7 @@ describe('VoiceIdentificationState', () => {
 
             await state.suggestNames();
 
-            expect(state.selectedProposal.get()).toBeNull();
+            expect(state.selectedProposal$.get()).toBeNull();
         });
 
         it('selects a proposal without writing anything', async () => {
@@ -414,7 +414,7 @@ describe('VoiceIdentificationState', () => {
 
             state.selectProposal('The open door');
 
-            expect(state.selectedProposal.get()).toBe('The open door');
+            expect(state.selectedProposal$.get()).toBe('The open door');
             expect(state.getChosenName()).toBe('The open door');
             expect(patientRepository.setMemorableLabel).not.toHaveBeenCalled();
         });
@@ -426,7 +426,7 @@ describe('VoiceIdentificationState', () => {
 
             state.setFreeName('  The quiet shore  ');
 
-            expect(state.selectedProposal.get()).toBeNull();
+            expect(state.selectedProposal$.get()).toBeNull();
             expect(state.getChosenName()).toBe('The quiet shore');
         });
 
@@ -475,9 +475,9 @@ describe('VoiceIdentificationState', () => {
 
             await state.saveName();
 
-            expect(state.error.get()).toBe(localization.getLL().voiceIdentification.saveFailed());
+            expect(state.error$.get()).toBe(localization.getLL().voiceIdentification.saveFailed());
             expect(appRouter.back).not.toHaveBeenCalled();
-            expect(state.isBusy.get()).toBe(false);
+            expect(state.isBusy$.get()).toBe(false);
         });
 
         it('keeps the numbered pseudonym by going back without writing', async () => {
@@ -499,20 +499,20 @@ describe('VoiceIdentificationState', () => {
             state.selectProposal('The open door');
             state.setFreeName('The quiet shore');
             state.setQuery('subject');
-            state.isSelectorOpen.set(true);
-            state.error.set('boom');
+            state.isSelectorOpen$.set(true);
+            state.error$.set('boom');
 
             state.dispose();
 
-            expect(state.isSelectorOpen.get()).toBe(false);
-            expect(state.query.get()).toBe('');
-            expect(state.isNameZoneOpen.get()).toBe(false);
-            expect(state.proposals.get()).toEqual([]);
-            expect(state.isGenerating.get()).toBe(false);
-            expect(state.selectedProposal.get()).toBeNull();
-            expect(state.freeName.get()).toBe('');
-            expect(state.isBusy.get()).toBe(false);
-            expect(state.error.get()).toBeNull();
+            expect(state.isSelectorOpen$.get()).toBe(false);
+            expect(state.query$.get()).toBe('');
+            expect(state.isNameZoneOpen$.get()).toBe(false);
+            expect(state.proposals$.get()).toEqual([]);
+            expect(state.isGenerating$.get()).toBe(false);
+            expect(state.selectedProposal$.get()).toBeNull();
+            expect(state.freeName$.get()).toBe('');
+            expect(state.isBusy$.get()).toBe(false);
+            expect(state.error$.get()).toBeNull();
 
             encounterRepository.confirmProvisionalPatient.mockClear();
             await state.saveName();

@@ -6,9 +6,9 @@ import { useLocalization } from '@/Localization';
 import { RecentMark } from '@/Pipeline';
 import { VoiceHistoryChart } from '@/Screen/Voice/VoiceHistoryChart';
 import { PaperInk } from '@/theme/PaperInk';
-import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
-import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
+import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
+import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
 import type { VoiceHistoryMeasureView } from '@/ViewModel/Voice/History/Value/VoiceHistoryMeasureView';
 import { VoiceFigure } from './VoiceFigure';
 import { VoiceGapScale } from './VoiceGapScale';
@@ -17,7 +17,7 @@ import { VoiceTechnicalFigures } from './VoiceTechnicalFigures';
 
 interface Props {
     change: VoiceChange;
-    reading: ComparedVoiceView;
+    view: ComparedVoiceView;
     historyMeasure?: VoiceHistoryMeasureView | null;
     onOpenHistory?: () => void;
     onBack?: () => void;
@@ -26,7 +26,7 @@ interface Props {
 /** One change opened: its figure and gap, a plain sentence, its last encounters, what is counted, then the folded technical figures. */
 export function VoiceChangeExplanation({
     change,
-    reading,
+    view,
     historyMeasure,
     onOpenHistory,
     onBack,
@@ -99,7 +99,7 @@ export function VoiceChangeExplanation({
                 <Text style={STYLES.definitionTitle}>{LL.voiceTab.definitionTitle()}</Text>
                 <Text style={STYLES.body}>{VoiceWording.getDefinition(LL, change.kind)}</Text>
             </View>
-            <VoiceTechnicalFigures change={change} reading={reading} />
+            <VoiceTechnicalFigures change={change} view={view} />
             <VoiceHistoryLink onPress={onOpenHistory} />
             <Text style={STYLES.footnote}>{LL.voiceTab.disclaimer()}</Text>
         </View>

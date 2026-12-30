@@ -46,7 +46,7 @@ export function SubjectPassagesScreen(props: Props): React.JSX.Element {
                 <Text style={TypeScale.CAPTION}>{props.view.intro}</Text>
             </View>
             {props.preparation === null || props.preparation === undefined ? null : (
-                <SubjectPreparationNotice reading={props.preparation} />
+                <SubjectPreparationNotice view={props.preparation} />
             )}
             {visiblePassages.map((passage) => (
                 <SubjectPassageCard key={passage.chunkId} passage={passage} onOpen={props.onOpenPassage} />

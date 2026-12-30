@@ -33,7 +33,7 @@ interface Props {
 /** Settings voice page: re-capture the therapist's voice to replace the stored biocode. */
 export function VoicePageScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const reading = CalibrationStatusView.of(LL, props.status);
+    const view = CalibrationStatusView.of(LL, props.status);
 
     return (
         <ScreenFrame>
@@ -45,9 +45,9 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
             {props.isMicrophoneOnBluetooth ? (
                 <Notice text={LL.onboarding.microphoneBluetoothWarning()} icon={Bluetooth} tone={Tone.Ochre} />
             ) : null}
-            {reading.isPermissionRequired() || reading.isDownloading() ? (
+            {view.isPermissionRequired() || view.isDownloading() ? (
                 <GroupedList>
-                    {reading.isPermissionRequired() ? (
+                    {view.isPermissionRequired() ? (
                         <ListRow
                             title={LL.onboarding.grantPermission()}
                             detail={LL.onboarding.permissionRequired()}
@@ -55,7 +55,7 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
                             onPress={props.onGrantPermission}
                         />
                     ) : null}
-                    {reading.isDownloading() ? (
+                    {view.isDownloading() ? (
                         <ListRow
                             title={LL.download.speakerModel()}
                             detail={props.speakerModelProgressLabel}
@@ -70,10 +70,10 @@ export function VoicePageScreen(props: Props): React.JSX.Element {
                 </GroupedList>
             ) : null}
             <PillButton
-                label={reading.actionLabel}
+                label={view.actionLabel}
                 icon={Mic}
                 onPress={props.onStart}
-                isDisabled={!reading.isStartEnabled()}
+                isDisabled={!view.isStartEnabled()}
             />
         </ScreenFrame>
     );

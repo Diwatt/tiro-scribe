@@ -35,7 +35,7 @@ export function SubjectEvolutionScreen(props: Props): React.JSX.Element {
                 )}
             </View>
             {props.preparation === null || props.preparation === undefined ? null : (
-                <SubjectPreparationNotice reading={props.preparation} />
+                <SubjectPreparationNotice view={props.preparation} />
             )}
             <SectionLabel label={props.view.sectionLabel} />
             <View style={STYLES.rows}>

@@ -92,7 +92,7 @@ describe('ModelInstallState', () => {
     const setDownloads = (downloads: ModelDownload[]): void => {
         const progress = new ModelDownloadProgress();
         progress.setDownloads(downloads);
-        state.downloadProgress.set(progress);
+        state.downloadProgress$.set(progress);
     };
 
     /** The real authorizer decides; the stubbed installer's downloader delegates to
@@ -183,9 +183,9 @@ describe('ModelInstallState', () => {
         buildState();
         await state.ensureSetupComplete();
 
-        expect(state.setupModalVisible.get()).toBe(true);
-        expect(state.isUnknownConnection.get()).toBe(false);
-        expect(state.downloadSizeMB.get()).toBe(900);
+        expect(state.setupModalVisible$.get()).toBe(true);
+        expect(state.isUnknownConnection$.get()).toBe(false);
+        expect(state.downloadSizeMB$.get()).toBe(900);
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.NotInstalled);
     });
 
@@ -194,9 +194,9 @@ describe('ModelInstallState', () => {
         buildState();
         await state.ensureSetupComplete();
 
-        expect(state.setupModalVisible.get()).toBe(true);
-        expect(state.isUnknownConnection.get()).toBe(true);
-        expect(state.downloadSizeMB.get()).toBe(900);
+        expect(state.setupModalVisible$.get()).toBe(true);
+        expect(state.isUnknownConnection$.get()).toBe(true);
+        expect(state.downloadSizeMB$.get()).toBe(900);
     });
 
     it('marks the installation paused when the device is offline', async () => {
@@ -204,8 +204,8 @@ describe('ModelInstallState', () => {
         buildState();
         await state.ensureSetupComplete();
 
-        expect(state.isOffline.get()).toBe(true);
-        expect(state.setupModalVisible.get()).toBe(false);
+        expect(state.isOffline$.get()).toBe(true);
+        expect(state.setupModalVisible$.get()).toBe(false);
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.Paused);
     });
 
@@ -214,8 +214,8 @@ describe('ModelInstallState', () => {
 
         await expect(state.ensureSetupComplete()).resolves.toBeUndefined();
 
-        expect(state.isInstallStartFailed.get()).toBe(true);
-        expect(state.setupModalVisible.get()).toBe(false);
+        expect(state.isInstallStartFailed$.get()).toBe(true);
+        expect(state.setupModalVisible$.get()).toBe(false);
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.Failed);
     });
 
@@ -230,7 +230,7 @@ describe('ModelInstallState', () => {
 
         state.closeSetupModal();
 
-        expect(state.setupModalVisible.get()).toBe(false);
+        expect(state.setupModalVisible$.get()).toBe(false);
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.NotInstalled);
     });
 
@@ -263,7 +263,7 @@ describe('ModelInstallState', () => {
 
         await state.ensureSetupComplete();
 
-        expect(state.isAllModelsInstalled.get()).toBe(true);
+        expect(state.isAllModelsInstalled$.get()).toBe(true);
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.Ready);
         expect(state.isRecordingBlocked()).toBe(false);
     });
@@ -272,12 +272,12 @@ describe('ModelInstallState', () => {
         connectionKind = ConnectionKind.Cellular;
         buildState();
         await state.ensureSetupComplete();
-        expect(state.setupModalVisible.get()).toBe(true);
+        expect(state.setupModalVisible$.get()).toBe(true);
 
         await state.proceedWithCellularDownload();
 
-        expect(state.setupModalVisible.get()).toBe(false);
-        expect(state.downloadProgress.get()).toBeInstanceOf(ModelDownloadProgress);
+        expect(state.setupModalVisible$.get()).toBe(false);
+        expect(state.downloadProgress$.get()).toBeInstanceOf(ModelDownloadProgress);
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.Ready);
     });
 
@@ -287,7 +287,7 @@ describe('ModelInstallState', () => {
         await state.startInstallation();
 
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.Ready);
-        expect(state.isInstallStartFailed.get()).toBe(false);
+        expect(state.isInstallStartFailed$.get()).toBe(false);
     });
 
     it('marks a failed installation start when the catalogue is unreachable', async () => {
@@ -295,7 +295,7 @@ describe('ModelInstallState', () => {
 
         await state.startInstallation();
 
-        expect(state.isInstallStartFailed.get()).toBe(true);
+        expect(state.isInstallStartFailed$.get()).toBe(true);
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.Failed);
     });
 
@@ -330,8 +330,8 @@ describe('ModelInstallState', () => {
 
         await state.retryInstallation();
 
-        expect(state.setupModalVisible.get()).toBe(true);
-        expect(state.downloadSizeMB.get()).toBe(900);
+        expect(state.setupModalVisible$.get()).toBe(true);
+        expect(state.downloadSizeMB$.get()).toBe(900);
     });
 
     it('marks a failed retry on an unexpected error', async () => {
@@ -344,7 +344,7 @@ describe('ModelInstallState', () => {
         await state.retryInstallation();
 
         expect(logger.warn).toHaveBeenCalledWith('[ModelInstallState] retry failed', { message: 'disk full' });
-        expect(state.isInstallStartFailed.get()).toBe(true);
+        expect(state.isInstallStartFailed$.get()).toBe(true);
     });
 
     it('opens the system settings and resumes the download once the network allows it again', async () => {
@@ -371,7 +371,7 @@ describe('ModelInstallState', () => {
 
         emitConnection(ConnectionKind.Offline);
 
-        expect(state.isOffline.get()).toBe(true);
+        expect(state.isOffline$.get()).toBe(true);
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.Paused);
 
         vad.state$.set(DownloadState.Failed);
@@ -382,7 +382,7 @@ describe('ModelInstallState', () => {
         await tick();
         await tick();
 
-        expect(state.isOffline.get()).toBe(false);
+        expect(state.isOffline$.get()).toBe(false);
         expect(downloader.retryDownload).toHaveBeenCalledWith(vad.download, localization.getLocale());
         expect(state.getInstallSummary().status).toBe(ModelInstallStatus.Ready);
     });

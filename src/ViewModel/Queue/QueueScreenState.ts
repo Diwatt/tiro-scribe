@@ -4,36 +4,29 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Routes } from '@/Navigation';
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
+import { QueueScreenPresenter } from '@/ViewModel/Queue/QueueScreenPresenter';
 import { QueueState } from '@/ViewModel/Queue/QueueState';
 import type { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import type { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
-import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
-import { QueueScreenView } from './Value/QueueScreenView';
+import type { QueueScreenView } from './Value/QueueScreenView';
 
 /**
- * QueueScreenState - the transcription queue screen: it publishes the wording
- * of the live queue reading and of the device charge, and opens the encounter
- * the therapist taps.
+ * QueueScreenState - the transcription queue screen: it publishes the view its
+ * presenter builds from the live queue and the device charge, and opens the
+ * encounter the therapist taps.
  */
 export class QueueScreenState {
     public readonly view$: Observable<QueueScreenView>;
-    private readonly stopQueue: () => void;
-    private readonly stopCharging: () => void;
 
     public constructor(
         private readonly appRouter: AppRouter,
         private readonly queueState: QueueState,
         private readonly deviceMonitor: DeviceMonitor,
-        private readonly presenter: QueueFormatter,
+        private readonly presenter: QueueScreenPresenter,
     ) {
         this.view$ = observable(this.getScreenView());
-        this.stopQueue = this.queueState.queue$.onChange(() => this.publish());
-        this.stopCharging = this.deviceMonitor.isCharging.onChange(() => this.publish());
-    }
-
-    public dispose(): void {
-        this.stopQueue();
-        this.stopCharging();
+        this.queueState.queue$.onChange(() => this.publish());
+        this.deviceMonitor.isCharging$.onChange(() => this.publish());
     }
 
     public goBack(): void {
@@ -60,17 +53,7 @@ export class QueueScreenState {
     }
 
     private getScreenView(): QueueScreenView {
-        const content = this.queueState.queue$.get();
-        const isCharging = this.deviceMonitor.isCharging.get();
-        const isWaitingForRetry = content.isWaitingForRetry();
-
-        return new QueueScreenView(
-            this.presenter.getStatus(content, isCharging),
-            content.getNbQueuedEncounters(),
-            content.getOverallRatio(),
-            content.running === null ? null : this.presenter.getRunningEncounter(content.running, isWaitingForRetry),
-            this.presenter.getWaitingEncounters(content.waiting),
-        );
+        return this.presenter.getView(this.queueState.queue$.get(), this.deviceMonitor.isCharging$.get());
     }
 
     private publish(): void {
@@ -93,6 +76,6 @@ Container.register(
             Container.get(AppRouter),
             Container.get(QueueState),
             Container.get(DeviceMonitor),
-            Container.get(QueueFormatter),
+            Container.get(QueueScreenPresenter),
         ),
 );

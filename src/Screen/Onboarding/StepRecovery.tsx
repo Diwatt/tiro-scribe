@@ -33,8 +33,8 @@ export const StepRecovery = observer(function StepRecovery({ step, total }: Prop
             codeGroups={codeGroups}
             isStored={isStored}
             isCopied={isCopied}
-            isBiometryOn={recovery.isBiometryRequested.get()}
-            error={recovery.error.get()}
+            isBiometryOn={recovery.isBiometryRequested$.get()}
+            error={recovery.error$.get()}
             onToggleStored={() => setValue('recoveryCodeSaveConfirmed', !isStored)}
             onToggleBiometry={() => recovery.toggleBiometryRequested()}
             onPrint={() => recovery.generateAndShareRecoveryKit()}

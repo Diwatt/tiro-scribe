@@ -16,9 +16,9 @@ import type { DiskSpaceAvailability } from './DiskSpaceAvailability';
  */
 export class DeviceMonitor implements DiskSpaceAvailability {
     /** The free space left on the device; null while the platform cannot answer. */
-    public readonly availableDiskBytes: Observable<number | null>;
+    public readonly availableDiskBytes$: Observable<number | null>;
     /** Whether the device is plugged in; seeds the waiting tile's honest label. */
-    public readonly isCharging: Observable<boolean> = observable(false);
+    public readonly isCharging$: Observable<boolean> = observable(false);
 
     public constructor(
         private readonly logger: AppLogger,
@@ -26,14 +26,14 @@ export class DeviceMonitor implements DiskSpaceAvailability {
         private readonly deviceStateReader: SystemDeviceStateReader,
         pipelineLifecycle: PipelineLifecycle,
     ) {
-        this.availableDiskBytes = observable(this.readDiskSpace());
+        this.availableDiskBytes$ = observable(this.readDiskSpace());
         pipelineLifecycle.onProcessingFinished(() => this.refresh());
         void this.refreshCharging();
         this.watchCharging();
     }
 
     public getAvailableDiskBytes(): number | null {
-        return this.availableDiskBytes.get();
+        return this.availableDiskBytes$.get();
     }
 
     private readDiskSpace(): number | null {
@@ -49,13 +49,13 @@ export class DeviceMonitor implements DiskSpaceAvailability {
 
     private refresh(): void {
         void this.refreshCharging();
-        this.availableDiskBytes.set(this.readDiskSpace());
+        this.availableDiskBytes$.set(this.readDiskSpace());
     }
 
     private async refreshCharging(): Promise<void> {
         try {
             const state = await this.deviceStateReader.read();
-            this.isCharging.set(state.isCharging);
+            this.isCharging$.set(state.isCharging);
         } catch (error: unknown) {
             this.logger.warn('[DeviceMonitor] charging state unreadable, keeping the last reading', {
                 message: ErrorMessage.describe(error),
@@ -66,7 +66,7 @@ export class DeviceMonitor implements DiskSpaceAvailability {
     private watchCharging(): void {
         try {
             Battery.addBatteryStateListener(({ batteryState }) => {
-                this.isCharging.set(
+                this.isCharging$.set(
                     batteryState === Battery.BatteryState.CHARGING || batteryState === Battery.BatteryState.FULL,
                 );
             });

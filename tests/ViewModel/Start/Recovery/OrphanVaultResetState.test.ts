@@ -41,7 +41,7 @@ describe(OrphanVaultResetState, () => {
         expect(mockVaultLifecycle.createVault).toHaveBeenCalledTimes(1);
         expect(mockOrchestrator.run).toHaveBeenCalledTimes(1);
         expect(mockRouter.replace).toHaveBeenCalledWith(Routes.ONBOARDING);
-        expect(recovery.error.get()).toBeUndefined();
+        expect(recovery.error$.get()).toBeUndefined();
     });
 
     it('routes to main when the fresh vault is already ready', async () => {
@@ -61,7 +61,7 @@ describe(OrphanVaultResetState, () => {
 
         await recovery.resetVault();
 
-        expect(recovery.error.get()).toBe(localization.getLL().vaultRecovery.errorReset());
+        expect(recovery.error$.get()).toBe(localization.getLL().vaultRecovery.errorReset());
         expect(mockOrchestrator.run).not.toHaveBeenCalled();
         expect(mockRouter.replace).not.toHaveBeenCalled();
     });
@@ -70,7 +70,7 @@ describe(OrphanVaultResetState, () => {
         const recovery = create();
         recovery.markBootAsFailed('Database key does not match');
 
-        expect(recovery.cause.get()).toBe(VaultRecoveryCause.WontOpen);
+        expect(recovery.cause$.get()).toBe(VaultRecoveryCause.WontOpen);
         expect(mockLogger.warn).toHaveBeenCalledWith('[OrphanVaultResetState] vault failed to open', {
             detail: 'Database key does not match',
         });
@@ -80,7 +80,7 @@ describe(OrphanVaultResetState, () => {
         const recovery = create();
         recovery.markOrphanState(VaultFileState.SetupInterrupted);
 
-        expect(recovery.cause.get()).toBe(VaultRecoveryCause.InterruptedSetup);
+        expect(recovery.cause$.get()).toBe(VaultRecoveryCause.InterruptedSetup);
         expect(mockLogger.debug).toHaveBeenCalledWith('[OrphanVaultResetState] orphan state classified', {
             orphan: VaultFileState.SetupInterrupted,
             detail: 'setup interrupted: the database exists without its keyfile',
@@ -91,7 +91,7 @@ describe(OrphanVaultResetState, () => {
         const recovery = create();
         recovery.markOrphanState(VaultFileState.KeyfileOrphan);
 
-        expect(recovery.cause.get()).toBe(VaultRecoveryCause.InterruptedSetup);
+        expect(recovery.cause$.get()).toBe(VaultRecoveryCause.InterruptedSetup);
     });
 
     it('clears the cause on reset', () => {
@@ -100,7 +100,7 @@ describe(OrphanVaultResetState, () => {
 
         recovery.reset();
 
-        expect(recovery.cause.get()).toBeNull();
+        expect(recovery.cause$.get()).toBeNull();
     });
 
     it('retries the boot and routes to the unlock screen once the vault is healthy again', async () => {
@@ -120,7 +120,7 @@ describe(OrphanVaultResetState, () => {
 
         recovery.proposeReset();
 
-        expect(recovery.isAwaitingResetConfirmation.get()).toBe(true);
+        expect(recovery.isAwaitingResetConfirmation$.get()).toBe(true);
     });
 
     it('opens the vault-wont-open confirmation when the kit is missing', () => {
@@ -128,8 +128,8 @@ describe(OrphanVaultResetState, () => {
 
         recovery.proposeResetFromMissingKit();
 
-        expect(recovery.cause.get()).toBe(VaultRecoveryCause.WontOpen);
-        expect(recovery.isAwaitingResetConfirmation.get()).toBe(true);
+        expect(recovery.cause$.get()).toBe(VaultRecoveryCause.WontOpen);
+        expect(recovery.isAwaitingResetConfirmation$.get()).toBe(true);
         expect(mockLogger.debug).toHaveBeenCalledWith('[OrphanVaultResetState] reset proposed from the missing kit');
     });
 
@@ -139,7 +139,7 @@ describe(OrphanVaultResetState, () => {
 
         recovery.cancelReset();
 
-        expect(recovery.isAwaitingResetConfirmation.get()).toBe(false);
+        expect(recovery.isAwaitingResetConfirmation$.get()).toBe(false);
     });
 
     it('stays on the recovery screen when the retried boot still fails', async () => {

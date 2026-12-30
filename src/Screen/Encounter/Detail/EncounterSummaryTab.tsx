@@ -2,10 +2,10 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, PillButton, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
-import { EncounterSummaryKind, type EncounterSummaryView } from '@/ViewModel/Encounter/Sheet/Value/EncounterSummaryView';
+import { EncounterSummaryKind, type SummaryContentView } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
 
 interface Props {
-    summary: EncounterSummaryView;
+    summary: SummaryContentView;
     onGenerate?: () => void;
 }
 

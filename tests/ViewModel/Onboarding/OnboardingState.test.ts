@@ -71,7 +71,7 @@ describe('OnboardingState', () => {
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(state.voice.isSpeakerModelDownloading.get()).toBe(true);
+        expect(state.voice.isSpeakerModelDownloading$.get()).toBe(true);
         expect(Container.get(GlobalActivityStatus).getStatus()).toBe(ActivityStatus.Pending);
     });
 
@@ -91,7 +91,7 @@ describe('OnboardingState', () => {
 
         state.handleAccountSuccess(result);
 
-        expect(state.step.get()).toBe(OnboardingStep.Voice);
+        expect(state.step$.get()).toBe(OnboardingStep.Voice);
         expect(checkPermission).toHaveBeenCalledTimes(1);
     });
 
@@ -106,8 +106,8 @@ describe('OnboardingState', () => {
         jest.advanceTimersByTime(100);
         await jest.runAllTimersAsync();
 
-        expect(state.voice.isSpeakerModelDownloading.get()).toBe(false);
-        expect(state.voice.isSpeakerModelReady.get()).toBe(true);
+        expect(state.voice.isSpeakerModelDownloading$.get()).toBe(false);
+        expect(state.voice.isSpeakerModelReady$.get()).toBe(true);
     });
 
     it('calibrateVoice does not start calibration while the model is downloading', async () => {
@@ -116,20 +116,20 @@ describe('OnboardingState', () => {
         state.goToStep(OnboardingStep.Voice);
         await Promise.resolve();
         await Promise.resolve();
-        expect(state.voice.isSpeakerModelDownloading.get()).toBe(true);
+        expect(state.voice.isSpeakerModelDownloading$.get()).toBe(true);
 
         await state.voice.calibrateVoice(null);
 
-        expect(state.voice.isBusy.get()).toBe(false);
-        expect(state.voice.error.get()).toBeUndefined();
+        expect(state.voice.isBusy$.get()).toBe(false);
+        expect(state.voice.error$.get()).toBeUndefined();
     });
 
     it('calibrateVoice does not trigger the speaker model download', async () => {
         const state = Container.get(OnboardingState);
         const ensureSpeakerModel = jest.spyOn(state.voice, 'ensureSpeakerModel');
         // allow calibration to proceed (downloading flag off, permission granted)
-        state.voice.isSpeakerModelDownloading.set(false);
-        state.voice.hasPermission.set(true);
+        state.voice.isSpeakerModelDownloading$.set(false);
+        state.voice.hasPermission$.set(true);
 
         await state.voice.calibrateVoice(null);
 
@@ -139,23 +139,23 @@ describe('OnboardingState', () => {
     it('calibrateVoice sets the localized error message when calibration fails', async () => {
         const state = Container.get(OnboardingState);
         // allow calibration to proceed; no pending therapist makes it fail
-        state.voice.isSpeakerModelDownloading.set(false);
-        state.voice.hasPermission.set(true);
+        state.voice.isSpeakerModelDownloading$.set(false);
+        state.voice.hasPermission$.set(true);
 
         await state.voice.calibrateVoice(null);
 
         const ll = Container.get(Localization).getLL();
-        expect(state.error.get()).toBe(ll.onboarding.errorVoiceCalibration());
+        expect(state.error$.get()).toBe(ll.onboarding.errorVoiceCalibration());
     });
 
     it('runAsyncAction toggles the busy flag around the action', async () => {
         const state = Container.get(OnboardingState);
 
         await state.voice['runAsyncAction'](async () => {
-            expect(state.voice.isBusy.get()).toBe(true);
+            expect(state.voice.isBusy$.get()).toBe(true);
         });
 
-        expect(state.voice.isBusy.get()).toBe(false);
+        expect(state.voice.isBusy$.get()).toBe(false);
     });
 
     it('numbers the visible wizard steps in order', () => {
@@ -181,6 +181,6 @@ describe('OnboardingState', () => {
         expect(typeof handler).toBe('function');
         handler?.();
 
-        expect(state.step.get()).toBe(OnboardingStep.Recovery);
+        expect(state.step$.get()).toBe(OnboardingStep.Recovery);
     });
 });

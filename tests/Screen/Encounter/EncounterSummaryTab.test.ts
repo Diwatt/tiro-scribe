@@ -2,8 +2,8 @@ import { Localization } from '@/Localization';
 import {
     EncounterSummaryAction,
     EncounterSummaryKind,
-    EncounterSummaryView,
-} from '@/ViewModel/Encounter/Sheet/Value/EncounterSummaryView';
+    SummaryContentView,
+} from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
 import { EncounterSummaryTab } from '@/Screen/Encounter/Detail/EncounterSummaryTab';
 
 const LL = new Localization().getLL();
@@ -36,9 +36,9 @@ const collectLabels = (node: unknown): unknown[] => {
     return [...own, ...child];
 };
 
-describe('EncounterSummaryView', () => {
+describe('SummaryContentView', () => {
     it('offers the summary preparation as the only main action', () => {
-        const reading = new EncounterSummaryView(
+        const reading = new SummaryContentView(
             EncounterSummaryKind.OnDemand,
             LL.encounterScreen.summaryOnDemandTitle(),
             LL.encounterScreen.summaryOnDemandBody(),
@@ -52,10 +52,10 @@ describe('EncounterSummaryView', () => {
     });
 
     it('reads ready once the summary shows or there is nothing to summarize', () => {
-        const ready = new EncounterSummaryView(EncounterSummaryKind.Ready, null, null, ['paragraph']);
-        const nothing = new EncounterSummaryView(EncounterSummaryKind.NothingToSummarize);
-        const preparing = new EncounterSummaryView(EncounterSummaryKind.Preparing);
-        const onDemand = new EncounterSummaryView(EncounterSummaryKind.OnDemand);
+        const ready = new SummaryContentView(EncounterSummaryKind.Ready, null, null, ['paragraph']);
+        const nothing = new SummaryContentView(EncounterSummaryKind.NothingToSummarize);
+        const preparing = new SummaryContentView(EncounterSummaryKind.Preparing);
+        const onDemand = new SummaryContentView(EncounterSummaryKind.OnDemand);
 
         expect(ready.isReady()).toBe(true);
         expect(nothing.isReady()).toBe(true);
@@ -64,7 +64,7 @@ describe('EncounterSummaryView', () => {
     });
 
     it('offers the other actions in outline only', () => {
-        const retry = new EncounterSummaryView(
+        const retry = new SummaryContentView(
             EncounterSummaryKind.Failed,
             LL.encounterScreen.summaryFailedTitle(),
             LL.encounterScreen.summaryFailedBody(),
@@ -72,7 +72,7 @@ describe('EncounterSummaryView', () => {
             LL.encounterScreen.summaryFailedAction(),
             EncounterSummaryAction.Retry,
         );
-        const pending = new EncounterSummaryView(EncounterSummaryKind.Preparing);
+        const pending = new SummaryContentView(EncounterSummaryKind.Preparing);
 
         expect(retry.isActionPrimary()).toBe(false);
         expect(pending.hasAction()).toBe(false);
@@ -81,7 +81,7 @@ describe('EncounterSummaryView', () => {
 
 describe('EncounterSummaryTab rendering', () => {
     it('shows the complete paragraphs and their origin note, without any action', () => {
-        const reading = new EncounterSummaryView(
+        const reading = new SummaryContentView(
             EncounterSummaryKind.Ready,
             null,
             LL.encounterScreen.summaryOrigin(),
@@ -97,7 +97,7 @@ describe('EncounterSummaryTab rendering', () => {
     });
 
     it('shows the preparing card without any action', () => {
-        const reading = new EncounterSummaryView(
+        const reading = new SummaryContentView(
             EncounterSummaryKind.Preparing,
             LL.encounterScreen.summaryPreparingTitle(),
             LL.encounterScreen.summaryPreparingBody(),
@@ -111,7 +111,7 @@ describe('EncounterSummaryTab rendering', () => {
     });
 
     it('shows the waiting card with its outline action', () => {
-        const reading = new EncounterSummaryView(
+        const reading = new SummaryContentView(
             EncounterSummaryKind.WaitingForCharge,
             LL.encounterScreen.summaryWaitingTitle(),
             LL.encounterScreen.summaryWaitingBody(),
@@ -128,7 +128,7 @@ describe('EncounterSummaryTab rendering', () => {
     });
 
     it('shows the on-demand card with its primary action', () => {
-        const reading = new EncounterSummaryView(
+        const reading = new SummaryContentView(
             EncounterSummaryKind.OnDemand,
             LL.encounterScreen.summaryOnDemandTitle(),
             LL.encounterScreen.summaryOnDemandBody(),
@@ -145,7 +145,7 @@ describe('EncounterSummaryTab rendering', () => {
     });
 
     it('shows the failed card with its retry action', () => {
-        const reading = new EncounterSummaryView(
+        const reading = new SummaryContentView(
             EncounterSummaryKind.Failed,
             LL.encounterScreen.summaryFailedTitle(),
             LL.encounterScreen.summaryFailedBody(),
@@ -162,7 +162,7 @@ describe('EncounterSummaryTab rendering', () => {
     });
 
     it('shows the nothing-to-summarize card without any action', () => {
-        const reading = new EncounterSummaryView(
+        const reading = new SummaryContentView(
             EncounterSummaryKind.NothingToSummarize,
             LL.encounterScreen.summaryNothingTitle(),
             LL.encounterScreen.summaryNothingNoSpeechBody(),
@@ -176,7 +176,7 @@ describe('EncounterSummaryTab rendering', () => {
     });
 
     it('hides the action without a generate handler', () => {
-        const reading = new EncounterSummaryView(
+        const reading = new SummaryContentView(
             EncounterSummaryKind.OnDemand,
             LL.encounterScreen.summaryOnDemandTitle(),
             LL.encounterScreen.summaryOnDemandBody(),

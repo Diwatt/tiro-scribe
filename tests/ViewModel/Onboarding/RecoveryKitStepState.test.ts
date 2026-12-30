@@ -79,7 +79,7 @@ const makeState = () => {
     const therapist = new Therapist({ name: 'Marie Curie', email: 'm@tiro.dev', defaultLanguageTag: 'en' });
     state.setPendingTherapistProvider({ getPendingTherapist: () => therapist });
     state.setPendingPasswordProvider({ getPendingPassword: () => 'correct-horse-42' });
-    state.recoveryCode.set('ABCD-EFGH-JKLM');
+    state.recoveryCode$.set('ABCD-EFGH-JKLM');
 
     return { state, therapist, keyfile, keyEncryption, biometricKeyVault, therapistRepository, appStartup, appRouter };
 };
@@ -99,7 +99,7 @@ describe('RecoveryKitStepState.finalize', () => {
 
     it('enrolls the biometry slot before writing the keyfile when requested', async () => {
         const { state, keyfile, keyEncryption, biometricKeyVault } = makeState();
-        state.isBiometryRequested.set(true);
+        state.isBiometryRequested$.set(true);
 
         await state.finalize(true);
 
@@ -113,24 +113,24 @@ describe('RecoveryKitStepState.finalize', () => {
     it('deletes the hardware key and still creates the vault without biometry when the enrollment prompt fails', async () => {
         const { state, keyfile, biometricKeyVault, therapistRepository } = makeState();
         biometricKeyVault.wrap.mockRejectedValue(new Error('Biometric prompt canceled'));
-        state.isBiometryRequested.set(true);
+        state.isBiometryRequested$.set(true);
 
         await state.finalize(true);
 
         expect(biometricKeyVault.delete).toHaveBeenCalledWith('scribe_biometry_1');
         expect(keyfile.write).toHaveBeenCalledWith(KEYFILE_WITHOUT_BIOMETRY);
         expect(therapistRepository.persist).toHaveBeenCalled();
-        expect(state.error.get()).toBeUndefined();
+        expect(state.error$.get()).toBeUndefined();
     });
 
     it('refuses to finalize without the recovery code save confirmation', async () => {
         const { state, keyfile } = makeState();
-        state.isBiometryRequested.set(true);
+        state.isBiometryRequested$.set(true);
 
         await state.finalize(false);
 
         expect(keyfile.write).not.toHaveBeenCalled();
-        expect(state.error.get()).toBe('confirm the code save');
+        expect(state.error$.get()).toBe('confirm the code save');
     });
 });
 
@@ -145,20 +145,20 @@ describe('RecoveryKitStepState recovery code', () => {
         const { state } = makeState();
 
         state.toggleBiometryRequested();
-        expect(state.isBiometryRequested.get()).toBe(true);
+        expect(state.isBiometryRequested$.get()).toBe(true);
 
         state.toggleBiometryRequested();
-        expect(state.isBiometryRequested.get()).toBe(false);
+        expect(state.isBiometryRequested$.get()).toBe(false);
     });
 });
 
 describe('RecoveryKitStepState.reset', () => {
     it('clears the biometry request', () => {
         const { state } = makeState();
-        state.isBiometryRequested.set(true);
+        state.isBiometryRequested$.set(true);
 
         state.reset();
 
-        expect(state.isBiometryRequested.get()).toBe(false);
+        expect(state.isBiometryRequested$.get()).toBe(false);
     });
 });

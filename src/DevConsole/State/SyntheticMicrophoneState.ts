@@ -17,46 +17,46 @@ import { ErrorMessage } from '@/Exception';
 export class SyntheticMicrophoneState {
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';
 
-    public readonly wavFileName = observable(SyntheticMicrophoneState.DEFAULT_WAV_FILE_NAME);
-    public readonly isAccelerated = observable(false);
-    public readonly isArmed = observable(false);
-    public readonly isLoading = observable(false);
+    public readonly wavFileName$ = observable(SyntheticMicrophoneState.DEFAULT_WAV_FILE_NAME);
+    public readonly isAccelerated$ = observable(false);
+    public readonly isArmed$ = observable(false);
+    public readonly isLoading$ = observable(false);
     /** The armed source line (file and speed), null while the real microphone is live. */
-    public readonly armedSummary = observable<string | null>(null);
-    public readonly error = observable<string | null>(null);
+    public readonly armedSummary$ = observable<string | null>(null);
+    public readonly error$ = observable<string | null>(null);
 
     public constructor(private readonly logger: AppLogger) {}
 
     public setWavFileName(input: string): void {
-        this.wavFileName.set(input);
+        this.wavFileName$.set(input);
     }
 
     public setAccelerated(input: boolean): void {
-        this.isAccelerated.set(input);
+        this.isAccelerated$.set(input);
     }
 
     /** Arms the synthetic microphone from the card form: resolves the fixture
      * against device Documents, refuses a missing file, installs the replay. */
     public async installWithFormValues(): Promise<void> {
         try {
-            const wavFileName = this.wavFileName.get().trim();
+            const wavFileName = this.wavFileName$.get().trim();
             const posixPath = SyntheticMicrophoneState.getDocumentsPath(wavFileName);
-            const playbackSpeed = this.isAccelerated.get()
+            const playbackSpeed = this.isAccelerated$.get()
                 ? SyntheticPlaybackSpeed.Accelerated
                 : SyntheticPlaybackSpeed.RealTime;
-            this.isLoading.set(true);
+            this.isLoading$.set(true);
             SyntheticMicrophoneState.assertFixtureExists(posixPath, wavFileName);
             await SecureRecorder.installSyntheticMicrophone(posixPath, playbackSpeed);
-            this.isArmed.set(true);
-            this.error.set(null);
-            this.armedSummary.set(`${wavFileName} · x${playbackSpeed}`);
+            this.isArmed$.set(true);
+            this.error$.set(null);
+            this.armedSummary$.set(`${wavFileName} · x${playbackSpeed}`);
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
-            this.error.set(message);
+            this.error$.set(message);
             this.logger.error('[SyntheticMicrophoneState] install failed', { message });
             throw error;
         } finally {
-            this.isLoading.set(false);
+            this.isLoading$.set(false);
         }
     }
 
@@ -64,18 +64,18 @@ export class SyntheticMicrophoneState {
      * no synthetic microphone is installed. */
     public async uninstall(): Promise<void> {
         try {
-            this.isLoading.set(true);
+            this.isLoading$.set(true);
             await SecureRecorder.uninstallSyntheticMicrophone();
-            this.isArmed.set(false);
-            this.armedSummary.set(null);
-            this.error.set(null);
+            this.isArmed$.set(false);
+            this.armedSummary$.set(null);
+            this.error$.set(null);
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
-            this.error.set(message);
+            this.error$.set(message);
             this.logger.error('[SyntheticMicrophoneState] uninstall failed', { message });
             throw error;
         } finally {
-            this.isLoading.set(false);
+            this.isLoading$.set(false);
         }
     }
 

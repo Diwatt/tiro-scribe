@@ -15,8 +15,8 @@ import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
  * recognised, newest encounter first, filtered by the search query.
  */
 export class PatientListState {
-    public readonly patients: Observable<PatientSummary[]> = observable<PatientSummary[]>([]);
-    public readonly query: Observable<string> = observable('');
+    public readonly patients$: Observable<PatientSummary[]> = observable<PatientSummary[]>([]);
+    public readonly query$: Observable<string> = observable('');
 
     public constructor(
         private readonly patientRepository: PatientRepository,
@@ -30,8 +30,8 @@ export class PatientListState {
 
     /** The patients whose pseudonym contains the query, case-insensitive; all of them for a blank query. */
     public getVisiblePatients(): PatientSummary[] {
-        const query = this.query.get().trim().toLocaleLowerCase();
-        const patients = this.patients.get();
+        const query = this.query$.get().trim().toLocaleLowerCase();
+        const patients = this.patients$.get();
         if (query.length === 0) {
             return patients;
         }
@@ -64,7 +64,7 @@ export class PatientListState {
                     PatientListState.getLastEncounterAt(second.id, encountersByPatient) -
                     PatientListState.getLastEncounterAt(first.id, encountersByPatient),
             );
-            this.patients.set(summaries);
+            this.patients$.set(summaries);
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
             this.logger.error('[PatientListState] load failed', { message });

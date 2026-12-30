@@ -56,20 +56,20 @@ export const SetupTab = observer(function SetupTab(props: Props): React.JSX.Elem
             </Panel>
             <AsrEngineCard
                 currentKind={asrEngineSetting.kind$.get()}
-                downloadSummary={asrEngineSwitch.downloadSummary.get()}
-                error={asrEngineSwitch.error.get()}
+                downloadSummary={asrEngineSwitch.downloadSummary$.get()}
+                error={asrEngineSwitch.error$.get()}
                 onSelect={(kind) => {
                     asrEngineSwitch.select(kind).catch(() => undefined);
                 }}
             />
             <EnrollmentTab />
             <SyntheticMicrophoneCard
-                wavFileName={syntheticMicrophone.wavFileName.get()}
-                isAccelerated={syntheticMicrophone.isAccelerated.get()}
-                isArmed={syntheticMicrophone.isArmed.get()}
-                armedSummary={syntheticMicrophone.armedSummary.get()}
-                isLoading={syntheticMicrophone.isLoading.get()}
-                error={syntheticMicrophone.error.get()}
+                wavFileName={syntheticMicrophone.wavFileName$.get()}
+                isAccelerated={syntheticMicrophone.isAccelerated$.get()}
+                isArmed={syntheticMicrophone.isArmed$.get()}
+                armedSummary={syntheticMicrophone.armedSummary$.get()}
+                isLoading={syntheticMicrophone.isLoading$.get()}
+                error={syntheticMicrophone.error$.get()}
                 onWavFileNameChange={(input) => syntheticMicrophone.setWavFileName(input)}
                 onAccelerationChange={(input) => syntheticMicrophone.setAccelerated(input)}
                 onArm={() => {
@@ -80,12 +80,12 @@ export const SetupTab = observer(function SetupTab(props: Props): React.JSX.Elem
                 }}
             />
             <TuningThrottleCard
-                chargingSummary={tuningConsole.chargingSummary.get()}
-                batterySummary={tuningConsole.batterySummary.get()}
-                baselineSummary={tuningConsole.baselineSummary.get()}
-                logSizeSummary={tuningConsole.logSizeSummary.get()}
-                isLoading={tuningConsole.isLoading.get()}
-                error={tuningConsole.error.get()}
+                chargingSummary={tuningConsole.chargingSummary$.get()}
+                batterySummary={tuningConsole.batterySummary$.get()}
+                baselineSummary={tuningConsole.baselineSummary$.get()}
+                logSizeSummary={tuningConsole.logSizeSummary$.get()}
+                isLoading={tuningConsole.isLoading$.get()}
+                error={tuningConsole.error$.get()}
                 onExport={() => {
                     tuningConsole.exportLogs().catch(() => undefined);
                 }}

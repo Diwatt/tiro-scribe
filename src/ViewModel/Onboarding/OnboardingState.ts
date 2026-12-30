@@ -41,11 +41,11 @@ export class OnboardingState implements PendingTherapistProvider {
         return index + 1;
     }
 
-    public readonly step = observable<OnboardingStep>(OnboardingStep.Account);
+    public readonly step$ = observable<OnboardingStep>(OnboardingStep.Account);
 
     // aggregated values derived from the child states
-    public readonly error: ObservableComputed<string | undefined>;
-    public readonly isBusy: ObservableComputed<boolean>;
+    public readonly error$: ObservableComputed<string | undefined>;
+    public readonly isBusy$: ObservableComputed<boolean>;
 
     private readonly pendingTherapist = observable<Therapist | null>(null);
     private readonly pendingPassword = observable<string | null>(null);
@@ -60,16 +60,16 @@ export class OnboardingState implements PendingTherapistProvider {
     ) {
         // aggregate values that depend on all children
         const children = [this.account, this.profile, this.voice, this.recovery, this.notificationPermission] as const;
-        this.error = computed(() => {
+        this.error$ = computed(() => {
             for (const s of children) {
-                const e = s.error.get();
+                const e = s.error$.get();
                 if (e) {
                     return e;
                 }
             }
             return undefined;
         });
-        this.isBusy = computed(() => children.some((s) => s.isBusy.get()));
+        this.isBusy$ = computed(() => children.some((s) => s.isBusy$.get()));
 
         // remaining wiring
         this.setupBindings();
@@ -90,8 +90,8 @@ export class OnboardingState implements PendingTherapistProvider {
     }
 
     public goToStep(step: OnboardingStep): void {
-        this.logger.debug('[OnboardingState] goToStep', { step, stepBefore: this.step.get() });
-        this.step.set(step);
+        this.logger.debug('[OnboardingState] goToStep', { step, stepBefore: this.step$.get() });
+        this.step$.set(step);
         if (step === OnboardingStep.Voice) {
             // VoiceState handles permission errors itself
             void this.voice.checkPermission();
@@ -102,8 +102,8 @@ export class OnboardingState implements PendingTherapistProvider {
     }
 
     public reset(): void {
-        this.logger.debug('[OnboardingState] reset', { stepBefore: this.step.get() });
-        this.step.set(OnboardingStep.Account);
+        this.logger.debug('[OnboardingState] reset', { stepBefore: this.step$.get() });
+        this.step$.set(OnboardingStep.Account);
         this.pendingTherapist.set(null);
         this.pendingPassword.set(null);
         this.account.reset();
@@ -116,8 +116,8 @@ export class OnboardingState implements PendingTherapistProvider {
     public handleAccountSuccess(result: AccountCreationResult): void {
         this.pendingTherapist.set(result.therapist);
         this.pendingPassword.set(result.password);
-        this.recovery.recoveryCode.set(result.recoveryCode);
-        this.step.set(OnboardingStep.Voice);
+        this.recovery.recoveryCode$.set(result.recoveryCode);
+        this.step$.set(OnboardingStep.Voice);
         // VoiceState handles permission errors itself
         void this.voice.checkPermission();
         this.voice.ensureSpeakerModel().catch(() => {

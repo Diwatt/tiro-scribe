@@ -23,13 +23,13 @@ import { KitPasswordResult } from './Value/KitPasswordResult';
  * the same dbKey while keeping the recovery and biometry slots untouched. The
  * secrets never reach the logs and are cleared when the flow is left. */
 export class KitRecoveryState {
-    public readonly code = observable<string>('');
-    public readonly codeResult = observable<KitCodeResult>(KitCodeResult.Idle);
-    public readonly isCodeVerified = observable(false);
-    public readonly password = observable<string>('');
-    public readonly confirmation = observable<string>('');
-    public readonly passwordResult = observable<KitPasswordResult>(KitPasswordResult.Idle);
-    public readonly validationError = observable<string | null>(null);
+    public readonly code$ = observable<string>('');
+    public readonly codeResult$ = observable<KitCodeResult>(KitCodeResult.Idle);
+    public readonly isCodeVerified$ = observable(false);
+    public readonly password$ = observable<string>('');
+    public readonly confirmation$ = observable<string>('');
+    public readonly passwordResult$ = observable<KitPasswordResult>(KitPasswordResult.Idle);
+    public readonly validationError$ = observable<string | null>(null);
     public readonly codeView$: ObservableComputed<KitCodeView>;
     public readonly newPasswordView$: ObservableComputed<KitNewPasswordView>;
     private dbKey: string | null = null;
@@ -43,21 +43,21 @@ export class KitRecoveryState {
         private readonly orphanVaultReset: OrphanVaultResetState,
         private readonly presenter: KitRecoveryPresenter,
     ) {
-        this.codeView$ = computed(() => this.presenter.getCodeView(this.code.get(), this.codeResult.get()));
+        this.codeView$ = computed(() => this.presenter.getCodeView(this.code$.get(), this.codeResult$.get()));
         this.newPasswordView$ = computed(() =>
             this.presenter.getNewPasswordView(
-                this.password.get(),
-                this.confirmation.get(),
-                this.passwordResult.get(),
-                this.validationError.get(),
+                this.password$.get(),
+                this.confirmation$.get(),
+                this.passwordResult$.get(),
+                this.validationError$.get(),
             ),
         );
     }
 
     /** Clears the typed code and its result, keeping a verified dbKey for the next step. */
     public clearCodeEntry(): void {
-        this.code.set('');
-        this.codeResult.set(KitCodeResult.Idle);
+        this.code$.set('');
+        this.codeResult$.set(KitCodeResult.Idle);
     }
 
     /** Returns to code entry from the missing-kit screen with a clean state. */
@@ -82,11 +82,11 @@ export class KitRecoveryState {
     /** Clears every secret held for the flow: code, passwords, results and dbKey. */
     public reset(): void {
         this.clearCodeEntry();
-        this.isCodeVerified.set(false);
-        this.password.set('');
-        this.confirmation.set('');
-        this.passwordResult.set(KitPasswordResult.Idle);
-        this.validationError.set(null);
+        this.isCodeVerified$.set(false);
+        this.password$.set('');
+        this.confirmation$.set('');
+        this.passwordResult$.set(KitPasswordResult.Idle);
+        this.validationError$.set(null);
         this.dbKey = null;
     }
 
@@ -98,12 +98,12 @@ export class KitRecoveryState {
 
     /** Validates the new password, re-encrypts its slot, writes the keyfile and opens the vault. */
     public async saveNewPassword(): Promise<void> {
-        if (this.passwordResult.get() === KitPasswordResult.Saving) {
+        if (this.passwordResult$.get() === KitPasswordResult.Saving) {
             return;
         }
         const validationError = this.getPasswordValidationError();
         if (validationError !== null) {
-            this.validationError.set(validationError);
+            this.validationError$.set(validationError);
             return;
         }
         const dbKey = this.dbKey;
@@ -111,57 +111,57 @@ export class KitRecoveryState {
             this.router.replace(Routes.KIT_CODE);
             return;
         }
-        this.validationError.set(null);
-        this.passwordResult.set(KitPasswordResult.Saving);
+        this.validationError$.set(null);
+        this.passwordResult$.set(KitPasswordResult.Saving);
         const content = await this.readKeyfile();
         if (content === null) {
-            this.passwordResult.set(KitPasswordResult.Failed);
+            this.passwordResult$.set(KitPasswordResult.Failed);
             return;
         }
         const updated = this.reencryptPasswordSlot(content, dbKey);
         if (updated === null) {
-            this.passwordResult.set(KitPasswordResult.Failed);
+            this.passwordResult$.set(KitPasswordResult.Failed);
             return;
         }
         try {
             await this.writeKeyfile(updated);
         } catch {
-            this.passwordResult.set(KitPasswordResult.Failed);
+            this.passwordResult$.set(KitPasswordResult.Failed);
             return;
         }
         await this.openVault(dbKey);
     }
 
     public setCode(value: string): void {
-        this.code.set(value);
-        if (this.codeResult.get() === KitCodeResult.Refused) {
-            this.codeResult.set(KitCodeResult.Idle);
+        this.code$.set(value);
+        if (this.codeResult$.get() === KitCodeResult.Refused) {
+            this.codeResult$.set(KitCodeResult.Idle);
         }
     }
 
     public setConfirmation(value: string): void {
-        this.confirmation.set(value);
-        this.validationError.set(null);
+        this.confirmation$.set(value);
+        this.validationError$.set(null);
     }
 
     public setPassword(value: string): void {
-        this.password.set(value);
-        this.validationError.set(null);
+        this.password$.set(value);
+        this.validationError$.set(null);
     }
 
     /** Checks the canonical code against the recovery slot then routes to the new-password step. */
     public async verifyCode(): Promise<void> {
-        if (this.codeResult.get() === KitCodeResult.Verifying) {
+        if (this.codeResult$.get() === KitCodeResult.Verifying) {
             return;
         }
-        const rawCode = this.code.get();
+        const rawCode = this.code$.get();
         if (!RecoveryCode.isValidCode(rawCode)) {
             return;
         }
-        this.codeResult.set(KitCodeResult.Verifying);
+        this.codeResult$.set(KitCodeResult.Verifying);
         const content = await this.readKeyfile();
         if (content === null) {
-            this.codeResult.set(KitCodeResult.Unreadable);
+            this.codeResult$.set(KitCodeResult.Unreadable);
             return;
         }
         let dbKey: string | null;
@@ -169,24 +169,24 @@ export class KitRecoveryState {
             dbKey = this.keyEncryption.decryptWithRecoveryCode(content, RecoveryCode.canonicalize(rawCode));
         } catch (error: unknown) {
             this.logger.warn('[KitRecoveryState] code check failed', { message: ErrorMessage.describe(error) });
-            this.codeResult.set(KitCodeResult.Unreadable);
+            this.codeResult$.set(KitCodeResult.Unreadable);
             return;
         }
         if (dbKey === null) {
-            this.codeResult.set(KitCodeResult.Refused);
+            this.codeResult$.set(KitCodeResult.Refused);
             return;
         }
         this.dbKey = dbKey;
-        this.isCodeVerified.set(true);
+        this.isCodeVerified$.set(true);
         this.clearCodeEntry();
         this.router.replace(Routes.KIT_NEW_PASSWORD);
     }
 
     private getPasswordValidationError(): string | null {
-        if (this.password.get().length < OnboardingSchema.PASSWORD_MIN_LENGTH) {
+        if (this.password$.get().length < OnboardingSchema.PASSWORD_MIN_LENGTH) {
             return this.presenter.getPasswordTooShortMessage();
         }
-        if (this.password.get() !== this.confirmation.get()) {
+        if (this.password$.get() !== this.confirmation$.get()) {
             return this.presenter.getPasswordMismatchMessage();
         }
 
@@ -228,7 +228,7 @@ export class KitRecoveryState {
 
     private reencryptPasswordSlot(content: DatabaseKeyfileContent, dbKey: string): DatabaseKeyfileContent | null {
         try {
-            return this.keyEncryption.changePassword(content, dbKey, this.password.get());
+            return this.keyEncryption.changePassword(content, dbKey, this.password$.get());
         } catch (error: unknown) {
             this.logger.error('[KitRecoveryState] password slot re-encryption failed', {
                 message: ErrorMessage.describe(error),

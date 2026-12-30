@@ -23,8 +23,8 @@ import type { PendingPasswordProvider, PendingTherapistProvider } from './Onboar
 import { ErrorMessage } from '@/Exception';
 
 export class RecoveryKitStepState extends AbstractState {
-    public readonly isBiometryRequested = observable(false);
-    public readonly recoveryCode = observable<string>('');
+    public readonly isBiometryRequested$ = observable(false);
+    public readonly recoveryCode$ = observable<string>('');
     private pendingTherapistProvider: PendingTherapistProvider | null = null;
     private pendingPasswordProvider: PendingPasswordProvider | null = null;
 
@@ -51,15 +51,15 @@ export class RecoveryKitStepState extends AbstractState {
 
     /** The kit code split into its display blocks. */
     public getCodeGroups(): readonly string[] {
-        return RecoveryCode.getGroups(this.recoveryCode.get());
+        return RecoveryCode.getGroups(this.recoveryCode$.get());
     }
 
     public toggleBiometryRequested(): void {
-        this.isBiometryRequested.set(!this.isBiometryRequested.get());
+        this.isBiometryRequested$.set(!this.isBiometryRequested$.get());
     }
 
     public async copyRecoveryCodeToClipboard(): Promise<void> {
-        const code = this.recoveryCode.get();
+        const code = this.recoveryCode$.get();
         if (!code) {
             return;
         }
@@ -68,12 +68,12 @@ export class RecoveryKitStepState extends AbstractState {
     }
 
     public async generateAndShareRecoveryKit(): Promise<void> {
-        const code = this.recoveryCode.get();
+        const code = this.recoveryCode$.get();
         const ll = this.localization.getLL();
-        this.error.set(undefined);
+        this.error$.set(undefined);
         this.globalActivityStatus.setStatus(ActivityStatus.Pending, ll.recoveryKit.generatingPdf());
         if (!code) {
-            this.error.set(ll.onboarding.errorNoRecoveryCode());
+            this.error$.set(ll.onboarding.errorNoRecoveryCode());
             this.globalActivityStatus.reset();
             return;
         }
@@ -87,28 +87,28 @@ export class RecoveryKitStepState extends AbstractState {
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : ll.recoveryKit.errorGeneric();
             this.logger.error('[RecoveryKitStepState] generateAndShareRecoveryKit failed', { error, message });
-            this.error.set(message);
+            this.error$.set(message);
             this.globalActivityStatus.setStatus(ActivityStatus.Error, message);
         }
     }
 
     public async finalize(recoveryCodeSaveConfirmed: boolean): Promise<void> {
         const ll = this.localization.getLL();
-        this.error.set(undefined);
+        this.error$.set(undefined);
         if (!recoveryCodeSaveConfirmed) {
-            this.error.set(ll.onboarding.errorConfirmSaveCode());
+            this.error$.set(ll.onboarding.errorConfirmSaveCode());
             return;
         }
 
         const therapist = this.pendingTherapistProvider?.getPendingTherapist();
         if (!therapist) {
-            this.error.set(ll.onboarding.errorEncounterLost());
+            this.error$.set(ll.onboarding.errorEncounterLost());
             return;
         }
 
         const password = this.pendingPasswordProvider?.getPendingPassword();
         if (password == null) {
-            this.error.set(ll.onboarding.errorEncounterLost());
+            this.error$.set(ll.onboarding.errorEncounterLost());
             return;
         }
 
@@ -131,8 +131,8 @@ export class RecoveryKitStepState extends AbstractState {
 
     public reset(): void {
         super.reset();
-        this.isBiometryRequested.set(false);
-        this.recoveryCode.set('');
+        this.isBiometryRequested$.set(false);
+        this.recoveryCode$.set('');
         this.globalActivityStatus.reset();
     }
 
@@ -179,7 +179,7 @@ export class RecoveryKitStepState extends AbstractState {
             this.logger.debug('[RecoveryKitStepState] finalize persist failed', {
                 error: ErrorMessage.describe(error),
             });
-            this.error.set(
+            this.error$.set(
                 error instanceof Error ? error.message : this.localization.getLL().onboarding.errorSaveAccount(),
             );
             return false;
@@ -199,18 +199,18 @@ export class RecoveryKitStepState extends AbstractState {
             content = this.keyEncryption.create({
                 dbKey,
                 password,
-                recoveryCode: this.recoveryCode.get(),
+                recoveryCode: this.recoveryCode$.get(),
                 therapistUuid: therapist.getUuid(),
             });
         } catch (error: unknown) {
             this.logger.error('[RecoveryKitStepState] keyfile write failed', {
                 error: ErrorMessage.describe(error),
             });
-            this.error.set(this.localization.getLL().onboarding.errorSaveAccount());
+            this.error$.set(this.localization.getLL().onboarding.errorSaveAccount());
             return null;
         }
 
-        if (!this.isBiometryRequested.get()) {
+        if (!this.isBiometryRequested$.get()) {
             return content;
         }
 
@@ -235,7 +235,7 @@ export class RecoveryKitStepState extends AbstractState {
             this.logger.error('[RecoveryKitStepState] keyfile write failed', {
                 error: ErrorMessage.describe(error),
             });
-            this.error.set(this.localization.getLL().onboarding.errorSaveAccount());
+            this.error$.set(this.localization.getLL().onboarding.errorSaveAccount());
             return false;
         }
     }

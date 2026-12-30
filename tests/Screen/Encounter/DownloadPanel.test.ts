@@ -13,14 +13,14 @@ const settingsFormatter = new SettingsFormatter(localization);
 const formatter = new HomeFormatter(localization, settingsFormatter);
 const ll = localization.getLL();
 
-const readingOf = (status: ModelInstallStatus, downloadedBytes = 673_000_000, totalBytes = 4_400_000_000): DownloadPanelView =>
+const viewOf = (status: ModelInstallStatus, downloadedBytes = 673_000_000, totalBytes = 4_400_000_000): DownloadPanelView =>
     formatter.getDownloadPanel(new ModelInstallSummary(status, downloadedBytes, totalBytes)) as DownloadPanelView;
 
-const renderPanel = (reading: DownloadPanelView | null, props: Partial<Parameters<typeof DownloadPanel>[0]> = {}): unknown =>
-    expandTree(DownloadPanel({ reading, ...props }));
+const renderPanel = (view: DownloadPanelView | null, props: Partial<Parameters<typeof DownloadPanel>[0]> = {}): unknown =>
+    expandTree(DownloadPanel({ view, ...props }));
 
-const panelPressable = (element: unknown, reading: DownloadPanelView) =>
-    findElements(element, (props) => props.accessibilityRole === 'button' && props.accessibilityLabel === reading.title)[0];
+const panelPressable = (element: unknown, view: DownloadPanelView) =>
+    findElements(element, (props) => props.accessibilityRole === 'button' && props.accessibilityLabel === view.title)[0];
 
 const progressBars = (element: unknown) =>
     findElements(element, (props) => typeof props.progress === 'number' && typeof props.label === 'string');
@@ -32,8 +32,8 @@ describe('DownloadPanel', () => {
 
     it('shows the overall installation progress and opens the models page on press', () => {
         const onOpenModels = jest.fn();
-        const reading = readingOf(ModelInstallStatus.Installing);
-        const element = renderPanel(reading, { onOpenModels });
+        const view = viewOf(ModelInstallStatus.Installing);
+        const element = renderPanel(view, { onOpenModels });
         const texts = collectText(element);
 
         expect(texts).toContain(ll.models.title());
@@ -46,15 +46,15 @@ describe('DownloadPanel', () => {
         expect(progressBars(element)).toHaveLength(1);
         expect(progressBars(element)[0].props.progress).toBeCloseTo(673 / 4400);
         expect(findElementsByProp(element, 'label', ll.homeScreen.installPanelInstall())).toHaveLength(0);
-        (panelPressable(element, reading).props.onPress as () => void)();
+        (panelPressable(element, view).props.onPress as () => void)();
 
         expect(onOpenModels).toHaveBeenCalledTimes(1);
     });
 
     it('shows the install action when the models are not installed', () => {
         const onInstall = jest.fn();
-        const reading = readingOf(ModelInstallStatus.NotInstalled, 0, 4_400_000_000);
-        const element = renderPanel(reading, { onInstall });
+        const view = viewOf(ModelInstallStatus.NotInstalled, 0, 4_400_000_000);
+        const element = renderPanel(view, { onInstall });
         const texts = collectText(element);
         const button = findElementsByProp(element, 'label', ll.homeScreen.installPanelInstall())[0];
 
@@ -72,8 +72,8 @@ describe('DownloadPanel', () => {
     });
 
     it('shows the paused detail with its bar and no action button', () => {
-        const reading = readingOf(ModelInstallStatus.Paused);
-        const element = renderPanel(reading);
+        const view = viewOf(ModelInstallStatus.Paused);
+        const element = renderPanel(view);
         const texts = collectText(element);
 
         expect(texts).toContain(ll.homeScreen.installPanelPausedTitle());
@@ -88,8 +88,8 @@ describe('DownloadPanel', () => {
     });
 
     it('hides the bar when the paused state has no catalogue size', () => {
-        const reading = readingOf(ModelInstallStatus.Paused, 0, 0);
-        const element = renderPanel(reading);
+        const view = viewOf(ModelInstallStatus.Paused, 0, 0);
+        const element = renderPanel(view);
 
         expect(collectText(element)).toContain(ll.homeScreen.installPanelPausedDetailUnknown());
         expect(progressBars(element)).toHaveLength(0);
@@ -97,8 +97,8 @@ describe('DownloadPanel', () => {
 
     it('offers the retry action after a failed installation', () => {
         const onRetry = jest.fn();
-        const reading = readingOf(ModelInstallStatus.Failed);
-        const element = renderPanel(reading, { onRetry });
+        const view = viewOf(ModelInstallStatus.Failed);
+        const element = renderPanel(view, { onRetry });
         const texts = collectText(element);
         const button = findElementsByProp(element, 'label', ll.models.retry())[0];
 
@@ -111,9 +111,9 @@ describe('DownloadPanel', () => {
         expect(onRetry).toHaveBeenCalledTimes(1);
     });
 
-    it('omits the detail and action when the reading carries none', () => {
-        const reading = new DownloadPanelView('Paused title', '', null, DownloadPanelAction.None, null);
-        const element = renderPanel(reading);
+    it('omits the detail and action when the view carries none', () => {
+        const view = new DownloadPanelView('Paused title', '', null, DownloadPanelAction.None, null);
+        const element = renderPanel(view);
         const texts = collectText(element);
 
         expect(texts).toContain('Paused title');

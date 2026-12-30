@@ -5,7 +5,7 @@ import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import type { LoadedSettingsProfile } from './Value/LoadedSettingsProfile';
 import { SettingsHomeView } from './Value/SettingsHomeView';
 import { SettingsProfileView } from './Value/SettingsProfileView';
-import type { SettingsReadings } from './Value/SettingsReadings';
+import type { LoadedSettings } from './Value/LoadedSettings';
 import { SettingsSecurityView } from './Value/SettingsSecurityView';
 import { SettingsStorageView } from './Value/SettingsStorageView';
 
@@ -18,18 +18,18 @@ export class SettingsPresenter {
         private readonly settingsFormatter: SettingsFormatter,
     ) {}
 
-    public getHomeView(readings: SettingsReadings): SettingsHomeView {
+    public getHomeView(loaded: LoadedSettings): SettingsHomeView {
         return new SettingsHomeView(
-            readings.profile === null ? '' : this.settingsFormatter.getInitials(readings.profile.name),
-            readings.profile === null
+            loaded.profile === null ? '' : this.settingsFormatter.getInitials(loaded.profile.name),
+            loaded.profile === null
                 ? ''
-                : this.settingsFormatter.getProfileDetail(readings.profile.email, readings.profile.languageTag),
-            readings.isSecurityRead ? this.settingsFormatter.getSecurityLabel(readings.isBiometricOn) : '',
-            this.getSizeLabel(readings.storageFootprint),
-            readings.processingTiming === null
+                : this.settingsFormatter.getProfileDetail(loaded.profile.email, loaded.profile.languageTag),
+            loaded.isSecurityRead ? this.settingsFormatter.getSecurityLabel(loaded.isBiometricOn) : '',
+            this.getSizeLabel(loaded.storageFootprint),
+            loaded.processingTiming === null
                 ? ''
-                : this.settingsFormatter.getProcessingLabel(readings.processingTiming),
-            readings.isScenarioEnabled,
+                : this.settingsFormatter.getProcessingLabel(loaded.processingTiming),
+            loaded.isScenarioEnabled,
         );
     }
 

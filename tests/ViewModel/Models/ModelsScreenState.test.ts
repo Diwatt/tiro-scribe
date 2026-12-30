@@ -69,11 +69,11 @@ const makeDownload = (capability: string, state: DownloadState): ModelDownload =
 
 const makeState = () => {
     const modelInstall = {
-        downloadProgress: observable(new ModelDownloadProgress()),
+        downloadProgress$: observable(new ModelDownloadProgress()),
         beginModelDownload: jest.fn(async (): Promise<void> => {}),
         proceedWithCellularDownload: jest.fn(async (): Promise<void> => {}),
         openWifiSettings: jest.fn(async (): Promise<void> => {}),
-        downloadSizeMB: observable(0),
+        downloadSizeMB$: observable(0),
     };
     const downloader = { retryDownload: jest.fn(async (): Promise<void> => {}) };
     const installer = { getTotalDownloadSizeMB: jest.fn(async (): Promise<number> => 900) };
@@ -94,7 +94,7 @@ const makeState = () => {
     const setDownloads = (downloads: ModelDownload[]): void => {
         const progress = new ModelDownloadProgress();
         progress.setDownloads(downloads);
-        modelInstall.downloadProgress.set(progress);
+        modelInstall.downloadProgress$.set(progress);
     };
 
     return { state, appRouter, modelInstall, downloader, installer, logger, setDownloads };
@@ -155,7 +155,7 @@ describe('ModelsScreenState.load', () => {
 
         expect(modelInstall.beginModelDownload).toHaveBeenCalledTimes(1);
         expect(state.getDownloads()).toEqual([vad]);
-        expect(state.isLoadFailed.get()).toBe(false);
+        expect(state.isLoadFailed$.get()).toBe(false);
     });
 
     it('keeps the downloads already loaded by the home', async () => {
@@ -169,17 +169,17 @@ describe('ModelsScreenState.load', () => {
 
     it('opens the Wi-Fi modal when the cellular policy refuses', async () => {
         const { state, modelInstall } = makeState();
-        modelInstall.downloadSizeMB.set(680);
+        modelInstall.downloadSizeMB$.set(680);
         modelInstall.beginModelDownload.mockRejectedValue(
             new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired),
         );
 
         await state.load();
 
-        expect(state.isWifiModalVisible.get()).toBe(true);
-        expect(state.isUnknownConnection.get()).toBe(false);
-        expect(state.downloadSizeMB.get()).toBe(680);
-        expect(state.isLoadFailed.get()).toBe(false);
+        expect(state.isWifiModalVisible$.get()).toBe(true);
+        expect(state.isUnknownConnection$.get()).toBe(false);
+        expect(state.downloadSizeMB$.get()).toBe(680);
+        expect(state.isLoadFailed$.get()).toBe(false);
     });
 
     it('asks the catalogue size from the installer when the home has none and flags an unknown connection', async () => {
@@ -191,8 +191,8 @@ describe('ModelsScreenState.load', () => {
 
         await state.load();
 
-        expect(state.isUnknownConnection.get()).toBe(true);
-        expect(state.downloadSizeMB.get()).toBe(1234);
+        expect(state.isUnknownConnection$.get()).toBe(true);
+        expect(state.downloadSizeMB$.get()).toBe(1234);
     });
 
     it('reports zero size when the catalogue size cannot be read', async () => {
@@ -204,8 +204,8 @@ describe('ModelsScreenState.load', () => {
 
         await state.load();
 
-        expect(state.downloadSizeMB.get()).toBe(0);
-        expect(state.isWifiModalVisible.get()).toBe(true);
+        expect(state.downloadSizeMB$.get()).toBe(0);
+        expect(state.isWifiModalVisible$.get()).toBe(true);
     });
 
     it('shows the load failure notice and logs an unexpected error', async () => {
@@ -270,7 +270,7 @@ describe('ModelsScreenState.retry', () => {
 
     it('opens the Wi-Fi modal when the retry is refused by the network policy', async () => {
         const { state, modelInstall, downloader, setDownloads } = makeState();
-        modelInstall.downloadSizeMB.set(680);
+        modelInstall.downloadSizeMB$.set(680);
         setDownloads([makeDownload('vad', DownloadState.Failed)]);
         downloader.retryDownload.mockRejectedValue(
             new ModelDownloadBlockedException(DownloadNetworkRefusal.WifiRequired),
@@ -278,9 +278,9 @@ describe('ModelsScreenState.retry', () => {
 
         await state.retry();
 
-        expect(state.isWifiModalVisible.get()).toBe(true);
-        expect(state.downloadSizeMB.get()).toBe(680);
-        expect(state.isLoadFailed.get()).toBe(false);
+        expect(state.isWifiModalVisible$.get()).toBe(true);
+        expect(state.downloadSizeMB$.get()).toBe(680);
+        expect(state.isLoadFailed$.get()).toBe(false);
     });
 
     it('logs a failed retry without showing the load error', async () => {
@@ -291,7 +291,7 @@ describe('ModelsScreenState.retry', () => {
         await state.retry();
 
         expect(logger.warn).toHaveBeenCalledWith('[ModelsScreenState] retry failed', { message: 'disk full' });
-        expect(state.isLoadFailed.get()).toBe(false);
+        expect(state.isLoadFailed$.get()).toBe(false);
     });
 });
 
@@ -316,43 +316,43 @@ describe('ModelsScreenState view', () => {
 describe('ModelsScreenState network modal', () => {
     it('hides the modal on close', () => {
         const { state } = makeState();
-        state.isWifiModalVisible.set(true);
+        state.isWifiModalVisible$.set(true);
 
         state.closeWifiModal();
 
-        expect(state.isWifiModalVisible.get()).toBe(false);
+        expect(state.isWifiModalVisible$.get()).toBe(false);
     });
 
     it('opens the system Wi-Fi settings and hides the modal', async () => {
         const { state, modelInstall } = makeState();
-        state.isWifiModalVisible.set(true);
+        state.isWifiModalVisible$.set(true);
 
         await state.openWifiSettings();
 
         expect(modelInstall.openWifiSettings).toHaveBeenCalledTimes(1);
-        expect(state.isWifiModalVisible.get()).toBe(false);
+        expect(state.isWifiModalVisible$.get()).toBe(false);
     });
 
     it('grants the cellular consent from the modal', async () => {
         const { state, modelInstall } = makeState();
-        state.isWifiModalVisible.set(true);
+        state.isWifiModalVisible$.set(true);
 
         await state.downloadAnyway();
 
         expect(modelInstall.proceedWithCellularDownload).toHaveBeenCalledTimes(1);
-        expect(state.isWifiModalVisible.get()).toBe(false);
+        expect(state.isWifiModalVisible$.get()).toBe(false);
     });
 
     it('keeps the modal open when the consent still cannot download', async () => {
         const { state, modelInstall } = makeState();
-        modelInstall.downloadSizeMB.set(680);
+        modelInstall.downloadSizeMB$.set(680);
         modelInstall.proceedWithCellularDownload.mockRejectedValue(
             new ModelDownloadBlockedException(DownloadNetworkRefusal.Offline),
         );
 
         await state.downloadAnyway();
 
-        expect(state.isWifiModalVisible.get()).toBe(true);
+        expect(state.isWifiModalVisible$.get()).toBe(true);
     });
 
     it('shows the load error when the consent fails unexpectedly', async () => {

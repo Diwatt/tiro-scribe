@@ -27,7 +27,7 @@ const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest
 const makeResetter = (options: { isScenarioRunning?: boolean; isSyntheticArmed?: boolean } = {}) => {
     const lifecycle = { stop: jest.fn(async () => undefined) };
     const syntheticMicrophone = {
-        isArmed: { get: () => options.isSyntheticArmed ?? false },
+        isArmed$: { get: () => options.isSyntheticArmed ?? false },
         uninstall: jest.fn(async () => undefined),
     };
     const e2eScenarioState = { isRunning: () => options.isScenarioRunning ?? false };

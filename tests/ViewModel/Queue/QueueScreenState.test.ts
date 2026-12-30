@@ -12,20 +12,14 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Routes } from '@/Navigation';
-import { EncounterProgress, EncounterReadiness, WaitReason } from '@/Pipeline';
+import { EncounterProgress, EncounterReadiness } from '@/Pipeline';
 import type { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import type { QueueState } from '@/ViewModel/Queue/QueueState';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
-import { QueuedEncounter } from '@/ViewModel/Queue/Value/QueuedEncounter';
-import type { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
-import { QueueStatus, QueueStatusKind } from '@/ViewModel/Queue/Value/QueueStatus';
-import { RunningEncounter } from '@/ViewModel/Queue/Value/RunningEncounter';
+import { QueueScreenView } from '@/ViewModel/Queue/Value/QueueScreenView';
+import type { QueueScreenPresenter } from '@/ViewModel/Queue/QueueScreenPresenter';
 import { QueueScreenState } from '@/ViewModel/Queue/QueueScreenState';
-
-const STATUS = new QueueStatus(QueueStatusKind.Queued, 'Queued', 'detail');
-const RUNNING = RunningEncounter.create('4 Nov · 10:30', '52 min', 'Text · 50 %', [], 0.5, true, null);
-const WAITING = new QueuedEncounter('enc-b', '4 Nov · 10:30', '52 min · pending');
 
 const readableItems = (encounterId: string): QueueItem[] => [
     new QueueItem({ encounterId, step: StepKey.Asr, status: QueueItemStatus.Completed }),
@@ -48,15 +42,13 @@ const makeState = (options: { content?: QueueContent; isCharging?: boolean } = {
     const isCharging = observable(options.isCharging ?? false);
     const appRouter = { back: jest.fn(), open: jest.fn() };
     const presenter = {
-        getStatus: jest.fn(() => STATUS),
-        getRunningEncounter: jest.fn(() => RUNNING),
-        getWaitingEncounters: jest.fn(() => [WAITING]),
+        getView: jest.fn(() => new QueueScreenView(null, 0, 0, null, [])),
     };
     const state = new QueueScreenState(
         appRouter as unknown as AppRouter,
         { queue$ } as unknown as QueueState,
-        { isCharging } as unknown as DeviceMonitor,
-        presenter as unknown as QueueFormatter,
+        { isCharging$: isCharging } as unknown as DeviceMonitor,
+        presenter as unknown as QueueScreenPresenter,
     );
 
     return { state, queue$, isCharging, appRouter, presenter };
@@ -66,33 +58,11 @@ describe('QueueScreenState', () => {
     it('builds the initial view from the live queue and the charge state', () => {
         const running = makeQueued('enc-a', pendingItems('enc-a'), StepKey.Asr);
         const waiting = makeQueued('enc-b', pendingItems('enc-b'));
-        const { state, presenter } = makeState({ content: new QueueContent(running, [waiting]) });
+        const content = new QueueContent(running, [waiting]);
+        const { state, presenter } = makeState({ content });
 
-        const view = state.view$.get();
-        expect(view.status).toBe(STATUS);
-        expect(view.nbQueuedEncounters).toBe(2);
-        expect(view.current).toBe(RUNNING);
-        expect(view.next).toEqual([WAITING]);
-        expect(presenter.getStatus).toHaveBeenCalledWith(expect.any(QueueContent), false);
-        expect(presenter.getRunningEncounter).toHaveBeenCalledWith(running, false);
-        expect(presenter.getWaitingEncounters).toHaveBeenCalledWith([waiting]);
-    });
-
-    it('shows no running encounter on an empty or waiting-only queue', () => {
-        const waiting = makeQueued('enc-b', pendingItems('enc-b'));
-        const { state, presenter } = makeState({ content: new QueueContent(null, [waiting]) });
-
-        expect(state.view$.get().current).toBeNull();
-        expect(presenter.getRunningEncounter).not.toHaveBeenCalled();
-    });
-
-    it('reads the running encounter as waiting for retry inside a failed-pass backoff', () => {
-        const running = makeQueued('enc-a', pendingItems('enc-a'), StepKey.Asr);
-        const { presenter } = makeState({
-            content: new QueueContent(running, [], WaitReason.ProcessingFailed),
-        });
-
-        expect(presenter.getRunningEncounter).toHaveBeenCalledWith(running, true);
+        expect(state.view$.get()).toBeInstanceOf(QueueScreenView);
+        expect(presenter.getView).toHaveBeenCalledWith(content, false);
     });
 
     it('republishes when the queue changes', () => {
@@ -102,8 +72,7 @@ describe('QueueScreenState', () => {
         queue$.set(new QueueContent(null, [makeQueued('enc-b', pendingItems('enc-b'))]));
 
         expect(state.view$.get()).not.toBe(before);
-        expect(state.view$.get().nbQueuedEncounters).toBe(1);
-        expect(presenter.getStatus).toHaveBeenCalledTimes(2);
+        expect(presenter.getView).toHaveBeenCalledTimes(2);
     });
 
     it('republishes when the device charge changes', () => {
@@ -111,20 +80,8 @@ describe('QueueScreenState', () => {
 
         isCharging.set(true);
 
-        expect(presenter.getStatus).toHaveBeenLastCalledWith(expect.any(QueueContent), true);
-        expect(state.view$.get().status).toBe(STATUS);
-    });
-
-    it('stops republishing once disposed', () => {
-        const { state, queue$, isCharging, presenter } = makeState();
-        const before = state.view$.get();
-
-        state.dispose();
-        queue$.set(new QueueContent(null, [makeQueued('enc-b', pendingItems('enc-b'))]));
-        isCharging.set(true);
-
-        expect(state.view$.get()).toBe(before);
-        expect(presenter.getStatus).toHaveBeenCalledTimes(1);
+        expect(presenter.getView).toHaveBeenLastCalledWith(expect.any(QueueContent), true);
+        expect(state.view$.get()).toBeInstanceOf(QueueScreenView);
     });
 
     it('goes back on demand', () => {

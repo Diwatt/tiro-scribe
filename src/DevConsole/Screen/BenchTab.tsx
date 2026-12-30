@@ -43,12 +43,12 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
     return (
         <>
             <LlmRuntimeBenchCard
-                error={llmRuntime.error.get()}
-                isRunning={llmRuntime.isRunning.get()}
-                localBundlePath={llmRuntime.localBundlePath.get()}
-                outputsPath={llmRuntime.outputsPath.get()}
-                report={llmRuntime.report.get()}
-                status={llmRuntime.status.get()}
+                error={llmRuntime.error$.get()}
+                isRunning={llmRuntime.isRunning$.get()}
+                localBundlePath={llmRuntime.localBundlePath$.get()}
+                outputsPath={llmRuntime.outputsPath$.get()}
+                report={llmRuntime.report$.get()}
+                status={llmRuntime.status$.get()}
                 onRefreshLocalBundle={() => llmRuntime.refreshLocalBundle()}
                 onRun={() => {
                     llmRuntime.run().catch(() => undefined);
@@ -77,9 +77,9 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
             />
 
             <TwoVoiceDiarizationCard
-                enrollmentWavFileName={twoVoiceDiarization.enrollmentWavFileName.get()}
-                enrollmentFarWavFileName={twoVoiceDiarization.enrollmentFarWavFileName.get()}
-                isTherapistReseedEnabled={twoVoiceDiarization.isTherapistReseedEnabled.get()}
+                enrollmentWavFileName={twoVoiceDiarization.enrollmentWavFileName$.get()}
+                enrollmentFarWavFileName={twoVoiceDiarization.enrollmentFarWavFileName$.get()}
+                isTherapistReseedEnabled={twoVoiceDiarization.isTherapistReseedEnabled$.get()}
                 isLoading={twoVoiceReading.isLoading}
                 checks={twoVoiceReading.checks}
                 verdict={twoVoiceReading.getVerdict()}
@@ -87,8 +87,8 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
                 onEnrollmentWavFileNameChange={(input) => twoVoiceDiarization.setEnrollmentWavFileName(input)}
                 onEnrollmentFarWavFileNameChange={(input) => twoVoiceDiarization.setEnrollmentFarWavFileName(input)}
                 onTherapistReseedChange={(input) => twoVoiceDiarization.setTherapistReseedEnabled(input)}
-                purgeUuid={twoVoiceDiarization.purgeUuid.get()}
-                purgeReport={twoVoiceDiarization.purgeReport.get()}
+                purgeUuid={twoVoiceDiarization.purgeUuid$.get()}
+                purgeReport={twoVoiceDiarization.purgeReport$.get()}
                 onPurgeUuidChange={(input) => twoVoiceDiarization.setPurgeUuid(input)}
                 onPurge={() => {
                     twoVoiceDiarization.purgeBenchEncounters().catch(() => undefined);
@@ -96,10 +96,10 @@ export const BenchTab = observer(function BenchTab(props: Props): React.JSX.Elem
                 onRun={() => {
                     twoVoiceDiarization.runWithFormValues().catch(() => undefined);
                 }}
-                calibrationTherapistStartMs={twoVoiceDiarization.therapistStartMs.get()}
-                calibrationTherapistEndMs={twoVoiceDiarization.therapistEndMs.get()}
-                calibrationPatientStartMs={twoVoiceDiarization.patientStartMs.get()}
-                calibrationPatientEndMs={twoVoiceDiarization.patientEndMs.get()}
+                calibrationTherapistStartMs={twoVoiceDiarization.therapistStartMs$.get()}
+                calibrationTherapistEndMs={twoVoiceDiarization.therapistEndMs$.get()}
+                calibrationPatientStartMs={twoVoiceDiarization.patientStartMs$.get()}
+                calibrationPatientEndMs={twoVoiceDiarization.patientEndMs$.get()}
                 calibrationIsLoading={calibrationReading.isLoading}
                 calibrationChecks={calibrationReading.checks}
                 calibrationVerdict={calibrationReading.getVerdict()}

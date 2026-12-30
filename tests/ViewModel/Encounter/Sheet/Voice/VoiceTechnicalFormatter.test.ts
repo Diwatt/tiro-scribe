@@ -1,12 +1,12 @@
 import { Localization } from '@/Localization';
 import { ProsodyMeasureKind, ProsodyTrack, ShiftDirection } from '@/Pipeline';
-import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Value/VoiceAspect';
-import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
-import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Value/VoiceGapLevel';
-import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Value/VoiceSessionCurves';
-import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/VoiceTechnicalFormatter';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/VoiceWording';
-import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
+import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
+import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
+import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
+import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter';
+import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
 import { DecimalLabel } from '@/Localization';
 
 const localization = new Localization();

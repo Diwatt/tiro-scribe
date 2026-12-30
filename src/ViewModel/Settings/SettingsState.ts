@@ -20,7 +20,7 @@ import { SettingsPresenter } from './SettingsPresenter';
 import { LoadedSettingsProfile } from './Value/LoadedSettingsProfile';
 import type { SettingsHomeView } from './Value/SettingsHomeView';
 import type { SettingsProfileView } from './Value/SettingsProfileView';
-import { SettingsReadings } from './Value/SettingsReadings';
+import { LoadedSettings } from './Value/LoadedSettings';
 import type { SettingsSecurityView } from './Value/SettingsSecurityView';
 import type { SettingsStorageView } from './Value/SettingsStorageView';
 
@@ -64,7 +64,7 @@ export class SettingsState {
         private readonly localization: Localization,
         private readonly presenter: SettingsPresenter,
     ) {
-        this.homeView$ = computed(() => this.presenter.getHomeView(this.getReadings()));
+        this.homeView$ = computed(() => this.presenter.getHomeView(this.getLoadedSettings()));
         this.profileView$ = computed(() => this.presenter.getProfileView(this.profile$.get()));
         this.securityView$ = computed(() =>
             this.presenter.getSecurityView(this.isBiometricOn$.get(), this.hasSecurityError$.get()),
@@ -227,8 +227,8 @@ export class SettingsState {
         }
     }
 
-    private getReadings(): SettingsReadings {
-        return new SettingsReadings(
+    private getLoadedSettings(): LoadedSettings {
+        return new LoadedSettings(
             this.profile$.get(),
             this.isSecurityRead$.get(),
             this.isBiometricOn$.get(),

@@ -28,7 +28,7 @@ import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import { HomePresenter } from '@/ViewModel/Home/HomePresenter';
 import { HomeSubjectCardKind } from '@/ViewModel/Home/Value/HomeSubjectCardKind';
-import { HomeViewReadings } from '@/ViewModel/Home/Value/HomeViewReadings';
+import { LoadedHome } from '@/ViewModel/Home/Value/LoadedHome';
 import { LoadedHomeSubjectCard } from '@/ViewModel/Home/Value/LoadedHomeSubjectCard';
 
 dayjs.extend(utc);
@@ -74,8 +74,8 @@ const readingsOf = (options: {
     availableDiskBytes?: number | null;
     installed?: boolean;
     card?: LoadedHomeSubjectCard | null;
-} = {}): HomeViewReadings =>
-    new HomeViewReadings(
+} = {}): LoadedHome =>
+    new LoadedHome(
         NOW_MS,
         [],
         options.card ?? null,

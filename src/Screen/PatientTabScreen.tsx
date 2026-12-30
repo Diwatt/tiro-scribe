@@ -22,8 +22,8 @@ export const PatientTabScreen = observer(function PatientTabScreen(): React.JSX.
     return (
         <PatientListScreen
             patients={patientList.getVisiblePatients()}
-            query={patientList.query.get()}
-            onQueryChange={(query) => patientList.query.set(query)}
+            query={patientList.query$.get()}
+            onQueryChange={(query) => patientList.query$.set(query)}
             onOpenPatient={(id) => appRouter.open(Routes.PATIENT, { patientUuid: id })}
         />
     );

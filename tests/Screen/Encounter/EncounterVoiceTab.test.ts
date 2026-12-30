@@ -12,11 +12,11 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
-import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
-import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Value/VoiceAspect';
-import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
-import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Value/VoiceGapLevel';
-import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Value/VoiceSessionCurves';
+import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
+import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
+import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
+import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
@@ -38,7 +38,7 @@ const curves = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30)
 const changeOf = (kind: ProsodyMeasureKind): VoiceChange =>
     new VoiceChange(kind, VoiceAspect.Pitch, ShiftDirection.Up, 186, 160, 150, 170, 1, 0.9, VoiceGapLevel.Slight, 3, []);
 
-const readingOf = (changes: readonly VoiceChange[]): ComparedVoiceView =>
+const comparisonOf = (changes: readonly VoiceChange[]): ComparedVoiceView =>
     new ComparedVoiceView(changes, [], 5, 30, 0, [], curves);
 
 const viewOf = (kind: ProsodyMeasureKind) =>
@@ -73,7 +73,7 @@ describe('EncounterVoiceTab voice history', () => {
     it('passes the voice history link callback to the compared overview', () => {
         const onOpen = jest.fn();
         const element = EncounterVoiceTab({
-            reading: readingOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
+            view: comparisonOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
             selectedKind: null,
             voiceHistory: viewOf(ProsodyMeasureKind.MedianPitch),
             onOpenVoiceHistory: onOpen,
@@ -99,7 +99,7 @@ describe('EncounterVoiceTab voice history', () => {
     it('passes the matching measure history to the change explanation', () => {
         const view = viewOf(ProsodyMeasureKind.MedianPitch);
         const element = EncounterVoiceTab({
-            reading: readingOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
+            view: comparisonOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
             selectedKind: ProsodyMeasureKind.MedianPitch,
             voiceHistory: view,
             onOpenVoiceHistory: jest.fn(),
@@ -112,7 +112,7 @@ describe('EncounterVoiceTab voice history', () => {
 
     it('passes a null history measure when the series is missing', () => {
         const element = EncounterVoiceTab({
-            reading: readingOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
+            view: comparisonOf([changeOf(ProsodyMeasureKind.MedianPitch)]),
             selectedKind: ProsodyMeasureKind.MedianPitch,
             voiceHistory: viewOf(ProsodyMeasureKind.LongPauses),
         });

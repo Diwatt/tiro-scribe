@@ -14,7 +14,7 @@ import { QueueState } from '@/ViewModel/Queue/QueueState';
 import { HomePresenter } from './HomePresenter';
 import { HomeSubjectCardLoader } from './HomeSubjectCardLoader';
 import type { HomeScreenView } from './Value/HomeScreenView';
-import { HomeViewReadings } from './Value/HomeViewReadings';
+import { LoadedHome } from './Value/LoadedHome';
 import type { LoadedHomeSubjectCard } from './Value/LoadedHomeSubjectCard';
 
 /**
@@ -44,7 +44,7 @@ export class HomeState {
         pipelineLifecycle: PipelineLifecycle,
         private readonly presenter: HomePresenter,
     ) {
-        this.view$ = computed(() => this.presenter.getView(this.getReadings()));
+        this.view$ = computed(() => this.presenter.getView(this.getLoadedHome()));
         pipelineLifecycle.onProcessingFinished(() => {
             void this.refreshFeed();
         });
@@ -94,14 +94,14 @@ export class HomeState {
         await Promise.all([this.reloadRecentEncounters(), this.reloadSubjectCard()]);
     }
 
-    private getReadings(): HomeViewReadings {
-        return new HomeViewReadings(
+    private getLoadedHome(): LoadedHome {
+        return new LoadedHome(
             this.clock.now(),
             this.recentEncounters$.get(),
             this.subjectCard$.get(),
             this.queueState.queue$.get(),
-            this.deviceMonitor.isCharging.get(),
-            this.deviceMonitor.availableDiskBytes.get(),
+            this.deviceMonitor.isCharging$.get(),
+            this.deviceMonitor.availableDiskBytes$.get(),
             this.modelInstall.getInstallSummary(),
         );
     }

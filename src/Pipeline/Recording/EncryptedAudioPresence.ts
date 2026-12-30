@@ -3,7 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter, QueueItem } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
-import { StepGraph } from '@/Pipeline';
+import { StepGraph } from '../Orchestration/StepGraph';
 
 /**
  * EncryptedAudioPresence - checks the real disk for the encrypted audio files

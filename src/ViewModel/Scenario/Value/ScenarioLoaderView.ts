@@ -2,7 +2,7 @@ import type { ScenarioGuestView } from './ScenarioGuestView';
 import type { ScenarioProgressView } from './ScenarioProgressView';
 import type { ScenarioTherapistView } from './ScenarioTherapistView';
 
-/** The whole scenario loader screen model, computed by ScenarioFormatter. */
+/** The whole scenario loader screen model, computed by ScenarioPresenter. */
 export class ScenarioLoaderView {
     public constructor(
         public readonly title: string,

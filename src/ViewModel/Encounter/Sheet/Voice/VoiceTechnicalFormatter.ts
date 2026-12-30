@@ -11,7 +11,7 @@ export class VoiceTechnicalFormatter {
         Ll: TranslationFunctions,
         locale: string,
         change: VoiceChange,
-        reading: ComparedVoiceView,
+        comparison: ComparedVoiceView,
     ): readonly VoiceTechnicalRow[] {
         const voiceTab = Ll.voiceTab;
         const unit = VoiceWording.getUnit(Ll, change.kind);
@@ -35,9 +35,9 @@ export class VoiceTechnicalFormatter {
                     amount: DecimalLabel.format(Math.abs(change.robustZScore), locale, 1),
                 }),
             ),
-            new VoiceTechnicalRow(voiceTab.technicalReference(), String(reading.nbHabitEncounters)),
-            new VoiceTechnicalRow(voiceTab.technicalSpoken(), voiceTab.minutes({ minutes: reading.spokenMinutes })),
-            new VoiceTechnicalRow(voiceTab.technicalExcluded(), String(reading.nbExcludedTurns)),
+            new VoiceTechnicalRow(voiceTab.technicalReference(), String(comparison.nbHabitEncounters)),
+            new VoiceTechnicalRow(voiceTab.technicalSpoken(), voiceTab.minutes({ minutes: comparison.spokenMinutes })),
+            new VoiceTechnicalRow(voiceTab.technicalExcluded(), String(comparison.nbExcludedTurns)),
         ];
     }
 }

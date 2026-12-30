@@ -62,8 +62,8 @@ describe('VoiceState', () => {
             mockMicrophoneRouteReader,
         );
         // make sure download flag is false so calibration will proceed
-        if (typeof voiceState.isSpeakerModelDownloading?.set === 'function') {
-            voiceState.isSpeakerModelDownloading.set(false);
+        if (typeof voiceState.isSpeakerModelDownloading$?.set === 'function') {
+            voiceState.isSpeakerModelDownloading$.set(false);
         }
     });
 
@@ -71,10 +71,10 @@ describe('VoiceState', () => {
         mockCalibrator.captureVoiceSample = jest.fn().mockRejectedValue(new Error('oops')) as any;
 
         // spy on observable so we can see what gets written
-        const errorSpy = jest.spyOn(voiceState.error, 'set');
+        const errorSpy = jest.spyOn(voiceState.error$, 'set');
 
         // grant permission so the method proceeds past the guard
-        voiceState.hasPermission.set(true);
+        voiceState.hasPermission$.set(true);
 
         await voiceState.calibrateVoice(therapist);
         // ensure any observable notifications or timer callbacks propagate
@@ -102,11 +102,11 @@ describe('VoiceState', () => {
         beforeEach(() => {
             jest.clearAllMocks();
             // Reset permission state
-            if (typeof voiceState.hasPermission?.set === 'function') {
-                voiceState.hasPermission.set(false);
+            if (typeof voiceState.hasPermission$?.set === 'function') {
+                voiceState.hasPermission$.set(false);
             }
-            if (typeof voiceState.isSpeakerModelDownloading?.set === 'function') {
-                voiceState.isSpeakerModelDownloading.set(false);
+            if (typeof voiceState.isSpeakerModelDownloading$?.set === 'function') {
+                voiceState.isSpeakerModelDownloading$.set(false);
             }
         });
 
@@ -116,7 +116,7 @@ describe('VoiceState', () => {
             await voiceState.checkPermission();
 
             expect(SecureRecorder.hasPermission).toHaveBeenCalled();
-            expect(voiceState.hasPermission.get()).toBe(true);
+            expect(voiceState.hasPermission$.get()).toBe(true);
         });
 
         it('checkPermission sets hasPermission to false when denied', async () => {
@@ -125,7 +125,7 @@ describe('VoiceState', () => {
             await voiceState.checkPermission();
 
             expect(SecureRecorder.hasPermission).toHaveBeenCalled();
-            expect(voiceState.hasPermission.get()).toBe(false);
+            expect(voiceState.hasPermission$.get()).toBe(false);
         });
 
         it('checkPermission resolves and keeps hasPermission to false when the check throws', async () => {
@@ -133,7 +133,7 @@ describe('VoiceState', () => {
 
             await expect(voiceState.checkPermission()).resolves.toBeUndefined();
 
-            expect(voiceState.hasPermission.get()).toBe(false);
+            expect(voiceState.hasPermission$.get()).toBe(false);
             expect(mockLogger.error).toHaveBeenCalledWith('[VoiceState] permission check failed', {
                 error: 'microphone unavailable',
             });
@@ -145,7 +145,7 @@ describe('VoiceState', () => {
             await voiceState.requestPermission();
 
             expect(SecureRecorder.requestPermission).toHaveBeenCalled();
-            expect(voiceState.hasPermission.get()).toBe(true);
+            expect(voiceState.hasPermission$.get()).toBe(true);
         });
 
         it('requestPermission sets hasPermission to false when denied', async () => {
@@ -154,13 +154,13 @@ describe('VoiceState', () => {
             await voiceState.requestPermission();
 
             expect(SecureRecorder.requestPermission).toHaveBeenCalled();
-            expect(voiceState.hasPermission.get()).toBe(false);
+            expect(voiceState.hasPermission$.get()).toBe(false);
         });
 
         it('calibrateVoice should return early if permission not granted', async () => {
             // Set permission to false
-            if (typeof voiceState.hasPermission?.set === 'function') {
-                voiceState.hasPermission.set(false);
+            if (typeof voiceState.hasPermission$?.set === 'function') {
+                voiceState.hasPermission$.set(false);
             }
 
             mockCalibrator.captureVoiceSample = jest.fn();
@@ -176,8 +176,8 @@ describe('VoiceState', () => {
 
         it('calibrateVoice should proceed when permission is granted', async () => {
             // Set permission to true
-            if (typeof voiceState.hasPermission?.set === 'function') {
-                voiceState.hasPermission.set(true);
+            if (typeof voiceState.hasPermission$?.set === 'function') {
+                voiceState.hasPermission$.set(true);
             }
 
             const fakeBiocode = new Biocode([1, 2, 3], 0.8);
@@ -191,12 +191,12 @@ describe('VoiceState', () => {
             expect(mockCalibrator.captureVoiceSample).toHaveBeenCalledWith(mockAppConfig.voiceCalibrationDurationMs);
             expect(mockCalibrator.generateBiocode).toHaveBeenCalledWith(expect.any(Float32Array), ReferenceDistance.Close);
             expect(therapist.biocode).toEqual(fakeBiocode.getVector());
-            expect(voiceState.isAwaitingFarCapture.get()).toBe(true);
-            expect(voiceState.isCalibrated.get()).toBe(false);
+            expect(voiceState.isAwaitingFarCapture$.get()).toBe(true);
+            expect(voiceState.isCalibrated$.get()).toBe(false);
         });
 
         it('calibrateVoice far capture completes the enrollment on the second tap', async () => {
-            voiceState.hasPermission.set(true);
+            voiceState.hasPermission$.set(true);
 
             const fakeCloseBiocode = new Biocode([1, 2, 3], 0.8);
             const fakeFarBiocode = new Biocode([3, 2, 1], 0.8);
@@ -212,16 +212,16 @@ describe('VoiceState', () => {
             expect(mockCalibrator.generateBiocode).toHaveBeenLastCalledWith(expect.any(Float32Array), ReferenceDistance.Far);
             expect(therapist.biocode).toEqual(fakeCloseBiocode.getVector());
             expect(therapist.farVector).toEqual(fakeFarBiocode.getVector());
-            expect(voiceState.isAwaitingFarCapture.get()).toBe(false);
-            expect(voiceState.isCalibrated.get()).toBe(true);
+            expect(voiceState.isAwaitingFarCapture$.get()).toBe(false);
+            expect(voiceState.isCalibrated$.get()).toBe(true);
         });
 
         it('reset clears hasPermission', () => {
-            voiceState.hasPermission.set(true);
+            voiceState.hasPermission$.set(true);
 
             voiceState.reset();
 
-            expect(voiceState.hasPermission.get()).toBe(false);
+            expect(voiceState.hasPermission$.get()).toBe(false);
         });
     });
 
@@ -230,8 +230,8 @@ describe('VoiceState', () => {
             await voiceState.ensureSpeakerModel();
 
             expect(mockSpeakerModelPreparer.prepare).toHaveBeenCalled();
-            expect(voiceState.isSpeakerModelReady.get()).toBe(true);
-            expect(voiceState.isSpeakerModelDownloading.get()).toBe(false);
+            expect(voiceState.isSpeakerModelReady$.get()).toBe(true);
+            expect(voiceState.isSpeakerModelDownloading$.get()).toBe(false);
         });
 
         it('clears the downloading flag when the preparation fails', async () => {
@@ -239,8 +239,8 @@ describe('VoiceState', () => {
 
             await expect(voiceState.ensureSpeakerModel()).rejects.toThrow('download failed');
 
-            expect(voiceState.isSpeakerModelReady.get()).toBe(false);
-            expect(voiceState.isSpeakerModelDownloading.get()).toBe(false);
+            expect(voiceState.isSpeakerModelReady$.get()).toBe(false);
+            expect(voiceState.isSpeakerModelDownloading$.get()).toBe(false);
         });
     });
 });

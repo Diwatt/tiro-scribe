@@ -7,25 +7,25 @@ import type { DownloadPanelView } from '@/ViewModel/Home/Value/DownloadPanelView
 import { DownloadPanelAction } from '@/ViewModel/Home/Value/DownloadPanelAction';
 
 interface Props {
-    reading: DownloadPanelView | null;
+    view: DownloadPanelView | null;
     onOpenModels?: () => void;
     onInstall?: () => void;
     onRetry?: () => void;
 }
 
 /** The model installation panel above the record hero; tapping it opens the models page. */
-export function DownloadPanel({ reading, onOpenModels, onInstall, onRetry }: Props): React.JSX.Element | null {
-    if (reading === null) {
+export function DownloadPanel({ view, onOpenModels, onInstall, onRetry }: Props): React.JSX.Element | null {
+    if (view === null) {
         return null;
     }
 
     const handleAction = (): void => {
-        if (reading.action === DownloadPanelAction.Install) {
+        if (view.action === DownloadPanelAction.Install) {
             onInstall?.();
 
             return;
         }
-        if (reading.action === DownloadPanelAction.Retry) {
+        if (view.action === DownloadPanelAction.Retry) {
             onRetry?.();
         }
     };
@@ -35,17 +35,17 @@ export function DownloadPanel({ reading, onOpenModels, onInstall, onRetry }: Pro
             onPress={onOpenModels}
             disabled={onOpenModels === undefined}
             accessibilityRole="button"
-            accessibilityLabel={reading.title}
+            accessibilityLabel={view.title}
             style={({ pressed }) => pressed && STYLES.pressed}
         >
             <Panel>
-                <Text style={STYLES.strong}>{reading.title}</Text>
-                {reading.detail === '' ? null : <Text style={STYLES.detail}>{reading.detail}</Text>}
-                {reading.progress === null ? null : <ProgressBar progress={reading.progress} label={reading.title} />}
-                {reading.actionLabel === null ? null : (
+                <Text style={STYLES.strong}>{view.title}</Text>
+                {view.detail === '' ? null : <Text style={STYLES.detail}>{view.detail}</Text>}
+                {view.progress === null ? null : <ProgressBar progress={view.progress} label={view.title} />}
+                {view.actionLabel === null ? null : (
                     <PillButton
-                        label={reading.actionLabel}
-                        kind={reading.action === DownloadPanelAction.Install ? ButtonKind.Primary : ButtonKind.Outline}
+                        label={view.actionLabel}
+                        kind={view.action === DownloadPanelAction.Install ? ButtonKind.Primary : ButtonKind.Outline}
                         height={Metric.PILL_IN_CARD_HEIGHT}
                         onPress={handleAction}
                     />

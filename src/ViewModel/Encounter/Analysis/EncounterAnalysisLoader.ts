@@ -1,12 +1,11 @@
 import { Container } from '@/Core/Container';
 import type { Encounter, Patient } from '@/Entity';
 import { EncounterNotFoundException } from '@/Exception';
-import { EncounterProgress, EncounterReadiness } from '@/Pipeline';
+import { EncryptedAudioPresence, EncounterProgress, EncounterReadiness } from '@/Pipeline';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { EncryptedAudioPresence } from '@/Service/EncryptedAudioPresence';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { LoadedEncounterAnalysis } from './Value/LoadedEncounterAnalysis';

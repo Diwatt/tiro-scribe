@@ -5,15 +5,15 @@ import { PaperInk } from '@/theme/PaperInk';
 import type { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
 
 interface Props {
-    reading: ScenarioProgressView;
+    view: ScenarioProgressView;
 }
 
 /** Live progress of the scenario ingestion: the session being encrypted and the elapsed time. */
-export function ScenarioProgressCard({ reading }: Props): React.JSX.Element {
+export function ScenarioProgressCard({ view }: Props): React.JSX.Element {
     return (
         <Panel isTonal style={STYLES.panel}>
-            <Text style={STYLES.title}>{reading.sessionLabel}</Text>
-            <Text style={STYLES.line}>{reading.elapsedLabel}</Text>
+            <Text style={STYLES.title}>{view.sessionLabel}</Text>
+            <Text style={STYLES.line}>{view.elapsedLabel}</Text>
         </Panel>
     );
 }

@@ -92,7 +92,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 </View>
             ) : props.selectedTab === EncounterTab.Voice ? (
                 <EncounterVoiceTab
-                    reading={view.voiceTab.reading}
+                    view={view.voiceTab.comparison}
                     selectedKind={props.selectedVoiceKind}
                     voiceHistory={view.voiceTab.history}
                     onSelectChange={props.onSelectVoiceKind}

@@ -1,0 +1,12 @@
+id: observable-is-suffixed
+valid:
+  - "class DeviceMonitor { public readonly isCharging$: Observable<boolean> = observable(false); }"
+  - "class Recording { private readonly state = observable(false); }"
+  - "class EncounterView { public readonly isCharging: boolean = false; }"
+  - "interface DownloadActions { readonly downloadProgress$: Observable<number>; }"
+invalid:
+  - "class DeviceMonitor { public readonly isCharging: Observable<boolean> = observable(false); }"
+  - "class Recording { public readonly state = observable(false); }"
+  - "class Recording { public readonly view = computed(() => true); }"
+  - "class Recording { readonly state: Observable<boolean> = observable(false); }"
+  - "interface DownloadActions { readonly downloadProgress: Observable<number>; }"

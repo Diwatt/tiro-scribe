@@ -107,8 +107,8 @@ const makeState = (options: {
     const logger = makeLogger();
     const appRouter = { back: jest.fn(), open: jest.fn() };
     const deviceMonitor = {
-        isCharging: observable(options.isCharging ?? false),
-        availableDiskBytes: observable<number | null>(options.availableDiskBytes ?? null),
+        isCharging$: observable(options.isCharging ?? false),
+        availableDiskBytes$: observable<number | null>(options.availableDiskBytes ?? null),
     };
     const modelInstall = {
         getInstallSummary: jest.fn(
@@ -312,7 +312,7 @@ describe('HomeState live view', () => {
         await tick();
         expect(state.view$.get().isCharging).toBe(false);
 
-        deviceMonitor.isCharging.set(true);
+        deviceMonitor.isCharging$.set(true);
 
         expect(state.view$.get().isCharging).toBe(true);
     });

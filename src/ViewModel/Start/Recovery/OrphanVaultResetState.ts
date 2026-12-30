@@ -29,10 +29,10 @@ export class OrphanVaultResetState extends AbstractState {
     };
 
     /** Why the screen is shown; the technical detail stays in the logs only. */
-    public readonly cause = observable<VaultRecoveryCause | null>(null);
+    public readonly cause$ = observable<VaultRecoveryCause | null>(null);
 
     /** Two-step reset: the screen proposes, the user confirms, only then the vault is wiped. */
-    public readonly isAwaitingResetConfirmation = observable(false);
+    public readonly isAwaitingResetConfirmation$ = observable(false);
     public readonly view$: ObservableComputed<VaultRecoveryView>;
 
     public constructor(
@@ -45,10 +45,10 @@ export class OrphanVaultResetState extends AbstractState {
         super(logger);
         this.view$ = computed(() =>
             this.presenter.getView(
-                this.cause.get(),
-                this.isAwaitingResetConfirmation.get(),
-                this.isBusy.get(),
-                this.error.get(),
+                this.cause$.get(),
+                this.isAwaitingResetConfirmation$.get(),
+                this.isBusy$.get(),
+                this.error$.get(),
             ),
         );
     }
@@ -56,14 +56,14 @@ export class OrphanVaultResetState extends AbstractState {
     /** A complete vault failed to boot or to unlock: the screen offers a retry
         first, the technical message stays in the logs. */
     public markBootAsFailed(detail: string): void {
-        this.cause.set(VaultRecoveryCause.WontOpen);
+        this.cause$.set(VaultRecoveryCause.WontOpen);
         this.logger.warn('[OrphanVaultResetState] vault failed to open', { detail });
     }
 
     /** Names the classified orphan the boot met; the unlock-failure path
         carries its own detail through markBootAsFailed. */
     public markOrphanState(state: VaultFileState.SetupInterrupted | VaultFileState.KeyfileOrphan): void {
-        this.cause.set(VaultRecoveryCause.InterruptedSetup);
+        this.cause$.set(VaultRecoveryCause.InterruptedSetup);
         this.logger.debug('[OrphanVaultResetState] orphan state classified', {
             orphan: state,
             detail: OrphanVaultResetState.ORPHAN_DETAILS[state],
@@ -74,7 +74,7 @@ export class OrphanVaultResetState extends AbstractState {
         broken one keeps the recovery screen with the same cause. */
     public async retry(): Promise<void> {
         await this.runAsyncAction(async () => {
-            this.error.set(undefined);
+            this.error$.set(undefined);
             const startup = this.getStartup();
             await startup.start();
             const state = startup.stateObservable.get();
@@ -91,26 +91,26 @@ export class OrphanVaultResetState extends AbstractState {
     /** Opens the B3 reset confirmation from the missing-kit screen: the vault
      * itself is intact, only the confirmation owns the erase. */
     public proposeResetFromMissingKit(): void {
-        this.cause.set(VaultRecoveryCause.WontOpen);
-        this.isAwaitingResetConfirmation.set(true);
+        this.cause$.set(VaultRecoveryCause.WontOpen);
+        this.isAwaitingResetConfirmation$.set(true);
         this.logger.debug('[OrphanVaultResetState] reset proposed from the missing kit');
     }
 
     /** Arms the destructive confirmation shown by the screen. */
     public proposeReset(): void {
-        this.isAwaitingResetConfirmation.set(true);
+        this.isAwaitingResetConfirmation$.set(true);
     }
 
     public cancelReset(): void {
-        this.isAwaitingResetConfirmation.set(false);
+        this.isAwaitingResetConfirmation$.set(false);
     }
 
     /** Wipes the vault files and re-creates a fresh vault. Call only after the
         user confirmed the destruction (cf. proposeReset). */
     public async resetVault(): Promise<void> {
         await this.runAsyncAction(async () => {
-            this.isAwaitingResetConfirmation.set(false);
-            this.error.set(undefined);
+            this.isAwaitingResetConfirmation$.set(false);
+            this.error$.set(undefined);
 
             try {
                 await this.vaultLifecycle.resetVaultFiles();
@@ -121,7 +121,7 @@ export class OrphanVaultResetState extends AbstractState {
                     message,
                     errorDetails: error instanceof Error ? error.stack : undefined,
                 });
-                this.error.set(this.presenter.getResetFailedMessage());
+                this.error$.set(this.presenter.getResetFailedMessage());
 
                 return;
             }
@@ -142,8 +142,8 @@ export class OrphanVaultResetState extends AbstractState {
 
     public reset(): void {
         super.reset();
-        this.cause.set(null);
-        this.isAwaitingResetConfirmation.set(false);
+        this.cause$.set(null);
+        this.isAwaitingResetConfirmation$.set(false);
     }
 }
 

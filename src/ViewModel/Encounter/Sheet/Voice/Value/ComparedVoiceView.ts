@@ -4,11 +4,11 @@ import type { VoiceChange } from './VoiceChange';
 import type { VoiceMeasureValue } from './VoiceMeasureValue';
 import type { VoiceRegistryDistribution } from '@/Pipeline';
 import type { VoiceSessionCurves } from './VoiceSessionCurves';
-import { VoiceTabVerdict } from './VoiceTabVerdict';
+import { VoiceComparisonVerdict } from './VoiceComparisonVerdict';
 
 /** The encounter against the patient's habit: what changes (strongest first) and what stays usual. */
 export class ComparedVoiceView {
-    public readonly verdict = VoiceTabVerdict.Compared;
+    public readonly verdict = VoiceComparisonVerdict.Compared;
 
     public constructor(
         public readonly changes: readonly VoiceChange[],

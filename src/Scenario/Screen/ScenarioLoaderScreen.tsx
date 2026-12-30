@@ -50,13 +50,13 @@ export function ScenarioLoaderScreen(props: Props): React.JSX.Element {
             )}
             {view.therapist === null ? null : (
                 <ScenarioTherapistRow
-                    reading={view.therapist}
+                    view={view.therapist}
                     isDisabled={view.isRunning}
                     onEnroll={props.onEnrollTherapist}
                 />
             )}
             {view.failureLabel === null ? null : <Text style={STYLES.failure}>{view.failureLabel}</Text>}
-            {view.progress === null ? null : <ScenarioProgressCard reading={view.progress} />}
+            {view.progress === null ? null : <ScenarioProgressCard view={view.progress} />}
             {view.noticeLabel === null ? null : <Text style={STYLES.notice}>{view.noticeLabel}</Text>}
             {view.pauseActionLabel === null ? null : (
                 <PillButton label={view.pauseActionLabel} kind={ButtonKind.Outline} onPress={props.onTogglePause} />

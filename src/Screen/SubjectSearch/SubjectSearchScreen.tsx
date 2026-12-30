@@ -9,7 +9,7 @@ import { SubjectNoticeScreen } from './SubjectNoticeScreen';
 import { SubjectPassagesScreen } from './SubjectPassagesScreen';
 
 interface Props {
-    reading: SubjectSearchView;
+    view: SubjectSearchView;
     question: string;
     isPassagesExpanded: boolean;
     preparation: SubjectPreparationView | null;
@@ -27,12 +27,12 @@ interface Props {
 /** Subject search screen (G4, G5, G6 and secondary states): renders the screen
  * matching the active view kind and forwards its events. */
 export function SubjectSearchScreen(props: Props): React.JSX.Element {
-    const reading = props.reading;
-    switch (reading.kind) {
+    const view = props.view;
+    switch (view.kind) {
         case SubjectSearchViewKind.Ask:
             return (
                 <SubjectAskScreen
-                    view={reading}
+                    view={view}
                     question={props.question}
                     preparation={props.preparation}
                     onChangeQuestion={props.onQuestionChange}
@@ -44,7 +44,7 @@ export function SubjectSearchScreen(props: Props): React.JSX.Element {
         case SubjectSearchViewKind.Passages:
             return (
                 <SubjectPassagesScreen
-                    view={reading}
+                    view={view}
                     isExpanded={props.isPassagesExpanded}
                     preparation={props.preparation}
                     onToggleExpanded={props.onToggleExpanded}
@@ -56,7 +56,7 @@ export function SubjectSearchScreen(props: Props): React.JSX.Element {
         case SubjectSearchViewKind.Evolution:
             return (
                 <SubjectEvolutionScreen
-                    view={reading}
+                    view={view}
                     preparation={props.preparation}
                     onOpenPassage={props.onOpenPassage}
                     onOpenEncounterPassages={props.onOpenEncounterPassages}
@@ -65,7 +65,7 @@ export function SubjectSearchScreen(props: Props): React.JSX.Element {
             );
         case SubjectSearchViewKind.Notice:
             return (
-                <SubjectNoticeScreen view={reading} onBack={props.onBack} onPrimaryAction={props.onRetry} />
+                <SubjectNoticeScreen view={view} onBack={props.onBack} onPrimaryAction={props.onRetry} />
             );
     }
 }

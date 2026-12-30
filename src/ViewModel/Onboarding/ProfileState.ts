@@ -7,7 +7,7 @@ import { FormValidator, type ProfileStepInput } from './FormValidator';
 import type { ValidationResult } from './OnboardingStep';
 
 export class ProfileState extends AbstractState {
-    public readonly practiceLanguages = observable<string[]>([]);
+    public readonly practiceLanguages$ = observable<string[]>([]);
     private readonly locale: string;
 
     public constructor(
@@ -17,7 +17,7 @@ export class ProfileState extends AbstractState {
     ) {
         super(logger);
         this.locale = localization.getLocale();
-        this.practiceLanguages.set([this.locale]);
+        this.practiceLanguages$.set([this.locale]);
     }
 
     public getProfileStepValidation(data: ProfileStepInput): ValidationResult {
@@ -32,7 +32,7 @@ export class ProfileState extends AbstractState {
 
     public reset(): void {
         super.reset();
-        this.practiceLanguages.set([this.locale]);
+        this.practiceLanguages$.set([this.locale]);
     }
 }
 

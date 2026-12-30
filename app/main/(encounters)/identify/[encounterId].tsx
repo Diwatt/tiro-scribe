@@ -35,17 +35,17 @@ function VoiceIdentificationRoute(): React.JSX.Element {
                     closestPatientName={view.closestPatientName}
                     pseudonym={view.pseudonym}
                     isProvisional={view.isProvisional}
-                    isSelectorOpen={state.isSelectorOpen.get()}
-                    query={state.query.get()}
+                    isSelectorOpen={state.isSelectorOpen$.get()}
+                    query={state.query$.get()}
                     patients={state.getAssignablePatients()}
-                    isNameZoneOpen={state.isNameZoneOpen.get()}
-                    proposals={state.proposals.get()}
-                    isGenerating={state.isGenerating.get()}
-                    selectedProposal={state.selectedProposal.get()}
-                    freeName={state.freeName.get()}
+                    isNameZoneOpen={state.isNameZoneOpen$.get()}
+                    proposals={state.proposals$.get()}
+                    isGenerating={state.isGenerating$.get()}
+                    selectedProposal={state.selectedProposal$.get()}
+                    freeName={state.freeName$.get()}
                     chosenName={state.getChosenName()}
-                    isBusy={state.isBusy.get()}
-                    error={state.error.get()}
+                    isBusy={state.isBusy$.get()}
+                    error={state.error$.get()}
                     onBack={() => state.goBack()}
                     onAssignToClosest={() => void state.assignToClosest()}
                     onChooseOtherSubject={() => void state.openSelector()}

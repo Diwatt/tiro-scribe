@@ -19,7 +19,7 @@ import {
     Transcription,
 } from '@/Entity';
 import type { EncounterRepository, PatientRepository, QueueItemRepository } from '@/Repository';
-import { EncounterReadinessReader } from '@/Service/EncounterReadinessReader';
+import { EncounterReadinessReader } from '@/Pipeline';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { EncounterPreviewLoader } from '@/ViewModel/Encounter/List/EncounterPreviewLoader';
 

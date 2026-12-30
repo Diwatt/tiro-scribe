@@ -47,9 +47,9 @@ export const HomeScreen = observer((): React.JSX.Element => {
                 onRetry={() => void modelInstall.retryInstallation()}
             />
             <WifiRequiredModal
-                visible={modelInstall.setupModalVisible.get()}
-                downloadSizeMB={modelInstall.downloadSizeMB.get()}
-                isUnknownConnection={modelInstall.isUnknownConnection.get()}
+                visible={modelInstall.setupModalVisible$.get()}
+                downloadSizeMB={modelInstall.downloadSizeMB$.get()}
+                isUnknownConnection={modelInstall.isUnknownConnection$.get()}
                 onOpenWifiSettings={() => void modelInstall.openWifiSettings()}
                 onDownloadAnyway={() => void modelInstall.proceedWithCellularDownload()}
                 onClose={() => modelInstall.closeSetupModal()}

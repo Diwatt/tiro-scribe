@@ -69,7 +69,7 @@ describe('DeviceMonitor', () => {
         const reading = buildReading(chargingReader);
         await tick();
 
-        expect(reading.isCharging.get()).toBe(true);
+        expect(reading.isCharging$.get()).toBe(true);
     });
 
     it('keeps the last charging reading when the device reader fails', async () => {
@@ -93,13 +93,13 @@ describe('DeviceMonitor', () => {
 
         batteryListeners[0]?.({ batteryState: Battery.BatteryState.CHARGING });
 
-        expect(reading.isCharging.get()).toBe(true);
+        expect(reading.isCharging$.get()).toBe(true);
     });
 
     it('reads the free disk space at construction', () => {
         const reading = buildReading();
 
-        expect(reading.availableDiskBytes.get()).toBe(41_000_000_000);
+        expect(reading.availableDiskBytes$.get()).toBe(41_000_000_000);
     });
 
     it('rereads the free disk space when a processing pass finishes', () => {
@@ -108,7 +108,7 @@ describe('DeviceMonitor', () => {
 
         processingListener?.(0);
 
-        expect(reading.availableDiskBytes.get()).toBe(39_000_000_000);
+        expect(reading.availableDiskBytes$.get()).toBe(39_000_000_000);
     });
 
     it('leaves the free disk space unknown when the platform cannot answer', () => {
@@ -119,7 +119,7 @@ describe('DeviceMonitor', () => {
 
         const reading = buildReading(undefined, logger);
 
-        expect(reading.availableDiskBytes.get()).toBeNull();
+        expect(reading.availableDiskBytes$.get()).toBeNull();
         expect(logger.error).toHaveBeenCalledWith('[DeviceMonitor] free disk space read failed', {
             message: 'storage unavailable',
         });

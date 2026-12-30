@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import type { Encounter, QueueItem } from '@/Entity';
-import { EncounterReadiness } from '@/Pipeline';
+import { EncounterReadiness } from './Value/EncounterReadiness';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 
 /**

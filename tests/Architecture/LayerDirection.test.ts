@@ -24,7 +24,7 @@ const ALLOWED_DOMAINS: Readonly<Record<string, readonly string[]>> = {
     Localization: ['Core', 'Exception'],
     Math: ['Core', 'Exception', 'Security'],
     Navigation: ['Exception'],
-    Pipeline: ['Api', 'Core', 'Entity', 'Exception', 'InferenceModel', 'Localization', 'Math', 'Repository', 'Service'],
+    Pipeline: ['Api', 'Core', 'Entity', 'Exception', 'InferenceModel', 'Localization', 'Math', 'Repository'],
     Repository: ['Core', 'Database', 'Entity', 'Exception', 'InferenceModel', 'Math', 'Search'],
     Retrieval: ['Core', 'Entity', 'Exception', 'InferenceModel', 'Pipeline', 'Repository', 'Search', 'Service'],
     Scenario: [
@@ -52,7 +52,6 @@ const ALLOWED_DOMAINS: Readonly<Record<string, readonly string[]>> = {
         'InferenceModel',
         'Localization',
         'Math',
-        'Pipeline',
         'Repository',
         'Security',
     ],
@@ -78,6 +77,10 @@ const ALLOWED_DOMAINS: Readonly<Record<string, readonly string[]>> = {
 /** Current reverse dependencies, as `file -> domain`. Shrink this list, never grow it. */
 const LAYER_EXCEPTIONS: readonly string[] = [
     'src/Components/Patient/PatientRow.tsx -> ViewModel',
+    'src/Pipeline/Step/ProsodyStep.ts -> Service',
+    'src/Pipeline/Step/SpeakerAttributionStep.ts -> Service',
+    'src/Service/EncounterRecorder.ts -> Pipeline',
+    'src/Service/PseudonymSuggester.ts -> Pipeline',
 ];
 
 interface FileStat {
@@ -167,7 +170,9 @@ const VIOLATION_SAMPLES: readonly FileStat[] = [
     { path: 'src/ViewModel/Climb.ts', content: "import { Button } from '@/Components';\n" },
     { path: 'src/Screen/Climb.ts', content: "import { Repository } from '@/Repository/EncounterRepository';\n" },
     { path: 'src/Components/Climb.tsx', content: "import { Loop } from '@/Pipeline';\n" },
+    { path: 'src/Pipeline/Climb.ts', content: "import { VoiceCalibrator } from '@/Service';\n" },
     { path: 'src/Service/Climb.ts', content: "import { QueueState } from '@/ViewModel/Queue/QueueState';\n" },
+    { path: 'src/Service/ClimbPipeline.ts', content: "import { StepGraph } from '@/Pipeline';\n" },
 ];
 
 const CLEAN_SAMPLES: readonly FileStat[] = [
@@ -182,8 +187,10 @@ describe(findViolations, () => {
     it('flags alias and relative imports crossing a forbidden layer boundary', () => {
         expect(findViolations(VIOLATION_SAMPLES)).toEqual([
             'src/Components/Climb.tsx -> Pipeline',
+            'src/Pipeline/Climb.ts -> Service',
             'src/Screen/Climb.ts -> Repository',
             'src/Service/Climb.ts -> ViewModel',
+            'src/Service/ClimbPipeline.ts -> Pipeline',
             'src/ViewModel/Climb.ts -> Components',
         ]);
     });
@@ -192,7 +199,7 @@ describe(findViolations, () => {
         expect(findViolations(CLEAN_SAMPLES)).toEqual([]);
     });
 
-    it('keeps the repository free of new reverse dependencies', () => {
+    it('keeps the source free of new reverse dependencies', () => {
         expect(findViolations(readRepoSourceFiles())).toEqual([...LAYER_EXCEPTIONS].sort());
     });
 

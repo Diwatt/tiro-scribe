@@ -5,7 +5,7 @@ import type { LoadedHomeSubjectCard } from './LoadedHomeSubjectCard';
 
 /** What the home presenter reads to build its view: the clock, the feed
  * lists, the live queue and device readings and the model install summary. */
-export class HomeViewReadings {
+export class LoadedHome {
     public constructor(
         public readonly nowMs: number,
         public readonly recent: readonly EncounterPreview[],

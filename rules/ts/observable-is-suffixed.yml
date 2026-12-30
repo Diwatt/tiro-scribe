@@ -1,0 +1,28 @@
+id: observable-is-suffixed
+language: TSX
+severity: error
+message: "A public observable carries the $ suffix: it is a signal, not its value (view$, query$)."
+files:
+  - "src/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  any:
+    - all:
+        - kind: public_field_definition
+        - not:
+            has:
+              kind: accessibility_modifier
+              regex: '^(private|protected)$'
+        - has:
+            field: name
+            regex: '[^$]$'
+        - any:
+            - regex: ':\s*Observable(?:Computed)?\s*<'
+            - regex: '=\s*(?:observable|computed)\s*[<(]'
+    - all:
+        - kind: property_signature
+        - has:
+            field: name
+            regex: '[^$]$'
+        - regex: 'Observable(?:Computed)?\s*<'

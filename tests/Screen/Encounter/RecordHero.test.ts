@@ -3,8 +3,8 @@ import { RecordHeroView } from '@/ViewModel/Home/Value/RecordHeroView';
 import { PaperInk } from '@/theme/PaperInk';
 import { collectText, expandTree, findElements } from '../../helpers/renderTree';
 
-const renderHero = (reading: RecordHeroView, onRecord: () => void = jest.fn()): unknown =>
-    expandTree(RecordHero({ reading, onRecord }));
+const renderHero = (view: RecordHeroView, onRecord: () => void = jest.fn()): unknown =>
+    expandTree(RecordHero({ view, onRecord }));
 
 const findPressable = (element: unknown, label: string) =>
     findElements(element, (props) => props.accessibilityLabel === label)[0];
@@ -26,9 +26,9 @@ const renderedChildrenOf = (pressable: { props: Record<string, unknown> }): unkn
 describe('RecordHero', () => {
     it('shows the start call to action and forwards the press', () => {
         const onRecord = jest.fn();
-        const reading = new RecordHeroView(false, 'Start an encounter', 'Microphone ready');
-        const element = renderHero(reading, onRecord);
-        const pressable = findPressable(element, reading.title);
+        const view = new RecordHeroView(false, 'Start an encounter', 'Microphone ready');
+        const element = renderHero(view, onRecord);
+        const pressable = findPressable(element, view.title);
         const texts = collectText(renderedChildrenOf(pressable));
 
         expect(texts).toContain('Start an encounter');
@@ -40,8 +40,8 @@ describe('RecordHero', () => {
     });
 
     it('keeps the active hero dark with the recording dot', () => {
-        const reading = new RecordHeroView(false, 'Start an encounter', 'Microphone ready');
-        const pressable = findPressable(renderHero(reading), reading.title);
+        const view = new RecordHeroView(false, 'Start an encounter', 'Microphone ready');
+        const pressable = findPressable(renderHero(view), view.title);
         const rootStyles = styleEntriesOf(pressable.props);
 
         expect(rootStyles.filter((entry) => 'backgroundColor' in entry).at(-1)?.backgroundColor).toBe(PaperInk.INK);
@@ -50,9 +50,9 @@ describe('RecordHero', () => {
     });
 
     it('locks the hero with a light ground, a grey dot and no press handler', () => {
-        const reading = new RecordHeroView(true, 'Almost ready to record', 'As soon as the installation is finished.');
-        const element = renderHero(reading);
-        const pressable = findPressable(element, reading.title);
+        const view = new RecordHeroView(true, 'Almost ready to record', 'As soon as the installation is finished.');
+        const element = renderHero(view);
+        const pressable = findPressable(element, view.title);
         const rootStyles = styleEntriesOf(pressable.props);
         const childStyles = findElements(renderedChildrenOf(pressable), () => true).flatMap((entry) =>
             styleEntriesOf(entry.props),

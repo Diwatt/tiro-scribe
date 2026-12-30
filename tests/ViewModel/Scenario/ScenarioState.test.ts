@@ -23,12 +23,23 @@ import { ScenarioIngestProgress } from '@/Scenario/Value/ScenarioIngestProgress'
 import { ScenarioIngestResult } from '@/Scenario/Value/ScenarioIngestResult';
 import { ScenarioPack } from '@/Scenario/Value/ScenarioPack';
 import { ScenarioState } from '@/ViewModel/Scenario/ScenarioState';
-import { ScenarioFormatter } from '@/ViewModel/Scenario/ScenarioFormatter';
+import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
+import type { ScenarioLoaderView } from '@/ViewModel/Scenario/Value/ScenarioLoaderView';
 import { type ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
+import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
+
+const viewOf = (state: ScenarioState): ScenarioLoaderView => {
+    const load = state.view$.get();
+    if (load.verdict !== ScreenLoadVerdict.Ready) {
+        throw new Error(`expected a ready screen, got ${load.verdict}`);
+    }
+
+    return load.view;
+};
 
 const localization = new Localization();
 const LL = localization.getLL();
-const formatter = new ScenarioFormatter(localization);
+const formatter = new ScenarioPresenter(localization);
 
 const makePack = (): ScenarioPack =>
     ScenarioPack.fromJson({
@@ -117,7 +128,7 @@ describe('ScenarioState', () => {
 
         await harness.state.load();
 
-        const view = harness.state.scenario$.get().view;
+        const view = viewOf(harness.state);
         expect(view?.missingPackTitle).toBe(LL.scenario.missingPackTitle());
         expect(view?.missingPackBody).toContain('/sdcard/Android/data/com.tiroscribe.app/files/scenario');
     });
@@ -127,7 +138,7 @@ describe('ScenarioState', () => {
 
         await harness.state.load();
 
-        const view = harness.state.scenario$.get().view;
+        const view = viewOf(harness.state);
         expect(view?.guests).toHaveLength(1);
         expect(view?.guests[0]?.actionLabel).toBe(LL.scenario.ingestGuestOne());
         expect(view?.therapist?.actionLabel).toBe(LL.scenario.enrollTherapist());
@@ -138,7 +149,7 @@ describe('ScenarioState', () => {
 
         await harness.state.load();
 
-        const view = harness.state.scenario$.get().view;
+        const view = viewOf(harness.state);
         expect(view?.missingPackTitle).toBe(LL.scenario.missingPackTitle());
         expect(view?.failureLabel).toContain('broken manifest');
     });
@@ -179,7 +190,7 @@ describe('ScenarioState', () => {
         const progressReadings: (ScenarioProgressView | null | undefined)[] = [];
         harness.ingestor.ingestAll.mockImplementation(async (_pack, onProgress) => {
             onProgress(new ScenarioIngestProgress(guest!, guest!.sessions[0]!, 1, 2, 5_000));
-            progressReadings.push(harness.state.scenario$.get().view?.progress);
+            progressReadings.push(viewOf(harness.state).progress);
 
             return new ScenarioIngestResult(false, 2);
         });
@@ -192,7 +203,7 @@ describe('ScenarioState', () => {
         expect(progressReadings[0]?.sessionLabel).toBe(
             LL.scenario.progressSession({ guest: 'Invité 1', index: 1, total: 2 }),
         );
-        const view = harness.state.scenario$.get().view;
+        const view = viewOf(harness.state);
         expect(view?.noticeLabel).toBe(LL.scenario.doneNotice());
         expect(view?.progress).toBeNull();
     });
@@ -213,7 +224,7 @@ describe('ScenarioState', () => {
 
         await harness.state.ingestAll();
 
-        const view = harness.state.scenario$.get().view;
+        const view = viewOf(harness.state);
         expect(view?.failureLabel).toContain('disk full');
         expect(view?.progress).toBeNull();
         expect(view?.pauseActionLabel).toBeNull();
@@ -224,7 +235,7 @@ describe('ScenarioState', () => {
         await harness.state.load();
         await harness.state.ingestGuest('guest-1');
 
-        expect(harness.state.scenario$.get().view?.pauseActionLabel).toBe(LL.scenario.resume());
+        expect(viewOf(harness.state).pauseActionLabel).toBe(LL.scenario.resume());
 
         await harness.state.togglePause();
 
@@ -259,7 +270,7 @@ describe('ScenarioState', () => {
         await harness.state.resetData();
 
         expect(harness.runEraser.erase).toHaveBeenCalledTimes(1);
-        expect(harness.state.scenario$.get().view?.guests[0]?.actionLabel).toBe(LL.scenario.ingestGuest({ count: 2 }));
+        expect(viewOf(harness.state).guests[0]?.actionLabel).toBe(LL.scenario.ingestGuest({ count: 2 }));
     });
 
     it('reports a failed reset and keeps the current view', async () => {
@@ -268,7 +279,7 @@ describe('ScenarioState', () => {
 
         await harness.state.resetData();
 
-        expect(harness.state.scenario$.get().view?.failureLabel).toContain('disk busy');
+        expect(viewOf(harness.state).failureLabel).toContain('disk busy');
     });
 
     it('ignores a reset while a session runs', async () => {
@@ -293,7 +304,7 @@ describe('ScenarioState', () => {
         await harness.state.enrollTherapist();
 
         expect(harness.therapistEnroller.enroll).toHaveBeenCalledWith('practitioner.wav');
-        expect(harness.state.scenario$.get().view?.therapist?.actionLabel).toBeNull();
+        expect(viewOf(harness.state).therapist?.actionLabel).toBeNull();
     });
 
     it('reports a failed enrollment', async () => {
@@ -303,6 +314,6 @@ describe('ScenarioState', () => {
 
         await harness.state.enrollTherapist();
 
-        expect(harness.state.scenario$.get().view?.failureLabel).toContain('too short');
+        expect(viewOf(harness.state).failureLabel).toContain('too short');
     });
 });

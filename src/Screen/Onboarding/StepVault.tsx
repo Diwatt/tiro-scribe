@@ -9,7 +9,6 @@ import { LanguageOption } from '@/ViewModel/Onboarding/Value/LanguageOption';
 import { PracticeLanguage } from '@/ViewModel/Onboarding/Value/PracticeLanguage';
 import type { OnboardingFormInput } from '@/ViewModel/Onboarding/OnboardingSchema';
 import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
-import { PasswordStrengthFormatter } from '@/ViewModel/Start/PasswordStrengthFormatter';
 
 interface Props {
     step: number;
@@ -21,11 +20,11 @@ export const StepVault = observer(function StepVault({ step, total }: Props): Re
     const { LL } = useLocalization();
     const { watch, setValue, handleSubmit, formState } = useFormContext<OnboardingFormInput>();
     const onboarding = Container.get(OnboardingState);
-    const isBusy = onboarding.account.isBusy.get();
-    const accountError = onboarding.account.error.get();
+    const isBusy = onboarding.account.isBusy$.get();
+    const accountError = onboarding.account.error$.get();
     const password = watch('password');
     const selected = watch('language');
-    const strength = Container.get(PasswordStrengthFormatter).getView(password);
+    const strength = onboarding.account.getPasswordStrengthView(password);
     const languages = PracticeLanguage.CODES.map((code) => new LanguageOption(code, LL.languageName[code]()));
 
     const selectLanguage = useCallback(

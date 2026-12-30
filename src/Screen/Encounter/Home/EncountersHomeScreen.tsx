@@ -48,12 +48,12 @@ export function EncountersHomeScreen(props: Props): React.JSX.Element {
                 trailing={<Tag label={LL.homeScreen.onDevice()} tone={Tone.Privacy} icon={Lock} />}
             />
             <DownloadPanel
-                reading={props.installPanel}
+                view={props.installPanel}
                 onOpenModels={props.onOpenModels}
                 onInstall={props.onInstall}
                 onRetry={props.onRetry}
             />
-            <RecordHero reading={props.recordHero} onRecord={props.onRecord} />
+            <RecordHero view={props.recordHero} onRecord={props.onRecord} />
             <QueuePanel
                 nbWaiting={nbWaiting}
                 isCharging={props.isCharging}

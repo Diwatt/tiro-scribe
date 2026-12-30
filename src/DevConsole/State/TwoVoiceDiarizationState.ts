@@ -61,30 +61,30 @@ export class TwoVoiceDiarizationState {
     }
 
     public readonly state$ = observable(new BenchCheckReading(TwoVoiceDiarizationState.createPendingChecks()));
-    public readonly enrollmentWavFileName = observable(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
+    public readonly enrollmentWavFileName$ = observable(TwoVoiceDiarizationState.DEFAULT_ENROLLMENT_CLOSE_FILE_NAME);
     /** Optional far capture: an empty name enrolls the therapist close-only. */
-    public readonly enrollmentFarWavFileName = observable('');
+    public readonly enrollmentFarWavFileName$ = observable('');
     /** When off, the bench reuses the therapist already enrolled on the device
      * instead of rewriting its voice reference. */
-    public readonly isTherapistReseedEnabled = observable(true);
+    public readonly isTherapistReseedEnabled$ = observable(true);
     /** Optional encounter uuid an explicit purge deletes on top of the manifest
      * leftovers: a bench run from before the purge manifests. */
-    public readonly purgeUuid = observable('');
+    public readonly purgeUuid$ = observable('');
     /** The result line of the last purge action, shown under the purge button. */
-    public readonly purgeReport = observable<string | null>(null);
+    public readonly purgeReport$ = observable<string | null>(null);
 
     /** The calibration section's own check list, independent of the diarization run above. */
     public readonly calibrationState$ = observable(
         new BenchCheckReading(TwoVoiceDiarizationState.createCalibrationPendingChecks()),
     );
 
-    public readonly therapistStartMs = observable('0');
+    public readonly therapistStartMs$ = observable('0');
 
-    public readonly therapistEndMs = observable('0');
+    public readonly therapistEndMs$ = observable('0');
 
-    public readonly patientStartMs = observable('0');
+    public readonly patientStartMs$ = observable('0');
 
-    public readonly patientEndMs = observable('0');
+    public readonly patientEndMs$ = observable('0');
 
     private latestAttributionWallMs = 0;
 
@@ -106,52 +106,52 @@ export class TwoVoiceDiarizationState {
     }
 
     public setEnrollmentWavFileName(input: string): void {
-        this.enrollmentWavFileName.set(input);
+        this.enrollmentWavFileName$.set(input);
     }
 
     public setEnrollmentFarWavFileName(input: string): void {
-        this.enrollmentFarWavFileName.set(input);
+        this.enrollmentFarWavFileName$.set(input);
     }
 
     public setTherapistReseedEnabled(input: boolean): void {
-        this.isTherapistReseedEnabled.set(input);
+        this.isTherapistReseedEnabled$.set(input);
     }
 
     public setPurgeUuid(input: string): void {
-        this.purgeUuid.set(input);
+        this.purgeUuid$.set(input);
     }
 
     public setTherapistStartMs(input: string): void {
-        this.therapistStartMs.set(input);
+        this.therapistStartMs$.set(input);
     }
 
     public setTherapistEndMs(input: string): void {
-        this.therapistEndMs.set(input);
+        this.therapistEndMs$.set(input);
     }
 
     public setPatientStartMs(input: string): void {
-        this.patientStartMs.set(input);
+        this.patientStartMs$.set(input);
     }
 
     public setPatientEndMs(input: string): void {
-        this.patientEndMs.set(input);
+        this.patientEndMs$.set(input);
     }
 
     public isCalibrationFormValid(): boolean {
         return (
             TwoVoiceDiarizationState.isOrderedRange(
-                Number.parseInt(this.therapistStartMs.get(), 10),
-                Number.parseInt(this.therapistEndMs.get(), 10),
+                Number.parseInt(this.therapistStartMs$.get(), 10),
+                Number.parseInt(this.therapistEndMs$.get(), 10),
             ) &&
             TwoVoiceDiarizationState.isOrderedRange(
-                Number.parseInt(this.patientStartMs.get(), 10),
-                Number.parseInt(this.patientEndMs.get(), 10),
+                Number.parseInt(this.patientStartMs$.get(), 10),
+                Number.parseInt(this.patientEndMs$.get(), 10),
             )
         );
     }
 
     public isFormValid(): boolean {
-        return this.enrollmentWavFileName.get().trim().length > 0;
+        return this.enrollmentWavFileName$.get().trim().length > 0;
     }
 
     /** Purges the bench encounters the run manifests list, plus the encounter
@@ -159,12 +159,12 @@ export class TwoVoiceDiarizationState {
     public async purgeBenchEncounters(): Promise<void> {
         try {
             const nbLeftovers = await this.encounterPurge.purgeLeftovers();
-            const nbNamedTargets = await this.purgeNamedEncounter(this.purgeUuid.get().trim());
+            const nbNamedTargets = await this.purgeNamedEncounter(this.purgeUuid$.get().trim());
             this.state$.error.set(null);
-            this.purgeReport.set(`purged ${nbLeftovers + nbNamedTargets} bench encounters`);
+            this.purgeReport$.set(`purged ${nbLeftovers + nbNamedTargets} bench encounters`);
         } catch (error: unknown) {
             const message = ErrorMessage.describe(error);
-            this.purgeReport.set(null);
+            this.purgeReport$.set(null);
             this.state$.error.set(message);
         }
     }
@@ -176,11 +176,11 @@ export class TwoVoiceDiarizationState {
         }
         await this.run(
             TwoVoiceDiarizationState.getDocumentsPath(TwoVoiceDiarizationState.DEFAULT_WAV_FILE_NAME),
-            TwoVoiceDiarizationState.getDocumentsPath(this.enrollmentWavFileName.get().trim()),
-            this.enrollmentFarWavFileName.get().trim().length > 0
-                ? TwoVoiceDiarizationState.getDocumentsPath(this.enrollmentFarWavFileName.get().trim())
+            TwoVoiceDiarizationState.getDocumentsPath(this.enrollmentWavFileName$.get().trim()),
+            this.enrollmentFarWavFileName$.get().trim().length > 0
+                ? TwoVoiceDiarizationState.getDocumentsPath(this.enrollmentFarWavFileName$.get().trim())
                 : null,
-            this.isTherapistReseedEnabled.get(),
+            this.isTherapistReseedEnabled$.get(),
         );
     }
 
@@ -227,10 +227,10 @@ export class TwoVoiceDiarizationState {
         await this.runCalibration(
             wavPath,
             new TimeRange(
-                Number.parseInt(this.therapistStartMs.get(), 10),
-                Number.parseInt(this.therapistEndMs.get(), 10),
+                Number.parseInt(this.therapistStartMs$.get(), 10),
+                Number.parseInt(this.therapistEndMs$.get(), 10),
             ),
-            new TimeRange(Number.parseInt(this.patientStartMs.get(), 10), Number.parseInt(this.patientEndMs.get(), 10)),
+            new TimeRange(Number.parseInt(this.patientStartMs$.get(), 10), Number.parseInt(this.patientEndMs$.get(), 10)),
         );
     }
 

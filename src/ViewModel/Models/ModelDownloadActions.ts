@@ -5,8 +5,8 @@ import type { ModelDownloadProgress } from '@/InferenceModel/Installation/ModelD
  * live downloads, their size reading and the download actions with the Wi-Fi
  * consent they can require. */
 export interface ModelDownloadActions {
-    readonly downloadSizeMB: Observable<number>;
-    readonly downloadProgress: Observable<ModelDownloadProgress>;
+    readonly downloadSizeMB$: Observable<number>;
+    readonly downloadProgress$: Observable<ModelDownloadProgress>;
     beginModelDownload(): Promise<void>;
     openWifiSettings(): Promise<void>;
     proceedWithCellularDownload(): Promise<void>;

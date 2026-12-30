@@ -156,9 +156,9 @@ describe(KitRecoveryState, () => {
             await harness.state.verifyCode();
 
             expect(harness.decryptWithRecoveryCode).toHaveBeenCalledWith(CONTENT, VALID_CODE);
-            expect(harness.state.isCodeVerified.get()).toBe(true);
-            expect(harness.state.code.get()).toBe('');
-            expect(harness.state.codeResult.get()).toBe(KitCodeResult.Idle);
+            expect(harness.state.isCodeVerified$.get()).toBe(true);
+            expect(harness.state.code$.get()).toBe('');
+            expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Idle);
             expect(harness.router.replace).toHaveBeenCalledWith(Routes.KIT_NEW_PASSWORD);
         });
 
@@ -169,13 +169,13 @@ describe(KitRecoveryState, () => {
             await harness.state.verifyCode();
 
             expect(harness.read).not.toHaveBeenCalled();
-            expect(harness.state.codeResult.get()).toBe(KitCodeResult.Idle);
+            expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Idle);
         });
 
         it('ignores a second verification while one is still running', async () => {
             const harness = createHarness();
             harness.state.setCode(VALID_CODE);
-            harness.state.codeResult.set(KitCodeResult.Verifying);
+            harness.state.codeResult$.set(KitCodeResult.Verifying);
 
             await harness.state.verifyCode();
 
@@ -188,8 +188,8 @@ describe(KitRecoveryState, () => {
 
             await harness.state.verifyCode();
 
-            expect(harness.state.codeResult.get()).toBe(KitCodeResult.Refused);
-            expect(harness.state.isCodeVerified.get()).toBe(false);
+            expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Refused);
+            expect(harness.state.isCodeVerified$.get()).toBe(false);
             expect(harness.write).not.toHaveBeenCalled();
             expect(harness.router.replace).not.toHaveBeenCalled();
             expect(loggedTextOf(harness.logger)).not.toContain(VALID_CODE);
@@ -202,7 +202,7 @@ describe(KitRecoveryState, () => {
 
             await harness.state.verifyCode();
 
-            expect(harness.state.codeResult.get()).toBe(KitCodeResult.Unreadable);
+            expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Unreadable);
             expect(loggedTextOf(harness.logger)).not.toContain(VALID_CODE);
             expect(loggedTextOf(harness.logger)).not.toContain('ABCDEFGHJKLM');
         });
@@ -217,7 +217,7 @@ describe(KitRecoveryState, () => {
 
             await harness.state.verifyCode();
 
-            expect(harness.state.codeResult.get()).toBe(KitCodeResult.Unreadable);
+            expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Unreadable);
             expect(harness.router.replace).not.toHaveBeenCalled();
         });
     });
@@ -225,21 +225,21 @@ describe(KitRecoveryState, () => {
     describe('setCode', () => {
         it('clears a refused outcome when the user edits the code', () => {
             const harness = createHarness();
-            harness.state.codeResult.set(KitCodeResult.Refused);
+            harness.state.codeResult$.set(KitCodeResult.Refused);
 
             harness.state.setCode('ABCD');
 
-            expect(harness.state.code.get()).toBe('ABCD');
-            expect(harness.state.codeResult.get()).toBe(KitCodeResult.Idle);
+            expect(harness.state.code$.get()).toBe('ABCD');
+            expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Idle);
         });
 
         it('keeps a non-refused outcome when the user edits the code', () => {
             const harness = createHarness();
-            harness.state.codeResult.set(KitCodeResult.Unreadable);
+            harness.state.codeResult$.set(KitCodeResult.Unreadable);
 
             harness.state.setCode('ABCD');
 
-            expect(harness.state.codeResult.get()).toBe(KitCodeResult.Unreadable);
+            expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Unreadable);
         });
     });
 
@@ -304,10 +304,10 @@ describe(KitRecoveryState, () => {
             expect(Database.initialize).toHaveBeenCalledWith(expect.objectContaining({ dbKey }));
             expect(appStartup.run).toHaveBeenCalledTimes(1);
             expect(router.replace).toHaveBeenLastCalledWith(Routes.HOME);
-            expect(state.code.get()).toBe('');
-            expect(state.password.get()).toBe('');
-            expect(state.confirmation.get()).toBe('');
-            expect(state.isCodeVerified.get()).toBe(false);
+            expect(state.code$.get()).toBe('');
+            expect(state.password$.get()).toBe('');
+            expect(state.confirmation$.get()).toBe('');
+            expect(state.isCodeVerified$.get()).toBe(false);
             expect((state as unknown as { dbKey: string | null }).dbKey).toBeNull();
             expect(loggedTextOf(logger)).not.toContain(NEW_PASSWORD);
             expect(loggedTextOf(logger)).not.toContain(VALID_CODE);
@@ -316,7 +316,7 @@ describe(KitRecoveryState, () => {
 
         it('ignores a save while another save is already running', async () => {
             const harness = createHarness();
-            harness.state.passwordResult.set(KitPasswordResult.Saving);
+            harness.state.passwordResult$.set(KitPasswordResult.Saving);
             fillValidPassword(harness.state);
 
             await harness.state.saveNewPassword();
@@ -331,9 +331,9 @@ describe(KitRecoveryState, () => {
 
             await harness.state.saveNewPassword();
 
-            expect(harness.state.validationError.get()).toBe(harness.localization.getLL().kitRecovery.passwordTooShort());
+            expect(harness.state.validationError$.get()).toBe(harness.localization.getLL().kitRecovery.passwordTooShort());
             expect(harness.read).not.toHaveBeenCalled();
-            expect(harness.state.passwordResult.get()).toBe(KitPasswordResult.Idle);
+            expect(harness.state.passwordResult$.get()).toBe(KitPasswordResult.Idle);
         });
 
         it('rejects a confirmation that does not match the password', async () => {
@@ -344,7 +344,7 @@ describe(KitRecoveryState, () => {
 
             await harness.state.saveNewPassword();
 
-            expect(harness.state.validationError.get()).toBe(harness.localization.getLL().kitRecovery.passwordMismatch());
+            expect(harness.state.validationError$.get()).toBe(harness.localization.getLL().kitRecovery.passwordMismatch());
             expect(harness.write).not.toHaveBeenCalled();
         });
 
@@ -366,8 +366,8 @@ describe(KitRecoveryState, () => {
 
             await harness.state.saveNewPassword();
 
-            expect(harness.state.passwordResult.get()).toBe(KitPasswordResult.Failed);
-            expect(harness.state.password.get()).toBe(NEW_PASSWORD);
+            expect(harness.state.passwordResult$.get()).toBe(KitPasswordResult.Failed);
+            expect(harness.state.password$.get()).toBe(NEW_PASSWORD);
             expect(harness.router.replace).not.toHaveBeenCalledWith(Routes.HOME);
             expect(loggedTextOf(harness.logger)).not.toContain(NEW_PASSWORD);
         });
@@ -383,7 +383,7 @@ describe(KitRecoveryState, () => {
 
             await harness.state.saveNewPassword();
 
-            expect(harness.state.passwordResult.get()).toBe(KitPasswordResult.Failed);
+            expect(harness.state.passwordResult$.get()).toBe(KitPasswordResult.Failed);
             expect(harness.write).not.toHaveBeenCalled();
         });
 
@@ -401,8 +401,8 @@ describe(KitRecoveryState, () => {
 
             await harness.state.saveNewPassword();
 
-            expect(harness.state.passwordResult.get()).toBe(KitPasswordResult.Failed);
-            expect(harness.state.password.get()).toBe(NEW_PASSWORD);
+            expect(harness.state.passwordResult$.get()).toBe(KitPasswordResult.Failed);
+            expect(harness.state.password$.get()).toBe(NEW_PASSWORD);
             expect((harness.state as unknown as { dbKey: string | null }).dbKey).toBe(DB_KEY);
             expect(harness.router.replace).not.toHaveBeenCalledWith(Routes.HOME);
             expect(loggedTextOf(harness.logger)).not.toContain(NEW_PASSWORD);
@@ -434,7 +434,7 @@ describe(KitRecoveryState, () => {
 
             expect(harness.orphanVaultReset.markBootAsFailed).toHaveBeenCalledWith('database locked');
             expect(harness.router.replace).toHaveBeenCalledWith(Routes.RECOVERY);
-            expect(harness.state.password.get()).toBe('');
+            expect(harness.state.password$.get()).toBe('');
             expect((harness.state as unknown as { dbKey: string | null }).dbKey).toBeNull();
         });
 
@@ -464,22 +464,22 @@ describe(KitRecoveryState, () => {
     describe('setters', () => {
         it('clears the validation error when the password changes', () => {
             const harness = createHarness();
-            harness.state.validationError.set('previous error');
+            harness.state.validationError$.set('previous error');
 
             harness.state.setPassword('typed');
 
-            expect(harness.state.password.get()).toBe('typed');
-            expect(harness.state.validationError.get()).toBeNull();
+            expect(harness.state.password$.get()).toBe('typed');
+            expect(harness.state.validationError$.get()).toBeNull();
         });
 
         it('clears the validation error when the confirmation changes', () => {
             const harness = createHarness();
-            harness.state.validationError.set('previous error');
+            harness.state.validationError$.set('previous error');
 
             harness.state.setConfirmation('typed');
 
-            expect(harness.state.confirmation.get()).toBe('typed');
-            expect(harness.state.validationError.get()).toBeNull();
+            expect(harness.state.confirmation$.get()).toBe('typed');
+            expect(harness.state.validationError$.get()).toBeNull();
         });
     });
 
@@ -489,18 +489,18 @@ describe(KitRecoveryState, () => {
             await verifyWithHarness(harness);
             harness.state.setPassword(NEW_PASSWORD);
             harness.state.setConfirmation(NEW_PASSWORD);
-            harness.state.validationError.set('error');
-            harness.state.passwordResult.set(KitPasswordResult.Failed);
+            harness.state.validationError$.set('error');
+            harness.state.passwordResult$.set(KitPasswordResult.Failed);
 
             harness.state.reset();
 
-            expect(harness.state.code.get()).toBe('');
-            expect(harness.state.codeResult.get()).toBe(KitCodeResult.Idle);
-            expect(harness.state.isCodeVerified.get()).toBe(false);
-            expect(harness.state.password.get()).toBe('');
-            expect(harness.state.confirmation.get()).toBe('');
-            expect(harness.state.passwordResult.get()).toBe(KitPasswordResult.Idle);
-            expect(harness.state.validationError.get()).toBeNull();
+            expect(harness.state.code$.get()).toBe('');
+            expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Idle);
+            expect(harness.state.isCodeVerified$.get()).toBe(false);
+            expect(harness.state.password$.get()).toBe('');
+            expect(harness.state.confirmation$.get()).toBe('');
+            expect(harness.state.passwordResult$.get()).toBe(KitPasswordResult.Idle);
+            expect(harness.state.validationError$.get()).toBeNull();
             expect((harness.state as unknown as { dbKey: string | null }).dbKey).toBeNull();
         });
 
@@ -510,8 +510,8 @@ describe(KitRecoveryState, () => {
 
             harness.state.clearCodeEntry();
 
-            expect(harness.state.code.get()).toBe('');
-            expect(harness.state.isCodeVerified.get()).toBe(true);
+            expect(harness.state.code$.get()).toBe('');
+            expect(harness.state.isCodeVerified$.get()).toBe(true);
             expect((harness.state as unknown as { dbKey: string | null }).dbKey).toBe(DB_KEY);
         });
     });
@@ -546,8 +546,8 @@ describe(KitRecoveryState, () => {
 
             harness.state.setPassword('password');
             harness.state.setConfirmation('password');
-            harness.state.passwordResult.set(KitPasswordResult.Saving);
-            harness.state.validationError.set('too short');
+            harness.state.passwordResult$.set(KitPasswordResult.Saving);
+            harness.state.validationError$.set('too short');
             const view = harness.state.newPasswordView$.get();
 
             expect(view.password).toBe('password');
@@ -567,8 +567,8 @@ describe(KitRecoveryState, () => {
             harness.state.openCodeEntry();
 
             expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.KIT_CODE);
-            expect(harness.state.password.get()).toBe('');
-            expect(harness.state.isCodeVerified.get()).toBe(false);
+            expect(harness.state.password$.get()).toBe('');
+            expect(harness.state.isCodeVerified$.get()).toBe(false);
             expect((harness.state as unknown as { dbKey: string | null }).dbKey).toBeNull();
         });
 
@@ -580,8 +580,8 @@ describe(KitRecoveryState, () => {
             harness.state.openMissing();
 
             expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.KIT_MISSING);
-            expect(harness.state.code.get()).toBe('');
-            expect(harness.state.password.get()).toBe('');
+            expect(harness.state.code$.get()).toBe('');
+            expect(harness.state.password$.get()).toBe('');
         });
 
         it('routes back to the password unlock screen with a clean state', async () => {
@@ -591,7 +591,7 @@ describe(KitRecoveryState, () => {
             harness.state.retryPassword();
 
             expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.UNLOCK);
-            expect(harness.state.code.get()).toBe('');
+            expect(harness.state.code$.get()).toBe('');
         });
 
         it('routes to the B3 confirmation with a clean state', async () => {
@@ -602,7 +602,7 @@ describe(KitRecoveryState, () => {
 
             expect(harness.orphanVaultReset.proposeResetFromMissingKit).toHaveBeenCalledTimes(1);
             expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.RECOVERY);
-            expect(harness.state.password.get()).toBe('');
+            expect(harness.state.password$.get()).toBe('');
         });
     });
 });

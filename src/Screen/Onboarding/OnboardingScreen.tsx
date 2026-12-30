@@ -25,7 +25,7 @@ export interface OnboardingScreenProps {
 export const OnboardingScreen = observer((_props: OnboardingScreenProps): React.JSX.Element => {
     const { locale } = useLocalization();
     const onboarding = Container.get(OnboardingState);
-    const step = onboarding.step.get() ?? OnboardingStep.Account;
+    const step = onboarding.step$.get() ?? OnboardingStep.Account;
     const stepPosition = OnboardingState.getStepPosition(step);
     const total = OnboardingState.VISIBLE_STEPS.length;
 

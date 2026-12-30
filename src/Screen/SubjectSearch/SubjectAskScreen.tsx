@@ -34,7 +34,7 @@ export function SubjectAskScreen(props: Props): React.JSX.Element {
                 <Text style={TypeScale.CAPTION}>{props.view.subtitle}</Text>
             </View>
             {props.preparation === null || props.preparation === undefined ? null : (
-                <SubjectPreparationNotice reading={props.preparation} />
+                <SubjectPreparationNotice view={props.preparation} />
             )}
             <SearchField
                 placeholder={props.view.placeholder}

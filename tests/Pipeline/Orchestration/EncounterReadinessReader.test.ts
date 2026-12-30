@@ -9,7 +9,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Encounter, QueueItem, QueueItemStatus, StepKey } from '@/Entity';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { EncounterReadinessReader } from '@/Service/EncounterReadinessReader';
+import { EncounterReadinessReader } from '@/Pipeline';
 
 dayjs.extend(utc);
 

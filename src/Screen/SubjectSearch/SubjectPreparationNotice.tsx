@@ -5,16 +5,16 @@ import { PaperInk } from '@/theme/PaperInk';
 import type { SubjectPreparationView } from '@/ViewModel/SubjectSearch/Value/SubjectPreparationView';
 
 interface Props {
-    reading: SubjectPreparationView;
+    view: SubjectPreparationView;
 }
 
 /** Partial readiness notice: how many encounters are ready and that the rest
  * will follow while charging, without blocking the ready ones. */
-export function SubjectPreparationNotice({ reading }: Props): React.JSX.Element {
+export function SubjectPreparationNotice({ view }: Props): React.JSX.Element {
     return (
         <Panel isTonal style={STYLES.panel}>
-            <Text style={STYLES.title}>{reading.title}</Text>
-            <Text style={STYLES.body}>{reading.body}</Text>
+            <Text style={STYLES.title}>{view.title}</Text>
+            <Text style={STYLES.body}>{view.body}</Text>
         </Panel>
     );
 }

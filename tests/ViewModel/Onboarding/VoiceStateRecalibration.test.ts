@@ -67,7 +67,7 @@ describe('VoiceState recalibration', () => {
             mockCalibrator,
             mockMicrophoneRouteReader,
         );
-        voiceState.hasPermission.set(true);
+        voiceState.hasPermission$.set(true);
     });
 
     it('calibration lands the close reference on the first tap and flags the far step', async () => {
@@ -78,9 +78,9 @@ describe('VoiceState recalibration', () => {
         expect(therapist.getBiocode()).toEqual([0.9, 0.1]);
         expect(therapist.getBiocodeModelVersion()).toBe(SpeakerModelContract.MODEL_VERSION);
         expect(therapist.getFarVector()).toEqual([]);
-        expect(voiceState.isAwaitingFarCapture.get()).toBe(true);
-        expect(voiceState.isCalibrated.get()).toBe(false);
-        expect(voiceState.error.get()).toBeUndefined();
+        expect(voiceState.isAwaitingFarCapture$.get()).toBe(true);
+        expect(voiceState.isCalibrated$.get()).toBe(false);
+        expect(voiceState.error$.get()).toBeUndefined();
     });
 
     it('the far tap lands the far reference, clears the flag and completes the calibration', async () => {
@@ -91,22 +91,22 @@ describe('VoiceState recalibration', () => {
         expect(mockCalibrator.generateBiocode).toHaveBeenLastCalledWith(expect.any(Float32Array), ReferenceDistance.Far);
         expect(therapist.getBiocode()).toEqual([0.9, 0.1]);
         expect(therapist.getFarVector()).toEqual([0.2, 0.8]);
-        expect(voiceState.isAwaitingFarCapture.get()).toBe(false);
-        expect(voiceState.isCalibrated.get()).toBe(true);
-        expect(voiceState.error.get()).toBeUndefined();
+        expect(voiceState.isAwaitingFarCapture$.get()).toBe(false);
+        expect(voiceState.isCalibrated$.get()).toBe(true);
+        expect(voiceState.error$.get()).toBeUndefined();
     });
 
     it('the far tap is a no-op before the close capture', async () => {
         await voiceState.captureFarVoice(therapist);
 
         expect(mockCalibrator.captureVoiceSample).not.toHaveBeenCalled();
-        expect(voiceState.isCalibrated.get()).toBe(false);
+        expect(voiceState.isCalibrated$.get()).toBe(false);
     });
 
     it('calibration ends with the capture distance cleared', async () => {
         await voiceState.calibrateVoice(therapist);
 
-        expect(voiceState.calibrationDistance.get()).toBeNull();
+        expect(voiceState.calibrationDistance$.get()).toBeNull();
     });
 
     it('isCalibrated clears while a second calibration is in flight', async () => {
@@ -122,37 +122,37 @@ describe('VoiceState recalibration', () => {
         await tick();
         captureGate.release?.();
         await flushCalibration();
-        expect(voiceState.isCalibrated.get()).toBe(false);
-        expect(voiceState.isAwaitingFarCapture.get()).toBe(true);
+        expect(voiceState.isCalibrated$.get()).toBe(false);
+        expect(voiceState.isAwaitingFarCapture$.get()).toBe(true);
 
         const second = voiceState.captureFarVoice(therapist);
         await tick();
-        expect(voiceState.isCalibrated.get()).toBe(false);
+        expect(voiceState.isCalibrated$.get()).toBe(false);
 
         captureGate.release?.();
         await flushCalibration();
         await second;
-        expect(voiceState.isCalibrated.get()).toBe(true);
-        expect(voiceState.isAwaitingFarCapture.get()).toBe(false);
+        expect(voiceState.isCalibrated$.get()).toBe(true);
+        expect(voiceState.isAwaitingFarCapture$.get()).toBe(false);
     });
 
     it('a missing calibration target reports the fallback wording', async () => {
         await voiceState.calibrateVoice(null);
 
-        expect(voiceState.error.get()).toBe('fallback calibration failure');
-        expect(voiceState.isCalibrated.get()).toBe(false);
+        expect(voiceState.error$.get()).toBe('fallback calibration failure');
+        expect(voiceState.isCalibrated$.get()).toBe(false);
     });
 
     describe('getCalibrationStatus', () => {
         it('a running speaker model download wins over the other inputs', () => {
-            voiceState.hasPermission.set(false);
-            voiceState.isSpeakerModelDownloading.set(true);
+            voiceState.hasPermission$.set(false);
+            voiceState.isSpeakerModelDownloading$.set(true);
 
             expect(voiceState.getCalibrationStatus()).toBe(CalibrationStatus.Downloading);
         });
 
         it('a missing microphone permission asks for it', () => {
-            voiceState.hasPermission.set(false);
+            voiceState.hasPermission$.set(false);
 
             expect(voiceState.getCalibrationStatus()).toBe(CalibrationStatus.NeedsPermission);
         });
@@ -162,29 +162,29 @@ describe('VoiceState recalibration', () => {
         });
 
         it('a busy recording phase shows the close recording status', () => {
-            voiceState.isBusy.set(true);
-            voiceState.calibrationPhase.set('recording');
-            voiceState.calibrationDistance.set(ReferenceDistance.Close);
+            voiceState.isBusy$.set(true);
+            voiceState.calibrationPhase$.set('recording');
+            voiceState.calibrationDistance$.set(ReferenceDistance.Close);
 
             expect(voiceState.getCalibrationStatus()).toBe(CalibrationStatus.RecordingClose);
         });
 
         it('a busy far recording phase shows the far recording status', () => {
-            voiceState.isBusy.set(true);
-            voiceState.calibrationPhase.set('recording');
-            voiceState.calibrationDistance.set(ReferenceDistance.Far);
+            voiceState.isBusy$.set(true);
+            voiceState.calibrationPhase$.set('recording');
+            voiceState.calibrationDistance$.set(ReferenceDistance.Far);
 
             expect(voiceState.getCalibrationStatus()).toBe(CalibrationStatus.RecordingFar);
         });
 
         it('the wait between the two captures is its own status', () => {
-            voiceState.isAwaitingFarCapture.set(true);
+            voiceState.isAwaitingFarCapture$.set(true);
 
             expect(voiceState.getCalibrationStatus()).toBe(CalibrationStatus.AwaitingFarCapture);
         });
 
         it('any other busy phase shows the processing status', () => {
-            voiceState.isBusy.set(true);
+            voiceState.isBusy$.set(true);
 
             expect(voiceState.getCalibrationStatus()).toBe(CalibrationStatus.Processing);
         });
@@ -192,31 +192,31 @@ describe('VoiceState recalibration', () => {
 
     describe('isMicrophoneFlowActive', () => {
         it('the permission ask, a capture and its compute engage the microphone flow', () => {
-            voiceState.hasPermission.set(false);
+            voiceState.hasPermission$.set(false);
             expect(voiceState.isMicrophoneFlowActive()).toBe(true);
 
-            voiceState.hasPermission.set(true);
-            voiceState.isBusy.set(true);
-            voiceState.calibrationPhase.set('recording');
-            voiceState.calibrationDistance.set(ReferenceDistance.Close);
+            voiceState.hasPermission$.set(true);
+            voiceState.isBusy$.set(true);
+            voiceState.calibrationPhase$.set('recording');
+            voiceState.calibrationDistance$.set(ReferenceDistance.Close);
             expect(voiceState.isMicrophoneFlowActive()).toBe(true);
 
-            voiceState.calibrationDistance.set(ReferenceDistance.Far);
+            voiceState.calibrationDistance$.set(ReferenceDistance.Far);
             expect(voiceState.isMicrophoneFlowActive()).toBe(true);
 
-            voiceState.calibrationPhase.set('processing');
+            voiceState.calibrationPhase$.set('processing');
             expect(voiceState.isMicrophoneFlowActive()).toBe(true);
         });
 
         it('idle, downloading and the far wait leave the microphone flow free', () => {
-            voiceState.hasPermission.set(true);
+            voiceState.hasPermission$.set(true);
             expect(voiceState.isMicrophoneFlowActive()).toBe(false);
 
-            voiceState.isSpeakerModelDownloading.set(true);
+            voiceState.isSpeakerModelDownloading$.set(true);
             expect(voiceState.isMicrophoneFlowActive()).toBe(false);
 
-            voiceState.isSpeakerModelDownloading.set(false);
-            voiceState.isAwaitingFarCapture.set(true);
+            voiceState.isSpeakerModelDownloading$.set(false);
+            voiceState.isAwaitingFarCapture$.set(true);
             expect(voiceState.isMicrophoneFlowActive()).toBe(false);
         });
     });
@@ -227,7 +227,7 @@ describe('VoiceState recalibration', () => {
 
             voiceState.refreshMicrophoneRoute();
 
-            expect(voiceState.microphoneRoute.get()).toBe(MicrophoneRouteKind.Bluetooth);
+            expect(voiceState.microphoneRoute$.get()).toBe(MicrophoneRouteKind.Bluetooth);
             expect(voiceState.isMicrophoneOnBluetooth()).toBe(true);
         });
 
@@ -240,11 +240,11 @@ describe('VoiceState recalibration', () => {
         });
 
         it('reset clears the route hint', () => {
-            voiceState.microphoneRoute.set(MicrophoneRouteKind.Bluetooth);
+            voiceState.microphoneRoute$.set(MicrophoneRouteKind.Bluetooth);
 
             voiceState.reset();
 
-            expect(voiceState.microphoneRoute.get()).toBe(MicrophoneRouteKind.Unknown);
+            expect(voiceState.microphoneRoute$.get()).toBe(MicrophoneRouteKind.Unknown);
         });
     });
 

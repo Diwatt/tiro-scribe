@@ -71,9 +71,9 @@ describe(AsrEngineSwitchState, () => {
         expect(modelCache.unloadCapabilities).toHaveBeenCalledWith(['asr']);
         expect(downloader.download).toHaveBeenCalledWith('asr', 'fr');
         expect(lifecycle.requestProcessing).toHaveBeenCalled();
-        expect(state.isDownloading.get()).toBe(false);
-        expect(state.downloadSummary.get()).toBe('asr-parakeet-ultra-int8 installed');
-        expect(state.error.get()).toBeNull();
+        expect(state.isDownloading$.get()).toBe(false);
+        expect(state.downloadSummary$.get()).toBe('asr-parakeet-ultra-int8 installed');
+        expect(state.error$.get()).toBeNull();
     });
 
     it('tracks the progress of an in-flight download until it completes', async () => {
@@ -83,15 +83,15 @@ describe(AsrEngineSwitchState, () => {
 
         await state.select(AsrEngineKind.ParakeetUltra);
 
-        expect(state.isDownloading.get()).toBe(true);
-        expect(state.downloadSummary.get()).toBe('asr-parakeet-ultra-int8 · 0%');
+        expect(state.isDownloading$.get()).toBe(true);
+        expect(state.downloadSummary$.get()).toBe('asr-parakeet-ultra-int8 · 0%');
         fixture.progress$.set(42);
-        expect(state.downloadSummary.get()).toBe('asr-parakeet-ultra-int8 · 42%');
+        expect(state.downloadSummary$.get()).toBe('asr-parakeet-ultra-int8 · 42%');
         fixture.state$.set(DownloadState.Completed);
 
-        expect(state.isDownloading.get()).toBe(false);
-        expect(state.downloadSummary.get()).toBe('asr-parakeet-ultra-int8 installed');
-        expect(state.error.get()).toBeNull();
+        expect(state.isDownloading$.get()).toBe(false);
+        expect(state.downloadSummary$.get()).toBe('asr-parakeet-ultra-int8 installed');
+        expect(state.error$.get()).toBeNull();
     });
 
     it('surfaces the error of a failed download', async () => {
@@ -101,8 +101,8 @@ describe(AsrEngineSwitchState, () => {
 
         await state.select(AsrEngineKind.ParakeetUltra);
 
-        expect(state.isDownloading.get()).toBe(false);
-        expect(state.error.get()).toBe('disk full');
+        expect(state.isDownloading$.get()).toBe(false);
+        expect(state.error$.get()).toBe('disk full');
     });
 
     it('surfaces a cancelled download without an explicit error', async () => {
@@ -119,8 +119,8 @@ describe(AsrEngineSwitchState, () => {
         await state.select(AsrEngineKind.ParakeetUltra);
         state$.set(DownloadState.Cancelled);
 
-        expect(state.isDownloading.get()).toBe(false);
-        expect(state.error.get()).toBe('asr-parakeet-ultra-int8 download cancelled');
+        expect(state.isDownloading$.get()).toBe(false);
+        expect(state.error$.get()).toBe('asr-parakeet-ultra-int8 download cancelled');
     });
 
     it('logs and surfaces a failure while switching', async () => {
@@ -129,8 +129,8 @@ describe(AsrEngineSwitchState, () => {
 
         await state.select(AsrEngineKind.ParakeetUltra);
 
-        expect(state.isDownloading.get()).toBe(false);
-        expect(state.error.get()).toBe('catalogue offline');
+        expect(state.isDownloading$.get()).toBe(false);
+        expect(state.error$.get()).toBe('catalogue offline');
         expect(logger.warn).toHaveBeenCalledWith(
             '[AsrEngineSwitchState] engine switch failed',
             expect.objectContaining({ message: 'catalogue offline' }),

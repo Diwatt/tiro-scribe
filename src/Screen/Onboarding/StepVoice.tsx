@@ -27,7 +27,7 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
     // the recording
     const isNotificationCardVisible =
         notificationPermission.isEligible &&
-        !notificationPermission.hasAnswered.get() &&
+        !notificationPermission.hasAnswered$.get() &&
         !voice.isMicrophoneFlowActive();
 
     return (
@@ -36,10 +36,10 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
             total={total}
             status={status}
             isMicrophoneOnBluetooth={voice.isMicrophoneOnBluetooth()}
-            error={voice.error.get()}
+            error={voice.error$.get()}
             onStart={() => {
                 const therapist = onboarding.getPendingTherapist();
-                if (voice.isAwaitingFarCapture.get()) {
+                if (voice.isAwaitingFarCapture$.get()) {
                     void voice.captureFarVoice(therapist);
                     return;
                 }
@@ -50,7 +50,7 @@ export const StepVoice = observer(function StepVoice({ step, total }: Props): Re
         >
             {isNotificationCardVisible ? (
                 <NotificationPermissionCard
-                    isBusy={notificationPermission.isBusy.get()}
+                    isBusy={notificationPermission.isBusy$.get()}
                     onRequest={() => {
                         void notificationPermission.request();
                     }}

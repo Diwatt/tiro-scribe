@@ -13,9 +13,9 @@ import { VoiceLevel } from '@/ViewModel/Encounter/Recording/Value/VoiceLevel';
 import { VoiceLevelGeometry } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelGeometry';
 import { VoiceLevelFormatter } from '@/ViewModel/Encounter/Recording/VoiceLevelFormatter';
 import { EncounterProgressLine, EncounterProgressLineKind } from '@/ViewModel/Encounter/Sheet/Value/EncounterProgressLine';
-import { EncounterSummaryAction, EncounterSummaryKind, EncounterSummaryView } from '@/ViewModel/Encounter/Sheet/Value/EncounterSummaryView';
+import { EncounterSummaryAction, EncounterSummaryKind, SummaryContentView } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
-import { type VoiceTabView } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabView';
+import { type VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
 import { ModelInstallStatus } from '@/ViewModel/Models/Value/ModelInstallStatus';
 import { ModelInstallSummary } from '@/ViewModel/Models/Value/ModelInstallSummary';
@@ -214,8 +214,8 @@ export const Saved: Story = {
 
 interface ScreenStoryProps {
     initialTab: EncounterTab;
-    voice: VoiceTabView;
-    summary?: EncounterSummaryView | null;
+    voice: VoiceComparisonView;
+    summary?: SummaryContentView | null;
     initialVoiceKind?: ProsodyMeasureKind | null;
     progressLine?: EncounterProgressLine | null;
     isVoiceReady?: boolean;
@@ -223,20 +223,20 @@ interface ScreenStoryProps {
     deviceTag?: string;
 }
 
-const SUMMARY = new EncounterSummaryView(
+const SUMMARY = new SummaryContentView(
     EncounterSummaryKind.Ready,
     null,
     'Written by Tiro on this phone, from the transcript. It may contain errors.',
     ['The patient has slept badly for three weeks.', 'The workload has grown heavier and sleep followed.'],
 );
 
-const PREPARING_SUMMARY = new EncounterSummaryView(
+const PREPARING_SUMMARY = new SummaryContentView(
     EncounterSummaryKind.Preparing,
     'Summary being prepared',
     'It will appear here in full. The transcript is already readable.',
 );
 
-const WAITING_SUMMARY = new EncounterSummaryView(
+const WAITING_SUMMARY = new SummaryContentView(
     EncounterSummaryKind.WaitingForCharge,
     'Summary at the next charge',
     'Tiro prepares it while the phone is charging.',
@@ -245,7 +245,7 @@ const WAITING_SUMMARY = new EncounterSummaryView(
     EncounterSummaryAction.PrepareNow,
 );
 
-const ON_DEMAND_SUMMARY = new EncounterSummaryView(
+const ON_DEMAND_SUMMARY = new SummaryContentView(
     EncounterSummaryKind.OnDemand,
     'No summary yet',
     'Tiro can write it on this phone, from the transcript.',
@@ -254,7 +254,7 @@ const ON_DEMAND_SUMMARY = new EncounterSummaryView(
     EncounterSummaryAction.Prepare,
 );
 
-const FAILED_SUMMARY = new EncounterSummaryView(
+const FAILED_SUMMARY = new SummaryContentView(
     EncounterSummaryKind.Failed,
     'The summary did not complete',
     'The transcript is intact.',
@@ -263,7 +263,7 @@ const FAILED_SUMMARY = new EncounterSummaryView(
     EncounterSummaryAction.Retry,
 );
 
-const NOTHING_SUMMARY = new EncounterSummaryView(
+const NOTHING_SUMMARY = new SummaryContentView(
     EncounterSummaryKind.NothingToSummarize,
     'No summary for this encounter',
     'No speech was detected.',

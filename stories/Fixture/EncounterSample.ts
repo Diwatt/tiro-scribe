@@ -21,8 +21,8 @@ import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine
 import { TranscriptSegment } from '@/ViewModel/Encounter/Sheet/Value/TranscriptSegment';
 import { TurnCue, TurnCueKind } from '@/ViewModel/Encounter/Sheet/Value/TurnCue';
 import { TurnTiming } from '@/ViewModel/Encounter/Sheet/Value/TurnTiming';
-import { type VoiceTabView } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabView';
-import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/VoiceTabPresenter';
+import { type VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
+import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
 
 /** Hard-coded placeholder encounter for the screens, until real transcripts are wired, plus voice readings built from invented prosody reports. */
 export class EncounterSample {
@@ -120,22 +120,22 @@ export class EncounterSample {
         EncounterSample.DURATION_MS,
     );
 
-    public static readonly VOICE: VoiceTabView = EncounterSample.readVoice(new HabitStatus(8, 24, true), true);
-    public static readonly VOICE_STABLE: VoiceTabView = EncounterSample.readVoice(new HabitStatus(8, 24, true), false);
-    public static readonly VOICE_BUILDING: VoiceTabView = EncounterSample.readVoice(new HabitStatus(3, 21, true), false);
-    public static readonly VOICE_NOT_COMPARABLE: VoiceTabView = EncounterSample.readVoice(
+    public static readonly VOICE: VoiceComparisonView = EncounterSample.readVoice(new HabitStatus(8, 24, true), true);
+    public static readonly VOICE_STABLE: VoiceComparisonView = EncounterSample.readVoice(new HabitStatus(8, 24, true), false);
+    public static readonly VOICE_BUILDING: VoiceComparisonView = EncounterSample.readVoice(new HabitStatus(3, 21, true), false);
+    public static readonly VOICE_NOT_COMPARABLE: VoiceComparisonView = EncounterSample.readVoice(
         new HabitStatus(8, 24, false),
         false,
         [EncounterComparabilityIssue.NotEnoughSpeech],
     );
-    public static readonly VOICE_UNAVAILABLE: VoiceTabView = Container.get(VoiceTabPresenter).build(null);
-    public static readonly VOICE_PROCESSING: VoiceTabView = Container.get(VoiceTabPresenter).build(null, true);
+    public static readonly VOICE_UNAVAILABLE: VoiceComparisonView = Container.get(VoiceTabPresenter).build(null);
+    public static readonly VOICE_PROCESSING: VoiceComparisonView = Container.get(VoiceTabPresenter).build(null, true);
 
     private static readVoice(
         status: HabitStatus,
         hasChanges: boolean,
         comparabilityIssues: readonly EncounterComparabilityIssue[] = [],
-    ): VoiceTabView {
+    ): VoiceComparisonView {
         const pitch = new ProsodyTrack(
             Array.from({ length: 52 }, (_, index) => 172 - 14 * Math.exp(-(((index - 27) / 9) ** 2)) + ((index * 7) % 9) - 4),
             120,

@@ -74,7 +74,7 @@ describe('PatientListState.load', () => {
 
         await state.load();
 
-        const patients = state.patients.get();
+        const patients = state.patients$.get();
         expect(patients.map((patient) => patient.id)).toEqual(['patient-b', 'patient-a', 'patient-c']);
         expect(patients.map((patient) => patient.name)).toEqual([
             display.getPseudonym(2),
@@ -100,7 +100,7 @@ describe('PatientListState.load', () => {
 
         await state.load();
 
-        const summary = state.patients.get().find((patient) => patient.id === 'patient-provisional');
+        const summary = state.patients$.get().find((patient) => patient.id === 'patient-provisional');
         expect(summary?.status).toBe(PatientStatus.NewVoice);
         expect(summary?.statusLabel).toBe(localization.getLL().patientList.newVoice());
     });
@@ -114,7 +114,7 @@ describe('PatientListState.load', () => {
 
         await state.load();
 
-        const second = state.patients.get().find((patient) => patient.id === 'patient-b');
+        const second = state.patients$.get().find((patient) => patient.id === 'patient-b');
         expect(second?.name).toBe(display.getPseudonym(3));
     });
 
@@ -123,7 +123,7 @@ describe('PatientListState.load', () => {
 
         await state.load();
 
-        const patientA = state.patients.get().find((patient) => patient.id === 'patient-a');
+        const patientA = state.patients$.get().find((patient) => patient.id === 'patient-a');
         expect(patientA?.status).toBe(PatientStatus.Analysing);
     });
 
@@ -133,7 +133,7 @@ describe('PatientListState.load', () => {
 
         await state.load();
 
-        expect(state.patients.get()).toEqual([]);
+        expect(state.patients$.get()).toEqual([]);
         expect(logger.error).toHaveBeenCalledWith('[PatientListState] load failed', { message: 'locked' });
     });
 });
@@ -142,7 +142,7 @@ describe('PatientListState.getVisiblePatients', () => {
     it('returns every patient for a blank query', async () => {
         const { state } = makeState();
         await state.load();
-        state.query.set('   ');
+        state.query$.set('   ');
 
         expect(state.getVisiblePatients()).toHaveLength(3);
     });
@@ -150,7 +150,7 @@ describe('PatientListState.getVisiblePatients', () => {
     it('filters on the pseudonym, case-insensitive', async () => {
         const { state } = makeState();
         await state.load();
-        state.query.set(display.getPseudonym(3).toUpperCase());
+        state.query$.set(display.getPseudonym(3).toUpperCase());
 
         expect(state.getVisiblePatients().map((patient) => patient.id)).toEqual(['patient-c']);
     });

@@ -1,0 +1,52 @@
+id: observable-is-suffixed
+snapshots:
+  "class DeviceMonitor { public readonly isCharging: Observable<boolean> = observable(false); }":
+    labels:
+    - source: "public readonly isCharging: Observable<boolean> = observable(false)"
+      style: primary
+      start: 22
+      end: 89
+    - source: isCharging
+      style: secondary
+      start: 38
+      end: 48
+  "class Recording { public readonly state = observable(false); }":
+    labels:
+    - source: public readonly state = observable(false)
+      style: primary
+      start: 18
+      end: 59
+    - source: state
+      style: secondary
+      start: 34
+      end: 39
+  "class Recording { public readonly view = computed(() => true); }":
+    labels:
+    - source: public readonly view = computed(() => true)
+      style: primary
+      start: 18
+      end: 61
+    - source: view
+      style: secondary
+      start: 34
+      end: 38
+  "class Recording { readonly state: Observable<boolean> = observable(false); }":
+    labels:
+    - source: "readonly state: Observable<boolean> = observable(false)"
+      style: primary
+      start: 18
+      end: 73
+    - source: state
+      style: secondary
+      start: 27
+      end: 32
+  "interface DownloadActions { readonly downloadProgress: Observable<number>; }":
+    labels:
+    - source: "readonly downloadProgress: Observable<number>"
+      style: primary
+      start: 28
+      end: 73
+    - source: downloadProgress
+      style: secondary
+      start: 37
+      end: 53

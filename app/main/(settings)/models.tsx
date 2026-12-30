@@ -33,9 +33,9 @@ const ModelsRoute = observer(function ModelsRoute(): React.JSX.Element {
                 onBack={() => state.goBack()}
             />
             <WifiRequiredModal
-                visible={state.isWifiModalVisible.get()}
-                downloadSizeMB={state.downloadSizeMB.get()}
-                isUnknownConnection={state.isUnknownConnection.get()}
+                visible={state.isWifiModalVisible$.get()}
+                downloadSizeMB={state.downloadSizeMB$.get()}
+                isUnknownConnection={state.isUnknownConnection$.get()}
                 onOpenWifiSettings={() => void state.openWifiSettings()}
                 onDownloadAnyway={() => void state.downloadAnyway()}
                 onClose={() => state.closeWifiModal()}

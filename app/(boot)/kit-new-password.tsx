@@ -26,12 +26,12 @@ const KitNewPasswordRoute = observer(function KitNewPasswordRoute(): React.JSX.E
             return;
         }
         hasGuardedEntry.current = true;
-        if (!state.isCodeVerified.get()) {
+        if (!state.isCodeVerified$.get()) {
             Container.get(AppRouter).replace(Routes.KIT_CODE);
         }
     }, [state]);
 
-    if (!state.isCodeVerified.get()) {
+    if (!state.isCodeVerified$.get()) {
         return null;
     }
 

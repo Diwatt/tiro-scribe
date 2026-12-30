@@ -34,7 +34,7 @@ export class DevDatabaseResetter {
             throw new DevResetException('A scenario is running: stop it before resetting the database', 'E2E_ALREADY_RUNNING');
         }
         await this.pipelineLifecycle.stop();
-        if (this.syntheticMicrophone.isArmed.get()) {
+        if (this.syntheticMicrophone.isArmed$.get()) {
             await this.syntheticMicrophone.uninstall();
         }
         await Database.close();

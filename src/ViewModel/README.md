@@ -22,6 +22,11 @@ Rules that follow:
 
 - Only the `State` calls the `Presenter`; a route reads `state.view$` and binds the actions.
 - A small screen does not need every role: a `Loader` or a `Presenter` exists only when it has work.
+- Exception — a small screen or step calls one Formatter directly from its State, with no Presenter of
+  its own: `PatientListState` (`PatientFormatter`), `EncounterListState` (`EncounterPreviewFormatter`),
+  `RecordingScreenState` (`VoiceLevelFormatter`), `AccountState` (`PasswordStrengthFormatter`) and the
+  shared `ModelInstallState` (`ModelsFormatter`, for the non-worded `ModelInstallSummary`). A Presenter
+  appears here only once the wording outgrows one call.
 - Public observables carry the `$` suffix (`view$`, `selectedTab$`, `queue$`).
 - A screen loading its data uses `ScreenLoadState` + `ScreenLoadFrame` (`ScreenLoad/`); Legend-State
   distributes `Observable<Union>` across union members, so the one cast lives in `ScreenLoadState`.
@@ -30,25 +35,26 @@ Rules that follow:
 
 ## Folders
 
-One folder per screen, mirroring `src/Screen/`. A domain with several screens groups them under its
-name, with the screen folder as the next level.
+One folder per screen. A domain with several screens groups them under its name, with the screen
+folder as the next level. The folder name follows the screen role rather than the `src/Screen/` path:
+the encounter screen under `Screen/Encounter/Detail/` lives in `Encounter/Sheet/`.
 
 | Domain | Screens and actors |
 |---|---|
-| `Encounter/Sheet/` | fiche de séance: `EncounterScreenState`, loader, presenter, formatters, voice tab, `Value/` |
-| `Encounter/Analysis/` | suivi d'analyse: state, loader, presenter, `Value/` |
-| `Encounter/Recording/` | avant-séance and capture: `PreEncounterState`, `RecordingScreenState`, `AudioRecording`, `VoiceLevelTracker`, voice level values |
+| `Encounter/Sheet/` | encounter sheet: `EncounterScreenState`, loader, presenter, formatters, `Value/`, voice tab in `Voice/` |
+| `Encounter/Analysis/` | analysis follow-up: state, loader, presenter, `Value/` |
+| `Encounter/Recording/` | pre-encounter and capture: `PreEncounterState`, `RecordingScreenState`, `AudioRecording`, `VoiceLevelTracker`, voice level values |
 | `Encounter/List/` | encounters list and previews: `EncounterListState`, `EncounterPreviewLoader`, `EncounterPreviewFormatter` |
 | `Encounter/Export/` | `EncounterExportState` |
 | `Voice/History/`, `Voice/Identification/` | voice history and identification |
 | `Patient/Sheet/`, `Patient/List/` | patient sheet and list (`PatientSummary`, `PatientStatus` in `Patient/Value/`) |
-| `Queue/` | background queue: `QueueState`, `QueueScreenState`, `QueueFormatter`, analysis stages |
+| `Queue/` | background queue: `QueueState`, `QueueScreenState`, `QueueScreenPresenter`, `QueueFormatter`, analysis stages |
 | `Home/`, `Models/`, `Settings/` | home feed, models page, settings pages |
 | `Onboarding/`, `Start/`, `SubjectSearch/`, `Scenario/` | onboarding wizard, unlock and recovery, subject search, scenario loader |
 | `Wording/` | shared formatters used by two screens or more: `PatientFormatter`, `EncounterHeadingFormatter` |
 | `Device/` | `DeviceMonitor`, `DiskSpaceAvailability` |
 | `Activity/` | `GlobalActivityStatus` |
-| `ScreenLoad/` | `ScreenLoadState`, `ScreenLoad`, `ReadyScreen`, `LoadingScreen`, `FailedScreen` and the `ScreenLoadFrame` component |
+| `ScreenLoad/` | `ScreenLoadState`, `ScreenLoad`, `ReadyScreen`, `LoadingScreen`, `FailedScreen`; the `ScreenLoadFrame` component lives in `src/Screen/` |
 
 ## Not here
 

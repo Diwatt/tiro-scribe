@@ -27,10 +27,10 @@ export class SettingsVoiceState {
         this.view$ = computed(() =>
             presenter.getView(
                 voiceState.getCalibrationStatus(),
-                voiceState.speakerModelProgress.get(),
-                voiceState.isCalibrated.get(),
+                voiceState.speakerModelProgress$.get(),
+                voiceState.isCalibrated$.get(),
                 voiceState.isMicrophoneOnBluetooth(),
-                voiceState.error.get(),
+                voiceState.error$.get(),
             ),
         );
     }
@@ -69,7 +69,7 @@ export class SettingsVoiceState {
 
     /** The recalibrate button: the far capture once the close capture waits for it, the close capture otherwise. */
     public async start(): Promise<void> {
-        if (this.voiceState.isAwaitingFarCapture.get()) {
+        if (this.voiceState.isAwaitingFarCapture$.get()) {
             await this.captureFarVoice();
 
             return;
@@ -87,7 +87,7 @@ export class SettingsVoiceState {
     }
 
     private async persistWhenCalibrated(): Promise<void> {
-        if (!this.voiceState.isCalibrated.get() || this.target === null) {
+        if (!this.voiceState.isCalibrated$.get() || this.target === null) {
             return;
         }
         await this.therapistRepository.persist(this.target);

@@ -6,21 +6,21 @@ import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
-import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Value/ComparedVoiceView';
-import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Value/VoiceChange';
-import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/VoiceTechnicalFormatter';
+import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
+import type { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
+import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter';
 
 interface Props {
     change: VoiceChange;
-    reading: ComparedVoiceView;
+    view: ComparedVoiceView;
 }
 
 /** The exact figures behind a change, folded by default: the therapist never needs them to read the screen. */
-export function VoiceTechnicalFigures({ change, reading }: Props): React.JSX.Element {
+export function VoiceTechnicalFigures({ change, view }: Props): React.JSX.Element {
     const { LL, locale } = useLocalization();
     const [isOpen, setIsOpen] = useState(false);
     const Chevron = isOpen ? ChevronUp : ChevronDown;
-    const rows = VoiceTechnicalFormatter.getRows(LL, locale, change, reading);
+    const rows = VoiceTechnicalFormatter.getRows(LL, locale, change, view);
 
     return (
         <View style={STYLES.card}>

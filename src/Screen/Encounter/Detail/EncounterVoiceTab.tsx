@@ -1,8 +1,8 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import { VoiceTabVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabVerdict';
-import type { VoiceTabView } from '@/ViewModel/Encounter/Sheet/Value/VoiceTabView';
+import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
+import type { VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
 import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
 import { VoiceChangeExplanation } from '../Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '../Voice/VoiceComparedOverview';
@@ -12,7 +12,7 @@ import { VoiceSessionCurveList } from '../Voice/VoiceSessionCurveList';
 import { VoiceStateCard } from '../Voice/VoiceStateCard';
 
 interface Props {
-    reading: VoiceTabView;
+    view: VoiceComparisonView;
     selectedKind: ProsodyMeasureKind | null;
     voiceHistory?: VoiceHistoryView | null;
     onSelectChange?: (kind: ProsodyMeasureKind) => void;
@@ -22,32 +22,32 @@ interface Props {
 
 /** Voice tab: the verdict picks the content, and one opened change replaces the overview. */
 export function EncounterVoiceTab({
-    reading,
+    view,
     selectedKind,
     voiceHistory,
     onSelectChange,
     onCloseChange,
     onOpenVoiceHistory,
 }: Props): React.JSX.Element {
-    if (reading.verdict === VoiceTabVerdict.Unavailable || reading.verdict === VoiceTabVerdict.Processing) {
-        return <VoiceStateCard reading={reading} />;
+    if (view.verdict === VoiceComparisonVerdict.Unavailable || view.verdict === VoiceComparisonVerdict.Processing) {
+        return <VoiceStateCard view={view} />;
     }
-    if (reading.verdict !== VoiceTabVerdict.Compared) {
+    if (view.verdict !== VoiceComparisonVerdict.Compared) {
         return (
             <View style={STYLES.tab}>
-                <VoiceStateCard reading={reading} />
-                <VoiceSessionCurveList curves={reading.curves} />
-                <VoiceMeasureList measures={reading.measures} />
+                <VoiceStateCard view={view} />
+                <VoiceSessionCurveList curves={view.curves} />
+                <VoiceMeasureList measures={view.measures} />
                 <VoiceHistoryLink onPress={onOpenVoiceHistory} />
             </View>
         );
     }
-    const selected = selectedKind === null ? null : reading.findChange(selectedKind);
+    const selected = selectedKind === null ? null : view.findChange(selectedKind);
     if (selected !== null) {
         return (
             <VoiceChangeExplanation
                 change={selected}
-                reading={reading}
+                view={view}
                 historyMeasure={voiceHistory?.getMeasure(selected.kind) ?? null}
                 onOpenHistory={onOpenVoiceHistory}
                 onBack={onCloseChange}
@@ -57,7 +57,7 @@ export function EncounterVoiceTab({
 
     return (
         <VoiceComparedOverview
-            reading={reading}
+            view={view}
             onSelectChange={onSelectChange}
             onOpenVoiceHistory={onOpenVoiceHistory}
         />
