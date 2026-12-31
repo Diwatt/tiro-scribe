@@ -1,19 +1,19 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
+import type { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import type { Vad } from '@/InferenceModel/Vad';
 import type { RecordingSampleReader } from '../../Recording/RecordingSampleReader';
 import { AudioChunkLayout } from '../Value/AudioChunkLayout';
 import { EncounterSignalToNoiseAnalyzer } from './EncounterSignalToNoiseAnalyzer';
-import { EncounterAcousticQualityReading } from './Value/EncounterAcousticQualityReading';
 import type { ChunkLevelTrack } from './Value/ChunkLevelTrack';
+import { EncounterAcousticQualityReading } from './Value/EncounterAcousticQualityReading';
 import { VoiceActivityTrace } from './Value/VoiceActivityTrace';
 import { VoiceActivityTraceBuilder } from './VoiceActivityTraceBuilder';
 
 /**
- * EncounterAcousticQualityMeasurer - one sequential pass over the recording
- * feeds both the Silero voice activity accumulator and the RMS chunk levels;
- * the trace is classified against the levels once the stream ends, so the
- * recording is read and decrypted exactly once.
+ * EncounterAcousticQualityMeasurer - one sequential read of the recording
+ * feeds the voice activity and the RMS chunk levels; a persisted vad track
+ * replays the voice activity without calling Silero, otherwise the model runs.
  */
 export class EncounterAcousticQualityMeasurer {
     public constructor(
@@ -25,13 +25,14 @@ export class EncounterAcousticQualityMeasurer {
         encounter: Encounter,
         reader: RecordingSampleReader,
         vad: Vad,
+        probabilityTrack: VadProbabilityTrack | null = null,
     ): Promise<EncounterAcousticQualityReading> {
         const durationMs = encounter.getTotalDuration();
         if (durationMs <= 0) {
             return new EncounterAcousticQualityReading(new VoiceActivityTrace([]), null);
         }
 
-        const accumulator = this.traceBuilder.createAccumulator(vad);
+        const accumulator = this.traceBuilder.createAccumulator(vad, probabilityTrack);
         const chunkLayout = AudioChunkLayout.fromDurations(durationMs, VoiceActivityTraceBuilder.CHUNK_MS);
         const chunkLevels: ChunkLevelTrack[] = [];
         for (let index = 0; index < chunkLayout.getNbChunks(); index++) {

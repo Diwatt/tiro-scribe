@@ -1,5 +1,6 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
+import type { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import type { Vad } from '@/InferenceModel/Vad';
 import type { RecordingSampleReader } from '../../Recording/RecordingSampleReader';
 import { AudioChunkLayout } from '../Value/AudioChunkLayout';
@@ -39,8 +40,8 @@ export class VoiceActivityTraceBuilder {
         return accumulator.buildTrace();
     }
 
-    public createAccumulator(vad: Vad): VoiceActivityTraceAccumulator {
-        return new VoiceActivityTraceAccumulator(vad);
+    public createAccumulator(vad: Vad, probabilityTrack: VadProbabilityTrack | null = null): VoiceActivityTraceAccumulator {
+        return new VoiceActivityTraceAccumulator(vad, probabilityTrack);
     }
 }
 

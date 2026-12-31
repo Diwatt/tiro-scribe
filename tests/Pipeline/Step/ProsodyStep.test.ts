@@ -12,8 +12,10 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
+import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/Value/StepKey';
+import { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
@@ -36,6 +38,7 @@ import { SignalLevelMeasurer } from '@/Pipeline/Prosody/SpeechTurn/SignalLevelMe
 import { SyllableCounter } from '@/Pipeline/Prosody/SpeechTurn/SyllableCounter';
 import { SyllableFrameSequenceBuilder } from '@/Pipeline/Prosody/SpeechTurn/SyllableFrameSequenceBuilder';
 import { ProsodyStep } from '@/Pipeline/Step/ProsodyStep';
+import { VadStep } from '@/Pipeline/Step/VadStep';
 import { SpeechTurnProsodyAnalyzer } from '@/Pipeline/Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
 import { SpeechTurnProsodyMode } from '@/Pipeline/Prosody/SpeechTurn/Value/SpeechTurnProsodyMode';
 import { WordBreaker } from '@/Pipeline/Collation/WordBreaker';
@@ -43,6 +46,7 @@ import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedM
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { TurnProsodyRecordRepository } from '@/Repository/TurnProsodyRecordRepository';
 import type { AppLogger } from '@/Core/AppLogger';
 import { TiroDsp } from 'tiro-dsp';
@@ -190,6 +194,7 @@ describe('ProsodyStep', () => {
     let encounter: Encounter;
     let metricsRepository: TurnProsodyRecordRepository;
     let acousticQualityRepository: EncounterAcousticQualityRepository;
+    let vadTrackRepository: EncounterVadTrackRepository;
     let encounterRepository: EncounterRepository;
     let pitch: TonePitch;
     let vad: StepTestVad;
@@ -203,6 +208,7 @@ describe('ProsodyStep', () => {
             new RecordingReaderCache(new PcmSampleConverter()),
             metricsRepository,
             acousticQualityRepository,
+            vadTrackRepository,
             encounterRepository,
             resolver,
             new SpeechTurnProsodyAnalyzer(
@@ -252,6 +258,7 @@ describe('ProsodyStep', () => {
 
         metricsRepository = orm.em.getRepository(TurnProsodyRecord) as unknown as TurnProsodyRecordRepository;
         acousticQualityRepository = orm.em.getRepository(EncounterAcousticQuality) as unknown as EncounterAcousticQualityRepository;
+        vadTrackRepository = orm.em.getRepository(EncounterVadTrack) as unknown as EncounterVadTrackRepository;
         encounterRepository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
         pitch = new TonePitch();
         vad = new StepTestVad([]);
@@ -567,6 +574,7 @@ describe('ProsodyStep', () => {
         expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
         expect(await runTurn(step, 0)).toBe(1);
 
+        expect(vad.run).toHaveBeenCalledTimes(nbFrames);
         expect(getReaderSpy).toHaveBeenCalledTimes(1);
         expect(SecureRecorder.openDecryptedStream).toHaveBeenCalledTimes(1);
         const quality = await acousticQualityRepository.findByEncounter(encounter.getUuid());
@@ -582,6 +590,42 @@ describe('ProsodyStep', () => {
         expect(await runTurn(step, 0)).toBe(1);
         const replayed = await acousticQualityRepository.findByEncounter(encounter.getUuid());
         expect(replayed?.getUuid()).toBe(quality?.getUuid());
+    });
+
+    it('replays the persisted vad track in the final job without running Silero again', async () => {
+        encounter.setTotalDuration(QUALITY_DURATION_MS);
+        const nbFrames = Math.floor(QUALITY_DURATION_MS / 32);
+        const probabilities = Float32Array.from(
+            Array.from({ length: nbFrames }, (_, index) => {
+                const frameStartMs = index * 32;
+
+                return frameStartMs >= 1_000 && frameStartMs < 3_000 ? 0.9 : 0.1;
+            }),
+        );
+        vad = new StepTestVad(Array.from(probabilities));
+        await persistTranscription([]);
+        await vadTrackRepository.save(encounter.getUuid(), VadStep.MODEL_VERSION, new VadProbabilityTrack(probabilities));
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() =>
+            Promise.resolve(
+                new StepTestReader([
+                    encodeSignal(QUALITY_DURATION_MS, (ms) =>
+                        ms >= 1_000 && ms <= 3_000 ? SPEECH_AMPLITUDE : NOISE_AMPLITUDE,
+                    ),
+                ]).asReader(),
+            ),
+        );
+        const step = buildStep();
+
+        expect(await runTurn(step, 0)).toBe(1);
+
+        expect(vad.run).not.toHaveBeenCalled();
+        expect(vad.reset).not.toHaveBeenCalled();
+        const quality = await acousticQualityRepository.findByEncounter(encounter.getUuid());
+        expect(quality?.getSpeechLevelDbfs()).toBeCloseTo(EXPECTED_SPEECH_LEVEL, 1);
+        expect(quality?.getNoiseFloorDbfs()).toBeCloseTo(EXPECTED_NOISE_FLOOR, 1);
+        expect(quality?.getSignalToNoiseDb()).toBeCloseTo(EXPECTED_SPEECH_LEVEL - EXPECTED_NOISE_FLOOR, 1);
+        expect(quality?.getVoiceActivityIntervals()).toEqual([[1_024, 3_008]]);
+        expect(quality?.getDspVersion()).toBe(ProsodyStep.DSP_VERSION);
     });
 
     it('persists an empty acoustic quality for an encounter with zero turn and silent vad', async () => {

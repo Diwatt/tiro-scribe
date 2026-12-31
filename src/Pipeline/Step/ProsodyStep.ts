@@ -14,6 +14,7 @@ import { Pitch } from '@/InferenceModel/Pitch';
 import { Vad } from '@/InferenceModel/Vad';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import { TurnProsodyRecordRepository } from '@/Repository/TurnProsodyRecordRepository';
 import { DeviceModelReader } from '../DeviceState/DeviceModelReader';
 import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
@@ -29,6 +30,7 @@ import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepDemand } from '../Throttle/Value/StepDemand';
 import type { Step } from './Step';
+import { VadStep } from './VadStep';
 
 /**
  * ProsodyStep - ONE attributed turn per job over the raw decrypted PCM: patient
@@ -66,6 +68,7 @@ export class ProsodyStep implements Step {
         private readonly heldReader: RecordingReaderCache,
         private readonly metricsRepository: TurnProsodyRecordRepository,
         private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
+        private readonly vadTrackRepository: EncounterVadTrackRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
         private readonly prosodyAnalyzer: SpeechTurnProsodyAnalyzer,
@@ -341,9 +344,15 @@ export class ProsodyStep implements Step {
         if (encounter.getTotalDuration() <= 0) {
             return new EncounterAcousticQualityReading(new VoiceActivityTrace([]), null);
         }
+        const probabilityTrack = await this.vadTrackRepository.findTrack(encounter.getUuid(), VadStep.MODEL_VERSION);
         const reader = await this.heldReader.getReaderFor(encounter.getUuid(), this.getEncryptedPath(encounter), 0);
 
-        return this.acousticQualityMeasurer.measure(encounter, reader, models.get<Vad>(Vad.CAPABILITY));
+        return this.acousticQualityMeasurer.measure(
+            encounter,
+            reader,
+            models.get<Vad>(Vad.CAPABILITY),
+            probabilityTrack,
+        );
     }
 
     private async readTurnSamples(encounter: Encounter, turn: SpeechTurn): Promise<Float32Array> {
@@ -386,6 +395,7 @@ Container.register(
             Container.get(RecordingReaderCache),
             Container.get(TurnProsodyRecordRepository),
             Container.get(EncounterAcousticQualityRepository),
+            Container.get(EncounterVadTrackRepository),
             Container.get(EncounterRepository),
             Container.get(ModelConfigResolver),
             Container.get(SpeechTurnProsodyAnalyzer),

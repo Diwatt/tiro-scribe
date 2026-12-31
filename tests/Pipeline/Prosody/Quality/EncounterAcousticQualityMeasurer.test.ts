@@ -7,6 +7,7 @@
 
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Encounter } from '@/Entity/Encounter';
+import { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import {
     EncounterAcousticQualityMeasurer,
     EncounterSignalToNoiseAnalyzer,
@@ -99,5 +100,46 @@ describe('EncounterAcousticQualityMeasurer', () => {
         expect(read).toHaveBeenCalledTimes(Math.ceil(DURATION_MS / CHUNK_MS));
         expect(reading.trace.toJson()).toEqual([]);
         expect(reading.signalToNoise).toBeNull();
+    });
+
+    it('replays a persisted probability track with the same trace and signal-to-noise as the vad run, without calling the model', async () => {
+        const samples = samplesOf(DURATION_MS, (ms) => (isSpeechAt(ms) ? SPEECH_AMPLITUDE : NOISE_AMPLITUDE));
+        const probabilities = Float32Array.from(probabilitiesOf());
+        const encounter = encounterOf(DURATION_MS);
+        const sileroReader = readerOf(samples);
+        const silero = await measurer().measure(
+            encounter,
+            sileroReader.reader,
+            new StepTestVad(Array.from(probabilities)).asVad(),
+        );
+
+        const trackReader = readerOf(samples);
+        const trackVad = new StepTestVad(Array.from(probabilities));
+        const replayed = await measurer().measure(
+            encounter,
+            trackReader.reader,
+            trackVad.asVad(),
+            new VadProbabilityTrack(probabilities),
+        );
+
+        expect(trackVad.run).not.toHaveBeenCalled();
+        expect(trackVad.reset).not.toHaveBeenCalled();
+        expect(replayed.trace.toJson()).toEqual(silero.trace.toJson());
+        expect(replayed.signalToNoise?.signalToNoiseDb).toBeCloseTo(silero.signalToNoise?.signalToNoiseDb ?? Number.NaN, 6);
+        expect(replayed.signalToNoise?.speechLevelDbfs).toBeCloseTo(silero.signalToNoise?.speechLevelDbfs ?? Number.NaN, 6);
+        expect(replayed.signalToNoise?.noiseFloorDbfs).toBeCloseTo(silero.signalToNoise?.noiseFloorDbfs ?? Number.NaN, 6);
+        expect(trackReader.read).toHaveBeenCalledTimes(sileroReader.read.mock.calls.length);
+    });
+
+    it('falls back to the Silero run when no persisted track is available', async () => {
+        const samples = samplesOf(DURATION_MS, (ms) => (isSpeechAt(ms) ? SPEECH_AMPLITUDE : NOISE_AMPLITUDE));
+        const vad = new StepTestVad(probabilitiesOf());
+        const { reader } = readerOf(samples);
+
+        const reading = await measurer().measure(encounterOf(DURATION_MS), reader, vad.asVad(), null);
+
+        expect(vad.reset).toHaveBeenCalledTimes(1);
+        expect(vad.run).toHaveBeenCalledTimes(Math.floor(AudioFormat.getNbSamples(DURATION_MS) / 512));
+        expect(reading.trace.toJson().length).toBeGreaterThan(0);
     });
 });
