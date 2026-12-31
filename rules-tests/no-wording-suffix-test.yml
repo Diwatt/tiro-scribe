@@ -1,0 +1,10 @@
+id: no-wording-suffix
+valid:
+  - "class VoiceFormatter {}"
+  - "class VoiceCalibrationFormatter {}"
+  - "interface LabelSource {}"
+  - "type Wording = (Ll: string) => string;"
+invalid:
+  - "class VoiceWording {}"
+  - "type CalibrationWording = string;"
+  - "interface EncounterWording {}"

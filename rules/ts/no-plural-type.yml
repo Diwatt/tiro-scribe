@@ -1,0 +1,25 @@
+id: no-plural-type
+language: TSX
+severity: error
+message: "A type name is singular: a real collection is an XCollection (UnclaimedWordCollection), any other type names its singular role (StepDemand, Map, Palette)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Api/hooks.ts"
+  - "src/Localization/i18n-types.ts"
+rule:
+  all:
+    - any:
+        - kind: class_declaration
+        - kind: interface_declaration
+        - kind: enum_declaration
+        - kind: type_alias_declaration
+    - has:
+        field: name
+        regex: '[a-z]s$'
+    - not:
+        has:
+          field: name
+          regex: '(ss|is|Status|Series|Statistics|Settings|Props)$'

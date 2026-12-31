@@ -1,0 +1,52 @@
+id: no-plural-type
+snapshots:
+  "export class StatusColors {}":
+    labels:
+    - source: class StatusColors {}
+      style: primary
+      start: 7
+      end: 28
+    - source: StatusColors
+      style: secondary
+      start: 13
+      end: 25
+  "export class StepRequirements {}":
+    labels:
+    - source: class StepRequirements {}
+      style: primary
+      start: 7
+      end: 32
+    - source: StepRequirements
+      style: secondary
+      start: 13
+      end: 29
+  "export enum ModelOptions { A = 'a' }":
+    labels:
+    - source: enum ModelOptions { A = 'a' }
+      style: primary
+      start: 7
+      end: 36
+    - source: ModelOptions
+      style: secondary
+      start: 12
+      end: 24
+  "export interface QueueCounts { a: number }":
+    labels:
+    - source: "interface QueueCounts { a: number }"
+      style: primary
+      start: 7
+      end: 42
+    - source: QueueCounts
+      style: secondary
+      start: 17
+      end: 28
+  "export type UnclaimedTrackWords = readonly string[];":
+    labels:
+    - source: type UnclaimedTrackWords = readonly string[];
+      style: primary
+      start: 7
+      end: 52
+    - source: UnclaimedTrackWords
+      style: secondary
+      start: 12
+      end: 31

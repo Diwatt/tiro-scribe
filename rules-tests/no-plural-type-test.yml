@@ -1,0 +1,18 @@
+id: no-plural-type
+valid:
+  - "export class EncounterStatus {}"
+  - "export class ClusterMergePass {}"
+  - "export class TurnProsodyAnalysis {}"
+  - "export class VoiceHistorySeries {}"
+  - "export class LoadedSettings {}"
+  - "export class Statistics {}"
+  - "export class NativeOs {}"
+  - "export class UnclaimedWordCollection {}"
+  - "interface Props { title: string }"
+  - "export type Flag = boolean;"
+invalid:
+  - "export class StepRequirements {}"
+  - "export class StatusColors {}"
+  - "export interface QueueCounts { a: number }"
+  - "export type UnclaimedTrackWords = readonly string[];"
+  - "export enum ModelOptions { A = 'a' }"

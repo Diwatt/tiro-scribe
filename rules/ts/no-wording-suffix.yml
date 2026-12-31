@@ -1,0 +1,18 @@
+id: no-wording-suffix
+language: TSX
+severity: error
+message: "A *Wording class is a *Formatter: wording belongs to a Formatter or a Presenter."
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  any:
+    - kind: class_declaration
+    - kind: interface_declaration
+    - kind: enum_declaration
+    - kind: type_alias_declaration
+  has:
+    field: name
+    regex: '\w+Wording$'

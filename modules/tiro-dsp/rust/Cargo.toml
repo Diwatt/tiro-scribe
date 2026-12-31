@@ -5,6 +5,9 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Shared Rust DSP core for Tiro Scribe: prosody measures and mel spectrograms"
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
 [lib]
 name = "tiro_dsp"
 crate-type = ["staticlib", "cdylib", "rlib"]

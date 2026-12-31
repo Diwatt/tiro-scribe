@@ -131,6 +131,10 @@ fixtures-local/
 # Sortie de la preuve bundle release (scripts/Proof/ReleaseBundleProof.ts) — jamais versionnée
 .release-proof/
 
+# Modèle Quint (tests/Model) : sorties locales d'Apalache et de TLC — jamais versionnées
+_apalache-out/
+*.tla
+
 # Venv Python des outils d'export/bench (tools/requirements.txt) — jamais versionné
 tools/.venv/
 tools/.venv-optimum/

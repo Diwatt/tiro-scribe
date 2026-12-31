@@ -1,0 +1,32 @@
+id: no-wording-suffix
+snapshots:
+  "class VoiceWording {}":
+    labels:
+    - source: class VoiceWording {}
+      style: primary
+      start: 0
+      end: 21
+    - source: VoiceWording
+      style: secondary
+      start: 6
+      end: 18
+  "interface EncounterWording {}":
+    labels:
+    - source: interface EncounterWording {}
+      style: primary
+      start: 0
+      end: 29
+    - source: EncounterWording
+      style: secondary
+      start: 10
+      end: 26
+  type CalibrationWording = string;:
+    labels:
+    - source: type CalibrationWording = string;
+      style: primary
+      start: 0
+      end: 33
+    - source: CalibrationWording
+      style: secondary
+      start: 5
+      end: 23

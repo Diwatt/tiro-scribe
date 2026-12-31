@@ -1,0 +1,34 @@
+name: Quint model
+
+# Re-verifies the audio lifecycle model (R1–R5) with TLC. Manual only: the
+# model changes rarely, so it is re-run on demand.
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: 🧮 Quint model (TLC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # Java 17 is required by Apalache 0.61.0, the last release compatible
+      # with it; Quint compiles the TLA+ spec through Apalache before TLC runs.
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Verify the model
+        run: pnpm dlx @informalsystems/quint@0.35.1 verify tests/Model/AudioLifecycle.qnt --backend=tlc --invariants=safety --temporal=r3 --apalache-version=0.61.0
