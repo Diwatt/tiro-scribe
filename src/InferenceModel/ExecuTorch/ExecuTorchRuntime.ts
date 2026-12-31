@@ -31,6 +31,23 @@ export interface ExecuTorchBackend {
 export class ExecuTorchRuntime {
     public constructor(private readonly backend: ExecuTorchBackend) {}
 
+    public createOutputTensors(program: ExecuTorchProgram, methodName = 'forward'): ExecuTorchTensor[] {
+        const outputs = program.outputSchema.get(methodName);
+        if (outputs == null) {
+            throw new ExecuTorchException(`ExecuTorch program '${program.path}' declares no method '${methodName}'`);
+        }
+
+        return outputs.map((parameter) => this.allocateOutputTensor(parameter));
+    }
+
+    public createTensor(
+        dtype: ExecuTorchDType,
+        shape: readonly number[],
+        source?: Float32Array | BigInt64Array,
+    ): ExecuTorchTensor {
+        return this.backend.createTensor(dtype, shape, source);
+    }
+
     public async load(modelUri: string): Promise<ExecuTorchProgram> {
         return this.backend.loadProgram(this.toModelPath(modelUri));
     }
@@ -42,12 +59,7 @@ export class ExecuTorchRuntime {
         inputs: readonly ExecuTorchRunInput[],
         methodName = 'forward',
     ): Promise<readonly Float32Array[]> {
-        const outputs = program.outputSchema.get(methodName);
-        if (outputs == null) {
-            throw new ExecuTorchException(`ExecuTorch program '${program.path}' declares no method '${methodName}'`);
-        }
-
-        const outputTensors = outputs.map((parameter) => this.allocateOutputTensor(parameter));
+        const outputTensors = this.createOutputTensors(program, methodName);
         const inputTensors = inputs.map((input) =>
             this.backend.createTensor(
                 input.data instanceof BigInt64Array ? 'int64' : 'float32',

@@ -1,9 +1,10 @@
 import { ExecuTorchException } from '@/Exception';
-import type { InferenceModelFileRole } from '../Installation/ModelArtifactStorage';
 import type { Downloader } from '../Installation/Downloader';
+import type { InferenceModelFileRole } from '../Installation/ModelArtifactStorage';
 import type { ExecuTorchProgram } from './ExecuTorchProgram';
+import type { ExecuTorchDType } from './ExecuTorchProgramSchema';
 import type { ExecuTorchRunInput } from './ExecuTorchRunInput';
-import type { ExecuTorchRuntime } from './ExecuTorchRuntime';
+import type { ExecuTorchRuntime, ExecuTorchTensor } from './ExecuTorchRuntime';
 
 /**
  * ExecuTorchBundle – InferenceModelRegistry view of the downloaded bundle of one capability:
@@ -18,6 +19,21 @@ export class ExecuTorchBundle {
         private readonly downloader: Downloader,
         private readonly executorch: ExecuTorchRuntime,
     ) {}
+
+    /** Allocates the reusable output tensors of one loaded program from its
+     * declared schema. */
+    public createOutputTensors(role: InferenceModelFileRole, methodName = 'forward'): ExecuTorchTensor[] {
+        return this.executorch.createOutputTensors(this.getProgram(role), methodName);
+    }
+
+    /** Allocates a tensor the caller reuses across runs (input or scratch). */
+    public createTensor(
+        dtype: ExecuTorchDType,
+        shape: readonly number[],
+        source?: Float32Array | BigInt64Array,
+    ): ExecuTorchTensor {
+        return this.executorch.createTensor(dtype, shape, source);
+    }
 
     public async disposeAll(): Promise<void> {
         for (const program of this.programs.values()) {
@@ -34,6 +50,17 @@ export class ExecuTorchBundle {
         return this.capability;
     }
 
+    public getProgram(role: InferenceModelFileRole): ExecuTorchProgram {
+        const program = this.programs.get(role);
+        if (program == null) {
+            throw new ExecuTorchException(
+                `Capability '${this.capability}' has no program loaded for role '${role}'. Call initialize() first.`,
+            );
+        }
+
+        return program;
+    }
+
     public async loadProgram(role: InferenceModelFileRole): Promise<void> {
         const artifact = await this.downloader.getArtifact(this.capability, role);
         const program = await this.executorch.load(artifact.getUri());
@@ -44,7 +71,9 @@ export class ExecuTorchBundle {
         const artifact = await this.downloader.getArtifact(this.capability, role);
         const text = await artifact.getText();
         if (text == null) {
-            throw new ExecuTorchException(`${label} artifact (role '${role}') not downloaded for capability '${this.capability}'`);
+            throw new ExecuTorchException(
+                `${label} artifact (role '${role}') not downloaded for capability '${this.capability}'`,
+            );
         }
 
         return text;
@@ -56,14 +85,5 @@ export class ExecuTorchBundle {
         methodName = 'forward',
     ): Promise<readonly Float32Array[]> {
         return this.executorch.run(this.getProgram(role), inputs, methodName);
-    }
-
-    private getProgram(role: InferenceModelFileRole): ExecuTorchProgram {
-        const program = this.programs.get(role);
-        if (program == null) {
-            throw new ExecuTorchException(`Capability '${this.capability}' has no program loaded for role '${role}'. Call initialize() first.`);
-        }
-
-        return program;
     }
 }
