@@ -2,9 +2,33 @@ import { LexicalQuery } from '@/Search';
 
 describe(LexicalQuery, () => {
     it('tokenizes, normalizes and deduplicates the query text', () => {
-        const query = LexicalQuery.fromText('Sa mère, MÈRE !');
+        const query = LexicalQuery.fromText('Mère, MÈRE !');
 
-        expect(query.tokens).toEqual(['sa', 'mere']);
+        expect(query.tokens).toEqual(['mere']);
+    });
+
+    it('drops the grammatical words of a French question', () => {
+        const query = LexicalQuery.fromText('Sa mère, et son père !');
+
+        expect(query.tokens).toEqual(['mere', 'pere']);
+    });
+
+    it('drops the grammatical words of an English question', () => {
+        const query = LexicalQuery.fromText('What did she say about sleep?', 'en');
+
+        expect(query.tokens).toEqual(['say', 'sleep']);
+    });
+
+    it('keeps every token when the query holds only grammatical words', () => {
+        const query = LexicalQuery.fromText('de la le');
+
+        expect(query.tokens).toEqual(['de', 'la', 'le']);
+    });
+
+    it('never carries a stop word in its variants', () => {
+        const query = LexicalQuery.fromText('sa mere');
+
+        expect(query.variants).toEqual(['mere', 'meres']);
     });
 
     it('drops tokens shorter than two characters', () => {

@@ -10,6 +10,7 @@ export { LexicalMatchRanker } from './LexicalMatchRanker';
 export { PhoneticEncoder } from './PhoneticEncoder';
 export { ReciprocalRankMerger } from './ReciprocalRankMerger';
 export { SearchTextTokenizer } from './SearchTextTokenizer';
+export { StopWordFilter } from './StopWordFilter';
 export { LexicalChunkHit } from './Value/LexicalChunkHit';
 export { LexicalChunkScore } from './Value/LexicalChunkScore';
 export { LexicalQuery } from './Value/LexicalQuery';

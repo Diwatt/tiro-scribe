@@ -8,7 +8,7 @@ import { EncounterRepository, LexicalSearchScope, TranscriptChunkRepository } fr
 import { InflectorResolver, type MergedRank, ReciprocalRankMerger } from '@/Search';
 import { ChunkVector, PatientChunkVectorLoader } from '@/Service';
 import { EncounterThemePresence } from './Value/EncounterThemePresence';
-import type { EvolutionSearchRequest } from './Value/EvolutionSearchRequest';
+import { EvolutionSearchRequest } from './Value/EvolutionSearchRequest';
 import { EvolutionSearchResult } from './Value/EvolutionSearchResult';
 import { TranscriptSearchHit } from './Value/TranscriptSearchHit';
 import type { TranscriptSearchRequest } from './Value/TranscriptSearchRequest';
@@ -20,6 +20,10 @@ import { TranscriptSearchResult } from './Value/TranscriptSearchResult';
  * decides present/absent on the dense cosine alone, chronologically.
  */
 export class TranscriptSearch {
+    /** The dense cosine floor of a top-k hit, the same threshold the evolution
+     * search decides its absences on: below it a dense-only candidate is noise
+     * and is dropped unless the lexical path matched it. */
+    public static readonly MIN_DENSE_SIMILARITY = EvolutionSearchRequest.DEFAULT_MIN_SIMILARITY;
     /** Each path contributes a wider candidate pool than the returned top-k so
      * a chunk ranked just past the top-k on one path still gains a score. */
     private static readonly CANDIDATE_MULTIPLIER = 4;
@@ -74,7 +78,11 @@ export class TranscriptSearch {
         const lexicalMatchesByChunkId = new Map(lexicalMatches.map((match) => [match.chunk.getUuid(), match] as const));
         const denseRanking = TranscriptSearch.getDenseRanking(similaritiesByChunkId, candidateLimit);
         const lexicalRanking = lexicalMatches.map((match) => match.chunk.getUuid());
-        const mergedRanks = ReciprocalRankMerger.merge([denseRanking, lexicalRanking]).slice(0, options.topK);
+        const mergedRanks = TranscriptSearch.keepRelevantCandidates(
+            ReciprocalRankMerger.merge([denseRanking, lexicalRanking]),
+            lexicalMatchesByChunkId,
+            similaritiesByChunkId,
+        ).slice(0, options.topK);
         const patientIdByEncounterId = await this.getPatientIdByEncounterId(mergedRanks, chunksById);
         const hits: TranscriptSearchHit[] = [];
         for (const mergedRank of mergedRanks) {
@@ -296,6 +304,20 @@ export class TranscriptSearch {
         }
 
         return options.speakerLabel === null || chunk.getSpeakerLabel() === options.speakerLabel;
+    }
+
+    /** Keeps a merged candidate when a significant lexical term matched it or its
+     * dense cosine reaches the floor; the dense tail below it is dropped. */
+    private static keepRelevantCandidates(
+        mergedRanks: readonly MergedRank[],
+        lexicalMatchesByChunkId: ReadonlyMap<string, TranscriptChunkMatch>,
+        similaritiesByChunkId: ReadonlyMap<string, number>,
+    ): MergedRank[] {
+        return mergedRanks.filter(
+            (mergedRank) =>
+                lexicalMatchesByChunkId.has(mergedRank.itemId) ||
+                (similaritiesByChunkId.get(mergedRank.itemId) ?? 0) >= TranscriptSearch.MIN_DENSE_SIMILARITY,
+        );
     }
 }
 

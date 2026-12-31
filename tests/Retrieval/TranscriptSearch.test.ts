@@ -187,7 +187,7 @@ describe(TranscriptSearch, () => {
             const harness = makeHarness();
             harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
             const patientChunk = makeChunk('chunk-patient', 'encounter-1', {
-                similarity: 0.4,
+                similarity: 0.5,
                 speakerLabel: 'patient',
             });
             const therapistChunk = makeChunk('chunk-therapist', 'encounter-1', {
@@ -244,6 +244,56 @@ describe(TranscriptSearch, () => {
             expect(result.hits).toHaveLength(2);
             expect(result.totalPassageCount).toBe(3);
             expect(result.totalEncounterCount).toBe(1);
+        });
+
+        it('drops the dense tail below the similarity floor when no lexical term matched it', async () => {
+            const harness = makeHarness();
+            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
+            harness.chunkRepository.chunks = [
+                makeChunk('chunk-close', 'encounter-1', { similarity: 0.9 }),
+                makeChunk('chunk-far', 'encounter-1', { similarity: TranscriptSearch.MIN_DENSE_SIMILARITY - 0.01 }),
+            ];
+
+            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest());
+
+            expect(result.hits.map((hit) => hit.chunkId)).toEqual(['chunk-close']);
+        });
+
+        it('keeps a lexically matched chunk below the dense floor', async () => {
+            const harness = makeHarness();
+            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
+            const lexicalOnly = makeChunk('chunk-lexical', 'encounter-1', { similarity: 0.1 });
+            harness.chunkRepository.chunks = [
+                makeChunk('chunk-close', 'encounter-1', { similarity: 0.9 }),
+                lexicalOnly,
+            ];
+            harness.chunkRepository.lexicalMatches = [matchOf(lexicalOnly, true)];
+
+            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest());
+
+            expect(result.hits.map((hit) => hit.chunkId).sort()).toEqual(['chunk-close', 'chunk-lexical']);
+        });
+
+        it('returns only the passages of the encounter that matched instead of filling the top-k', async () => {
+            const harness = makeHarness();
+            harness.encounterRepository.encounters = [
+                makeEncounter('encounter-1', 'patient-1', '2026-01-01'),
+                makeEncounter('encounter-2', 'patient-1', '2026-01-02'),
+            ];
+            const lexicalMatch = makeChunk('chunk-marc', 'encounter-1', { similarity: 0.2 });
+            harness.chunkRepository.chunks = [
+                lexicalMatch,
+                makeChunk('chunk-noise-1', 'encounter-2', { similarity: 0.3 }),
+                makeChunk('chunk-noise-2', 'encounter-2', { similarity: 0.25 }),
+                makeChunk('chunk-noise-3', 'encounter-2', { similarity: 0.15 }),
+            ];
+            harness.chunkRepository.lexicalMatches = [matchOf(lexicalMatch, true)];
+
+            const result = await harness.service.searchTopK('marc aurele', new TranscriptSearchRequest());
+
+            expect(result.hits).toHaveLength(1);
+            expect(result.hits[0]?.encounterId).toBe('encounter-1');
+            expect(result.hits[0]?.isExactMatch).toBe(true);
         });
 
         it('narrows the scope to encounterIds when given', async () => {

@@ -2,11 +2,12 @@ import type { AbstractInflector } from '../Inflector/AbstractInflector';
 import { InflectorResolver } from '../Inflector/InflectorResolver';
 import { PhoneticEncoder } from '../PhoneticEncoder';
 import { SearchTextTokenizer } from '../SearchTextTokenizer';
+import { StopWordFilter } from '../StopWordFilter';
 
 /**
  * LexicalQuery - the normalized tokens of a lexical search with their
  * singular/plural forms in the query language and the phonetic code each one
- * can match on.
+ * can match on. Grammatical words are dropped: only significant terms match.
  */
 export class LexicalQuery {
     public static readonly MIN_INFLECTABLE_TOKEN_LENGTH = 4;
@@ -16,7 +17,7 @@ export class LexicalQuery {
     public readonly variants: readonly string[];
 
     public constructor(tokens: readonly string[], languageTag: string = InflectorResolver.DEFAULT_LANGUAGE_TAG) {
-        this.tokens = LexicalQuery.getUniqueTokens(tokens);
+        this.tokens = LexicalQuery.getUniqueTokens(StopWordFilter.withoutStopWords(tokens, languageTag));
         this.variants = LexicalQuery.getVariants(this.tokens, InflectorResolver.getForLanguageTag(languageTag));
         this.phoneticCodes = LexicalQuery.getPhoneticCodes(this.tokens);
     }

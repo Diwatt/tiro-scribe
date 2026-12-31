@@ -176,9 +176,12 @@ La recherche est **multi-patients par défaut** (`patientId` optionnel) ; `patie
 matches exacts (`token` ou sa forme singulier/pluriel via les inflecteurs en/fr/es
 portés de Symfony String, `FrenchInflector` par défaut) pèsent `1`, les matches
 phonétiques seuls `0,5`, multipliés par le `termCount` et l'IDF léger du token calculé
-sur les occurrences remontées (`log(1 + (N − df + 0,5) / (df + 0,5))`, sans liste de
-stop-words). Aucune dépendance FTS5 : les tests Jest (`sql.js`) exercent les vrais
-résultats.
+sur les occurrences remontées (`log(1 + (N − df + 0,5) / (df + 0,5))`). Les mots
+grammaticaux (articles, prépositions, pronoms, conjonctions, auxiliaires) sont
+écartés de `LexicalQuery` par `StopWordFilter` (fr/en/es/de, repli français) :
+seuls les termes significatifs classent et déclenchent `isExactMatch` ; une requête
+composée uniquement de stop-words garde ses tokens tels quels. Aucune dépendance
+FTS5 : les tests Jest (`sql.js`) exercent les vrais résultats.
 
 ## 6. Repository et ingestion
 
@@ -202,9 +205,11 @@ courant = déjà fait (idempotent). Modèle `embedding` absent : l'étape ne ré
 
 - `searchTopK(query, { topK = 12, patientId?, encounterIds?, speakerLabel?, languageTag? })`
   — voie dense (produit scalaire des vecteurs L2-normalisés) + voie lexicale fusionnées par
-  RRF (`k = 60`), multi-patients par défaut ; chaque hit porte `isExactMatch`,
-  `denseSimilarity`, `rrfScore` et les métadonnées de navigation ; le résultat porte le
-  nombre total de passages et de séances.
+  RRF (`k = 60`), multi-patients par défaut ; un candidat fusionné n'est retenu que s'il a
+  un match lexical significatif ou un cosinus dense ≥ `TranscriptSearch.MIN_DENSE_SIMILARITY`
+  (= `EvolutionSearchRequest.DEFAULT_MIN_SIMILARITY`, 0,42) ; chaque hit porte
+  `isExactMatch`, `denseSimilarity`, `rrfScore` et les métadonnées de navigation ; le
+  résultat porte le nombre total de passages et de séances.
 - `searchEvolution(query, { patientId, speakerLabel?, minSimilarity = 0.42 })` — séances du
   sujet en ordre chronologique, présence décidée **au cosinus dense seul** (jamais au RRF),
   séances sous le seuil ou non indexées renvoyées explicitement comme absentes, compteurs
