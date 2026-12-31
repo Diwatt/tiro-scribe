@@ -1,4 +1,4 @@
-import { ChevronRight, MoreHorizontal, Pencil, Sparkles } from 'lucide-react-native';
+import { AudioLines, ChevronRight, MoreHorizontal, Pencil, Search, Sparkles, UserPen } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
@@ -79,6 +79,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                             accessibilityRole="button"
                             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
                         >
+                            <Search size={19} color={PaperInk.INK} strokeWidth={2.2} />
                             <View style={STYLES.rowTexts}>
                                 <Text style={STYLES.voiceTitle}>{LL.subjectSearch.open()}</Text>
                                 <Text style={STYLES.rowMuted}>{LL.subjectSearch.openHint()}</Text>
@@ -92,6 +93,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                             accessibilityRole="button"
                             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
                         >
+                            <AudioLines size={19} color={PaperInk.INK} strokeWidth={2.2} />
                             <View style={STYLES.rowTexts}>
                                 <Text style={STYLES.voiceTitle}>{LL.voiceHistory.open()}</Text>
                                 <Text style={STYLES.rowMuted}>{LL.voiceHistory.openHint()}</Text>
@@ -105,6 +107,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                             accessibilityRole="button"
                             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
                         >
+                            <UserPen size={19} color={PaperInk.INK} strokeWidth={2.2} />
                             <View style={STYLES.rowTexts}>
                                 <Text style={STYLES.voiceTitle}>{LL.patientSheet.nameSubject()}</Text>
                                 <Text style={STYLES.rowMuted}>{LL.patientSheet.nameSubjectHint()}</Text>

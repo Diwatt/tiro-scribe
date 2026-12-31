@@ -15,4 +15,22 @@ export class EncounterThemePresence {
         public readonly bestHit: TranscriptSearchHit | null,
         public readonly nbPassagesAboveThreshold: number,
     ) {}
+
+    /** Joins the ranked hits of this encounter: a passage found by its words
+     * makes the theme present even below the dense threshold. */
+    public withHits(hits: readonly TranscriptSearchHit[]): EncounterThemePresence {
+        const closestHit = hits[0];
+        if (closestHit === undefined) {
+            return this;
+        }
+
+        return new EncounterThemePresence(
+            this.encounterId,
+            true,
+            this.maxDenseSimilarity,
+            true,
+            closestHit,
+            Math.max(this.nbPassagesAboveThreshold, hits.length),
+        );
+    }
 }

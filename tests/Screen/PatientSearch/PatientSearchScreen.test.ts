@@ -1,106 +1,286 @@
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { Encounter } from '@/Entity';
 import { Localization } from '@/Localization';
-import { EvolutionSearchResult, TranscriptSearchResult } from '@/Retrieval';
-import { PatientAskScreen } from '@/Screen/PatientSearch/PatientAskScreen';
-import { PatientEvolutionScreen } from '@/Screen/PatientSearch/PatientEvolutionScreen';
-import { PatientNoticeScreen } from '@/Screen/PatientSearch/PatientNoticeScreen';
-import { PatientPassagesScreen } from '@/Screen/PatientSearch/PatientPassagesScreen';
+import {
+    EncounterThemePresence,
+    EvolutionSearchResult,
+    PatientIndexPreparation,
+    TranscriptSearchHit,
+    TranscriptSearchResult,
+} from '@/Retrieval';
 import { PatientSearchScreen } from '@/Screen/PatientSearch/PatientSearchScreen';
-import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
-import { AskFormatter } from '@/ViewModel/PatientSearch/AskFormatter';
 import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
+import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
+import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
+import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
+import type { PreparationView } from '@/ViewModel/PatientSearch/Value/PreparationView';
+import { ResultsView } from '@/ViewModel/PatientSearch/Value/ResultsView';
+import { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
+
+dayjs.extend(utc);
+
+type Node = { type: unknown; props: Record<string, unknown> };
 
 const localization = new Localization();
+const LL = localization.getLL();
 const dateFormatter = new DateFormatter(localization);
-const askFormatter = new AskFormatter(localization, dateFormatter);
 const passageFormatter = new PassageFormatter(localization, dateFormatter);
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
-const ASK_VIEW = askFormatter.getAskView([]);
-const PASSAGES_VIEW = passageFormatter.getPassagesView(
-    'their sister',
-    new TranscriptSearchResult([], 0, 0),
+
+const encounterOf = (uuid: string, iso: string): Encounter =>
+    new Encounter({ therapistId: 'therapist-1', uuid, createdAt: dayjs.utc(iso) });
+
+const ENCOUNTERS = [
+    encounterOf('enc-1', '2026-06-24T10:00:00Z'),
+    encounterOf('enc-2', '2026-07-08T10:00:00Z'),
+    encounterOf('enc-3', '2026-11-04T10:00:00Z'),
+];
+const ENCOUNTERS_BY_ID = new Map(ENCOUNTERS.map((encounter) => [encounter.getUuid(), encounter] as const));
+const HITS = [1, 2, 3, 4, 5].map(
+    (index) =>
+        new TranscriptSearchHit(
+            `chunk-${index}`,
+            index < 4 ? 'enc-1' : 'enc-3',
+            'patient-1',
+            60_000 * index,
+            60_000 * index + 5_000,
+            `Passage number ${index}`,
+            'patient',
+            index === 1,
+            0.8,
+            0.03,
+        ),
+);
+const PASSAGES = passageFormatter.getPassagesView(new TranscriptSearchResult(HITS, 40, 2), ENCOUNTERS_BY_ID);
+const EVOLUTION = evolutionFormatter.getEvolutionView(
+    new EvolutionSearchResult(
+        [
+            new EncounterThemePresence('enc-1', true, 0.8, true, HITS[0] as TranscriptSearchHit, 3),
+            new EncounterThemePresence('enc-2', true, 0.1, false, null, 0),
+            new EncounterThemePresence('enc-3', false, 0, false, null, 0),
+        ],
+        2,
+        3,
+    ),
+    ENCOUNTERS_BY_ID,
     new Map(),
 );
-const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
-    'their sister',
-    new EvolutionSearchResult([], 0, 0),
-    new Map(),
-);
-const FAILURE_VIEW = noticeFormatter.getFailureView();
+const START = new StartFormatter(localization, dateFormatter).getStartView(ENCOUNTERS);
+const RESULTS = new ResultsView(PASSAGES, EVOLUTION);
 
-const makeProps = (view: PatientSearchView) => ({
-    view,
-    question: 'their sister',
-    isPassagesExpanded: false,
-    isSearching: false,
-    preparation: null,
-    onQuestionChange: jest.fn(),
-    onAsk: jest.fn(),
-    onPickExample: jest.fn(),
-    onBack: jest.fn(),
-    onToggleExpanded: jest.fn(),
-    onOpenPassage: jest.fn(),
-    onOpenEvolution: jest.fn(),
-    onOpenEncounterPassages: jest.fn(),
-    onRetry: jest.fn(),
-});
+const isLeaf = (name: string): boolean => !name.startsWith('Patient') || name === 'PatientPassageQuote';
 
-type RenderedElement = { type: unknown; props: Record<string, unknown> };
-type ScreenInput = ReturnType<typeof makeProps>;
+const expand = (node: unknown): unknown => {
+    if (Array.isArray(node)) {
+        return node.map(expand);
+    }
+    if (node === null || typeof node !== 'object') {
+        return node;
+    }
+    const element = node as Node;
+    if (typeof element.type === 'function' && !isLeaf((element.type as { name: string }).name)) {
+        return expand((element.type as (props: unknown) => unknown)(element.props));
+    }
 
-const renderScreen = (props: ScreenInput) => PatientSearchScreen(props) as unknown as RenderedElement;
+    return { ...element, props: { ...element.props, children: expand(element.props?.children) } };
+};
+
+const collect = (node: unknown): Node[] => {
+    if (Array.isArray(node)) {
+        return node.flatMap(collect);
+    }
+    if (node === null || typeof node !== 'object') {
+        return [];
+    }
+    const element = node as Node;
+
+    return [element, ...collect(element.props?.children)];
+};
+
+const render = (
+    content: PatientSearchView,
+    options: {
+        selectedTab?: ResultTab;
+        isPassagesExpanded?: boolean;
+        isSearching?: boolean;
+        preparation?: PreparationView | null;
+    } = {},
+) => {
+    const handlers = {
+        onChangeQuery: jest.fn(),
+        onClear: jest.fn(),
+        onSearch: jest.fn(),
+        onSelectTab: jest.fn(),
+        onToggleExpanded: jest.fn(),
+        onOpenPassage: jest.fn(),
+        onSeePassages: jest.fn(),
+        onOpenModels: jest.fn(),
+        onRetry: jest.fn(),
+        onBack: jest.fn(),
+    };
+    const nodes = collect(
+        expand(
+            PatientSearchScreen({
+                view: new PatientSearchScreenView(
+                    'Subject Lotus',
+                    LL.subjectSearch.placeholder(),
+                    content,
+                    options.preparation ?? null,
+                ),
+                query: 'sister',
+                selectedTab: options.selectedTab ?? ResultTab.Passages,
+                isPassagesExpanded: options.isPassagesExpanded ?? false,
+                isSearching: options.isSearching ?? false,
+                ...handlers,
+            }),
+        ),
+    );
+    const texts = nodes.flatMap((node) => {
+        const children = node.props.children;
+
+        return typeof children === 'string' ? [children] : [];
+    });
+    const find = (name: string, value: unknown): Record<string, unknown> | null =>
+        nodes.find((node) => node.props[name] === value)?.props ?? null;
+    const press = (label: string): void => {
+        const target =
+            find('label', label) ??
+            nodes.find((node) => node.props.onPress !== undefined && collect(node).some((child) => child.props.children === label))
+                ?.props;
+        (target?.onPress as () => void)();
+    };
+    const quotes = nodes.flatMap((node) => (node.props.quote === undefined ? [] : [node.props.quote]));
+
+    return { ...handlers, texts, find, press, quotes };
+};
+
+const quoteOf = (index: number): string => LL.subjectSearch.quote({ text: `Passage number ${index}` });
 
 describe('PatientSearchScreen', () => {
-    it('renders the ask screen with its events forwarded', () => {
-        const props = { ...makeProps(ASK_VIEW), isSearching: true };
-        const element = renderScreen(props);
-        const screenProps = element.props;
+    it('names the subject on the way back', () => {
+        const { find, onBack } = render(START);
 
-        expect(element.type).toBe(PatientAskScreen);
-        expect(screenProps.view).toBe(ASK_VIEW);
-        expect(screenProps.question).toBe('their sister');
-        expect(screenProps.isSearching).toBe(true);
-        expect(screenProps.onChangeQuestion).toBe(props.onQuestionChange);
-        expect(screenProps.onAsk).toBe(props.onAsk);
-        expect(screenProps.onBack).toBe(props.onBack);
+        expect(find('backLabel', 'Subject Lotus')?.onBack).toBe(onBack);
     });
 
-    it('renders the passage screen with its events forwarded', () => {
-        const props = makeProps(PASSAGES_VIEW);
-        const element = renderScreen(props);
-        const screenProps = element.props;
+    it('starts with the heading and searches a suggestion on tap', () => {
+        const { texts, press, onSearch } = render(START);
 
-        expect(element.type).toBe(PatientPassagesScreen);
-        expect(screenProps.view).toBe(PASSAGES_VIEW);
-        expect(screenProps.onToggleExpanded).toBe(props.onToggleExpanded);
-        expect(screenProps.onOpenPassage).toBe(props.onOpenPassage);
-        expect(screenProps.onOpenEvolution).toBe(props.onOpenEvolution);
-        expect(screenProps.onBack).toBe(props.onBack);
+        press(LL.subjectSearch.suggestionWork());
+
+        expect(texts).toContain(LL.subjectSearch.title());
+        expect(texts).toContain(LL.subjectSearch.privacyNote());
+        expect(onSearch).toHaveBeenCalledWith(LL.subjectSearch.suggestionWork());
     });
 
-    it('renders the evolution screen with its events forwarded', () => {
-        const props = makeProps(EVOLUTION_VIEW);
-        const element = renderScreen(props);
-        const screenProps = element.props;
+    it.each([
+        ['start', START],
+        ['results', RESULTS],
+        ['notice', noticeFormatter.getEmptyView()],
+    ])('keeps the field on top of the %s', (_, content) => {
+        const { find, onSearch, onClear } = render(content, { isSearching: true });
+        const field = find('placeholder', LL.subjectSearch.placeholder());
 
-        expect(element.type).toBe(PatientEvolutionScreen);
-        expect(screenProps.view).toBe(EVOLUTION_VIEW);
-        expect(screenProps.onOpenPassage).toBe(props.onOpenPassage);
-        expect(screenProps.onOpenEncounterPassages).toBe(props.onOpenEncounterPassages);
-        expect(screenProps.onBack).toBe(props.onBack);
+        (field?.onSubmitEditing as () => void)();
+
+        expect(field).toMatchObject({ value: 'sister', isBusy: true, isDisabled: false, onClear });
+        expect(onSearch).toHaveBeenCalledWith('sister');
     });
 
-    it('renders the notice screen with its retry and back events forwarded', () => {
-        const props = makeProps(FAILURE_VIEW);
-        const element = renderScreen(props);
-        const screenProps = element.props;
+    it('shows the preparation on one line', () => {
+        const preparation = noticeFormatter.getPreparationNotice(new PatientIndexPreparation(true, 9, 12));
 
-        expect(element.type).toBe(PatientNoticeScreen);
-        expect(screenProps.view).toBe(FAILURE_VIEW);
-        expect(screenProps.onPrimaryAction).toBe(props.onRetry);
-        expect(screenProps.onBack).toBe(props.onBack);
+        const { texts } = render(START, { preparation });
+
+        expect(texts).toContain(LL.subjectSearch.partialMany({ ready: 9, total: 12 }));
+    });
+
+    it('lists three passages, then the others on demand', () => {
+        const collapsed = render(RESULTS);
+        const expanded = render(RESULTS, { isPassagesExpanded: true });
+        const remainingLabel = LL.subjectSearch.seeOtherPassages({ count: 2 });
+
+        collapsed.press(remainingLabel);
+
+        expect(collapsed.texts).toContain(PASSAGES.title);
+        expect(collapsed.quotes).toEqual([1, 2, 3].map(quoteOf));
+        expect(collapsed.onToggleExpanded).toHaveBeenCalledTimes(1);
+        expect(expanded.quotes).toHaveLength(5);
+        expect(expanded.find('label', remainingLabel)).toBeNull();
+    });
+
+    it('sets the exact word apart as a tag and the close meaning as plain text', () => {
+        const { find, texts } = render(RESULTS);
+
+        expect(find('label', LL.subjectSearch.exactMatch())).not.toBeNull();
+        expect(find('label', LL.subjectSearch.nearMeaning())).toBeNull();
+        expect(texts).toContain(LL.subjectSearch.nearMeaning());
+    });
+
+    it('opens a passage at its time', () => {
+        const { press, onOpenPassage } = render(RESULTS);
+
+        press(LL.subjectSearch.openAt({ time: '02:00' }));
+
+        expect(onOpenPassage).toHaveBeenCalledWith(PASSAGES.passages[1]);
+    });
+
+    it('switches between the two readings', () => {
+        const { find, onSelectTab } = render(RESULTS);
+        const tabs = find('label', LL.subjectSearch.tabs());
+
+        (tabs?.onChange as (index: number) => void)(1);
+
+        expect(tabs?.selectedIndex).toBe(0);
+        expect(onSelectTab).toHaveBeenCalledWith(ResultTab.Evolution);
+    });
+
+    it('reads the encounters in date order with their absences and pending ones', () => {
+        const { texts, quotes, press, onSeePassages } = render(RESULTS, { selectedTab: ResultTab.Evolution });
+
+        press(LL.subjectSearch.seePassages({ count: 3 }));
+
+        expect(texts).toContain(EVOLUTION.title);
+        expect(quotes).toEqual([quoteOf(1)]);
+        expect(texts.some((text) => text.endsWith(LL.subjectSearch.absentOne()))).toBe(true);
+        expect(texts.some((text) => text.endsWith(LL.subjectSearch.notReady()))).toBe(true);
+        expect(onSeePassages).toHaveBeenCalledWith('enc-1');
+    });
+
+    it('has no tabs for a single encounter', () => {
+        const { find, quotes } = render(new ResultsView(PASSAGES, null), { selectedTab: ResultTab.Evolution });
+
+        expect(find('label', LL.subjectSearch.tabs())).toBeNull();
+        expect(quotes).toHaveLength(3);
+    });
+
+    it('offers no action when nothing is found', () => {
+        const { texts, find } = render(noticeFormatter.getEmptyView());
+
+        expect(texts).toContain(LL.subjectSearch.emptyBody());
+        expect(find('label', LL.shell.retry())).toBeNull();
+    });
+
+    it('retries after a failure', () => {
+        const { press, onRetry } = render(noticeFormatter.getFailureView());
+
+        press(LL.shell.retry());
+
+        expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+
+    it('turns the field off and leads to the models when the model is missing', () => {
+        const { find, press, onOpenModels, onRetry } = render(noticeFormatter.getModelUnavailableView());
+
+        press(LL.subjectSearch.openModels());
+
+        expect(find('placeholder', LL.subjectSearch.placeholder())?.isDisabled).toBe(true);
+        expect(onOpenModels).toHaveBeenCalledTimes(1);
+        expect(onRetry).not.toHaveBeenCalled();
     });
 });

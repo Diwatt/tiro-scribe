@@ -1,4 +1,5 @@
 import type { EncounterThemePresence } from './EncounterThemePresence';
+import type { TranscriptSearchHit } from './TranscriptSearchHit';
 
 /**
  * EvolutionSearchResult - the chronological theme presence of every encounter
@@ -11,4 +12,15 @@ export class EvolutionSearchResult {
         public readonly indexedEncounterCount: number,
         public readonly totalEncounterCount: number,
     ) {}
+
+    /** Aligns the evolution on the ranked passages, so an encounter listed there is never read as absent. */
+    public withHits(hits: readonly TranscriptSearchHit[]): EvolutionSearchResult {
+        return new EvolutionSearchResult(
+            this.encounters.map((presence) =>
+                presence.withHits(hits.filter((hit) => hit.encounterId === presence.encounterId)),
+            ),
+            this.indexedEncounterCount,
+            this.totalEncounterCount,
+        );
+    }
 }

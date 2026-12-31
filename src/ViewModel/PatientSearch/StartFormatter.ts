@@ -3,29 +3,30 @@ import type { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { DateFormatter } from './DateFormatter';
-import { AskView } from './Value/AskView';
+import { StartView } from './Value/StartView';
 
 /**
- * AskFormatter - the question screen (G4) wording of docs/DESIGN.md
- * § 2.8: heading, subtitle counted from the subject's encounters, the free
- * question field and the two tappable examples.
+ * StartFormatter - the subject search before any search (docs/DESIGN.md § 2.8):
+ * heading, subtitle counted from the encounters and three neutral suggestions.
  */
-export class AskFormatter {
+export class StartFormatter {
     public constructor(
         private readonly localization: Localization,
         private readonly dateFormatter: DateFormatter,
     ) {}
 
-    public getAskView(encounters: readonly Encounter[]): AskView {
+    public getStartView(encounters: readonly Encounter[]): StartView {
         const Ll = this.localization.getLL();
 
-        return new AskView(
+        return new StartView(
             Ll.subjectSearch.title(),
             this.getSubtitle(encounters, Ll),
-            Ll.subjectSearch.placeholder(),
-            [Ll.subjectSearch.exampleTheme(), Ll.subjectSearch.examplePerson()],
-            Ll.subjectSearch.examples(),
-            Ll.subjectSearch.searchAction(),
+            Ll.subjectSearch.suggestions(),
+            [
+                Ll.subjectSearch.suggestionSleep(),
+                Ll.subjectSearch.suggestionWork(),
+                Ll.subjectSearch.suggestionFamily(),
+            ],
             Ll.subjectSearch.privacyNote(),
         );
     }
@@ -46,7 +47,10 @@ export class AskFormatter {
         if (earliest === null) {
             return Ll.subjectSearch.subtitleEmpty();
         }
-        const date = this.dateFormatter.getDateLabel(earliest.getCreatedAt());
+        const isYearShown = this.dateFormatter.isYearShown(
+            encounters.map((encounter) => encounter.getCreatedAt()),
+        );
+        const date = this.dateFormatter.getDateLabel(earliest.getCreatedAt(), isYearShown);
         if (encounters.length === 1) {
             return Ll.subjectSearch.subtitleOne({ date });
         }
@@ -56,6 +60,6 @@ export class AskFormatter {
 }
 
 Container.register(
-    AskFormatter,
-    () => new AskFormatter(Container.get(Localization), Container.get(DateFormatter)),
+    StartFormatter,
+    () => new StartFormatter(Container.get(Localization), Container.get(DateFormatter)),
 );

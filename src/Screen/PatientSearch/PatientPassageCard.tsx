@@ -1,9 +1,11 @@
+import { ChevronRight } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { ButtonKind, PillButton, Tag, Text } from '@/Components';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Tag, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
+import { PatientPassageQuote } from './PatientPassageQuote';
 
 interface Props {
     passage: PassageView;
@@ -11,25 +13,34 @@ interface Props {
     onOpen?: (passage: PassageView) => void;
 }
 
-/** One dated passage: speaker, exact or near-meaning badge, relative time,
- * quote and the open-in-encounter action. */
+/** One passage: date, speaker, how it matched, its quote, then the way into the encounter. */
 export function PatientPassageCard({ passage, isDateShown = true, onOpen }: Props): React.JSX.Element {
+    const origins = [isDateShown ? passage.dateLabel : null, passage.speakerLabel].filter(
+        (label) => label !== null && label !== '',
+    );
+
     return (
         <View style={STYLES.card}>
-            <View style={STYLES.head}>
-                {isDateShown ? <Text style={STYLES.date}>{passage.dateLabel}</Text> : null}
-                <Text style={STYLES.speaker}>{passage.speakerLabel}</Text>
-                <Tag label={passage.badgeLabel} tone={passage.isExactMatch ? Tone.Accent : Tone.Neutral} />
-                <Text style={STYLES.time}>{passage.timestampLabel}</Text>
+            <View style={STYLES.content}>
+                <View style={STYLES.head}>
+                    <Text style={STYLES.origin}>{origins.join(' · ')}</Text>
+                    {passage.isExactMatch ? (
+                        <Tag label={passage.badgeLabel} tone={Tone.Accent} />
+                    ) : (
+                        <Text style={STYLES.nearMeaning}>{passage.badgeLabel}</Text>
+                    )}
+                </View>
+                <PatientPassageQuote quote={passage.quote} />
             </View>
-            <Text style={STYLES.quote}>{passage.quote}</Text>
             {onOpen === undefined ? null : (
-                <PillButton
-                    label={passage.openLabel}
-                    kind={ButtonKind.Outline}
-                    isCompact
+                <Pressable
                     onPress={() => onOpen(passage)}
-                />
+                    accessibilityRole="button"
+                    style={({ pressed }) => [STYLES.open, pressed && STYLES.pressed]}
+                >
+                    <Text style={STYLES.openLabel}>{passage.openLabel}</Text>
+                    <ChevronRight size={16} color={PaperInk.CHEVRON} strokeWidth={2.4} />
+                </Pressable>
             )}
         </View>
     );
@@ -37,16 +48,25 @@ export function PatientPassageCard({ passage, isDateShown = true, onOpen }: Prop
 
 const STYLES = StyleSheet.create({
     card: {
-        gap: 8,
-        padding: 14,
         borderRadius: 18,
         borderWidth: 1,
         borderColor: PaperInk.LINE,
         backgroundColor: PaperInk.CARD,
+        overflow: 'hidden',
     },
-    date: { fontSize: 13, fontWeight: '600', color: PaperInk.TEXT },
-    head: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-    quote: { fontSize: 15, lineHeight: 22, color: PaperInk.TEXT_READING },
-    speaker: { fontSize: 13, color: PaperInk.TEXT_MUTED },
-    time: { fontSize: 12, color: PaperInk.TEXT_SOFT, fontVariant: ['tabular-nums'], marginLeft: 'auto' },
+    content: { gap: 8, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12 },
+    head: { minHeight: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    nearMeaning: { fontSize: 12, color: PaperInk.TEXT_MUTED },
+    open: {
+        minHeight: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 14,
+        borderTopWidth: 1,
+        borderTopColor: PaperInk.LINE,
+    },
+    openLabel: { fontSize: 14, fontWeight: '600', color: PaperInk.TEXT, fontVariant: ['tabular-nums'] },
+    origin: { flex: 1, fontSize: 13, fontWeight: '600', color: PaperInk.TEXT },
+    pressed: { backgroundColor: PaperInk.PAPER },
 });

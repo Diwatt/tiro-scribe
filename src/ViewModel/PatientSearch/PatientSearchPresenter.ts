@@ -1,17 +1,23 @@
 import { Container } from '@/Core/Container';
-import type { Encounter } from '@/Entity';
-import type { EvolutionSearchResult, PatientIndexPreparation, TranscriptSearchResult } from '@/Retrieval';
-import { AskFormatter } from './AskFormatter';
+import type { Encounter, EncounterPatient } from '@/Entity';
+import { Localization } from '@/Localization';
+import type {
+    EvolutionSearchResult,
+    PatientIndexPreparation,
+    TranscriptSearchHit,
+    TranscriptSearchResult,
+} from '@/Retrieval';
+import { PatientFormatter } from '../Wording/PatientFormatter';
 import { EvolutionFormatter } from './EvolutionFormatter';
 import { NoticeFormatter } from './NoticeFormatter';
 import { PassageFormatter } from './PassageFormatter';
-import type { AskView } from './Value/AskView';
-import type { EvolutionView } from './Value/EvolutionView';
+import { StartFormatter } from './StartFormatter';
 import type { NoticeView } from './Value/NoticeView';
-import type { PassagesView } from './Value/PassagesView';
-import type { PreparationView } from './Value/PreparationView';
 import { PatientSearchScreenView } from './Value/PatientSearchScreenView';
 import type { PatientSearchView } from './Value/PatientSearchView';
+import type { PreparationView } from './Value/PreparationView';
+import { ResultsView } from './Value/ResultsView';
+import type { StartView } from './Value/StartView';
 
 /**
  * PatientSearchPresenter - the wording of the subject search screen: turns the
@@ -20,26 +26,16 @@ import type { PatientSearchView } from './Value/PatientSearchView';
  */
 export class PatientSearchPresenter {
     public constructor(
-        private readonly askFormatter: AskFormatter,
+        private readonly localization: Localization,
+        private readonly startFormatter: StartFormatter,
         private readonly evolutionFormatter: EvolutionFormatter,
         private readonly noticeFormatter: NoticeFormatter,
         private readonly passageFormatter: PassageFormatter,
+        private readonly patientFormatter: PatientFormatter,
     ) {}
 
-    public getAskView(encounters: readonly Encounter[]): AskView {
-        return this.askFormatter.getAskView(encounters);
-    }
-
-    public getEmptyView(nbEncounters: number): NoticeView {
-        return this.noticeFormatter.getEmptyView(nbEncounters);
-    }
-
-    public getEvolutionView(
-        question: string,
-        result: EvolutionSearchResult,
-        encountersById: ReadonlyMap<string, Encounter>,
-    ): EvolutionView {
-        return this.evolutionFormatter.getEvolutionView(question, result, encountersById);
+    public getEmptyView(): NoticeView {
+        return this.noticeFormatter.getEmptyView();
     }
 
     public getFailureMessage(): string {
@@ -54,14 +50,6 @@ export class PatientSearchPresenter {
         return this.noticeFormatter.getModelUnavailableView();
     }
 
-    public getPassagesView(
-        question: string,
-        result: TranscriptSearchResult,
-        encountersById: ReadonlyMap<string, Encounter>,
-    ): PassagesView {
-        return this.passageFormatter.getPassagesView(question, result, encountersById);
-    }
-
     public getPreparationNotice(preparation: PatientIndexPreparation): PreparationView | null {
         return this.noticeFormatter.getPreparationNotice(preparation);
     }
@@ -70,15 +58,35 @@ export class PatientSearchPresenter {
         return this.noticeFormatter.getPreparingNotice();
     }
 
+    public getResultsView(
+        passages: TranscriptSearchResult,
+        evolution: EvolutionSearchResult | null,
+        encountersById: ReadonlyMap<string, Encounter>,
+        openedHitsByEncounterId: ReadonlyMap<string, readonly TranscriptSearchHit[]>,
+    ): ResultsView {
+        return new ResultsView(
+            this.passageFormatter.getPassagesView(passages, encountersById),
+            evolution === null
+                ? null
+                : this.evolutionFormatter.getEvolutionView(evolution, encountersById, openedHitsByEncounterId),
+        );
+    }
+
     public getScreenView(
+        subject: EncounterPatient | null,
         content: PatientSearchView,
         preparation: PreparationView | null,
     ): PatientSearchScreenView {
-        return new PatientSearchScreenView(content, preparation);
+        return new PatientSearchScreenView(
+            this.patientFormatter.getSubjectName(subject),
+            this.localization.getLL().subjectSearch.placeholder(),
+            content,
+            preparation,
+        );
     }
 
-    public getSingleEncounterView(): NoticeView {
-        return this.noticeFormatter.getSingleEncounterView();
+    public getStartView(encounters: readonly Encounter[]): StartView {
+        return this.startFormatter.getStartView(encounters);
     }
 }
 
@@ -86,9 +94,11 @@ Container.register(
     PatientSearchPresenter,
     () =>
         new PatientSearchPresenter(
-            Container.get(AskFormatter),
+            Container.get(Localization),
+            Container.get(StartFormatter),
             Container.get(EvolutionFormatter),
             Container.get(NoticeFormatter),
             Container.get(PassageFormatter),
+            Container.get(PatientFormatter),
         ),
 );

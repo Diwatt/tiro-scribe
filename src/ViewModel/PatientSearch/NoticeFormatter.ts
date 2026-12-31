@@ -1,5 +1,4 @@
 import { Container } from '@/Core/Container';
-import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import type { PatientIndexPreparation } from '@/Retrieval';
 import { NoticeKind } from './Value/NoticeKind';
@@ -7,25 +6,16 @@ import { NoticeView } from './Value/NoticeView';
 import { PreparationView } from './Value/PreparationView';
 
 /**
- * NoticeFormatter - the secondary states of docs/DESIGN.md § 2.8:
- * preparation, nothing found, a single encounter, a failure or an unavailable
- * embedding model, with the partial readiness notice of the subject.
+ * NoticeFormatter - the secondary states of docs/DESIGN.md § 2.8: the
+ * readiness line, nothing found, a failure or an unavailable embedding model.
  */
 export class NoticeFormatter {
     public constructor(private readonly localization: Localization) {}
 
-    public getEmptyView(nbEncounters: number): NoticeView {
+    public getEmptyView(): NoticeView {
         const Ll = this.localization.getLL();
-        const body =
-            nbEncounters === 1 ? Ll.subjectSearch.emptyBodyOne() : Ll.subjectSearch.emptyBody({ count: nbEncounters });
 
-        return new NoticeView(
-            NoticeKind.Empty,
-            Ll.subjectSearch.emptyTitle(),
-            body,
-            null,
-            Ll.subjectSearch.passagePrivacyNote(),
-        );
+        return new NoticeView(NoticeKind.Empty, Ll.subjectSearch.emptyTitle(), Ll.subjectSearch.emptyBody());
     }
 
     public getFailureTitle(): string {
@@ -50,59 +40,28 @@ export class NoticeFormatter {
             NoticeKind.ModelUnavailable,
             Ll.subjectSearch.modelUnavailableTitle(),
             Ll.subjectSearch.modelUnavailableBody(),
-            Ll.shell.retry(),
+            Ll.subjectSearch.openModels(),
         );
     }
 
     public getPreparationNotice(preparation: PatientIndexPreparation): PreparationView | null {
-        if (!preparation.isModelAvailable) {
-            return null;
-        }
-        if (preparation.nbIndexedEncounters >= preparation.nbTotalEncounters) {
+        if (!preparation.isModelAvailable || preparation.nbIndexedEncounters >= preparation.nbTotalEncounters) {
             return null;
         }
         const Ll = this.localization.getLL();
+        const label =
+            preparation.nbIndexedEncounters === 1
+                ? Ll.subjectSearch.partialOne({ total: preparation.nbTotalEncounters })
+                : Ll.subjectSearch.partialMany({
+                      ready: preparation.nbIndexedEncounters,
+                      total: preparation.nbTotalEncounters,
+                  });
 
-        return new PreparationView(
-            this.getPreparationTitle(preparation, Ll),
-            this.getPreparationBody(preparation, Ll),
-        );
+        return new PreparationView(label, false);
     }
 
     public getPreparingNotice(): PreparationView {
-        const Ll = this.localization.getLL();
-
-        return new PreparationView(Ll.subjectSearch.preparingTitle(), Ll.subjectSearch.preparingBody());
-    }
-
-    public getSingleEncounterView(): NoticeView {
-        const Ll = this.localization.getLL();
-
-        return new NoticeView(
-            NoticeKind.SingleEncounter,
-            Ll.subjectSearch.singleTitle(),
-            Ll.subjectSearch.singleBody(),
-        );
-    }
-
-    private getPreparationBody(preparation: PatientIndexPreparation, Ll: TranslationFunctions): string {
-        const remaining = preparation.nbTotalEncounters - preparation.nbIndexedEncounters;
-        if (remaining === 1) {
-            return Ll.subjectSearch.readyDetailOne();
-        }
-
-        return Ll.subjectSearch.readyDetailMany({ remaining });
-    }
-
-    private getPreparationTitle(preparation: PatientIndexPreparation, Ll: TranslationFunctions): string {
-        if (preparation.nbIndexedEncounters === 1) {
-            return Ll.subjectSearch.readyOne({ total: preparation.nbTotalEncounters });
-        }
-
-        return Ll.subjectSearch.readyMany({
-            ready: preparation.nbIndexedEncounters,
-            total: preparation.nbTotalEncounters,
-        });
+        return new PreparationView(this.localization.getLL().subjectSearch.preparing(), true);
     }
 }
 

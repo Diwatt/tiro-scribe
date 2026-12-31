@@ -1,73 +1,91 @@
 import type React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { NavigationBar, ScreenFrame, SearchField, Text } from '@/Components';
+import { useLocalization } from '@/Localization';
+import { TypeScale } from '@/theme/TypeScale';
+import { NoticeKind } from '@/ViewModel/PatientSearch/Value/NoticeKind';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
-import type { PreparationView } from '@/ViewModel/PatientSearch/Value/PreparationView';
-import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
+import type { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import { PatientSearchViewKind } from '@/ViewModel/PatientSearch/Value/PatientSearchViewKind';
-import { PatientAskScreen } from './PatientAskScreen';
-import { PatientEvolutionScreen } from './PatientEvolutionScreen';
-import { PatientNoticeScreen } from './PatientNoticeScreen';
-import { PatientPassagesScreen } from './PatientPassagesScreen';
+import type { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
+import { PatientNoticePanel } from './PatientNoticePanel';
+import { PatientPreparationNotice } from './PatientPreparationNotice';
+import { PatientSearchResults } from './PatientSearchResults';
+import { PatientSearchStart } from './PatientSearchStart';
 
 interface Props {
-    view: PatientSearchView;
-    question: string;
+    view: PatientSearchScreenView;
+    query: string;
+    selectedTab: ResultTab;
     isPassagesExpanded: boolean;
     isSearching: boolean;
-    preparation: PreparationView | null;
-    onQuestionChange: (text: string) => void;
-    onAsk: () => void;
-    onPickExample: (example: string) => void;
-    onBack: () => void;
-    onToggleExpanded: () => void;
-    onOpenPassage: (passage: PassageView) => void;
-    onOpenEvolution: () => void;
-    onOpenEncounterPassages: (encounterId: string) => void;
-    onRetry: () => void;
+    onChangeQuery?: (text: string) => void;
+    onClear?: () => void;
+    onSearch?: (query: string) => void;
+    onSelectTab?: (tab: ResultTab) => void;
+    onToggleExpanded?: () => void;
+    onOpenPassage?: (passage: PassageView) => void;
+    onSeePassages?: (encounterId: string) => void;
+    onOpenModels?: () => void;
+    onRetry?: () => void;
+    onBack?: () => void;
 }
 
-/** Subject search screen (G4, G5, G6 and secondary states): renders the screen
- * matching the active view kind and forwards its events. */
+/** Search in one subject's encounters: the field stays on top, the start,
+ * the results or a notice follow under it. */
 export function PatientSearchScreen(props: Props): React.JSX.Element {
-    const view = props.view;
-    switch (view.kind) {
-        case PatientSearchViewKind.Ask:
-            return (
-                <PatientAskScreen
-                    view={view}
-                    question={props.question}
-                    isSearching={props.isSearching}
-                    preparation={props.preparation}
-                    onChangeQuestion={props.onQuestionChange}
-                    onAsk={props.onAsk}
-                    onPickExample={props.onPickExample}
-                    onBack={props.onBack}
-                />
-            );
-        case PatientSearchViewKind.Passages:
-            return (
-                <PatientPassagesScreen
-                    view={view}
-                    isExpanded={props.isPassagesExpanded}
-                    preparation={props.preparation}
+    const { LL } = useLocalization();
+    const { content, preparation } = props.view;
+
+    return (
+        <ScreenFrame>
+            <NavigationBar backLabel={props.view.backLabel} onBack={props.onBack} />
+            {content.kind === PatientSearchViewKind.Start ? (
+                <View style={STYLES.heading}>
+                    <Text style={TypeScale.TITLE} accessibilityRole="header">
+                        {content.title}
+                    </Text>
+                    <Text style={TypeScale.CAPTION}>{content.subtitle}</Text>
+                </View>
+            ) : null}
+            <SearchField
+                placeholder={props.view.placeholder}
+                value={props.query}
+                clearLabel={LL.subjectSearch.clear()}
+                isLarge
+                isBusy={props.isSearching}
+                isDisabled={!props.view.isFieldEnabled()}
+                onChangeText={props.onChangeQuery}
+                onClear={props.onClear}
+                onSubmitEditing={() => props.onSearch?.(props.query)}
+            />
+            {preparation === null ? null : <PatientPreparationNotice view={preparation} />}
+            {content.kind === PatientSearchViewKind.Start ? (
+                <PatientSearchStart view={content} onPickSuggestion={props.onSearch} />
+            ) : null}
+            {content.kind === PatientSearchViewKind.Results ? (
+                <PatientSearchResults
+                    view={content}
+                    selectedTab={props.selectedTab}
+                    isPassagesExpanded={props.isPassagesExpanded}
+                    onSelectTab={props.onSelectTab}
                     onToggleExpanded={props.onToggleExpanded}
                     onOpenPassage={props.onOpenPassage}
-                    onOpenEvolution={props.onOpenEvolution}
-                    onBack={props.onBack}
+                    onSeePassages={props.onSeePassages}
                 />
-            );
-        case PatientSearchViewKind.Evolution:
-            return (
-                <PatientEvolutionScreen
-                    view={view}
-                    preparation={props.preparation}
-                    onOpenPassage={props.onOpenPassage}
-                    onOpenEncounterPassages={props.onOpenEncounterPassages}
-                    onBack={props.onBack}
+            ) : null}
+            {content.kind === PatientSearchViewKind.Notice ? (
+                <PatientNoticePanel
+                    view={content}
+                    onAction={
+                        content.noticeKind === NoticeKind.ModelUnavailable ? props.onOpenModels : props.onRetry
+                    }
                 />
-            );
-        case PatientSearchViewKind.Notice:
-            return (
-                <PatientNoticeScreen view={view} onBack={props.onBack} onPrimaryAction={props.onRetry} />
-            );
-    }
+            ) : null}
+        </ScreenFrame>
+    );
 }
+
+const STYLES = StyleSheet.create({
+    heading: { gap: 2, paddingHorizontal: 4 },
+});

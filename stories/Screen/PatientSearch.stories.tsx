@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import dayjs from 'dayjs';
+import type React from 'react';
 import utc from 'dayjs/plugin/utc';
 import { Encounter } from '../../src/Entity';
 import { Localization } from '../../src/Localization';
@@ -9,21 +10,23 @@ import {
     TranscriptSearchHit,
     TranscriptSearchResult,
 } from '../../src/Retrieval';
-import { PatientAskScreen } from '../../src/Screen/PatientSearch/PatientAskScreen';
-import { PatientEvolutionScreen } from '../../src/Screen/PatientSearch/PatientEvolutionScreen';
-import { PatientNoticeScreen } from '../../src/Screen/PatientSearch/PatientNoticeScreen';
-import { PatientPassagesScreen } from '../../src/Screen/PatientSearch/PatientPassagesScreen';
-import { AskFormatter } from '../../src/ViewModel/PatientSearch/AskFormatter';
+import { PatientSearchScreen } from '../../src/Screen/PatientSearch/PatientSearchScreen';
 import { DateFormatter } from '../../src/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '../../src/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '../../src/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '../../src/ViewModel/PatientSearch/PassageFormatter';
+import { StartFormatter } from '../../src/ViewModel/PatientSearch/StartFormatter';
+import { PatientSearchScreenView } from '../../src/ViewModel/PatientSearch/Value/PatientSearchScreenView';
+import type { PatientSearchView } from '../../src/ViewModel/PatientSearch/Value/PatientSearchView';
+import type { PreparationView } from '../../src/ViewModel/PatientSearch/Value/PreparationView';
+import { ResultsView } from '../../src/ViewModel/PatientSearch/Value/ResultsView';
+import { ResultTab } from '../../src/ViewModel/PatientSearch/Value/ResultTab';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
 const dateFormatter = new DateFormatter(localization);
-const askFormatter = new AskFormatter(localization, dateFormatter);
+const startFormatter = new StartFormatter(localization, dateFormatter);
 const passageFormatter = new PassageFormatter(localization, dateFormatter);
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
@@ -96,14 +99,9 @@ const HITS = [
     hitOf('chunk-5', 'enc-6', 520_000, 'It went better with her.', { isExactMatch: false }),
 ];
 
-const ASK_VIEW = askFormatter.getAskView(ENCOUNTERS);
-const PASSAGES_VIEW = passageFormatter.getPassagesView(
-    'How has the relationship with their sister changed?',
-    new TranscriptSearchResult(HITS, 40, 5),
-    ENCOUNTER_MAP,
-);
+const START_VIEW = startFormatter.getStartView(ENCOUNTERS);
+const PASSAGES_VIEW = passageFormatter.getPassagesView(new TranscriptSearchResult(HITS, 40, 5), ENCOUNTER_MAP);
 const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
-    'their sister',
     new EvolutionSearchResult(
         [
             new EncounterThemePresence('enc-1', true, 0.1, false, null, 0),
@@ -111,91 +109,62 @@ const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
             new EncounterThemePresence('enc-3', true, 0.1, false, null, 0),
             new EncounterThemePresence('enc-4', true, 0.2, false, null, 0),
             new EncounterThemePresence('enc-5', true, 0.7, true, HITS[3] as TranscriptSearchHit, 1),
-            new EncounterThemePresence('enc-6', true, 0.1, false, null, 0),
+            new EncounterThemePresence('enc-6', false, 0, false, null, 0),
         ],
-        6,
+        5,
         6,
     ),
     ENCOUNTER_MAP,
+    new Map(),
+);
+const RESULTS_VIEW = new ResultsView(PASSAGES_VIEW, EVOLUTION_VIEW);
+
+const renderSearch = (
+    content: PatientSearchView,
+    query = '',
+    selectedTab = ResultTab.Passages,
+    preparation: PreparationView | null = null,
+): React.JSX.Element => (
+    <PatientSearchScreen
+        view={new PatientSearchScreenView('Subject Lotus', 'A word, a name, a theme', content, preparation)}
+        query={query}
+        selectedTab={selectedTab}
+        isPassagesExpanded={false}
+        isSearching={false}
+        onOpenPassage={() => undefined}
+        onSeePassages={() => undefined}
+        onOpenModels={() => undefined}
+        onRetry={() => undefined}
+        onClear={() => undefined}
+    />
 );
 
-const meta: Meta<typeof PatientAskScreen> = {
+const meta: Meta<typeof PatientSearchScreen> = {
     title: 'Screen/PatientSearch',
-    component: PatientAskScreen,
+    component: PatientSearchScreen,
 };
 
 export default meta;
-type Story = StoryObj<typeof PatientAskScreen>;
+type Story = StoryObj<typeof PatientSearchScreen>;
 
-export const Ask: Story = {
-    render: () => (
-        <PatientAskScreen
-            view={ASK_VIEW}
-            question=""
-            onChangeQuestion={() => undefined}
-            onAsk={() => undefined}
-            onPickExample={() => undefined}
-            onBack={() => undefined}
-        />
-    ),
-};
-
-export const Passages: Story = {
-    render: () => (
-        <PatientPassagesScreen
-            view={PASSAGES_VIEW}
-            isExpanded={false}
-            onToggleExpanded={() => undefined}
-            onOpenPassage={() => undefined}
-            onOpenEvolution={() => undefined}
-            onBack={() => undefined}
-        />
-    ),
-};
-
-export const Evolution: Story = {
-    render: () => (
-        <PatientEvolutionScreen
-            view={EVOLUTION_VIEW}
-            onOpenPassage={() => undefined}
-            onOpenEncounterPassages={() => undefined}
-            onBack={() => undefined}
-        />
-    ),
-};
+export const Start: Story = { render: () => renderSearch(START_VIEW) };
 
 export const Preparing: Story = {
-    render: () => (
-        <PatientAskScreen
-            view={ASK_VIEW}
-            question=""
-            preparation={noticeFormatter.getPreparingNotice()}
-            onChangeQuestion={() => undefined}
-            onAsk={() => undefined}
-            onPickExample={() => undefined}
-            onBack={() => undefined}
-        />
-    ),
+    render: () => renderSearch(START_VIEW, '', ResultTab.Passages, noticeFormatter.getPreparingNotice()),
 };
 
-export const NothingFound: Story = {
-    render: () => (
-        <PatientNoticeScreen view={noticeFormatter.getEmptyView(12)} onBack={() => undefined} />
-    ),
-};
+export const Passages: Story = { render: () => renderSearch(RESULTS_VIEW, 'sister') };
+
+export const Evolution: Story = { render: () => renderSearch(RESULTS_VIEW, 'sister', ResultTab.Evolution) };
 
 export const SingleEncounter: Story = {
-    render: () => (
-        <PatientNoticeScreen view={noticeFormatter.getSingleEncounterView()} onBack={() => undefined} />
-    ),
+    render: () => renderSearch(new ResultsView(PASSAGES_VIEW, null), 'sister'),
 };
 
-export const Failure: Story = {
-    render: () => (
-        <PatientNoticeScreen
-            view={noticeFormatter.getFailureView()}
-            onPrimaryAction={() => undefined}
-            onBack={() => undefined}
-        />
-    ),
+export const NothingFound: Story = { render: () => renderSearch(noticeFormatter.getEmptyView(), 'sister') };
+
+export const Failure: Story = { render: () => renderSearch(noticeFormatter.getFailureView(), 'sister') };
+
+export const ModelUnavailable: Story = {
+    render: () => renderSearch(noticeFormatter.getModelUnavailableView()),
 };

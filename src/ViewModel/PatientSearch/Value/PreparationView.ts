@@ -1,8 +1,8 @@
-/** The partial readiness notice shown while some of the subject's encounters
- * are not indexed yet: the search still works on the ready ones. */
+/** The one-line readiness of the search: being prepared, or already usable on
+ * a part of the subject's encounters. */
 export class PreparationView {
     public constructor(
-        public readonly title: string,
-        public readonly body: string,
+        public readonly label: string,
+        public readonly isInProgress: boolean,
     ) {}
 }

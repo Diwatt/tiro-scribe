@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import type { EncounterThemePresence, EvolutionSearchResult } from '@/Retrieval';
+import type { EncounterThemePresence, EvolutionSearchResult, TranscriptSearchHit } from '@/Retrieval';
 import { DateFormatter } from './DateFormatter';
 import { PassageFormatter } from './PassageFormatter';
 import { EvolutionEntryKind } from './Value/EvolutionEntryKind';
@@ -10,9 +10,9 @@ import { EvolutionEntryView } from './Value/EvolutionEntryView';
 import { EvolutionView } from './Value/EvolutionView';
 
 /**
- * EvolutionFormatter - the chronological evolution (G6) of docs/DESIGN.md
- * § 2.8: presence count, first and last mention, and every encounter row with
- * its closest passage or its explicit absence.
+ * EvolutionFormatter - the results in date order (G6) of docs/DESIGN.md § 2.8:
+ * presence count, first and last mention, and every encounter with its
+ * passages, its explicit absence or its pending preparation.
  */
 export class EvolutionFormatter {
     public constructor(
@@ -22,9 +22,9 @@ export class EvolutionFormatter {
     ) {}
 
     public getEvolutionView(
-        question: string,
         result: EvolutionSearchResult,
         encountersById: ReadonlyMap<string, Encounter>,
+        openedHitsByEncounterId: ReadonlyMap<string, readonly TranscriptSearchHit[]>,
     ): EvolutionView {
         const Ll = this.localization.getLL();
         const isYearShown = this.dateFormatter.isYearShown(
@@ -33,9 +33,8 @@ export class EvolutionFormatter {
         const presentPresences = result.encounters.filter((presence) => presence.isPresent);
         const title =
             presentPresences.length === 1
-                ? Ll.subjectSearch.evolutionTitleOne({ query: question, total: result.totalEncounterCount })
+                ? Ll.subjectSearch.evolutionTitleOne({ total: result.totalEncounterCount })
                 : Ll.subjectSearch.evolutionTitleMany({
-                      query: question,
                       present: presentPresences.length,
                       total: result.totalEncounterCount,
                   });
@@ -43,9 +42,7 @@ export class EvolutionFormatter {
         return new EvolutionView(
             title,
             this.getFirstLastMention(presentPresences, encountersById, isYearShown, Ll),
-            Ll.subjectSearch.evolutionSection(),
-            this.getEvolutionEntries(result.encounters, encountersById, isYearShown, Ll),
-            Ll.subjectSearch.evolutionPrivacyNote(),
+            this.getEvolutionEntries(result.encounters, encountersById, openedHitsByEncounterId, isYearShown, Ll),
         );
     }
 
@@ -67,9 +64,9 @@ export class EvolutionFormatter {
                     EvolutionEntryKind.AbsentSingle,
                     firstPresence.encounterId,
                     this.getEncounterDateLabel(firstPresence.encounterId, encountersById, isYearShown),
+                    [],
                     null,
-                    null,
-                    Ll.subjectSearch.absentTheme(),
+                    Ll.subjectSearch.absentOne(),
                 ),
             );
 
@@ -84,9 +81,9 @@ export class EvolutionFormatter {
                 EvolutionEntryKind.AbsentGroup,
                 null,
                 Ll.subjectSearch.absentRange({ first: firstDate, last: lastDate }),
+                [],
                 null,
-                null,
-                Ll.subjectSearch.absentCount({ count: absentPresences.length }),
+                Ll.subjectSearch.absentMany({ count: absentPresences.length }),
             ),
         );
     }
@@ -107,19 +104,30 @@ export class EvolutionFormatter {
     private getEvolutionEntries(
         presences: readonly EncounterThemePresence[],
         encountersById: ReadonlyMap<string, Encounter>,
+        openedHitsByEncounterId: ReadonlyMap<string, readonly TranscriptSearchHit[]>,
         isYearShown: boolean,
         Ll: TranslationFunctions,
     ): EvolutionEntryView[] {
         const entries: EvolutionEntryView[] = [];
         const absentPresences: EncounterThemePresence[] = [];
         for (const presence of presences) {
-            if (!presence.isPresent) {
+            if (presence.isIndexed && !presence.isPresent) {
                 absentPresences.push(presence);
                 continue;
             }
             this.appendAbsentEntries(entries, absentPresences, encountersById, isYearShown, Ll);
             absentPresences.length = 0;
-            entries.push(this.getPresentEntry(presence, encountersById, isYearShown, Ll));
+            entries.push(
+                presence.isIndexed
+                    ? this.getPresentEntry(
+                          presence,
+                          encountersById,
+                          openedHitsByEncounterId.get(presence.encounterId) ?? null,
+                          isYearShown,
+                          Ll,
+                      )
+                    : this.getNotReadyEntry(presence, encountersById, isYearShown, Ll),
+            );
         }
         this.appendAbsentEntries(entries, absentPresences, encountersById, isYearShown, Ll);
 
@@ -147,19 +155,35 @@ export class EvolutionFormatter {
         return Ll.subjectSearch.firstLastMention({ first: range.firstLabel, last: range.lastLabel });
     }
 
-    private getPresentEntry(
+    private getNotReadyEntry(
         presence: EncounterThemePresence,
         encountersById: ReadonlyMap<string, Encounter>,
         isYearShown: boolean,
         Ll: TranslationFunctions,
     ): EvolutionEntryView {
+        return new EvolutionEntryView(
+            presence.encounterId,
+            EvolutionEntryKind.NotReady,
+            presence.encounterId,
+            this.getEncounterDateLabel(presence.encounterId, encountersById, isYearShown),
+            [],
+            null,
+            Ll.subjectSearch.notReady(),
+        );
+    }
+
+    /** The closest passage with the count of the others, or every passage once the row is opened. */
+    private getPresentEntry(
+        presence: EncounterThemePresence,
+        encountersById: ReadonlyMap<string, Encounter>,
+        openedHits: readonly TranscriptSearchHit[] | null,
+        isYearShown: boolean,
+        Ll: TranslationFunctions,
+    ): EvolutionEntryView {
         const encounter = encountersById.get(presence.encounterId) ?? null;
-        const passage =
-            presence.bestHit === null
-                ? null
-                : this.passageFormatter.getPassageView(presence.bestHit, encounter, isYearShown);
+        const closestHits = presence.bestHit === null ? [] : [presence.bestHit];
         const passageCountLabel =
-            presence.nbPassagesAboveThreshold > 1
+            openedHits === null && presence.nbPassagesAboveThreshold > 1
                 ? Ll.subjectSearch.seePassages({ count: presence.nbPassagesAboveThreshold })
                 : null;
 
@@ -168,9 +192,8 @@ export class EvolutionFormatter {
             EvolutionEntryKind.Present,
             presence.encounterId,
             this.getEncounterDateLabel(presence.encounterId, encountersById, isYearShown),
-            passage,
+            (openedHits ?? closestHits).map((hit) => this.passageFormatter.getPassageView(hit, encounter, isYearShown)),
             passageCountLabel,
-            null,
         );
     }
 }

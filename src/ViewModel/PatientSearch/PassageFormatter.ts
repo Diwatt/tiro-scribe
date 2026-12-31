@@ -7,20 +7,22 @@ import type { Encounter } from '@/Entity';
 import { SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import type { TranscriptSearchHit, TranscriptSearchResult } from '@/Retrieval';
+import { type TranscriptSearchHit, TranscriptSearchRequest, type TranscriptSearchResult } from '@/Retrieval';
 import { DateFormatter } from './DateFormatter';
+import { PassageExcerpt } from './Value/PassageExcerpt';
 import { PassageView } from './Value/PassageView';
 import { PassagesView } from './Value/PassagesView';
 
 dayjs.extend(duration);
 
 /**
- * PassageFormatter - the passage answer (G5) of docs/DESIGN.md § 2.8:
- * the code-counted summary, the dated passage cards, the exact/near-meaning
- * badges and the period the hits span.
+ * PassageFormatter - the passages (G5) of docs/DESIGN.md § 2.8: the
+ * code-counted title, the dated cards, the exact/near-meaning badges and the
+ * period the hits span.
  */
 export class PassageFormatter {
     private static readonly SPEAKER_PREFIX = /^[PT]:\s*/;
+    private static readonly THERAPIST_PREFIX = 'T:';
 
     public constructor(
         private readonly localization: Localization,
@@ -35,8 +37,11 @@ export class PassageFormatter {
         const Ll = this.localization.getLL();
         const dateLabel =
             encounter === null ? '' : this.dateFormatter.getDateLabel(encounter.getCreatedAt(), isYearShown);
-        const speakerLabel =
-            hit.speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL ? Ll.encounter.you() : Ll.encounter.patient();
+        const speakerLabel = PassageFormatter.getSpeakerLabel(
+            hit.speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL,
+            Ll,
+        );
+        const excerpts = PassageFormatter.getExcerpts(hit.text, speakerLabel, Ll);
         const badgeLabel = hit.isExactMatch ? Ll.subjectSearch.exactMatch() : Ll.subjectSearch.nearMeaning();
 
         return new PassageView(
@@ -44,23 +49,20 @@ export class PassageFormatter {
             hit.encounterId,
             hit.startMs,
             dateLabel,
-            speakerLabel,
-            this.getQuote(hit.text),
-            PassageFormatter.getTimeLabel(hit.startMs),
+            excerpts.length > 1 ? null : speakerLabel,
+            PassageFormatter.getQuote(excerpts, Ll),
             badgeLabel,
             hit.isExactMatch,
-            Ll.subjectSearch.openInEncounter(),
+            Ll.subjectSearch.openAt({ time: PassageFormatter.getTimeLabel(hit.startMs) }),
         );
     }
 
     public getPassagesView(
-        question: string,
         result: TranscriptSearchResult,
         encountersById: ReadonlyMap<string, Encounter>,
     ): PassagesView {
         const Ll = this.localization.getLL();
         const nbPassages = result.hits.length;
-        const nbEncounters = new Set(result.hits.map((hit) => hit.encounterId)).size;
         const isYearShown = this.dateFormatter.isYearShown(
             PassageFormatter.getHitDates(result.hits, encountersById),
         );
@@ -71,24 +73,41 @@ export class PassageFormatter {
         } else if (remainingCount > 1) {
             remainingLabel = Ll.subjectSearch.seeOtherPassages({ count: remainingCount });
         }
-        const summary = Ll.subjectSearch.passageSummary({
-            passages: PassageFormatter.getNbPassagesLabel(nbPassages, Ll),
-            encounters: PassageFormatter.getNbEncountersLabel(nbEncounters, Ll),
-        });
         const passages = result.hits.map((hit) =>
             this.getPassageView(hit, encountersById.get(hit.encounterId) ?? null, isYearShown),
         );
 
         return new PassagesView(
-            question,
-            summary,
+            PassageFormatter.getTitle(result.hits, Ll),
             this.getPeriodLabel(result.hits, encountersById, isYearShown, Ll),
-            Ll.subjectSearch.passageIntro(),
             passages,
             remainingLabel,
-            Ll.subjectSearch.evolutionAction(),
-            Ll.subjectSearch.passagePrivacyNote(),
         );
+    }
+
+    /** The words of each voice in turn: the P:/T: prefixes are dropped and the
+     * consecutive lines of one voice merge. */
+    private static getExcerpts(text: string, defaultSpeakerLabel: string, Ll: TranslationFunctions): PassageExcerpt[] {
+        const excerpts: PassageExcerpt[] = [];
+        for (const line of text.split('\n')) {
+            const prefix = PassageFormatter.SPEAKER_PREFIX.exec(line)?.[0] ?? '';
+            const content = line.slice(prefix.length).trim();
+            if (content === '') {
+                continue;
+            }
+            const speakerLabel =
+                prefix === ''
+                    ? defaultSpeakerLabel
+                    : PassageFormatter.getSpeakerLabel(prefix.startsWith(PassageFormatter.THERAPIST_PREFIX), Ll);
+            const previous = excerpts[excerpts.length - 1];
+            if (previous !== undefined && previous.speakerLabel === speakerLabel) {
+                excerpts[excerpts.length - 1] = new PassageExcerpt(speakerLabel, `${previous.text} ${content}`);
+            } else {
+                excerpts.push(new PassageExcerpt(speakerLabel, content));
+            }
+        }
+
+        return excerpts;
     }
 
     private static getHitDates(
@@ -118,6 +137,20 @@ export class PassageFormatter {
             : Ll.subjectSearch.nbPassagesMany({ count: nbPassages });
     }
 
+    private static getQuote(excerpts: readonly PassageExcerpt[], Ll: TranslationFunctions): string {
+        if (excerpts.length > 1) {
+            return excerpts
+                .map((excerpt) => Ll.subjectSearch.voicedQuote({ speaker: excerpt.speakerLabel, text: excerpt.text }))
+                .join('\n');
+        }
+
+        return Ll.subjectSearch.quote({ text: excerpts[0]?.text ?? '' });
+    }
+
+    private static getSpeakerLabel(isTherapist: boolean, Ll: TranslationFunctions): string {
+        return isTherapist ? Ll.encounter.you() : Ll.encounter.patient();
+    }
+
     private static getTimeLabel(startMs: number): string {
         const total: Duration = dayjs.duration(Math.max(0, startMs));
         const minutes = Math.floor(total.asMinutes());
@@ -125,28 +158,17 @@ export class PassageFormatter {
         return `${String(minutes).padStart(2, '0')}:${total.format('ss')}`;
     }
 
-    /** The stored chunk text as a readable quote: the P:/T: speaker prefixes are
-     * dropped (the card already names the speaker) and the consecutive turns of
-     * one speaker merge into a single paragraph. */
-    private getQuote(text: string): string {
-        const paragraphs: string[] = [];
-        let previousSpeaker = '';
-        for (const line of text.split('\n')) {
-            const match = PassageFormatter.SPEAKER_PREFIX.exec(line);
-            const speaker = match === null ? '' : match[0];
-            const content = line.slice(match?.[0].length ?? 0).trim();
-            if (content === '') {
-                continue;
-            }
-            if (paragraphs.length > 0 && speaker === previousSpeaker) {
-                paragraphs[paragraphs.length - 1] = `${paragraphs[paragraphs.length - 1]} ${content}`;
-            } else {
-                paragraphs.push(content);
-            }
-            previousSpeaker = speaker;
+    /** At the search cap the total is unknown: the title names the closest passages, never a total. */
+    private static getTitle(hits: readonly TranscriptSearchHit[], Ll: TranslationFunctions): string {
+        if (hits.length >= TranscriptSearchRequest.DEFAULT_TOP_K) {
+            return Ll.subjectSearch.closestPassages({ count: hits.length });
         }
+        const nbEncounters = new Set(hits.map((hit) => hit.encounterId)).size;
 
-        return paragraphs.join('\n\n');
+        return Ll.subjectSearch.passageSummary({
+            passages: PassageFormatter.getNbPassagesLabel(hits.length, Ll),
+            encounters: PassageFormatter.getNbEncountersLabel(nbEncounters, Ll),
+        });
     }
 
     private getPeriodLabel(

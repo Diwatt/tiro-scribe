@@ -1,4 +1,7 @@
-import { AskView } from '@/ViewModel/PatientSearch/Value/AskView';
+import { NoticeKind } from '@/ViewModel/PatientSearch/Value/NoticeKind';
+import { NoticeView } from '@/ViewModel/PatientSearch/Value/NoticeView';
+import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
+import { StartView } from '@/ViewModel/PatientSearch/Value/StartView';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
 import { PassagesView } from '@/ViewModel/PatientSearch/Value/PassagesView';
 
@@ -10,7 +13,6 @@ const passageOf = (chunkId: string): PassageView =>
         dateLabel: '',
         speakerLabel: '',
         quote: 'words',
-        timestampLabel: '',
         badgeLabel: '',
         isExactMatch: false,
         openLabel: '',
@@ -25,9 +27,8 @@ const PASSAGES = [
 ];
 
 const passagesViewOf = (remainingLabel: string | null = 'See 2 more passages'): PassagesView =>
-    new PassagesView('question', 'summary', null, 'intro', PASSAGES, remainingLabel, 'Evolution', 'note');
+    new PassagesView('title', null, PASSAGES, remainingLabel);
 
-const askView = new AskView('title', 'subtitle', 'placeholder', [], 'examples', 'Search', 'note');
 
 describe('PassagesView', () => {
     it('lists only the first three passages while collapsed', () => {
@@ -55,12 +56,20 @@ describe('PassagesView', () => {
     });
 });
 
-describe('AskView', () => {
-    it('enables the search on a question carrying words', () => {
-        expect(askView.isSearchEnabled('their sister')).toBe(true);
+describe('PatientSearchScreenView', () => {
+    it('keeps the field usable on the start', () => {
+        const start = new StartView('title', 'subtitle', 'suggestions', [], 'note');
+
+        expect(new PatientSearchScreenView('back', 'placeholder', start).isFieldEnabled()).toBe(true);
     });
 
-    it('disables the search on a blank question', () => {
-        expect(askView.isSearchEnabled('   ')).toBe(false);
+    it.each([
+        [NoticeKind.Empty, true],
+        [NoticeKind.Failure, true],
+        [NoticeKind.ModelUnavailable, false],
+    ])('on the %s notice, field usable: %s', (noticeKind, isFieldEnabled) => {
+        const notice = new NoticeView(noticeKind, 'title', 'body');
+
+        expect(new PatientSearchScreenView('back', 'placeholder', notice).isFieldEnabled()).toBe(isFieldEnabled);
     });
 });

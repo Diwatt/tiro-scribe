@@ -1,7 +1,6 @@
-/** The screen the subject search route currently shows. */
+/** What the subject search shows under its field. */
 export enum PatientSearchViewKind {
-    Ask = 'ask',
-    Passages = 'passages',
-    Evolution = 'evolution',
+    Start = 'start',
+    Results = 'results',
     Notice = 'notice',
 }

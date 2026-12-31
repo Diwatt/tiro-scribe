@@ -13,14 +13,14 @@ interface Props {
     onSeePassages?: (encounterId: string) => void;
 }
 
-/** One chronological evolution row: a filled dot with the closest passage when
- * the theme is present, a hollow dot with its dated absence otherwise. */
+/** One chronological row: a filled dot with its passages, or a hollow dot with
+ * the dated absence or pending preparation. */
 export function PatientEvolutionRow({ entry, onOpenPassage, onSeePassages }: Props): React.JSX.Element {
     if (entry.kind !== EvolutionEntryKind.Present) {
         return (
-            <View style={STYLES.absentRow}>
-                <View style={STYLES.hollowDot} />
-                <Text style={STYLES.absentText}>{`${entry.dateLabel} · ${entry.absentLabel ?? ''}`}</Text>
+            <View style={STYLES.row}>
+                <View style={[STYLES.dot, STYLES.hollowDot]} />
+                <Text style={STYLES.status}>{`${entry.dateLabel} · ${entry.statusLabel ?? ''}`}</Text>
             </View>
         );
     }
@@ -28,39 +28,37 @@ export function PatientEvolutionRow({ entry, onOpenPassage, onSeePassages }: Pro
     const passageCountLabel = entry.passageCountLabel;
 
     return (
-        <View style={STYLES.presentRow}>
-            <View style={STYLES.presentHead}>
-                <View style={STYLES.filledDot} />
+        <View style={STYLES.row}>
+            <View style={[STYLES.dot, STYLES.filledDot]} />
+            <View style={STYLES.present}>
                 <Text style={STYLES.date}>{entry.dateLabel}</Text>
+                {entry.passages.map((passage) => (
+                    <PatientPassageCard
+                        key={passage.chunkId}
+                        passage={passage}
+                        isDateShown={false}
+                        onOpen={onOpenPassage}
+                    />
+                ))}
+                {passageCountLabel !== null && encounterId !== null && onSeePassages !== undefined ? (
+                    <PillButton
+                        label={passageCountLabel}
+                        kind={ButtonKind.Outline}
+                        isCompact
+                        onPress={() => onSeePassages(encounterId)}
+                    />
+                ) : null}
             </View>
-            {entry.passage === null ? null : (
-                <PatientPassageCard passage={entry.passage} isDateShown={false} onOpen={onOpenPassage} />
-            )}
-            {passageCountLabel !== null && encounterId !== null && onSeePassages !== undefined ? (
-                <PillButton
-                    label={passageCountLabel}
-                    kind={ButtonKind.Outline}
-                    isCompact
-                    onPress={() => onSeePassages(encounterId)}
-                />
-            ) : null}
         </View>
     );
 }
 
 const STYLES = StyleSheet.create({
-    absentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 2 },
-    absentText: { flex: 1, fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED },
-    date: { fontSize: 15, fontWeight: '600', color: PaperInk.TEXT },
-    filledDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: PaperInk.INK },
-    hollowDot: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        borderWidth: 1.5,
-        borderColor: PaperInk.LINE_STRONG,
-        backgroundColor: PaperInk.PAPER,
-    },
-    presentHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    presentRow: { gap: 8, paddingVertical: 4 },
+    date: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: PaperInk.TEXT },
+    dot: { width: 10, height: 10, marginTop: 5, borderRadius: 5 },
+    filledDot: { backgroundColor: PaperInk.INK },
+    hollowDot: { borderWidth: 1.5, borderColor: PaperInk.LINE_STRONG, backgroundColor: PaperInk.PAPER },
+    present: { flex: 1, gap: 8 },
+    row: { flexDirection: 'row', gap: 10 },
+    status: { flex: 1, fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED },
 });
