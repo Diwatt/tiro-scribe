@@ -88,6 +88,17 @@ describe('InferenceModelRegistry', () => {
             return makeArtifact({ text: VAD_CONFIG_YAML });
         });
         jest.spyOn(ExecuTorchRuntime.prototype, 'load').mockResolvedValue(mockProgram());
+        jest.spyOn(ExecuTorchRuntime.prototype, 'createTensor').mockImplementation(
+            (_dtype, shape) =>
+                ({ shape, getData: jest.fn(), setData: jest.fn(), dispose: jest.fn() }) as never,
+        );
+        jest.spyOn(ExecuTorchRuntime.prototype, 'createOutputTensors').mockImplementation(
+            () =>
+                [
+                    { shape: [1, 1], getData: jest.fn(), setData: jest.fn(), dispose: jest.fn() },
+                    { shape: [2, 1, 128], getData: jest.fn(), setData: jest.fn(), dispose: jest.fn() },
+                ] as never,
+        );
         // the whisper asset builders have their own Zod suites: the fixtures
         // here are opaque '{}' payloads, the builders are stubbed to the identity
         jest.spyOn(WhisperTokenDecoder, 'fromAssets').mockReturnValue({} as never);

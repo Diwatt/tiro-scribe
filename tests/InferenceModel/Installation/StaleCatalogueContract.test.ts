@@ -99,7 +99,7 @@ describe('stale catalogue entry guarding', () => {
     let storage: ModelArtifactStorage;
     let resolver: ModelConfigResolver;
     let downloader: Downloader;
-    let runtime: { load: jest.Mock; run: jest.Mock };
+    let runtime: { load: jest.Mock; run: jest.Mock; createTensor: jest.Mock; createOutputTensors: jest.Mock };
     let configProvider: { getConfig: jest.Mock };
     let networkAuthorizer: { assertOnline: jest.Mock; assertDownloadAllowed: jest.Mock };
 
@@ -199,7 +199,15 @@ describe('stale catalogue entry guarding', () => {
             asrEngineSetting as unknown as AsrEngineSetting,
         );
         downloader = createDownloader();
-        runtime = { load: jest.fn(async () => ({})), run: jest.fn() };
+        runtime = {
+            load: jest.fn(async () => ({})),
+            run: jest.fn(),
+            createTensor: jest.fn((_dtype: string, shape: readonly number[]) => ({ shape, dispose: jest.fn() })),
+            createOutputTensors: jest.fn(() => [
+                { shape: [1, 1], dispose: jest.fn() },
+                { shape: [2, 1, 128], dispose: jest.fn() },
+            ]),
+        };
     });
 
     const seedStaleDevice = async (): Promise<void> => {

@@ -1,10 +1,16 @@
-import { ExecuTorchProgram, ExecuTorchRunInput, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
+import {
+    ExecuTorchDimension,
+    ExecuTorchParameter,
+    ExecuTorchProgram,
+    ExecuTorchRuntime,
+} from '@/InferenceModel/ExecuTorch';
 import { Vad } from '@/InferenceModel/Vad/Vad';
-import { InferenceModelDownloaderException, VadException } from '@/Exception';
+import { ExecuTorchException, InferenceModelDownloaderException, VadException } from '@/Exception';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { File } from 'expo-file-system';
+import { ExecuTorchTestBackend, ExecuTorchTestTensor } from '../../helpers/ExecuTorchTestBackend';
 
 const CONFIG_YAML = `
 vad_args:
@@ -34,22 +40,51 @@ const makeArtifact = (options: { text?: string | null; uri?: string }): ModelArt
         options.uri ?? '/bundle/artifact',
     );
 
+const constantDims = (shape: readonly number[]): ExecuTorchDimension[] =>
+    shape.map((value) => ExecuTorchDimension.constant(value));
+
 interface Harness {
     readonly vad: Vad;
     readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock; repairIfCorrupted: jest.Mock };
-    readonly executorch: { load: jest.Mock; run: jest.Mock };
+    readonly backend: ExecuTorchTestBackend;
     readonly disposeProgram: jest.Mock;
+    readonly programInputs: Float32Array[];
+    readonly stateInputs: Float32Array[];
 }
 
 const createHarness = (options: {
     configText?: string | null;
     runOutput?: [Float32Array, Float32Array];
+    isStateOutputDeclared?: boolean;
 } = {}): Harness => {
     const disposeProgram = jest.fn();
-    const program = new ExecuTorchProgram('/bundle/silero-vad.pte', new Map(), new Map(), new Map(), null, jest.fn(), disposeProgram);
-
     const stateOutput = new Float32Array(STATE_SIZE).fill(0.5);
     const runOutput = options.runOutput ?? [new Float32Array([SPEECH_PROBABILITY]), stateOutput];
+    const programInputs: Float32Array[] = [];
+    const stateInputs: Float32Array[] = [];
+    const outputs = [ExecuTorchParameter.tensor('float32', constantDims([1, 1]))];
+    if (options.isStateOutputDeclared !== false) {
+        outputs.push(ExecuTorchParameter.tensor('float32', constantDims([2, 1, HIDDEN_SIZE])));
+    }
+    const program = new ExecuTorchProgram(
+        '/bundle/silero-vad.pte',
+        new Map(),
+        new Map([['forward', outputs]]),
+        new Map(),
+        null,
+        () => {
+            throw new Error('the vad path must not call the synchronous execute');
+        },
+        disposeProgram,
+        async (_methodName, inputs, outputTensors) => {
+            programInputs.push(Float32Array.from((inputs[0] as ExecuTorchTestTensor).data as Float32Array));
+            stateInputs.push(Float32Array.from((inputs[1] as ExecuTorchTestTensor).data as Float32Array));
+            (outputTensors[0] as ExecuTorchTestTensor).writeFloat(runOutput[0]);
+            (outputTensors[1] as ExecuTorchTestTensor).writeFloat(runOutput[1]);
+        },
+    );
+    const backend = new ExecuTorchTestBackend();
+    backend.program = program;
 
     const downloader = {
         ensureDownloaded: jest.fn().mockResolvedValue({ config: { capability: 'vad' } }),
@@ -62,31 +97,26 @@ const createHarness = (options: {
         }),
     };
 
-    const executorch = {
-        load: jest.fn().mockResolvedValue(program),
-        run: jest.fn().mockResolvedValue(runOutput),
-    };
-
     const vad = new Vad(
         downloader as unknown as Downloader,
-        executorch as unknown as ExecuTorchRuntime,
+        new ExecuTorchRuntime(backend),
         { debug: jest.fn(), error: jest.fn() } as unknown as AppLogger,
     );
 
-    return { vad, downloader, executorch, disposeProgram };
+    return { vad, downloader, backend, disposeProgram, programInputs, stateInputs };
 };
 
 describe('Vad', () => {
     describe('initialize', () => {
         it('downloads the bundle, loads the program and parses the config', async () => {
-            const { vad, downloader, executorch } = createHarness();
+            const { vad, downloader, backend } = createHarness();
 
             await vad.initialize();
 
             expect(downloader.ensureDownloaded).toHaveBeenCalledWith('vad');
             expect(downloader.getArtifact).toHaveBeenCalledWith('vad', 'encoder');
             expect(downloader.getArtifact).toHaveBeenCalledWith('vad', 'config');
-            expect(executorch.load).toHaveBeenCalledWith('/bundle/silero-vad.pte');
+            expect(backend.requestedPaths).toEqual(['/bundle/silero-vad.pte']);
             expect(await vad.isReady()).toBe(true);
             expect(vad.getConfig().windowSamples).toBe(WINDOW_SAMPLES);
             expect(vad.getConfig().sampleRateHz).toBe(16000);
@@ -103,69 +133,89 @@ describe('Vad', () => {
 
             await expect(vad.initialize()).rejects.toThrow(InferenceModelDownloaderException);
         });
+
+        it('disposes the allocated tensors when the program declares no hidden state output', async () => {
+            const { vad, backend } = createHarness({ isStateOutputDeclared: false });
+
+            await expect(vad.initialize()).rejects.toThrow(ExecuTorchException);
+            expect(backend.createdTensors).toHaveLength(3);
+            expect(backend.createdTensors.every((tensor) => tensor.nbDisposes === 1)).toBe(true);
+            expect(() => vad.getConfig()).toThrow(VadException);
+        });
     });
 
     describe('run', () => {
         it('returns the speech probability for one segment', async () => {
-            const { vad, executorch } = createHarness();
+            const { vad, programInputs } = createHarness();
             await vad.initialize();
 
             const probability = await vad.run(new Float32Array(WINDOW_SAMPLES));
 
             expect(probability).toBeCloseTo(SPEECH_PROBABILITY, 6);
-            expect(executorch.run).toHaveBeenCalledTimes(1);
+            expect(programInputs).toHaveLength(1);
         });
 
         it('feeds the audio segment and the recurrent state to the program', async () => {
-            const { vad, executorch } = createHarness();
+            const { vad, backend, stateInputs } = createHarness();
             await vad.initialize();
 
             await vad.run(new Float32Array(WINDOW_SAMPLES));
 
-            const [, runInputs] = executorch.run.mock.calls[0] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
-            expect(runInputs).toHaveLength(2);
-            expect(runInputs[0].shape).toEqual([1, WINDOW_SAMPLES]);
-            expect(runInputs[1].shape).toEqual([2, 1, HIDDEN_SIZE]);
-            expect(Array.from(runInputs[1].data as Float32Array)).toEqual(new Array(STATE_SIZE).fill(0));
+            expect(backend.createdTensors[0].shape).toEqual([1, WINDOW_SAMPLES]);
+            expect(backend.createdTensors[1].shape).toEqual([2, 1, HIDDEN_SIZE]);
+            expect(Array.from(stateInputs[0] as Float32Array)).toEqual(new Array(STATE_SIZE).fill(0));
         });
 
         it('carries the returned state into the next segment', async () => {
             const stateOutput = new Float32Array(STATE_SIZE).fill(0.5);
-            const { vad, executorch } = createHarness({ runOutput: [new Float32Array([SPEECH_PROBABILITY]), stateOutput] });
+            const { vad, stateInputs } = createHarness({ runOutput: [new Float32Array([SPEECH_PROBABILITY]), stateOutput] });
             await vad.initialize();
 
             await vad.run(new Float32Array(WINDOW_SAMPLES));
             await vad.run(new Float32Array(WINDOW_SAMPLES));
 
-            const secondCallInputs = executorch.run.mock.calls[1][1] as ExecuTorchRunInput[];
-            expect(Array.from(secondCallInputs[1].data as Float32Array)).toEqual(Array.from(stateOutput));
+            expect(Array.from(stateInputs[1] as Float32Array)).toEqual(Array.from(stateOutput));
         });
 
         it('starts the next segment from zero state after reset', async () => {
             const stateOutput = new Float32Array(STATE_SIZE).fill(0.5);
-            const { vad, executorch } = createHarness({ runOutput: [new Float32Array([SPEECH_PROBABILITY]), stateOutput] });
+            const { vad, stateInputs } = createHarness({ runOutput: [new Float32Array([SPEECH_PROBABILITY]), stateOutput] });
             await vad.initialize();
 
             await vad.run(new Float32Array(WINDOW_SAMPLES));
             vad.reset();
             await vad.run(new Float32Array(WINDOW_SAMPLES));
 
-            const resetCallInputs = executorch.run.mock.calls[1][1] as ExecuTorchRunInput[];
-            expect(Array.from(resetCallInputs[1].data as Float32Array)).toEqual(new Array(STATE_SIZE).fill(0));
+            expect(Array.from(stateInputs[1] as Float32Array)).toEqual(new Array(STATE_SIZE).fill(0));
         });
 
         it('rejects a segment of the wrong length without running the program', async () => {
-            const { vad, executorch } = createHarness();
+            const { vad, programInputs } = createHarness();
             await vad.initialize();
 
             await expect(vad.run(new Float32Array(WINDOW_SAMPLES - 1))).rejects.toThrow(VadException);
-            expect(executorch.run).not.toHaveBeenCalled();
+            expect(programInputs).toEqual([]);
         });
 
         it('throws VadException when the model is not initialized', async () => {
             const { vad } = createHarness();
 
             await expect(vad.run(new Float32Array(WINDOW_SAMPLES))).rejects.toThrow(VadException);
+        });
+
+        it('reuses the same tensors across frames and returns the same probability after reset', async () => {
+            const { vad, backend, stateInputs } = createHarness();
+            await vad.initialize();
+            const chunk = new Float32Array(WINDOW_SAMPLES);
+
+            for (let index = 0; index < 20; index++) {
+                expect(await vad.run(chunk)).toBeCloseTo(SPEECH_PROBABILITY, 6);
+            }
+            vad.reset();
+            expect(await vad.run(chunk)).toBeCloseTo(SPEECH_PROBABILITY, 6);
+
+            expect(backend.createdTensors).toHaveLength(4);
+            expect(Array.from(stateInputs[20] as Float32Array)).toEqual(new Array(STATE_SIZE).fill(0));
         });
     });
 
@@ -177,43 +227,40 @@ describe('Vad', () => {
         };
 
         it('feeds zero context followed by the segment on the first call', async () => {
-            const { vad, executorch } = await createRunningVad();
+            const { vad, backend, programInputs } = await createRunningVad();
             const chunk = new Float32Array(WINDOW_SAMPLES).fill(0.25);
 
             await vad.run(chunk);
 
-            const [, runInputs] = executorch.run.mock.calls[0] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
-            expect(runInputs[0].shape).toEqual([1, CONTEXT_SAMPLES + WINDOW_SAMPLES]);
-            const programData = runInputs[0].data as Float32Array;
+            expect(backend.createdTensors[0].shape).toEqual([1, CONTEXT_SAMPLES + WINDOW_SAMPLES]);
+            const programData = programInputs[0] as Float32Array;
             expect(Array.from(programData.subarray(0, CONTEXT_SAMPLES))).toEqual(new Array(CONTEXT_SAMPLES).fill(0));
             expect(Array.from(programData.subarray(CONTEXT_SAMPLES))).toEqual(Array.from(chunk));
         });
 
         it('slides the tail of the previous segment into the next call', async () => {
-            const { vad, executorch } = await createRunningVad();
+            const { vad, programInputs } = await createRunningVad();
             const firstChunk = new Float32Array(WINDOW_SAMPLES).fill(0.25);
             await vad.run(firstChunk);
 
             const secondChunk = new Float32Array(WINDOW_SAMPLES).fill(0.75);
             await vad.run(secondChunk);
 
-            const secondInputs = executorch.run.mock.calls[1][1] as ExecuTorchRunInput[];
-            const programData = secondInputs[0].data as Float32Array;
+            const programData = programInputs[1] as Float32Array;
             const expectedTail = firstChunk.slice(WINDOW_SAMPLES - CONTEXT_SAMPLES);
             expect(Array.from(programData.subarray(0, CONTEXT_SAMPLES))).toEqual(Array.from(expectedTail));
             expect(Array.from(programData.subarray(CONTEXT_SAMPLES))).toEqual(Array.from(secondChunk));
         });
 
         it('starts the next segment from zero context after reset', async () => {
-            const { vad, executorch } = await createRunningVad();
+            const { vad, programInputs } = await createRunningVad();
             await vad.run(new Float32Array(WINDOW_SAMPLES).fill(0.25));
             vad.reset();
 
             const chunk = new Float32Array(WINDOW_SAMPLES).fill(0.5);
             await vad.run(chunk);
 
-            const resetInputs = executorch.run.mock.calls[1][1] as ExecuTorchRunInput[];
-            const programData = resetInputs[0].data as Float32Array;
+            const programData = programInputs[1] as Float32Array;
             expect(Array.from(programData.subarray(0, CONTEXT_SAMPLES))).toEqual(new Array(CONTEXT_SAMPLES).fill(0));
             expect(Array.from(programData.subarray(CONTEXT_SAMPLES))).toEqual(Array.from(chunk));
         });
@@ -229,6 +276,18 @@ describe('Vad', () => {
             expect(disposeProgram).toHaveBeenCalled();
             expect(vad.isReady()).resolves.toBe(false);
             expect(() => vad.getConfig()).toThrow(VadException);
+        });
+
+        it('disposes every preallocated tensor once, even when called twice', async () => {
+            const { vad, backend } = createHarness();
+            await vad.initialize();
+            await vad.run(new Float32Array(WINDOW_SAMPLES));
+
+            await vad.dispose();
+            await vad.dispose();
+
+            expect(backend.createdTensors).toHaveLength(4);
+            expect(backend.createdTensors.every((tensor) => tensor.nbDisposes === 1)).toBe(true);
         });
     });
 });

@@ -1,37 +1,36 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { VadException } from '@/Exception';
-import type { InferenceModelFileRole } from '../Installation/ModelArtifactStorage';
-import type { Downloader } from '../Installation/Downloader';
-import type { ExecuTorchRuntime } from '../ExecuTorch';
-import { ExecuTorchRunInput } from '../ExecuTorch';
+import { ExecuTorchException, VadException } from '@/Exception';
 import { AbstractInferenceModel } from '../AbstractInferenceModel';
+import type { ExecuTorchProgram, ExecuTorchRuntime, ExecuTorchTensor } from '../ExecuTorch';
+import type { Downloader } from '../Installation/Downloader';
+import type { InferenceModelFileRole } from '../Installation/ModelArtifactStorage';
 import { VadConfig } from './VadConfig';
 
 /**
  * Vad – Silero VAD v6.3 speech activity detection over a frozen ExecuTorch program.
- *
- * The program is stateful: each call feeds the recurrent state forward and
- * returns the updated state alongside the speech probability. Both the state
- * and the sliding audio context live in this class; reset() must be called when
- * starting a new audio stream so a previous session cannot leak into the next
- * one. The program consumes contextSamples + windowSamples samples per call.
+ * Each call feeds the recurrent state forward and returns the probability with
+ * the updated state; buffers and tensors are allocated once and reused. reset()
+ * zeroes the state and the sliding audio context for a new stream.
  */
 export class Vad extends AbstractInferenceModel {
     public static readonly CAPABILITY = 'vad';
     private static readonly ENCODER_FILE_ROLE: InferenceModelFileRole = 'encoder';
     private static readonly CONFIG_FILE_ROLE: InferenceModelFileRole = 'config';
+    private static readonly FORWARD_METHOD = 'forward';
     private static readonly STATE_BATCH = 2;
     private static readonly STATE_BATCHES = 1;
 
+    private audioContext: Float32Array = new Float32Array(0);
     private config: VadConfig | null = null;
     private hiddenState: Float32Array = new Float32Array(0);
-    private audioContext: Float32Array = new Float32Array(0);
+    private hiddenStateTensor: ExecuTorchTensor | null = null;
+    private inputTensor: ExecuTorchTensor | null = null;
+    private outputTensors: ExecuTorchTensor[] = [];
+    private probabilityBuffer: Float32Array = new Float32Array(0);
+    private program: ExecuTorchProgram | null = null;
+    private programInput: Float32Array = new Float32Array(0);
 
-    public constructor(
-        downloader: Downloader,
-        executorch: ExecuTorchRuntime,
-        logger: AppLogger,
-    ) {
+    public constructor(downloader: Downloader, executorch: ExecuTorchRuntime, logger: AppLogger) {
         super(Vad.CAPABILITY, downloader, executorch, logger);
     }
 
@@ -44,28 +43,35 @@ export class Vad extends AbstractInferenceModel {
         try {
             const config = this.getConfig();
             if (pcmChunk.length !== config.windowSamples) {
-                throw new VadException(
-                    `VAD expects ${config.windowSamples} samples per call, got ${pcmChunk.length}`,
-                );
+                throw new VadException(`VAD expects ${config.windowSamples} samples per call, got ${pcmChunk.length}`);
+            }
+            const program = this.program;
+            const inputTensor = this.inputTensor;
+            const hiddenStateTensor = this.hiddenStateTensor;
+            const probabilityOutput = this.outputTensors[0];
+            const stateOutput = this.outputTensors[1];
+            if (
+                program == null ||
+                inputTensor == null ||
+                hiddenStateTensor == null ||
+                probabilityOutput == null ||
+                stateOutput == null
+            ) {
+                throw new ExecuTorchException('Vad workspace is not allocated: call initialize() first');
             }
 
-            const programSamples = config.contextSamples + config.windowSamples;
-            const programInput = new Float32Array(programSamples);
-            programInput.set(this.audioContext, 0);
-            programInput.set(pcmChunk, config.contextSamples);
-
-            const stateShape = [Vad.STATE_BATCH, Vad.STATE_BATCHES, config.hiddenSize];
-            const outputs = await this.bundle.runProgram(Vad.ENCODER_FILE_ROLE, [
-                ExecuTorchRunInput.create(programInput, [1, programSamples]),
-                ExecuTorchRunInput.create(this.hiddenState, stateShape),
-            ]);
-
-            this.hiddenState = outputs[1];
+            this.programInput.set(this.audioContext, 0);
+            this.programInput.set(pcmChunk, config.contextSamples);
+            inputTensor.setData(this.programInput);
+            hiddenStateTensor.setData(this.hiddenState);
+            await program.executeAsync(Vad.FORWARD_METHOD, [inputTensor, hiddenStateTensor], this.outputTensors);
+            probabilityOutput.getData(this.probabilityBuffer);
+            stateOutput.getData(this.hiddenState);
             if (config.contextSamples > 0) {
-                this.audioContext = pcmChunk.slice(pcmChunk.length - config.contextSamples);
+                this.audioContext.set(pcmChunk.subarray(pcmChunk.length - config.contextSamples));
             }
 
-            return outputs[0][0];
+            return this.probabilityBuffer[0];
         } catch (error) {
             this.logger.error('[Vad] Inference failed', { error });
             throw error;
@@ -76,9 +82,9 @@ export class Vad extends AbstractInferenceModel {
      * Clear the recurrent state and the audio context before analysing a new audio stream.
      */
     public reset(): void {
-        const config = this.getConfig();
-        this.hiddenState = new Float32Array(Vad.STATE_BATCH * Vad.STATE_BATCHES * config.hiddenSize);
-        this.audioContext = new Float32Array(config.contextSamples);
+        this.getConfig();
+        this.hiddenState.fill(0);
+        this.audioContext.fill(0);
     }
 
     /**
@@ -94,16 +100,54 @@ export class Vad extends AbstractInferenceModel {
     }
 
     protected async loadBundle(): Promise<void> {
-        this.config = await this.loadConfig();
-        this.hiddenState = new Float32Array(Vad.STATE_BATCH * Vad.STATE_BATCHES * this.config.hiddenSize);
-        this.audioContext = new Float32Array(this.config.contextSamples);
+        const config = await this.loadConfig();
         await this.bundle.loadProgram(Vad.ENCODER_FILE_ROLE);
+        const program = this.bundle.getProgram(Vad.ENCODER_FILE_ROLE);
+        this.allocateWorkspace(config, program);
+        this.config = config;
     }
 
     protected releaseBundle(): void {
+        this.releaseWorkspace();
         this.config = null;
-        this.hiddenState = new Float32Array(0);
-        this.audioContext = new Float32Array(0);
+    }
+
+    private allocateWorkspace(config: VadConfig, program: ExecuTorchProgram): void {
+        const createdTensors: ExecuTorchTensor[] = [];
+        try {
+            const programSamples = config.contextSamples + config.windowSamples;
+            const inputTensor = this.bundle.createTensor('float32', [1, programSamples]);
+            createdTensors.push(inputTensor);
+            const stateShape = [Vad.STATE_BATCH, Vad.STATE_BATCHES, config.hiddenSize];
+            const hiddenStateTensor = this.bundle.createTensor('float32', stateShape);
+            createdTensors.push(hiddenStateTensor);
+            const outputTensors = this.bundle.createOutputTensors(Vad.ENCODER_FILE_ROLE, Vad.FORWARD_METHOD);
+            createdTensors.push(...outputTensors);
+            const probabilityOutput = outputTensors[0];
+            const stateOutput = outputTensors[1];
+            if (probabilityOutput == null || stateOutput == null) {
+                throw new ExecuTorchException(
+                    `Vad program must declare the probability and hidden state outputs for method '${Vad.FORWARD_METHOD}'`,
+                );
+            }
+            this.audioContext = new Float32Array(config.contextSamples);
+            this.hiddenState = new Float32Array(Vad.STATE_BATCH * Vad.STATE_BATCHES * config.hiddenSize);
+            this.hiddenStateTensor = hiddenStateTensor;
+            this.inputTensor = inputTensor;
+            this.outputTensors = outputTensors;
+            this.probabilityBuffer = new Float32Array(Vad.getNbElements(probabilityOutput.shape));
+            this.program = program;
+            this.programInput = new Float32Array(programSamples);
+        } catch (error: unknown) {
+            for (const tensor of createdTensors) {
+                tensor.dispose();
+            }
+            throw error;
+        }
+    }
+
+    private static getNbElements(shape: readonly number[]): number {
+        return shape.reduce((product, size) => product * size, 1);
     }
 
     private async loadConfig(): Promise<VadConfig> {
@@ -116,5 +160,21 @@ export class Vad extends AbstractInferenceModel {
         });
 
         return config;
+    }
+
+    private releaseWorkspace(): void {
+        this.inputTensor?.dispose();
+        this.hiddenStateTensor?.dispose();
+        for (const tensor of this.outputTensors) {
+            tensor.dispose();
+        }
+        this.audioContext = new Float32Array(0);
+        this.hiddenState = new Float32Array(0);
+        this.hiddenStateTensor = null;
+        this.inputTensor = null;
+        this.outputTensors = [];
+        this.probabilityBuffer = new Float32Array(0);
+        this.program = null;
+        this.programInput = new Float32Array(0);
     }
 }
