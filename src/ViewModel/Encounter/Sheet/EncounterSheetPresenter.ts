@@ -49,12 +49,15 @@ export class EncounterSheetPresenter {
         const nbVoiceChanges =
             voice.comparison.verdict === VoiceComparisonVerdict.Compared ? voice.comparison.changes.length : 0;
         const notReadyLabel = this.localization.getLL().encounterScreen.tabNotReady();
+        const patientActionLabel =
+            subject === null ? null : this.localization.getLL().encounterScreen.openPatientLabel();
 
         return new EncounterSheetView(
             new HeadingView(
                 patientName,
                 subject === null ? patientName : subject.patientId,
                 this.patientFormatter.getInitial(patientName),
+                patientActionLabel,
                 this.headingFormatter.getTitle(encounter.getCreatedAt()),
                 this.headingFormatter.getDuration(encounter.getTotalDuration()),
                 loaded.encounterRank === null ? null : this.headingFormatter.getRank(loaded.encounterRank),

@@ -26,6 +26,7 @@ interface Props {
     onSelectVoiceKind?: (kind: ProsodyMeasureKind) => void;
     onCloseVoiceChange?: () => void;
     onOpenVoiceHistory?: () => void;
+    onOpenPatient?: () => void;
     onGenerateSummary?: () => void;
     onOpenProgressLine?: (line: ProgressLine) => void;
     onBack?: () => void;
@@ -53,11 +54,13 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 patientName={view.heading.patientName}
                 patientKey={view.heading.patientKey}
                 patientInitial={view.heading.patientInitial}
+                patientActionLabel={view.heading.patientActionLabel}
                 title={view.heading.title}
                 duration={view.heading.duration}
                 rank={view.heading.rank}
                 deviceTag={view.heading.deviceTag}
                 recoveryNotice={view.heading.recoveryNotice}
+                onOpenPatient={props.onOpenPatient}
             />
             {view.progressLine === null ? (
                 <EncounterVoiceChangesBanner

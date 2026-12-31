@@ -1238,6 +1238,8 @@ type RootTranslation = {
         loadFailed: string;
         /** This encounter no longer exists. */
         gone: string;
+        /** Open the subject profile */
+        openPatientLabel: string;
         /** Timing cues: {cues}. */
         timingNote: RequiredParams<'cues'>;
         /** response delay */
@@ -2934,6 +2936,8 @@ export type TranslationFunctions = {
         loadFailed: () => LocalizedString;
         /** This encounter no longer exists. */
         gone: () => LocalizedString;
+        /** Open the subject profile */
+        openPatientLabel: () => LocalizedString;
         /** Timing cues: {cues}. */
         timingNote: (arg: { cues: unknown }) => LocalizedString;
         /** response delay */

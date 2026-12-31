@@ -71,9 +71,19 @@ export class PatientFormatter {
         return this.getPseudonym(subject.patientRank);
     }
 
-    /** The single letter shown on the patient avatar: the last word's uppercase initial. */
+    /** The two letters shown on the patient avatar: the first letter of the first
+     * and of the last word, or the first two letters of a single-word name. */
     public getInitial(displayName: string): string {
-        return displayName.trim().split(' ').pop()?.charAt(0).toUpperCase() ?? '';
+        const words = displayName.trim().split(' ').filter((word) => word !== '');
+        const firstWord = words[0];
+        if (firstWord === undefined) {
+            return '';
+        }
+        if (words.length === 1) {
+            return firstWord.slice(0, 2).toUpperCase();
+        }
+
+        return `${firstWord.charAt(0)}${(words[words.length - 1] as string).charAt(0)}`.toUpperCase();
     }
 
     /** The pseudonym of the patient at this 1-based creation rank ('Subject 3'). */

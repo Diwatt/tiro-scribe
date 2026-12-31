@@ -107,7 +107,7 @@ describe('PatientFormatter', () => {
 
         expect(summary.id).toBe('patient-a');
         expect(summary.name).toBe(display.getPseudonym(2));
-        expect(summary.patientInitial).toBe('2');
+        expect(summary.patientInitial).toBe(display.getInitial(display.getPseudonym(2)));
         expect(summary.lastSeen).toBe(
             NEWEST.getCreatedAt().local().format(localized((translation) => translation.patientList.dateFormat())),
         );
@@ -166,12 +166,31 @@ describe('PatientFormatter', () => {
         expect(display.getSummary('patient-a', new NumberedPatient('patient-a', 1), [], false).lastSeen).toBe('');
     });
 
-    it('reads the initial of the last word of a displayed name', () => {
-        expect(display.getInitial('The Wolf Man')).toBe('M');
+    it('reads the first and last initials of a displayed name', () => {
+        expect(display.getInitial('The Wolf Man')).toBe('TM');
     });
 
-    it('uppercases the initial of a lowercase name', () => {
-        expect(display.getInitial('lotus')).toBe('L');
+    it('reads the first and last initials of a memorable label', () => {
+        expect(display.getInitial('Musique douce')).toBe('MD');
+        expect(display.getInitial('Monde fragile')).toBe('MF');
+        expect(display.getInitial('Famille moderne')).toBe('FM');
+        expect(display.getInitial('Deuil et ombre')).toBe('DO');
+    });
+
+    it('keeps the accent of a name opening on an accented capital', () => {
+        expect(display.getInitial('Émergence nouvelles')).toBe('ÉN');
+    });
+
+    it('reads the first and last initials of a label opening on a ligature', () => {
+        expect(display.getInitial('Cœur pur')).toBe('CP');
+    });
+
+    it('reads the two first letters of a single-word name', () => {
+        expect(display.getInitial('lotus')).toBe('LO');
+    });
+
+    it('reads one letter from a single-letter name', () => {
+        expect(display.getInitial('A')).toBe('A');
     });
 
     it('returns an empty initial for a blank name', () => {

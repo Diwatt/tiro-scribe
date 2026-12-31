@@ -654,6 +654,7 @@ const en: BaseTranslation = {
         summaryOrigin: 'Written by Tiro on this phone, from the transcript. It may contain errors.',
         loadFailed: 'The encounter could not be loaded.',
         gone: 'This encounter no longer exists.',
+        openPatientLabel: 'Open the subject profile',
         timingNote: 'Timing cues: {cues}.',
         timingCueResponseDelay: 'response delay',
         timingCueSilence: 'silences over 2 s',

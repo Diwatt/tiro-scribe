@@ -656,6 +656,7 @@ const fr: Translation = {
             'Écrit par Tiro sur ce téléphone, à partir de la transcription. Il peut contenir des erreurs.',
         loadFailed: 'La séance n\'a pas pu être chargée.',
         gone: 'Cette séance n\'existe plus.',
+        openPatientLabel: 'Ouvrir la fiche du sujet',
         timingNote: 'Repères de temps : {cues}.',
         timingCueResponseDelay: 'délai de réponse',
         timingCueSilence: 'silences de plus de 2 s',

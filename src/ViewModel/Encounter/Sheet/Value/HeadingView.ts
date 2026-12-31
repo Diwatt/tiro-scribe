@@ -5,6 +5,7 @@ export class HeadingView {
         public readonly patientName: string,
         public readonly patientKey: string,
         public readonly patientInitial: string,
+        public readonly patientActionLabel: string | null,
         public readonly title: string,
         public readonly duration: string,
         public readonly rank: string | null,

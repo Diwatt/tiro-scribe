@@ -116,6 +116,7 @@ describe('EncounterSheetPresenter', () => {
         expect(view.heading.patientName).toBe(Ll.encounterScreen.defaultPatientName());
         expect(view.heading.patientKey).toBe(view.heading.patientName);
         expect(view.heading.patientInitial).toBe(patientFormatter.getInitial(view.heading.patientName));
+        expect(view.heading.patientActionLabel).toBeNull();
         expect(view.heading.title).toBe(headingFormatter.getTitle(ENCOUNTER.getCreatedAt()));
         expect(view.heading.duration).toBe(headingFormatter.getDuration(ENCOUNTER.getTotalDuration()));
         expect(view.heading.rank).toBeNull();
@@ -161,6 +162,7 @@ describe('EncounterSheetPresenter', () => {
 
         expect(view.heading.patientName).toBe('The Wolf Man');
         expect(view.heading.patientKey).toBe('patient-a');
+        expect(view.heading.patientActionLabel).toBe(Ll.encounterScreen.openPatientLabel());
         expect(view.heading.rank).toBe(headingFormatter.getRank(2));
         expect(view.transcriptTab.lines).toHaveLength(1);
         expect(view.voiceTab.comparison.verdict).toBe(VoiceComparisonVerdict.Unavailable);

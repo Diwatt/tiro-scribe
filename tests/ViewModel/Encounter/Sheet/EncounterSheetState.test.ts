@@ -523,6 +523,29 @@ describe('EncounterSheetState', () => {
 
             expect(appRouterMock.open).not.toHaveBeenCalled();
         });
+
+        it('opens the patient sheet of the attached subject', async () => {
+            const state = buildState();
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter('patient-1'));
+            encounterRepositoryMock.findTranscription.mockResolvedValue(null);
+            patientRepositoryMock.findOne.mockResolvedValueOnce(new Patient({ uuid: 'patient-1' }));
+            patientRepositoryMock.getCreationRank.mockResolvedValueOnce(1);
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            await state.load(ENCOUNTER_UUID);
+
+            state.openPatient();
+
+            expect(appRouterMock.open).toHaveBeenCalledWith(RoutePath.PATIENT, { patientUuid: 'patient-1' });
+        });
+
+        it('opens no patient sheet while no patient is attached', async () => {
+            const state = buildState();
+            await loadDefault(state);
+
+            state.openPatient();
+
+            expect(appRouterMock.open).not.toHaveBeenCalled();
+        });
     });
 
     describe('requestSummaryNow', () => {

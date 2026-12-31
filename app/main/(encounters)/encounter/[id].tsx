@@ -41,6 +41,7 @@ function EncounterRoute(): React.JSX.Element {
                     onSelectVoiceKind={(kind) => state.selectVoiceKind(kind)}
                     onCloseVoiceChange={() => state.closeVoiceChange()}
                     onOpenVoiceHistory={() => state.openVoiceHistory()}
+                    onOpenPatient={() => state.openPatient()}
                     onOpenProgressLine={(line) => state.openProgressLine(line)}
                     onGenerateSummary={() => void state.requestSummaryNow()}
                     onExport={() => state.openExport()}

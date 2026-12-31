@@ -287,6 +287,7 @@ function ScreenStory({
             EncounterSample.PATIENT_NAME,
             'patient-demo',
             'L',
+            'Open the subject profile',
             EncounterSample.TITLE,
             `${EncounterSample.DURATION_MINUTES} min`,
             null,

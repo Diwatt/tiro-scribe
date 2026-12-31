@@ -1,5 +1,5 @@
 import type React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Tag, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import { PatientColor } from '@/theme/PatientColor';
@@ -10,28 +10,42 @@ interface Props {
     patientName: string;
     patientKey: string;
     patientInitial: string;
+    patientActionLabel: string | null;
     title: string;
     duration: string;
     rank: string | null;
     deviceTag: string;
     recoveryNotice?: string | null;
+    onOpenPatient?: () => void;
 }
 
 /** The encounter sheet heading: subject chip and rank, date title, duration with the device tag, recovery notice. */
 export function EncounterHeading(props: Props): React.JSX.Element {
     const patientColor = PatientColor.of(props.patientKey);
+    const subject = (
+        <View style={[STYLES.subject, { backgroundColor: patientColor.background }]}>
+            <Text style={[STYLES.patientAvatar, { backgroundColor: patientColor.foreground }]}>
+                {props.patientInitial}
+            </Text>
+            <Text style={[STYLES.patientName, { color: patientColor.foreground }]}>{props.patientName}</Text>
+        </View>
+    );
 
     return (
         <View style={STYLES.heading}>
             <View style={STYLES.tags}>
-                <View style={[STYLES.subject, { backgroundColor: patientColor.background }]}>
-                    <Text style={[STYLES.patientAvatar, { backgroundColor: patientColor.foreground }]}>
-                        {props.patientInitial}
-                    </Text>
-                    <Text style={[STYLES.patientName, { color: patientColor.foreground }]}>
-                        {props.patientName}
-                    </Text>
-                </View>
+                {props.patientActionLabel === null || props.onOpenPatient === undefined ? (
+                    subject
+                ) : (
+                    <Pressable
+                        onPress={props.onOpenPatient}
+                        accessibilityRole="button"
+                        accessibilityLabel={props.patientActionLabel}
+                        style={({ pressed }) => (pressed ? STYLES.pressed : null)}
+                    >
+                        {subject}
+                    </Pressable>
+                )}
                 {props.rank ? <Text style={TypeScale.CAPTION}>{props.rank}</Text> : null}
             </View>
             <Text style={[TypeScale.TITLE, STYLES.title]} accessibilityRole="header">
@@ -63,13 +77,14 @@ const STYLES = StyleSheet.create({
         height: 22,
         borderRadius: 11,
         overflow: 'hidden',
-        fontSize: 11,
+        fontSize: 9,
         fontWeight: '700',
         lineHeight: 22,
         textAlign: 'center',
         color: PaperInk.WHITE,
     },
     patientName: { fontSize: 13, fontWeight: '700' },
+    pressed: { opacity: 0.7 },
     tags: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     title: { fontWeight: '800' },
 });

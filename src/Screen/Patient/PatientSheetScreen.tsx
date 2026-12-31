@@ -183,7 +183,7 @@ const STYLES = StyleSheet.create({
         height: 52,
         borderRadius: 26,
         overflow: 'hidden',
-        fontSize: 21,
+        fontSize: 17,
         fontWeight: '700',
         textAlign: 'center',
         lineHeight: 52,

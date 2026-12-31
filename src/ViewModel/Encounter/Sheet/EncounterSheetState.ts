@@ -89,6 +89,15 @@ export class EncounterSheetState {
         this.appRouter.open(RoutePath.ENCOUNTER_EXPORT, { encounterUuid });
     }
 
+    /** The patient pill of the heading opens the subject's sheet when the encounter has one. */
+    public openPatient(): void {
+        const subject = this.loaded?.subject ?? null;
+        if (subject === null) {
+            return;
+        }
+        this.appRouter.open(RoutePath.PATIENT, { patientUuid: subject.patientId });
+    }
+
     /** The progress line leads to the voice identification or to the analysis follow-up. */
     public openProgressLine(line: ProgressLine): void {
         const encounterUuid = this.encounterUuid;

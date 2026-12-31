@@ -67,7 +67,9 @@ describe('EncounterPreviewFormatter', () => {
         expect(preview.patientName).toBe(localized((translation) => translation.encounterScreen.defaultPatientName()));
         expect(preview.when).toBe('4 Nov · 10:30');
         expect(preview.excerpt).toBe('Back on the week');
-        expect(preview.patientInitial).toBe('S');
+        expect(preview.patientInitial).toBe(
+            localized((translation) => translation.encounterScreen.defaultPatientName()).slice(0, 2).toUpperCase(),
+        );
     });
 
     it('names the preview subject from its creation rank', () => {
@@ -79,7 +81,10 @@ describe('EncounterPreviewFormatter', () => {
         expect(preview.patientName).toBe(
             localized((translation) => translation.patientList.pseudonym({ number: 3 })),
         );
-        expect(preview.patientInitial).toBe('3');
+        expect(preview.patientInitial).toBe(
+            localized((translation) => translation.patientList.pseudonym({ number: 3 })).charAt(0).toUpperCase() +
+                '3',
+        );
         expect(preview.patientKey).toBe('patient-3');
     });
 
@@ -95,7 +100,7 @@ describe('EncounterPreviewFormatter', () => {
         );
 
         expect(preview.patientName).toBe('The Wolf Man');
-        expect(preview.patientInitial).toBe('M');
+        expect(preview.patientInitial).toBe('TM');
         expect(preview.patientKey).toBe('patient-3');
     });
 });
