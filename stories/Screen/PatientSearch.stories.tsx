@@ -15,6 +15,8 @@ import { DateFormatter } from '../../src/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '../../src/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '../../src/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '../../src/ViewModel/PatientSearch/PassageFormatter';
+import type { SampleContent } from '../../src/ViewModel/Preview/SampleContent';
+import { ThemeFormatter } from '../../src/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '../../src/ViewModel/PatientSearch/StartFormatter';
 import { PatientSearchScreenView } from '../../src/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import type { PatientSearchView } from '../../src/ViewModel/PatientSearch/Value/PatientSearchView';
@@ -26,7 +28,9 @@ dayjs.extend(utc);
 
 const localization = new Localization();
 const dateFormatter = new DateFormatter(localization);
-const startFormatter = new StartFormatter(localization, dateFormatter);
+const startFormatter = new StartFormatter(localization, dateFormatter,
+    new ThemeFormatter(localization, { isShown: () => true } as SampleContent),
+);
 const passageFormatter = new PassageFormatter(localization, dateFormatter);
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);

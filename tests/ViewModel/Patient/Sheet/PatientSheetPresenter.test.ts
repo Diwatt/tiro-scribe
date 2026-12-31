@@ -60,12 +60,12 @@ describe('PatientSheetPresenter', () => {
         expect(view.patientUuid).toBe('patient-b');
         expect(view.name).toBe(display.getPseudonym(2));
         expect(view.patientInitial).toBe(display.getInitial(view.name));
-        expect(view.recognisedLabel).toBe(display.getRecognisedLabel(2));
+        expect(view.recognisedLabel).toBe(display.getHistoryLabel([NEWEST, OLDEST], false));
         expect(view.nbEncounters).toBe(2);
-        expect(view.facts).toHaveLength(3);
+        expect(view.facts).toHaveLength(4);
         expect(view.lastEncounterId).toBe('enc-new');
         expect(view.lastAgo).toBe(display.getAgo(NEWEST.getCreatedAt(), dayjs(NOW_MS)));
-        expect(view.lastTitle).toBe(display.getTitle(NEWEST));
+        expect(view.lastTitle).toBe(display.getLastTitle(NEWEST, false));
         expect(view.memorableLabel).toBeNull();
     });
 
@@ -75,6 +75,23 @@ describe('PatientSheetPresenter', () => {
         expect(view.previous.map((row) => row.id)).toEqual(['enc-old']);
         expect(view.previous[0].excerpt).toBe('Opening words');
         expect(view.previous[0].isReadable).toBe(false);
+    });
+
+    it('spells out the years as soon as one encounter is not from the current one', () => {
+        const older = new Encounter({
+            therapistId: 'therapist-1',
+            uuid: 'enc-older',
+            patientId: 'patient-b',
+            createdAt: dayjs.utc('2025-06-15T10:00:00Z'),
+        });
+        const view = presenter.getView(
+            loadedOf({
+                encounters: [new LoadedPatientEncounter(NEWEST, '', true), new LoadedPatientEncounter(older, '', true)],
+            }),
+        );
+
+        expect(view.lastTitle).toBe(display.getLastTitle(NEWEST, true));
+        expect(view.recognisedLabel).toBe(display.getHistoryLabel([NEWEST, older], true));
     });
 
     it('puts the complete summary of the last encounter on the sheet', () => {

@@ -19,8 +19,7 @@ describe('EncounterProgressBanner', () => {
         );
         const texts = collectText(renderBanner(line));
 
-        expect(texts).toContain('Whose voice is this?');
-        expect(texts).toHaveLength(1);
+        expect(texts).toEqual(['?', 'Whose voice is this?']);
     });
 
     it('shows the running title and what remains on one line', () => {

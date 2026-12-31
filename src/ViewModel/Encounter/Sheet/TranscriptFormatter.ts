@@ -1,15 +1,11 @@
-import dayjs from 'dayjs';
-import type { Duration } from 'dayjs/plugin/duration';
-import duration from 'dayjs/plugin/duration';
 import { Container } from '@/Core/Container';
 import { Speaker, SpeechTurn } from '@/Entity';
 import { DecimalLabel, Localization } from '@/Localization';
+import { TimecodeFormatter } from '../../Wording/TimecodeFormatter';
 import { TurnTimingResolver } from './TurnTimingResolver';
 import { TranscriptLine } from './Value/TranscriptLine';
 import { type TurnCue, TurnCueKind } from './Value/TurnCue';
 import { TurnTiming } from './Value/TurnTiming';
-
-dayjs.extend(duration);
 
 /** TranscriptFormatter - the transcript lines, their timing cues and the doubt mark. */
 export class TranscriptFormatter {
@@ -38,7 +34,8 @@ export class TranscriptFormatter {
         return focusLine.id;
     }
 
-    public getLines(speechTurns: readonly SpeechTurn[]): readonly TranscriptLine[] {
+    /** The patient reads by the given name, by the generic label without one. */
+    public getLines(speechTurns: readonly SpeechTurn[], patientName?: string): readonly TranscriptLine[] {
         const timings = this.turnTimingResolver.resolve(speechTurns);
 
         return speechTurns.map((speechTurn) => {
@@ -48,9 +45,9 @@ export class TranscriptFormatter {
             return TranscriptLine.create(
                 speechTurn.id,
                 speaker,
-                this.getSpeakerLabel(speaker),
+                this.getSpeakerLabel(speaker, patientName),
                 speechTurn.text,
-                this.formatTurnTime(speechTurn.startTime),
+                TimecodeFormatter.getTimecode(speechTurn.startTime),
                 timing,
                 this.isUncertain(speechTurn),
                 speechTurn.startTime,
@@ -80,17 +77,6 @@ export class TranscriptFormatter {
         return screen.timingNote({ cues: cues.join(', ') });
     }
 
-    private formatTurnTime(startTimeMs: number): string {
-        const total = dayjs.duration(startTimeMs);
-        const minutes = this.getMinutes(total);
-
-        return `${String(minutes).padStart(2, '0')}:${total.format('ss')}`;
-    }
-
-    private getMinutes(total: Duration): number {
-        return Math.floor(total.asMinutes());
-    }
-
     private getCueLabel(timing: TurnTiming): string | null {
         if (timing.cue === null) {
             return null;
@@ -112,13 +98,13 @@ export class TranscriptFormatter {
         }
     }
 
-    private getSpeakerLabel(speaker: Speaker): string {
+    private getSpeakerLabel(speaker: Speaker, patientName?: string): string {
         const encounter = this.localization.getLL().encounter;
         if (speaker === Speaker.Therapist) {
             return encounter.you();
         }
 
-        return encounter.patient();
+        return patientName ?? encounter.patient();
     }
 
     /** A turn reads doubtful when its speaker is diluted or the ASR words are below threshold. */

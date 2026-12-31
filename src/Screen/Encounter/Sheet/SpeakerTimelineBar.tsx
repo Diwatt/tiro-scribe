@@ -9,12 +9,13 @@ import { SpeakerTalkRow } from './SpeakerTalkRow';
 
 interface Props {
     timeline: SpeakerTalkTimeline;
+    patientName?: string;
 }
 
 /** The encounter sheet's speaking-time facts: one bar of who spoke when on the
  * encounter time base, then each speaker's minutes, turns and share.
  * Measured facts only - the app never interprets them. */
-export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | null {
+export function SpeakerTimelineBar({ timeline, patientName }: Props): React.JSX.Element | null {
     const { LL } = useLocalization();
     const getColor = (speaker: Speaker): string =>
         speaker === Speaker.Therapist ? PaperInk.LINE_STRONG : PaperInk.ACCENT_DEEP;
@@ -46,7 +47,7 @@ export function SpeakerTimelineBar({ timeline }: Props): React.JSX.Element | nul
             )}
             <SpeakerTalkRow
                 color={getColor(Speaker.Patient)}
-                label={LL.encounter.patient()}
+                label={patientName ?? LL.encounter.patient()}
                 sharePercent={timeline.getPatientSharePercent()}
                 talk={timeline.patient}
             />

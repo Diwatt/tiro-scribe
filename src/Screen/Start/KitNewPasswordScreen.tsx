@@ -1,7 +1,7 @@
 import { Check, CircleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { LargeTitle, Notice, PillButton, ProgressBar, ScreenFrame, Text } from '@/Components';
+import { LargeTitle, NavigationBar, Notice, PillButton, ProgressBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { KitPasswordResult } from '@/ViewModel/Start/KitRecovery/Value/KitPasswordResult';
 import { Metric } from '@/theme/Metric';
@@ -20,6 +20,7 @@ interface Props {
     onPasswordChange?: (value: string) => void;
     onConfirmationChange?: (value: string) => void;
     onSubmit?: () => void;
+    onBack?: () => void;
 }
 
 /** New master password after an accepted kit code: same rules and gauge as vault
@@ -60,6 +61,7 @@ export function KitNewPasswordScreen(props: Props): React.JSX.Element {
                 />
             }
         >
+            <NavigationBar backLabel={LL.kitRecovery.backToCode()} onBack={isSaving ? undefined : props.onBack} />
             <LargeTitle
                 title={LL.kitRecovery.newPasswordTitle()}
                 subtitle={LL.kitRecovery.newPasswordSubtitle()}

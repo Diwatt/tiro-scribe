@@ -151,6 +151,13 @@ export class VoiceIdentificationState {
             );
     }
 
+    /** The closest subject's row once the subjects are loaded: its encounters and its last date. */
+    public getClosestPatient(): PatientRowView | null {
+        const closestId = this.loaded?.closest?.patientId ?? null;
+
+        return this.patientListState.patients$.get().find((patient) => patient.id === closestId) ?? null;
+    }
+
     public goBack(): void {
         this.appRouter.back();
     }

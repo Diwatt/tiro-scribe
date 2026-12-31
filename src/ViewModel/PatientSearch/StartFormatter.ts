@@ -3,6 +3,7 @@ import type { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { DateFormatter } from './DateFormatter';
+import { ThemeFormatter } from './ThemeFormatter';
 import { StartView } from './Value/StartView';
 
 /**
@@ -13,6 +14,7 @@ export class StartFormatter {
     public constructor(
         private readonly localization: Localization,
         private readonly dateFormatter: DateFormatter,
+        private readonly themeFormatter: ThemeFormatter,
     ) {}
 
     public getStartView(encounters: readonly Encounter[]): StartView {
@@ -28,6 +30,7 @@ export class StartFormatter {
                 Ll.subjectSearch.suggestionFamily(),
             ],
             Ll.subjectSearch.privacyNote(),
+            this.themeFormatter.getSection(encounters),
         );
     }
 
@@ -61,5 +64,5 @@ export class StartFormatter {
 
 Container.register(
     StartFormatter,
-    () => new StartFormatter(Container.get(Localization), Container.get(DateFormatter)),
+    () => new StartFormatter(Container.get(Localization), Container.get(DateFormatter), Container.get(ThemeFormatter)),
 );

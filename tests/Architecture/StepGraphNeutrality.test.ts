@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { Lang, parse } from '@ast-grep/napi';
 
 /**
  * Step-graph neutrality – the scheduler and the queue must never branch on a
  * step key: order and availability come from the injected StepGraph graph,
  * so adding a step means adding a runner, never editing these two files. The
- * check reads the sources directly: no `switch` over steps, no `StepKey`
- * member access, no key equality test.
+ * AST check rejects a `switch`, a `StepKey` member access and a `.getStep()`
+ * equality test without matching comments or strings.
  */
 
 const STEP_AGNOSTIC_FILES = [
@@ -13,15 +14,28 @@ const STEP_AGNOSTIC_FILES = [
     'src/Pipeline/Orchestration/StepQueue.ts',
 ] as const;
 
-const FORBIDDEN_PATTERNS: readonly [string, RegExp][] = [
-    ['a switch statement', /\bswitch\s*\(/],
-    ['a `case StepKey` branch', /\bcase\s+StepKey/],
-    ['a StepKey member access', /StepKey\.\w+/],
-    ['a step-key equality test', /\.getStep\(\)\s*={2,3}|={2,3}\s*\w+\.getStep\(\)/],
-];
+const EQUALITY_OPERATORS = new Set(['==', '===', '!=', '!==']);
 
-const violationsOf = (content: string): string[] =>
-    FORBIDDEN_PATTERNS.filter(([, pattern]) => pattern.test(content)).map(([label]) => label);
+const violationsOf = (content: string): string[] => {
+    const root = parse(Lang.Tsx, content).root();
+    const violations: string[] = [];
+    for (const node of root.findAll({ rule: { kind: 'switch_statement' } })) {
+        violations.push(`a switch statement at line ${node.range().start.line + 1}`);
+    }
+    for (const node of root.findAll({ rule: { kind: 'member_expression' } })) {
+        if (node.field('object')?.text() === 'StepKey') {
+            violations.push(`a StepKey member access at line ${node.range().start.line + 1}`);
+        }
+    }
+    for (const node of root.findAll({ rule: { kind: 'binary_expression' } })) {
+        const operator = node.field('operator')?.text();
+        if (operator !== undefined && EQUALITY_OPERATORS.has(operator) && node.text().includes('.getStep()')) {
+            violations.push(`a step-key equality test at line ${node.range().start.line + 1}`);
+        }
+    }
+
+    return violations;
+};
 
 describe('step-graph neutrality', () => {
     it.each(STEP_AGNOSTIC_FILES)('keeps %s free of step-key branching', (path) => {
@@ -32,7 +46,7 @@ describe('step-graph neutrality', () => {
 
     it('flags the branching patterns the check exists for', () => {
         const offending = [
-            'switch (item.getStep()) {',
+            'switch (item.getStep()) { case 1: break; }',
             'case StepKey.Vad:',
             'if (step === StepKey.Asr) return;',
             'return item.getStep() === StepKey.Asr;',
@@ -42,5 +56,6 @@ describe('step-graph neutrality', () => {
             expect(violationsOf(source)).not.toEqual([]);
         }
         expect(violationsOf('const runner = this.registry.getRunner(item.getStep());')).toEqual([]);
+        expect(violationsOf('// switch (item.getStep()) and StepKey.Asr in a comment')).toEqual([]);
     });
 });

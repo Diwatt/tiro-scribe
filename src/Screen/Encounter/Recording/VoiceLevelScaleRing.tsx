@@ -33,6 +33,7 @@ export function VoiceLevelScaleRing({ level, radius, label, isActive, opacity }:
                 strokeOpacity={VoiceLevelGeometry.DASH_OPACITY}
                 strokeWidth={VoiceLevelGeometry.DASH_STROKE_WIDTH}
                 strokeDasharray={VoiceLevelGeometry.DASH_PATTERN}
+                strokeLinecap="round"
             />
             <AnimatedCircle
                 cx={center}

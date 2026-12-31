@@ -21,7 +21,7 @@ describe('VoiceFormatter.getHeadline', () => {
         const headline = VoiceFormatter.getHeadline(LL_FR, []);
 
         expect(headline.title).toBe(LL_FR.voiceTab.stableTitle());
-        expect(headline.detail).toBe('Hauteur, pauses, volume et échanges dans son habitude.');
+        expect(headline.detail).toBe('Hauteur, débit, pauses et qualité de la voix dans son habitude.');
         expect(headline.isStable).toBe(true);
     });
 

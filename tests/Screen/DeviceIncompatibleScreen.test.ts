@@ -32,9 +32,9 @@ describe('DeviceIncompatibleScreen', () => {
         expect(texts).toContain('Memory');
         expect(texts).toContain('1.0 GB · 1.5 GB');
         expect(texts).toContain('System');
-        expect(texts).toContain('iOS 17.0');
+        expect(texts).toContain('iOS 17.0 · ok');
         expect(texts).toContain('Processor');
-        expect(texts).toContain('arm64');
+        expect(texts).toContain('arm64 · ok');
     });
 
     it('hides the learn-more button when it opens no page', () => {

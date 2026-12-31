@@ -11,7 +11,7 @@ export default function OnboardingRoute(): React.JSX.Element {
     const [hasStarted, setIsStarted] = useState(false);
 
     if (hasStarted) {
-        return <OnboardingScreen />;
+        return <OnboardingScreen onBack={() => setIsStarted(false)} />;
     }
 
     return <WelcomeScreen onStart={() => setIsStarted(true)} />;

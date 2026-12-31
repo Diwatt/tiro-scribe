@@ -5,7 +5,6 @@ import { Localization } from '@/Localization';
 import {
     HabitStatus,
     ProsodyMeasureKind,
-    ProsodyTrack,
     VoiceHistory,
     VoiceHistoryBand,
     VoiceHistoryPoint,
@@ -17,7 +16,6 @@ import { VoiceFigureView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceFi
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
 import { VoiceGapView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapView';
 import { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline';
-import { VoiceCurveSet } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceCurveSet';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
@@ -25,6 +23,8 @@ import { EncounterVoiceTab } from '@/Screen/Encounter/Sheet/EncounterVoiceTab';
 import { VoiceChangeExplanation } from '@/Screen/Encounter/Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '@/Screen/Encounter/Voice/VoiceComparedOverview';
 import { VoiceHistoryLink } from '@/Screen/Encounter/Voice/VoiceHistoryLink';
+import { VoiceLearningCard } from '@/Screen/Encounter/Voice/VoiceLearningCard';
+import { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BuildingVoiceView';
 
 dayjs.extend(utc);
 
@@ -32,9 +32,6 @@ const localization = new Localization();
 const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
 const display = new VoiceHistoryPresenter(localization, patientFormatter);
 const SUBJECT = new NamedPatient('patient-2', 'Sujet 2');
-
-const EMPTY_TRACK = new ProsodyTrack([], 0, 1);
-const curves = new VoiceCurveSet(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30, 'méd. 0 Hz', 'méd. 0 Hz');
 
 const changeOf = (kind: ProsodyMeasureKind): VoiceChangeView =>
     new VoiceChangeView(
@@ -52,7 +49,10 @@ const changeOf = (kind: ProsodyMeasureKind): VoiceChangeView =>
     );
 
 const comparisonOf = (changes: readonly VoiceChangeView[]): ComparedVoiceView =>
-    new ComparedVoiceView(changes, [], new VoiceHeadline('Sa voix est stable.', null, true), 5, 30, 0, [], curves);
+    new ComparedVoiceView(changes, [], new VoiceHeadline('Sa voix est stable.', null, true), 5, 30, 0, []);
+
+const buildingOf = (): BuildingVoiceView =>
+    new BuildingVoiceView(3, 5, '3 séances sur 5', '3 séances sur 5. Encore 2 avant de pouvoir dire ce qui change.', []);
 
 const viewOf = (kind: ProsodyMeasureKind) =>
     display.getView(
@@ -82,7 +82,46 @@ const viewOf = (kind: ProsodyMeasureKind) =>
         ),
     );
 
+const findByType = (node: unknown, type: unknown): { props: Record<string, unknown> } | null => {
+    if (node === null || typeof node !== 'object') {
+        return null;
+    }
+    if (Array.isArray(node)) {
+        for (const child of node) {
+            const found = findByType(child, type);
+            if (found !== null) {
+                return found;
+            }
+        }
+
+        return null;
+    }
+    const element = node as { type?: unknown; props?: Record<string, unknown> & { children?: unknown } };
+    if (element.type === type) {
+        return element as unknown as { props: Record<string, unknown> };
+    }
+
+    return findByType(element.props?.children, type);
+};
+
 describe('EncounterVoiceTab voice history', () => {
+    it('shows the learning card while the habit is learned', () => {
+        const element = EncounterVoiceTab({ view: buildingOf(), selectedKind: null });
+
+        expect(findByType(element, VoiceLearningCard)).not.toBeNull();
+    });
+
+    it('passes the voice history link callback to the learning card', () => {
+        const onOpen = jest.fn();
+        const element = EncounterVoiceTab({
+            view: buildingOf(),
+            selectedKind: null,
+            onOpenVoiceHistory: onOpen,
+        });
+
+        expect(findByType(element, VoiceLearningCard)?.props.onOpenHistory).toBe(onOpen);
+    });
+
     it('passes the voice history link callback to the compared overview', () => {
         const onOpen = jest.fn();
         const element = EncounterVoiceTab({

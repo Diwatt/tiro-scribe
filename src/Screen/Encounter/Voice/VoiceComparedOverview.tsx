@@ -9,7 +9,6 @@ import { VoiceChangeRow } from './VoiceChangeRow';
 import { VoiceHeadlineCard } from './VoiceHeadlineCard';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceMeasureList } from './VoiceMeasureList';
-import { VoiceCurveList } from './VoiceCurveList';
 import { VoiceUsualList } from './VoiceUsualList';
 
 interface Props {
@@ -18,7 +17,7 @@ interface Props {
     onOpenVoiceHistory?: () => void;
 }
 
-/** Voice tab against the patient's habit: the headline, the changes, the usual aspects, the encounter curves and the raw figures. */
+/** Voice tab against the patient's habit: the headline, the changes, the usual aspects and the raw figures. */
 export function VoiceComparedOverview({ view, onSelectChange, onOpenVoiceHistory }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
@@ -43,10 +42,9 @@ export function VoiceComparedOverview({ view, onSelectChange, onOpenVoiceHistory
                     <VoiceUsualList aspects={view.usualAspects} />
                 </>
             ) : null}
-            <VoiceCurveList curves={view.curves} />
             <VoiceMeasureList measures={view.measures} />
-            <Text style={STYLES.footnote}>{LL.voiceTab.footnote({ count: view.nbHabitEncounters })}</Text>
             <VoiceHistoryLink onPress={onOpenVoiceHistory} />
+            <Text style={STYLES.footnote}>{LL.voiceTab.footnote({ count: view.nbHabitEncounters })}</Text>
         </View>
     );
 }

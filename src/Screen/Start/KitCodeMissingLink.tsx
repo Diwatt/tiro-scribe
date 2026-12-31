@@ -20,6 +20,6 @@ export function KitCodeMissingLink({ onPress }: Props): React.JSX.Element {
 }
 
 const STYLES = StyleSheet.create({
-    link: { paddingVertical: 6 },
+    link: { minHeight: 44, justifyContent: 'center' },
     linkText: { textAlign: 'center', fontSize: 16, fontWeight: '500', color: PaperInk.ACCENT },
 });

@@ -48,6 +48,8 @@ export default function MainLayout(): React.JSX.Element {
             <Stack.Screen name="(patients)/patient/[id]" />
             <Stack.Screen name="(patients)/patient-search/[id]" />
             <Stack.Screen name="(encounters)/voice-history/[id]" />
+            <Stack.Screen name="(encounters)/encounter-note/[id]" />
+            <Stack.Screen name="(encounters)/note-comparison/[id]" />
             <Stack.Screen name="(encounters)/encounters" />
         </Stack>
     );

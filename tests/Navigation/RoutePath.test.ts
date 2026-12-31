@@ -12,6 +12,13 @@ describe('RoutePath', () => {
             RouteName.EncounterExporter,
             '/main/encounter-export/:encounterUuid',
         ],
+        ['ENCOUNTER_NOTE', RoutePath.ENCOUNTER_NOTE, RouteName.EncounterNote, '/main/encounter-note/:encounterUuid'],
+        [
+            'NOTE_COMPARISON',
+            RoutePath.NOTE_COMPARISON,
+            RouteName.NoteComparison,
+            '/main/note-comparison/:encounterUuid',
+        ],
         ['ENCOUNTER_SAVED', RoutePath.ENCOUNTER_SAVED, RouteName.EncounterSaved, '/main/encounter-saved'],
         ['ENCOUNTERS', RoutePath.ENCOUNTERS, RouteName.Encounters, '/main/encounters'],
         ['HOME', RoutePath.HOME, RouteName.Home, '/main'],

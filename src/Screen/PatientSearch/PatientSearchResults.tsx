@@ -1,4 +1,5 @@
 import type React from 'react';
+import type { ReactNode } from 'react';
 import { SegmentedControl } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
@@ -11,6 +12,7 @@ interface Props {
     view: ResultsView;
     selectedTab: ResultTab;
     isPassagesExpanded: boolean;
+    synthesis?: ReactNode;
     onSelectTab?: (tab: ResultTab) => void;
     onToggleExpanded?: () => void;
     onOpenPassage?: (passage: PassageView) => void;
@@ -43,6 +45,7 @@ export function PatientSearchResults(props: Props): React.JSX.Element {
                 <PatientPassageList
                     view={props.view.passages}
                     isExpanded={props.isPassagesExpanded}
+                    synthesis={props.synthesis}
                     onToggleExpanded={props.onToggleExpanded}
                     onOpenPassage={props.onOpenPassage}
                 />

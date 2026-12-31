@@ -5,13 +5,18 @@ import { useEffect, useRef } from 'react';
 import { Container } from '@/Core/Container';
 import { EncounterScreen } from '@/Screen/Encounter/Sheet/EncounterScreen';
 import { ScreenLoadFrame } from '@/Screen/ScreenLoadFrame';
+import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import { EncounterSheetState } from '@/ViewModel/Encounter/Sheet/EncounterSheetState';
 
 /**
  * Encounter screen – the detail of one encounter; param: id.
  */
 function EncounterRoute(): React.JSX.Element {
-    const { id, focusStartMs } = useLocalSearchParams<{ id?: string; focusStartMs?: string }>();
+    const { id, focusStartMs, isSummaryOpen } = useLocalSearchParams<{
+        id?: string;
+        focusStartMs?: string;
+        isSummaryOpen?: string;
+    }>();
     const state = Container.get(EncounterSheetState);
     const load = state.view$.get();
     const selectedTab = state.selectedTab$.get();
@@ -24,11 +29,14 @@ function EncounterRoute(): React.JSX.Element {
         }
         loadedIdRef.current = id;
         void state.load(id, Number(focusStartMs));
+        if (isSummaryOpen === 'true') {
+            state.selectTab(EncounterTab.Summary);
+        }
 
         return () => {
             state.dispose();
         };
-    }, [id, focusStartMs, state]);
+    }, [id, focusStartMs, isSummaryOpen, state]);
 
     return (
         <ScreenLoadFrame load={load} onRetry={() => void state.retry()} onBack={() => state.goBack()}>
@@ -45,6 +53,7 @@ function EncounterRoute(): React.JSX.Element {
                     onOpenProgressLine={(line) => state.openProgressLine(line)}
                     onGenerateSummary={() => void state.requestSummaryNow()}
                     onExport={() => state.openExport()}
+                    onOpenNotes={() => state.openNotes()}
                     onBack={() => state.goBack()}
                 />
             )}

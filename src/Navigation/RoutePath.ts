@@ -11,6 +11,7 @@ export class RoutePath {
         RouteName.EncounterExporter,
         '/main/encounter-export/:encounterUuid',
     );
+    public static readonly ENCOUNTER_NOTE = new Route(RouteName.EncounterNote, '/main/encounter-note/:encounterUuid');
     public static readonly ENCOUNTER_SAVED = new Route(RouteName.EncounterSaved, '/main/encounter-saved');
     public static readonly ENCOUNTERS = new Route(RouteName.Encounters, '/main/encounters');
     public static readonly HOME = new Route(RouteName.Home, '/main');
@@ -20,6 +21,10 @@ export class RoutePath {
     public static readonly KIT_MISSING = new Route(RouteName.KitMissing, '/kit-missing');
     public static readonly KIT_NEW_PASSWORD = new Route(RouteName.KitNewPassword, '/kit-new-password');
     public static readonly MODELS = new Route(RouteName.Models, '/main/models');
+    public static readonly NOTE_COMPARISON = new Route(
+        RouteName.NoteComparison,
+        '/main/note-comparison/:encounterUuid',
+    );
     public static readonly ONBOARDING = new Route(RouteName.Onboarding, '/onboarding');
     public static readonly PATIENT = new Route(RouteName.Patient, '/main/patient/:patientUuid');
     public static readonly PATIENTS = new Route(RouteName.Patients, '/main/patients');

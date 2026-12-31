@@ -88,7 +88,7 @@ const STYLES = StyleSheet.create({
     model: { gap: 10, paddingHorizontal: 16, paddingVertical: 14 },
     modelLine: { borderBottomWidth: 1, borderBottomColor: PaperInk.LINE },
     name: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
-    recordNote: { paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED },
+    recordNote: { paddingHorizontal: 4, fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED },
     status: { fontSize: 14, fontWeight: '600' },
     texts: { flex: 1, gap: 2 },
     wifi: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },

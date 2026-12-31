@@ -51,8 +51,8 @@ describe('VoiceIdentificationScreen', () => {
         const element = renderScreen();
         const texts = collectText(element);
 
-        expect(texts).toContain('Wednesday 4 November · 10:30');
-        expect(texts).toContain('30 min');
+        expect(texts).toContain('Wednesday 4 November · 10:30 · 30 min');
+        expect(texts).toContain(LL.voiceIdentification.closest({ name: 'The wolf man' }));
         expect(texts).toContain('First paragraph.');
         expect(texts).toContain('Second paragraph.');
         expect(texts).toContain(LL.voiceIdentification.associationTitle());
@@ -65,13 +65,24 @@ describe('VoiceIdentificationScreen', () => {
         const element = renderScreen();
 
         expect(collectText(element)).not.toContain(LL.voiceIdentification.nameTitle());
-        expect(findElementsByProp(element, 'label', LL.voiceIdentification.useName({ name: '' }))).toHaveLength(0);
+        expect(findElementsByProp(element, 'label', LL.voiceIdentification.useAny())).toHaveLength(0);
     });
 
     it('hides the closest row without a candidate', () => {
-        const element = renderScreen({ closestPatientName: null });
+        const texts = collectText(renderScreen({ closestPatientName: null }));
 
-        expect(collectText(element)).not.toContain(LL.voiceIdentification.itIs({ name: 'The wolf man' }));
+        expect(texts).not.toContain(LL.voiceIdentification.itIs({ name: 'The wolf man' }));
+        expect(texts).not.toContain(LL.voiceIdentification.noneOfThem());
+        expect(texts).toContain(LL.voiceIdentification.chooseAny());
+        expect(texts).toContain(LL.voiceIdentification.newSubject());
+    });
+
+    it('details the closest subject once its row is known', () => {
+        const closestPatient = new PatientRowView('patient-a', 'The wolf man', 'TM', '3 Nov', '2 encounters', PatientStatus.None, '');
+        const texts = collectText(renderScreen({ closestPatient }));
+
+        expect(texts).toContain('TM');
+        expect(texts).toContain('2 encounters · 3 Nov');
     });
 
     it('reports a session whose mini summary has not been requested yet', () => {
@@ -106,11 +117,11 @@ describe('VoiceIdentificationScreen', () => {
         const texts = collectText(element);
 
         expect(texts).toContain(LL.voiceIdentification.nameTitle());
-        expect(texts).toContain(LL.voiceIdentification.nameHint());
+        expect(texts).toContain(LL.voiceIdentification.nameHint({ name: 'Subject 2' }));
         expect(texts).toContain('The open door');
         expect(texts).toContain('The long winter');
         expect(texts).toContain('The quiet shore');
-        expect(findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())).toHaveLength(1);
+        expect(texts).toContain(LL.voiceIdentification.regenerate());
         expect(findElementsByProp(element, 'placeholder', LL.voiceIdentification.freeNamePlaceholder())).toHaveLength(1);
     });
 
@@ -137,7 +148,7 @@ describe('VoiceIdentificationScreen', () => {
 
     it('keeps the use action disabled until a name is chosen', () => {
         const element = renderScreen({ isNameZoneOpen: true, proposals: ['The open door'] });
-        const useButton = findElementsByProp(element, 'label', LL.voiceIdentification.useName({ name: '' }))[0];
+        const useButton = findElementsByProp(element, 'label', LL.voiceIdentification.useAny())[0];
 
         expect(useButton.props.isDisabled).toBe(true);
     });
@@ -175,7 +186,9 @@ describe('VoiceIdentificationScreen', () => {
             onRegenerateNames,
         });
         const input = findElementsByProp(element, 'placeholder', LL.voiceIdentification.freeNamePlaceholder())[0];
-        const regenerate = findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())[0];
+        const regenerate = findElementsByProp(element, 'accessibilityRole', 'button').find((button) =>
+            collectText(button).includes(LL.voiceIdentification.regenerate()),
+        ) as { props: Record<string, unknown> };
 
         (input.props.onChangeText as (value: string) => void)('The quiet shore');
         (regenerate.props.onPress as () => void)();
@@ -184,19 +197,20 @@ describe('VoiceIdentificationScreen', () => {
         expect(onRegenerateNames).toHaveBeenCalledTimes(1);
     });
 
-    it('shows three waiting rows while the names are being prepared', () => {
+    it('says the names are coming and offers no refresh while the names are being prepared', () => {
         const element = renderScreen({ isNameZoneOpen: true, isGenerating: true });
         const texts = collectText(element);
 
-        expect(texts.filter((text) => text === LL.voiceIdentification.namesLoading())).toHaveLength(3);
-        expect(findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())).toHaveLength(0);
+        expect(texts).toContain(LL.voiceIdentification.namesLoading());
+        expect(texts).not.toContain(LL.voiceIdentification.regenerate());
+        expect(findElementsByProp(element, 'accessibilityRole', 'radio')).toHaveLength(0);
     });
 
     it('falls back to the free field when no name could be proposed and still offers a regeneration', () => {
         const element = renderScreen({ isNameZoneOpen: true, proposals: [] });
 
-        expect(collectText(element)).toContain(LL.voiceIdentification.noProposal());
-        expect(findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())).toHaveLength(1);
+        expect(collectText(element)).toContain(LL.voiceIdentification.freeNameAlone());
+        expect(collectText(element)).toContain(LL.voiceIdentification.regenerate());
     });
 
     it('opens the confirmed-subject selector with its search field', () => {

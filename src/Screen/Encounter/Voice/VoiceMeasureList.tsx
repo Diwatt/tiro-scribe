@@ -32,17 +32,17 @@ export function VoiceMeasureList({ measures }: Props): React.JSX.Element | null 
                 <Text style={STYLES.title}>{isOpen ? LL.voiceTab.measuresHide() : LL.voiceTab.measuresShow()}</Text>
                 <Chevron size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
             </Pressable>
-            {isOpen ? (
-                <>
-                    <Text style={STYLES.note}>{LL.voiceTab.measuresNote()}</Text>
-                    {measures.map((measure) => (
-                        <View key={measure.kind} style={STYLES.row}>
-                            <Text style={STYLES.label}>{measure.name}</Text>
-                            <Text style={STYLES.value}>{measure.valueLabel}</Text>
-                        </View>
-                    ))}
-                </>
-            ) : null}
+            {isOpen
+                ? measures.map((measure) => (
+                      <View key={measure.kind} style={STYLES.row}>
+                          <View style={STYLES.texts}>
+                              <Text style={STYLES.label}>{measure.name}</Text>
+                              {measure.note === null ? null : <Text style={STYLES.note}>{measure.note}</Text>}
+                          </View>
+                          <Text style={STYLES.value}>{measure.valueLabel}</Text>
+                      </View>
+                  ))
+                : null}
         </View>
     );
 }
@@ -62,19 +62,21 @@ const STYLES = StyleSheet.create({
         justifyContent: 'space-between',
         paddingHorizontal: 14,
     },
-    label: { flexShrink: 1, fontSize: 14, color: PaperInk.TEXT },
-    note: { fontSize: 12, lineHeight: 17, color: PaperInk.TEXT_MUTED, paddingHorizontal: 14, paddingBottom: 8 },
+    label: { fontSize: 14, color: PaperInk.TEXT },
+    note: { fontSize: 12, lineHeight: 16, color: PaperInk.TEXT_MUTED },
     pressed: { opacity: 0.7 },
     row: {
-        minHeight: 40,
+        minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 10,
+        paddingVertical: 6,
         paddingHorizontal: 14,
         borderTopWidth: 1,
         borderTopColor: PaperInk.LINE,
     },
+    texts: { flexShrink: 1 },
     title: { fontSize: 15, fontWeight: '600', color: PaperInk.TEXT },
     value: { fontSize: 14, color: PaperInk.TEXT, fontVariant: [Typeface.TABULAR_NUMS] },
 });

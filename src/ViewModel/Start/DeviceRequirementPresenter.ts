@@ -57,7 +57,9 @@ export class DeviceRequirementPresenter {
 
         return new DeviceRequirement(
             incompatible.memory(),
-            this.getGigabytesLabel(requirements.minRamGigabytes, incompatible),
+            incompatible.requiredValue({
+                value: this.getGigabytesLabel(requirements.minRamGigabytes, incompatible),
+            }),
             actual,
             isMet,
         );
@@ -70,7 +72,9 @@ export class DeviceRequirementPresenter {
             architectures.some((architecture) => DeviceRequirementPresenter.SIXTY_FOUR_BIT_PATTERN.test(architecture));
         const actual = architectures.length === 0 ? incompatible.unknown() : architectures.join(', ');
 
-        return new DeviceRequirement(incompatible.processor(), incompatible.processorRequired(), actual, isMet);
+        return new DeviceRequirement(incompatible.processor(),
+            incompatible.requiredValue({ value: incompatible.processorRequired() }),
+            actual, isMet);
     }
 
     private getSystem(
@@ -87,7 +91,7 @@ export class DeviceRequirementPresenter {
 
         return new DeviceRequirement(
             incompatible.system(),
-            incompatible.systemRequired({ os: osName, version: versionLabel }),
+            incompatible.requiredValue({ value: incompatible.systemRequired({ os: osName, version: versionLabel }) }),
             actual,
             isMet,
         );

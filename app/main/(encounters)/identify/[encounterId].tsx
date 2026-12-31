@@ -17,6 +17,7 @@ function VoiceIdentificationRoute(): React.JSX.Element {
     const load = state.view$.get();
     const isSelectorOpen = state.isSelectorOpen$.get();
     const query = state.query$.get();
+    const closestPatient = state.getClosestPatient();
     const patients = state.getAssignablePatients();
     const isNameZoneOpen = state.isNameZoneOpen$.get();
     const proposals = state.proposals$.get();
@@ -43,6 +44,7 @@ function VoiceIdentificationRoute(): React.JSX.Element {
                     encounterTitle={view.encounterTitle}
                     durationLabel={view.durationLabel}
                     summaryParagraphs={view.summaryParagraphs}
+                    closestPatient={closestPatient}
                     closestPatientName={view.closestPatientName}
                     pseudonym={view.pseudonym}
                     isProvisional={view.isProvisional}

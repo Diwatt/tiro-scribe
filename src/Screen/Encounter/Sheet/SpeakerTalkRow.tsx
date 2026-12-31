@@ -26,7 +26,7 @@ export function SpeakerTalkRow({ color, label, sharePercent, talk }: Props): Rea
                 {label}
             </Text>
             <Text style={STYLES.numbers} numberOfLines={1}>
-                {`${LL.encounterScreen.durationMinutes({ nb: talk.getSpokenMinutes() })} · ${LL.encounterScreen.talkTurns({ nb: talk.nbTurns })}${shareLabel}`}
+                {`${LL.encounterScreen.durationMinutes({ nb: talk.getSpokenMinutes() })} · ${talk.nbTurns === 1 ? LL.encounterScreen.talkTurnOne() : LL.encounterScreen.talkTurns({ nb: talk.nbTurns })}${shareLabel}`}
             </Text>
         </View>
     );

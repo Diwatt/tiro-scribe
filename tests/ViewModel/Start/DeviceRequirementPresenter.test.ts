@@ -59,13 +59,19 @@ describe('DeviceRequirementPresenter', () => {
             LL.incompatible.processor(),
         ]);
         expect(requirements[0].actual).toBe(LL.incompatible.gigabytes({ size: DecimalLabel.format(4, 'en', 1) }));
-        expect(requirements[0].required).toBe(LL.incompatible.gigabytes({ size: DecimalLabel.format(1.5, 'en', 1) }));
+        expect(requirements[0].required).toBe(
+            LL.incompatible.requiredValue({ value: LL.incompatible.gigabytes({ size: DecimalLabel.format(1.5, 'en', 1) }) }),
+        );
         expect(requirements[0].isMet).toBe(true);
         expect(requirements[1].actual).toBe('iOS 17.0');
-        expect(requirements[1].required).toBe(LL.incompatible.systemRequired({ os: 'iOS', version: '12.0' }));
+        expect(requirements[1].required).toBe(
+            LL.incompatible.requiredValue({ value: LL.incompatible.systemRequired({ os: 'iOS', version: '12.0' }) }),
+        );
         expect(requirements[1].isMet).toBe(true);
         expect(requirements[2].actual).toBe('arm64');
-        expect(requirements[2].required).toBe(LL.incompatible.processorRequired());
+        expect(requirements[2].required).toBe(
+            LL.incompatible.requiredValue({ value: LL.incompatible.processorRequired() }),
+        );
         expect(requirements[2].isMet).toBe(true);
     });
 
@@ -106,7 +112,9 @@ describe('DeviceRequirementPresenter', () => {
 
         expect(requirements[0].isMet).toBe(true);
         expect(requirements[1].actual).toBe('Android 14');
-        expect(requirements[1].required).toBe(LL.incompatible.systemRequired({ os: 'Android', version: '9.0' }));
+        expect(requirements[1].required).toBe(
+            LL.incompatible.requiredValue({ value: LL.incompatible.systemRequired({ os: 'Android', version: '9.0' }) }),
+        );
         expect(requirements[1].isMet).toBe(true);
         expect(requirements[2].isMet).toBe(true);
     });

@@ -79,12 +79,12 @@ describe('ModelsFormatter.getRows', () => {
             ll.models.transcription(),
             ll.models.summary(),
         ]);
-        expect(rows[0].detail).toBe('silero-vad-v6.3 · crepe-tiny');
+        expect(rows[0].detail).toBe('Silero VAD · CREPE · 3 MB');
         expect(rows[0].sizeLabel).toBe(settingsFormatter.getSizeLabel(3_000_000));
         expect(rows[0].state).toBe(ModelRowState.Ready);
         expect(rows[0].stateLabel).toBe(ll.models.ready());
         expect(rows[0].progress).toBe(1);
-        expect(rows[3].detail).toBe('gemma-4-e2b');
+        expect(rows[3].detail).toBe('Gemma 4 E2B · 5 MB');
         expect(rows[3].sizeLabel).toBe(settingsFormatter.getSizeLabel(5_000_000));
     });
 
@@ -269,9 +269,19 @@ describe('ModelsFormatter.getStorageRows', () => {
         ]);
         expect(rows[0].detail).toBe('parakeet-ultra-int8');
         expect(rows[0].value).toBe(settingsFormatter.getSizeLabel(4_000_000));
-        expect(rows[1].detail).toBe('gemma-4-e2b');
+        expect(rows[1].detail).toBe('Gemma 4 E2B');
         expect(rows[1].value).toBe(settingsFormatter.getSizeLabel(5_000_000));
-        expect(rows[2].detail).toBe('silero-vad-v6.3 · crepe-tiny · voxceleb-campp-250f-pte');
+        expect(rows[2].detail).toBe('Silero VAD · CREPE · CAM++');
         expect(rows[2].value).toBe(settingsFormatter.getSizeLabel(6_000_000));
+    });
+});
+
+describe('ModelsFormatter.getModelName', () => {
+    it('reads the published name of a known family', () => {
+        expect(ModelsFormatter.getModelName('asr-parakeet-ultra-int8')).toBe('Parakeet');
+    });
+
+    it('keeps the catalogue id of an unknown family', () => {
+        expect(ModelsFormatter.getModelName('new-model-v1')).toBe('new-model-v1');
     });
 });

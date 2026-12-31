@@ -61,7 +61,7 @@ const headingFormatter = new EncounterHeadingFormatter(localization);
 const patientFormatter = new PatientFormatter(localization, headingFormatter);
 const previewFormatter = new EncounterPreviewFormatter(localization, patientFormatter);
 const queueFormatter = new QueueFormatter(localization, headingFormatter, new AnalysisStageBuilder(localization));
-const presenter = new HomePresenter(homeFormatter, queueFormatter, previewFormatter, patientFormatter);
+const presenter = new HomePresenter(homeFormatter, queueFormatter, previewFormatter, patientFormatter, headingFormatter);
 
 const NOW_MS = dayjs.utc('2026-11-04T10:30:00Z').valueOf();
 

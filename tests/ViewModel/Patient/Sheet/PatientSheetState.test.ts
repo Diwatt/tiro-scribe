@@ -99,7 +99,7 @@ describe('PatientSheetState.load', () => {
         const view = viewOf(state);
         expect(view.name).toBe(display.getPseudonym(2));
         expect(view.nbEncounters).toBe(2);
-        expect(view.facts).toHaveLength(3);
+        expect(view.facts).toHaveLength(4);
         expect(view.lastEncounterId).toBe('enc-new');
         expect(view.previous.map((row) => row.id)).toEqual(['enc-old']);
         expect(loader.load).toHaveBeenCalledWith('patient-b');

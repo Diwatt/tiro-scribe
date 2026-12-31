@@ -77,7 +77,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                         <Pressable
                             onPress={props.onOpenSubjectSearch}
                             accessibilityRole="button"
-                            style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                            style={({ pressed }) => [STYLES.row, STYLES.action, pressed && STYLES.pressed]}
                         >
                             <Search size={19} color={PaperInk.INK} strokeWidth={2.2} />
                             <View style={STYLES.rowTexts}>
@@ -91,7 +91,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                         <Pressable
                             onPress={props.onOpenVoiceHistory}
                             accessibilityRole="button"
-                            style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                            style={({ pressed }) => [STYLES.row, STYLES.action, pressed && STYLES.pressed]}
                         >
                             <AudioLines size={19} color={PaperInk.INK} strokeWidth={2.2} />
                             <View style={STYLES.rowTexts}>
@@ -105,7 +105,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                         <Pressable
                             onPress={props.onName}
                             accessibilityRole="button"
-                            style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                            style={({ pressed }) => [STYLES.row, STYLES.action, pressed && STYLES.pressed]}
                         >
                             <UserPen size={19} color={PaperInk.INK} strokeWidth={2.2} />
                             <View style={STYLES.rowTexts}>
@@ -181,6 +181,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
 }
 
 const STYLES = StyleSheet.create({
+    action: { minHeight: 54 },
     avatar: {
         width: 52,
         height: 52,

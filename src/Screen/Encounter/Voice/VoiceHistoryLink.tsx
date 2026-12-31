@@ -27,13 +27,15 @@ export function VoiceHistoryLink({ onPress }: Props): React.JSX.Element | null {
 const STYLES = StyleSheet.create({
     label: { fontSize: 15, fontWeight: '600', color: PaperInk.TEXT },
     link: {
-        minHeight: 44,
+        minHeight: 48,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 8,
-        paddingHorizontal: 14,
-        borderRadius: 18,
-        backgroundColor: PaperInk.CHIP,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: PaperInk.LINE_BUTTON,
+        backgroundColor: PaperInk.CARD,
     },
 });

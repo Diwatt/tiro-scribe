@@ -44,7 +44,8 @@ export class VoiceHistoryState {
         this.loadState.showLoading();
         try {
             const loaded = await this.loader.load(patientUuid, referenceEncounterUuid);
-            this.loadState.showReady(this.presenter.getView(loaded.subject, loaded.history));
+            const isFromEncounter = referenceEncounterUuid !== undefined;
+            this.loadState.showReady(this.presenter.getView(loaded.subject, loaded.history, isFromEncounter));
         } catch (error: unknown) {
             this.publishFailure(patientUuid, error);
         }

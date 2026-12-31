@@ -28,6 +28,7 @@ const KitCodeRoute = observer(function KitCodeRoute(): React.JSX.Element {
             result={view.result}
             onCodeChange={(value) => state.setCode(value)}
             onContinue={() => void state.verifyCode()}
+            onBack={() => state.retryPassword()}
             onOpenMissing={() => state.openMissing()}
         />
     );

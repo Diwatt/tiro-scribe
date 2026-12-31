@@ -1,4 +1,5 @@
 import type React from 'react';
+import type { ReactNode } from 'react';
 import { ButtonKind, PillButton } from '@/Components';
 import { Metric } from '@/theme/Metric';
 import type { PassagesView } from '@/ViewModel/PatientSearch/Value/PassagesView';
@@ -9,12 +10,19 @@ import { PatientResultHeading } from './PatientResultHeading';
 interface Props {
     view: PassagesView;
     isExpanded: boolean;
+    synthesis?: ReactNode;
     onToggleExpanded?: () => void;
     onOpenPassage?: (passage: PassageView) => void;
 }
 
 /** The ranked passages: counts, the first three cards, then the others on demand. */
-export function PatientPassageList({ view, isExpanded, onToggleExpanded, onOpenPassage }: Props): React.JSX.Element {
+export function PatientPassageList({
+    view,
+    isExpanded,
+    synthesis,
+    onToggleExpanded,
+    onOpenPassage,
+}: Props): React.JSX.Element {
     const remainingLabel = view.getRemainingLabel(isExpanded);
 
     return (
@@ -31,6 +39,7 @@ export function PatientPassageList({ view, isExpanded, onToggleExpanded, onOpenP
                     onPress={onToggleExpanded}
                 />
             )}
+            {synthesis}
         </>
     );
 }

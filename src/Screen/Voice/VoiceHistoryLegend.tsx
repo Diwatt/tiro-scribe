@@ -4,8 +4,12 @@ import { useLocalization } from '@/Localization';
 import { VoiceHistoryLegendItem } from './VoiceHistoryLegendItem';
 import { VoiceHistoryLegendKind } from './VoiceHistoryLegendKind';
 
-/** The four dot meanings of a voice history chart. */
-export function VoiceHistoryLegend(): React.JSX.Element {
+interface Props {
+    hasCurrentEncounter: boolean;
+}
+
+/** The dot meanings of a voice history chart; the ring only when one encounter carries it. */
+export function VoiceHistoryLegend({ hasCurrentEncounter }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (
@@ -13,7 +17,9 @@ export function VoiceHistoryLegend(): React.JSX.Element {
             <VoiceHistoryLegendItem label={LL.voiceHistory.legendUsual()} kind={VoiceHistoryLegendKind.Usual} />
             <VoiceHistoryLegendItem label={LL.voiceHistory.legendChanged()} kind={VoiceHistoryLegendKind.Changed} />
             <VoiceHistoryLegendItem label={LL.voiceHistory.legendExcluded()} kind={VoiceHistoryLegendKind.Excluded} />
-            <VoiceHistoryLegendItem label={LL.voiceHistory.legendCurrent()} kind={VoiceHistoryLegendKind.Current} />
+            {hasCurrentEncounter ? (
+                <VoiceHistoryLegendItem label={LL.voiceHistory.legendCurrent()} kind={VoiceHistoryLegendKind.Current} />
+            ) : null}
         </View>
     );
 }

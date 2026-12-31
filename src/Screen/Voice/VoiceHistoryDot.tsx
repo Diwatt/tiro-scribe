@@ -22,7 +22,7 @@ export function VoiceHistoryDot({ point, centerX, centerY }: Props): React.JSX.E
                     cy={centerY}
                     r={6}
                     fill={PaperInk.PAPER}
-                    stroke={PaperInk.LINE_STRONG}
+                    stroke={PaperInk.CHEVRON_SOFT}
                     strokeWidth={1.6}
                     strokeDasharray="3 3"
                 />
@@ -39,7 +39,7 @@ export function VoiceHistoryDot({ point, centerX, centerY }: Props): React.JSX.E
                 cx={centerX}
                 cy={centerY}
                 r={7}
-                fill={point.isOutOfHabit ? PaperInk.OCHRE : PaperInk.LINE_STRONG}
+                fill={point.isOutOfHabit ? PaperInk.OCHRE : PaperInk.VOICE_EARLIER}
             />
             {point.isCurrentEncounter ? (
                 <Circle cx={centerX} cy={centerY} r={11} fill="none" stroke={PaperInk.INK} strokeWidth={1.4} />

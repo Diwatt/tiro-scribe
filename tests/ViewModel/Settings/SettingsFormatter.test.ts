@@ -29,10 +29,10 @@ describe('SettingsFormatter', () => {
         expect(display.getLanguageLabel('pt-BR')).toBe('pt-BR');
     });
 
-    it('joins email and language in the profile detail', () => {
+    it('joins language and email in the profile detail', () => {
         const language = localized((translation) => translation.languageName.en());
 
-        expect(display.getProfileDetail('v@tiro.dev', 'en')).toBe(`v@tiro.dev · ${language}`);
+        expect(display.getProfileDetail('v@tiro.dev', 'en')).toBe(`${language} · v@tiro.dev`);
     });
 
     it('drops an empty email from the profile detail', () => {
@@ -110,6 +110,6 @@ describe('SettingsFormatter', () => {
             localized((translation) => translation.storagePage.transcripts()),
         ]);
         expect(shares.map((share) => share.megabytes)).toEqual([800, 3, 2]);
-        expect(shares.map((share) => share.color)).toEqual([PaperInk.ACCENT, PaperInk.OCHRE, PaperInk.PROGRESS]);
+        expect(shares.map((share) => share.color)).toEqual([PaperInk.TEXT_SOFT, PaperInk.OCHRE, PaperInk.PROGRESS]);
     });
 });

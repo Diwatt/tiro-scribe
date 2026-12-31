@@ -10,12 +10,13 @@ import { FailureNotifier } from '@/Service/FailureNotifier';
 import { EncounterSheetLoader } from '@/ViewModel/Encounter/Sheet/EncounterSheetLoader';
 import { SummaryRequester } from '@/ViewModel/Encounter/Sheet/SummaryRequester';
 import { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
+import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
+import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
+import { type ProgressLine, ProgressLineAction } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
 import { SummaryVerdict } from '@/ViewModel/Encounter/Sheet/Value/SummaryVerdict';
 import { VoiceVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceVerdict';
-import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
+import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { QueueState } from '@/ViewModel/Queue/QueueState';
-import { ProgressLineAction, type ProgressLine } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
-import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
 import { EncounterSheetPresenter } from './EncounterSheetPresenter';
@@ -29,7 +30,9 @@ import type { EncounterSheetView } from './Value/EncounterSheetView';
 export class EncounterSheetState {
     public readonly view$: ObservableObject<ScreenLoad<EncounterSheetView>>;
     public readonly selectedTab$: Observable<EncounterTab> = observable(EncounterTab.Transcript);
-    public readonly selectedVoiceKind$: Observable<ProsodyMeasureKind | null> = observable<ProsodyMeasureKind | null>(null);
+    public readonly selectedVoiceKind$: Observable<ProsodyMeasureKind | null> = observable<ProsodyMeasureKind | null>(
+        null,
+    );
 
     private readonly loadState = new ScreenLoadState<EncounterSheetView>();
     private stopRefreshing: (() => void) | null = null;
@@ -47,6 +50,7 @@ export class EncounterSheetState {
         private readonly pipelineActivity: PipelineActivity,
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly presenter: EncounterSheetPresenter,
+        private readonly sampleContent: SampleContent,
     ) {
         this.view$ = this.loadState.load$;
     }
@@ -87,6 +91,14 @@ export class EncounterSheetState {
             return;
         }
         this.appRouter.open(RoutePath.ENCOUNTER_EXPORT, { encounterUuid });
+    }
+
+    public openNotes(): void {
+        const encounterUuid = this.encounterUuid;
+        if (encounterUuid === null || !this.sampleContent.isShown()) {
+            return;
+        }
+        this.appRouter.open(RoutePath.ENCOUNTER_NOTE, { encounterUuid });
     }
 
     /** The patient pill of the heading opens the subject's sheet when the encounter has one. */
@@ -256,5 +268,6 @@ Container.register(
             Container.get(PipelineActivity),
             Container.get(PipelineLifecycle),
             Container.get(EncounterSheetPresenter),
+            Container.get(SampleContent),
         ),
 );

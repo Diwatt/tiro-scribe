@@ -204,6 +204,25 @@ describe('VoiceIdentificationState', () => {
         });
     });
 
+    describe('getClosestPatient', () => {
+        it('reads the row of the closest subject once loaded', async () => {
+            const { state } = makeState();
+            await state.load('enc-1');
+
+            expect(state.getClosestPatient()?.id).toBe(CONFIRMED_UUID);
+        });
+
+        it('has none before the load and without a candidate', async () => {
+            const { state } = makeState({ loaded: loadedOf({ closest: null }) });
+
+            expect(state.getClosestPatient()).toBeNull();
+
+            await state.load('enc-1');
+
+            expect(state.getClosestPatient()).toBeNull();
+        });
+    });
+
     describe('association', () => {
         it('reassigns the encounter to the closest subject and replaces the screen with its sheet', async () => {
             const { state, appRouter, encounterRepository } = makeState();

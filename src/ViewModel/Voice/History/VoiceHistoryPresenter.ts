@@ -75,11 +75,18 @@ export class VoiceHistoryPresenter {
         return this.localization.getLL().voiceHistory.loadFailed();
     }
 
-    public getView(subject: EncounterPatient | null, history: VoiceHistory): VoiceHistoryView {
+    /** `isFromEncounter` rings the encounter the screen was opened from; the subject sheet has none. */
+    public getView(
+        subject: EncounterPatient | null,
+        history: VoiceHistory,
+        isFromEncounter: boolean = true,
+    ): VoiceHistoryView {
         const patientName = this.patientFormatter.getSubjectName(subject);
         const Ll = this.localization.getLL();
         const locale = this.localization.getLocale();
-        const measures = this.getOrderedSeries(history).map((series) => this.getMeasure(series, Ll, locale));
+        const measures = this.getOrderedSeries(history).map((series) => 
+            this.getMeasure(series, isFromEncounter, Ll, locale),
+        );
         const hasSessions = measures.some((measure) => measure.points.length > 0);
 
         return new VoiceHistoryView(
@@ -131,12 +138,15 @@ export class VoiceHistoryPresenter {
 
     private getMeasure(
         series: VoiceHistorySeries,
+        isFromEncounter: boolean,
         Ll: TranslationFunctions,
         locale: string,
     ): MeasureView {
         const unit = VoiceHistoryPresenter.getRequired(VoiceHistoryPresenter.UNITS, series.kind)(Ll);
         const band = series.habit;
-        const points = series.points.map((point) => this.getPoint(point, series.kind, band, unit, Ll, locale));
+        const points = series.points.map((point) => 
+            this.getPoint(point, series.kind, band, unit, isFromEncounter, Ll, locale),
+        );
         const lastValuePoint = [...points].reverse().find((point) => point.value !== null) ?? null;
         const firstPoint = points[0];
         const lastPoint = points[points.length - 1];
@@ -205,6 +215,7 @@ export class VoiceHistoryPresenter {
         kind: ProsodyMeasureKind,
         band: VoiceHistoryBand | null,
         unit: string,
+        isFromEncounter: boolean,
         Ll: TranslationFunctions,
         locale: string,
     ): PointView {
@@ -220,7 +231,7 @@ export class VoiceHistoryPresenter {
             isOutOfHabit,
             point.isExcluded,
             point.exclusionReason === null ? null : VoiceHistoryPresenter.ISSUES[point.exclusionReason](Ll),
-            point.isCurrentEncounter,
+            isFromEncounter && point.isCurrentEncounter,
         );
     }
 

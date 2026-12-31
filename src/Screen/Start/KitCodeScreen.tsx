@@ -1,10 +1,9 @@
-import { TriangleAlert } from 'lucide-react-native';
+import { Lock, TriangleAlert } from 'lucide-react-native';
 import type React from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
-import { LargeTitle, PillButton, ScreenFrame, Text } from '@/Components';
+import { LargeTitle, NavigationBar, PillButton, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { KitCodeResult } from '@/ViewModel/Start/KitRecovery/Value/KitCodeResult';
-import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
 import { TypeScale } from '@/theme/TypeScale';
@@ -20,9 +19,10 @@ interface Props {
     onCodeChange?: (value: string) => void;
     onContinue?: () => void;
     onOpenMissing?: () => void;
+    onBack?: () => void;
 }
 
-/** Recovery-kit code entry: three visual groups above one pasteable field, with
+/** Recovery-kit code entry: three visual groups under one pasteable, see-through field, with
  * verifying, refused and unreadable states. */
 export function KitCodeScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
@@ -66,18 +66,8 @@ export function KitCodeScreen(props: Props): React.JSX.Element {
     }
 
     return (
-        <ScreenFrame
-            footer={
-                <>
-                    <PillButton
-                        label={LL.kitRecovery.continue()}
-                        onPress={props.onContinue}
-                        isDisabled={!props.isCodeValid}
-                    />
-                    <KitCodeMissingLink onPress={props.onOpenMissing} />
-                </>
-            }
-        >
+        <ScreenFrame>
+            <NavigationBar backLabel={LL.kitRecovery.backToPassword()} onBack={props.onBack} />
             <LargeTitle title={LL.kitRecovery.codeTitle()} subtitle={LL.kitRecovery.codeSubtitle()} isCompact />
             {props.result === KitCodeResult.Refused ? (
                 <KitCodeRefusedNotice
@@ -91,8 +81,7 @@ export function KitCodeScreen(props: Props): React.JSX.Element {
                     value={props.code}
                     onChangeText={props.onCodeChange}
                     accessibilityLabel={LL.kitStep.codeLabel()}
-                    placeholder={LL.kitStep.codeLabel()}
-                    placeholderTextColor={PaperInk.TEXT_MUTED}
+                    caretHidden
                     autoCapitalize="characters"
                     autoCorrect={false}
                     spellCheck={false}
@@ -102,7 +91,16 @@ export function KitCodeScreen(props: Props): React.JSX.Element {
                 />
             </View>
             <Text style={TypeScale.CAPTION}>{LL.kitRecovery.codeHint()}</Text>
-            <Text style={TypeScale.CAPTION}>{LL.kitRecovery.codeFootnote()}</Text>
+            <PillButton
+                label={LL.kitRecovery.continue()}
+                onPress={props.onContinue}
+                isDisabled={!props.isCodeValid}
+            />
+            <KitCodeMissingLink onPress={props.onOpenMissing} />
+            <View style={STYLES.footnote}>
+                <Lock size={14} color={PaperInk.TEXT_MUTED} strokeWidth={2.2} />
+                <Text style={[TypeScale.CAPTION, STYLES.footnoteText]}>{LL.kitRecovery.codeFootnote()}</Text>
+            </View>
         </ScreenFrame>
     );
 }
@@ -110,19 +108,18 @@ export function KitCodeScreen(props: Props): React.JSX.Element {
 const STYLES = StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 16 },
     centered: { textAlign: 'center' },
-    form: { gap: 12, paddingHorizontal: 4 },
+    footnote: { flexDirection: 'row', gap: 8, paddingHorizontal: 4 },
+    footnoteText: { flex: 1 },
+    form: { minHeight: 60 },
     input: {
-        minHeight: Metric.TOUCH,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: Metric.RADIUS_SMALL,
-        borderWidth: 1,
-        borderColor: PaperInk.LINE,
-        backgroundColor: PaperInk.CARD,
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
         fontSize: 18,
-        color: PaperInk.TEXT,
+        color: 'transparent',
         textAlign: 'center',
-        letterSpacing: 1.5,
     },
     tile: {
         width: 64,

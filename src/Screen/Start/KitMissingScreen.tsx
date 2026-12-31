@@ -1,6 +1,15 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ButtonKind, LargeTitle, Panel, PillButton, ScreenFrame, Text } from '@/Components';
+import {
+    ButtonKind,
+    GroupedList,
+    LargeTitle,
+    NavigationBar,
+    PillButton,
+    ScreenFrame,
+    SectionLabel,
+    Text,
+} from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
@@ -18,28 +27,24 @@ export function KitMissingScreen(props: Props): React.JSX.Element {
     const places = [LL.kitRecovery.wherePrinted(), LL.kitRecovery.wherePdf(), LL.kitRecovery.whereManager()];
 
     return (
-        <ScreenFrame
-            footer={
-                <>
-                    <PillButton label={LL.kitRecovery.enterCode()} onPress={props.onEnterCode} />
-                    <PillButton
-                        label={LL.kitRecovery.retryPassword()}
-                        kind={ButtonKind.Outline}
-                        onPress={props.onRetryPassword}
-                    />
-                </>
-            }
-        >
+        <ScreenFrame>
+            <NavigationBar backLabel={LL.kitRecovery.backToCode()} onBack={props.onEnterCode} />
             <LargeTitle title={LL.kitRecovery.missingTitle()} subtitle={LL.kitRecovery.missingBody()} isCompact />
-            <Panel>
-                <Text style={STYLES.whereTitle}>{LL.kitRecovery.whereTitle()}</Text>
+            <SectionLabel label={LL.kitRecovery.whereTitle()} />
+            <GroupedList>
                 {places.map((place) => (
-                    <View key={place} style={STYLES.place}>
-                        <View style={STYLES.dot} />
-                        <Text style={STYLES.placeText}>{place}</Text>
-                    </View>
+                    <Text key={place} style={STYLES.place}>
+                        {place}
+                    </Text>
                 ))}
-            </Panel>
+            </GroupedList>
+            <PillButton label={LL.kitRecovery.enterCode()} onPress={props.onEnterCode} />
+            <PillButton
+                label={LL.kitRecovery.retryPassword()}
+                kind={ButtonKind.Outline}
+                height={50}
+                onPress={props.onRetryPassword}
+            />
             <View style={STYLES.lastResort}>
                 <Text style={TypeScale.CAPTION}>{LL.kitRecovery.resetWarning()}</Text>
                 <Pressable onPress={props.onResetVault} accessibilityRole="button" style={STYLES.resetLink}>
@@ -51,16 +56,8 @@ export function KitMissingScreen(props: Props): React.JSX.Element {
 }
 
 const STYLES = StyleSheet.create({
-    dot: { width: 5, height: 5, marginTop: 7, borderRadius: 3, backgroundColor: PaperInk.TEXT_MUTED },
-    lastResort: { gap: 6, paddingHorizontal: 4 },
-    place: { flexDirection: 'row', gap: 10 },
-    placeText: { flex: 1, fontSize: 15, lineHeight: 21, color: PaperInk.TEXT },
-    resetLink: { alignSelf: 'flex-start', paddingVertical: 6 },
-    resetText: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: PaperInk.DANGER_INK,
-        textDecorationLine: 'underline',
-    },
-    whereTitle: { fontSize: 13, fontWeight: '600', color: PaperInk.TEXT_MUTED },
+    lastResort: { gap: 2, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: PaperInk.LINE },
+    place: { paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, lineHeight: 22, color: PaperInk.TEXT },
+    resetLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    resetText: { fontSize: 16, fontWeight: '500', color: PaperInk.ACCENT },
 });

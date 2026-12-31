@@ -12,7 +12,7 @@ interface Props {
     isDisabled?: boolean;
 }
 
-/** Grouped-list row ending with a 22 pt checkbox tinted green once checked. */
+/** Grouped-list row led by a 22 pt checkbox tinted green once checked. */
 export function CheckRow({ title, isOn, onChange, isDisabled = false }: Props): React.JSX.Element {
     const isUnavailable = isDisabled || onChange === undefined;
 
@@ -25,10 +25,10 @@ export function CheckRow({ title, isOn, onChange, isDisabled = false }: Props): 
             accessibilityLabel={title}
             style={({ pressed }) => [STYLES.row, pressed && !isUnavailable && STYLES.pressed, isDisabled && STYLES.disabled]}
         >
-            <Text style={STYLES.title}>{title}</Text>
             <View style={[STYLES.box, isOn && STYLES.boxChecked]}>
                 {isOn ? <Check size={15} color={PaperInk.WHITE} strokeWidth={3} /> : null}
             </View>
+            <Text style={STYLES.title}>{title}</Text>
         </Pressable>
     );
 }
@@ -50,7 +50,6 @@ const STYLES = StyleSheet.create({
         minHeight: 52,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
         gap: 12,
         paddingHorizontal: Metric.GUTTER,
         paddingVertical: 8,

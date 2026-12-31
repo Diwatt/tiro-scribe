@@ -40,7 +40,7 @@ export function SettingsLayout(props: Props): React.JSX.Element {
                     <Text style={STYLES.profileTitle}>{LL.settingsHome.profile()}</Text>
                     <Text style={STYLES.profileDetail}>{props.profileDetail}</Text>
                 </View>
-                <ChevronRight size={16} color={PaperInk.LINE_STRONG} strokeWidth={2.6} />
+                <ChevronRight size={14} color={PaperInk.CHEVRON_SOFT} strokeWidth={2.6} />
             </Pressable>
             <GroupedList>
                 <ListRow

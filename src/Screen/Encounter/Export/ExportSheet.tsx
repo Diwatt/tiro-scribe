@@ -107,10 +107,10 @@ const STYLES = StyleSheet.create({
     backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: PaperInk.SCRIM },
     content: { gap: 18, paddingHorizontal: 20, paddingTop: 10 },
     footnote: { textAlign: 'center', marginTop: -8 },
-    grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: PaperInk.LINE_STRONG },
+    grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: PaperInk.LINE_BUTTON },
     group: { borderRadius: 18, overflow: 'hidden', backgroundColor: PaperInk.PAPER },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-    separator: { height: 1, marginLeft: Metric.GUTTER, backgroundColor: PaperInk.LINE },
+    separator: { height: 1, backgroundColor: PaperInk.LINE },
     sheet: {
         maxHeight: '92%',
         borderTopLeftRadius: Metric.RADIUS_SHEET,

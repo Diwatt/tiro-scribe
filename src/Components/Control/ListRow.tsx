@@ -41,7 +41,7 @@ export function ListRow({
             </View>
             {value ? <Text style={STYLES.value}>{value}</Text> : null}
             {trailing}
-            {onPress && !trailing ? <ChevronRight size={16} color={PaperInk.CHEVRON_SOFT} strokeWidth={2.6} /> : null}
+            {onPress && !trailing ? <ChevronRight size={14} color={PaperInk.CHEVRON_SOFT} strokeWidth={2.6} /> : null}
         </View>
     );
 

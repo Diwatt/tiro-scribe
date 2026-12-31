@@ -103,7 +103,7 @@ const STYLES = StyleSheet.create({
     },
     badgeText: { fontSize: 13, fontWeight: '600', color: PaperInk.NIGHT_TEXT_SOFT },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24 },
-    circleStage: { width: '100%', maxWidth: 390, aspectRatio: 1 },
+    circleStage: { alignSelf: 'stretch', aspectRatio: 1, marginHorizontal: -24 },
     controls: { alignItems: 'center', gap: 18 },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: PaperInk.RECORD },
     dotPaused: { backgroundColor: PaperInk.OCHRE_ON_DARK },

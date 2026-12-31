@@ -30,19 +30,21 @@ describe('PatientFormatter', () => {
         );
     });
 
-    it('lists first encounter, total and average durations', () => {
+    it('lists first encounter, rhythm, total and average durations', () => {
         const facts = display.getFacts([NEWEST, OLDEST]);
 
         expect(facts.map((fact) => fact.label)).toEqual([
             localized((translation) => translation.patientSheet.firstEncounter()),
+            localized((translation) => translation.patientSheet.rhythm()),
             localized((translation) => translation.patientSheet.total()),
             localized((translation) => translation.patientSheet.average()),
         ]);
         expect(facts[0].value).toBe(
             OLDEST.getCreatedAt().local().format(localized((translation) => translation.patientSheet.dateFormat())),
         );
-        expect(facts[1].value).toBe(headingFormatter.getDuration(4_800_000));
-        expect(facts[2].value).toBe(headingFormatter.getDuration(2_400_000));
+        expect(facts[1].value).toBe('Every 59 days');
+        expect(facts[2].value).toBe(headingFormatter.getTotalDuration(4_800_000));
+        expect(facts[3].value).toBe(headingFormatter.getDuration(2_400_000));
     });
 
     it('has no facts without encounters', () => {
@@ -59,15 +61,29 @@ describe('PatientFormatter', () => {
         );
     });
 
-    it('reads the voice-recognition line in the singular for one encounter', () => {
-        expect(display.getRecognisedLabel(1)).toBe(
-            localized((translation) => translation.patientSheet.recognisedOne()),
-        );
+    it('has no history line without encounters', () => {
+        expect(display.getHistoryLabel([], false)).toBe('');
     });
 
-    it('reads the voice-recognition line with the count for several encounters', () => {
-        expect(display.getRecognisedLabel(3)).toBe(
-            localized((translation) => translation.patientSheet.recognised({ count: 3 })),
+    it('reads the history of a single encounter with its month', () => {
+        expect(display.getHistoryLabel([OLDEST], false)).toBe('1 encounter in January');
+        expect(display.getHistoryLabel([OLDEST], true)).toBe('1 encounter in January 2026');
+    });
+
+    it('reads the history of several encounters with their rhythm', () => {
+        expect(display.getHistoryLabel([NEWEST, OLDEST], false)).toBe('2 encounters since January · about every 59 days');
+    });
+
+    it('reads a daily rhythm without a number', () => {
+        const nextDay = makeEncounter('enc-next', '2026-01-02T10:00:00Z', 1_800_000);
+
+        expect(display.getHistoryLabel([nextDay, OLDEST], false)).toBe('2 encounters since January · about every day');
+        expect(display.getFacts([nextDay, OLDEST])[1].value).toBe('Every day');
+    });
+
+    it('leaves the rhythm out for a single encounter', () => {
+        expect(display.getFacts([OLDEST]).map((fact) => fact.label)).not.toContain(
+            localized((translation) => translation.patientSheet.rhythm()),
         );
     });
 
@@ -90,11 +106,19 @@ describe('PatientFormatter', () => {
     });
 
     it('maps an earlier encounter to a sheet row', () => {
-        const row = display.getRow(OLDEST, 'Opening words');
+        const row = display.getRow(OLDEST, 'Opening words', true, NEWEST, false);
 
         expect(row.id).toBe('enc-old');
-        expect(row.meta).toBe(headingFormatter.getDuration(1_800_000));
+        expect(row.meta).toBe('30 min · 59 days before');
         expect(row.excerpt).toBe('Opening words');
+        expect(row.isReadable).toBe(true);
+    });
+
+    it('tells no distance between two encounters of the same day', () => {
+        const row = display.getRow(OLDEST, '', false, OLDEST, true);
+
+        expect(row.meta).toBe('30 min');
+        expect(row.isReadable).toBe(false);
     });
 
     it('summarises a patient with its last encounter date and count', () => {
@@ -197,7 +221,8 @@ describe('PatientFormatter', () => {
         expect(display.getInitial('   ')).toBe('');
     });
 
-    it('titles the last encounter like the encounter sheet', () => {
-        expect(display.getTitle(NEWEST)).toBe(headingFormatter.getTitle(NEWEST.getCreatedAt()));
+    it('titles the last encounter with its day and duration', () => {
+        expect(display.getLastTitle(NEWEST, false)).toBe('Sunday 1 Mar · 50 min');
+        expect(display.getLastTitle(NEWEST, true)).toBe('Sunday 1 Mar 2026 · 50 min');
     });
 });

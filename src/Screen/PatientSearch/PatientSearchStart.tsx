@@ -1,16 +1,19 @@
 import type React from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, PillButton, SectionLabel, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import type { StartView } from '@/ViewModel/PatientSearch/Value/StartView';
+import { PatientThemeList } from './PatientThemeList';
 
 interface Props {
     view: StartView;
+    synthesis?: ReactNode;
     onPickSuggestion?: (suggestion: string) => void;
 }
 
-/** Before any search: three neutral suggestions and the on-device note. */
-export function PatientSearchStart({ view, onPickSuggestion }: Props): React.JSX.Element {
+/** Before any search: three neutral suggestions, the synthesis offer, the recurring themes and the on-device note. */
+export function PatientSearchStart({ view, synthesis, onPickSuggestion }: Props): React.JSX.Element {
     return (
         <>
             <SectionLabel label={view.suggestionsLabel} />
@@ -25,6 +28,10 @@ export function PatientSearchStart({ view, onPickSuggestion }: Props): React.JSX
                     />
                 ))}
             </View>
+            {synthesis}
+            {view.themeSection === null ? null : (
+                <PatientThemeList view={view.themeSection} onPick={onPickSuggestion} />
+            )}
             <Text style={STYLES.note}>{view.privacyNote}</Text>
         </>
     );

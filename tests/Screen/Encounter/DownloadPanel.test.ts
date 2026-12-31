@@ -65,13 +65,13 @@ describe('DownloadPanel', () => {
             }),
         );
         expect(progressBars(element)).toHaveLength(0);
-        expect(button.props.kind).toBe('primary');
+        expect(button.props.kind).toBeUndefined();
         (button.props.onPress as () => void)();
 
         expect(onInstall).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the paused detail with its bar and no action button', () => {
+    it('shows the paused detail without bar nor action button', () => {
         const view = viewOf(ModelInstallStatus.Paused);
         const element = renderPanel(view);
         const texts = collectText(element);
@@ -83,7 +83,7 @@ describe('DownloadPanel', () => {
                 total: settingsFormatter.getSizeLabel(4_400_000_000),
             }),
         );
-        expect(progressBars(element)).toHaveLength(1);
+        expect(progressBars(element)).toHaveLength(0);
         expect(findElements(element, (props) => typeof props.label === 'string' && props.kind !== undefined)).toHaveLength(0);
     });
 
@@ -105,7 +105,7 @@ describe('DownloadPanel', () => {
         expect(texts).toContain(ll.homeScreen.installPanelFailedTitle());
         expect(texts).toContain(ll.homeScreen.installPanelFailedDetail());
         expect(progressBars(element)).toHaveLength(0);
-        expect(button.props.kind).toBe('outline');
+        expect(button.props.kind).toBeUndefined();
         (button.props.onPress as () => void)();
 
         expect(onRetry).toHaveBeenCalledTimes(1);

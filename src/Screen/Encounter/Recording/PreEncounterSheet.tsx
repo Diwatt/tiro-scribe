@@ -86,7 +86,7 @@ export function PreEncounterSheet(props: Props): React.JSX.Element {
 const STYLES = StyleSheet.create({
     backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: PaperInk.SCRIM },
     content: { gap: 16, paddingHorizontal: 20, paddingTop: 10 },
-    grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: PaperInk.LINE_STRONG },
+    grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: PaperInk.LINE_BUTTON },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     sheet: {
         maxHeight: '92%',

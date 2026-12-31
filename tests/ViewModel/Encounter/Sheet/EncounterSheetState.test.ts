@@ -7,6 +7,7 @@ jest.mock('@/Core/Container', () => ({
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import type { AppConfig } from '@/Core/AppConfig';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
 import {
@@ -55,6 +56,8 @@ import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolver';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
+import { EarlierEncounterFormatter } from '@/ViewModel/Encounter/Sheet/Voice/EarlierEncounterFormatter';
+import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { EncounterSheetPresenter } from '@/ViewModel/Encounter/Sheet/EncounterSheetPresenter';
 import { EncounterSheetState } from '@/ViewModel/Encounter/Sheet/EncounterSheetState';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
@@ -80,7 +83,12 @@ const presenter = new EncounterSheetPresenter(
     new SummaryFormatter(localization),
     patientFormatter,
     new VoiceHistoryPresenter(localization, patientFormatter),
-    new VoiceTabPresenter(localization),
+    new VoiceTabPresenter(
+        localization,
+        new EarlierEncounterFormatter(localization),
+        new SampleContent({ isDev: false } as unknown as AppConfig),
+    ),
+    new SampleContent({ isDev: false } as unknown as AppConfig),
 );
 
 const encounterRepositoryMock = {
@@ -170,7 +178,12 @@ const appRouterMock = {
 const failureNoticeMock = { notify: jest.fn() };
 
 const buildState = (
-    options: { queueState?: unknown; encryptedAudioPresence?: unknown; pipelineActivity?: unknown } = {},
+    options: {
+        queueState?: unknown;
+        encryptedAudioPresence?: unknown;
+        pipelineActivity?: unknown;
+        isDev?: boolean;
+    } = {},
 ): EncounterSheetState => {
     const pipelineLifecycle = pipelineLifecycleMock();
     const identityReader = new PatientIdentityReader(patientRepositoryMock as unknown as PatientRepository);
@@ -206,6 +219,7 @@ const buildState = (
         (options.pipelineActivity ?? pipelineActivityMock()) as unknown as PipelineActivity,
         pipelineLifecycle,
         presenter,
+        new SampleContent({ isDev: options.isDev ?? true } as unknown as AppConfig),
     );
 };
 
@@ -543,6 +557,24 @@ describe('EncounterSheetState', () => {
             await loadDefault(state);
 
             state.openPatient();
+
+            expect(appRouterMock.open).not.toHaveBeenCalled();
+        });
+
+        it('opens the notes in development builds', async () => {
+            const state = buildState({ isDev: true });
+            await loadDefault(state);
+
+            state.openNotes();
+
+            expect(appRouterMock.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER_NOTE, { encounterUuid: ENCOUNTER_UUID });
+        });
+
+        it('never opens the sample notes in a release build', async () => {
+            const state = buildState({ isDev: false });
+            await loadDefault(state);
+
+            state.openNotes();
 
             expect(appRouterMock.open).not.toHaveBeenCalled();
         });

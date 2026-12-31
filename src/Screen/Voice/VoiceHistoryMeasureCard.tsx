@@ -39,7 +39,7 @@ export function VoiceHistoryMeasureCard({ measure, onOpenEncounter }: Props): Re
                             <Text style={TypeScale.FOOTNOTE}>{measure.firstDateLabel}</Text>
                             <Text style={TypeScale.FOOTNOTE}>{measure.lastDateLabel}</Text>
                         </View>
-                        <VoiceHistoryLegend />
+                        <VoiceHistoryLegend hasCurrentEncounter={measure.points.some((point) => point.isCurrentEncounter)} />
                     </>
                 ) : (
                     <Text style={STYLES.empty}>{LL.voiceHistory.noSessions()}</Text>

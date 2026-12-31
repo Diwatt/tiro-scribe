@@ -1,6 +1,6 @@
-import { CircleAlert } from 'lucide-react-native';
+import { CircleAlert, Fingerprint, ScanFace } from 'lucide-react-native';
 import type React from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Notice, PillButton, ScreenFrame, Text, TiroMark } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
@@ -34,21 +34,46 @@ interface Props {
 export function UnlockScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
-    const footer = props.isBiometricPrimary ? (
+    const error = props.error == null ? null : <Notice text={props.error} icon={CircleAlert} tone={Tone.Danger} />;
+    const footer = (
         <>
-            <PillButton label={props.primaryLabel} onPress={props.onBiometric} isDisabled={props.isBusy} />
-            {props.hasPasswordLink ? (
-                <Pressable
-                    onPress={props.onRevealPassword}
-                    accessibilityRole="button"
-                    style={STYLES.link}
-                >
+            {props.isPasswordFieldVisible ? (
+                <View style={STYLES.form}>
+                    <Text style={STYLES.fieldLabel}>{LL.unlockVault.masterPassword()}</Text>
+                    <TextInput
+                        value={props.password}
+                        onChangeText={props.onPasswordChange}
+                        secureTextEntry
+                        autoCapitalize="none"
+                        accessibilityLabel={LL.unlockVault.masterPassword()}
+                        style={Typeface.resolve(STYLES.input)}
+                        onSubmitEditing={props.onSubmit}
+                    />
+                </View>
+            ) : null}
+            {error}
+            <PillButton
+                label={props.primaryLabel}
+                icon={props.isBiometricPrimary ? (Platform.OS === 'ios' ? ScanFace : Fingerprint) : undefined}
+                onPress={props.isBiometricPrimary ? props.onBiometric : props.onSubmit}
+                isDisabled={props.isBusy}
+            />
+            {props.isBiometricPrimary && props.hasPasswordLink ? (
+                <Pressable onPress={props.onRevealPassword} accessibilityRole="button" style={STYLES.link}>
                     <Text style={STYLES.linkText}>{LL.unlock.password()}</Text>
                 </Pressable>
             ) : null}
+            {props.isPasswordFieldVisible ? (
+                <Pressable onPress={props.onForgotPassword} accessibilityRole="button" style={STYLES.link}>
+                    <Text style={STYLES.linkText}>{LL.unlockVault.forgotPassword()}</Text>
+                </Pressable>
+            ) : null}
+            {props.isRecoveryOffered === true ? (
+                <Pressable onPress={props.onOpenRecovery} accessibilityRole="button" style={STYLES.link}>
+                    <Text style={STYLES.recoveryText}>{LL.unlockVault.openVaultRecovery()}</Text>
+                </Pressable>
+            ) : null}
         </>
-    ) : (
-        <PillButton label={props.primaryLabel} onPress={props.onSubmit} isDisabled={props.isBusy} />
     );
 
     return (
@@ -60,39 +85,6 @@ export function UnlockScreen(props: Props): React.JSX.Element {
                 <Text style={[TypeScale.TITLE, STYLES.centered]}>{LL.unlock.title()}</Text>
                 <Text style={[TypeScale.SUBHEAD, STYLES.centered]}>{LL.unlock.subtitle()}</Text>
             </View>
-            {props.isPasswordFieldVisible ? (
-                <>
-                    <View style={STYLES.form}>
-                        <Text style={STYLES.fieldLabel}>{LL.unlockVault.masterPassword()}</Text>
-                        <TextInput
-                            value={props.password}
-                            onChangeText={props.onPasswordChange}
-                            secureTextEntry
-                            autoCapitalize="none"
-                            accessibilityLabel={LL.unlockVault.masterPassword()}
-                            style={Typeface.resolve(STYLES.input)}
-                            onSubmitEditing={props.onSubmit}
-                        />
-                    </View>
-                    <Pressable
-                        onPress={props.onForgotPassword}
-                        accessibilityRole="button"
-                        style={STYLES.link}
-                    >
-                        <Text style={STYLES.linkText}>{LL.unlockVault.forgotPassword()}</Text>
-                    </Pressable>
-                </>
-            ) : null}
-            {props.error == null ? null : <Notice text={props.error} icon={CircleAlert} tone={Tone.Danger} />}
-            {props.isRecoveryOffered === true ? (
-                <Pressable
-                    onPress={props.onOpenRecovery}
-                    accessibilityRole="button"
-                    style={STYLES.recovery}
-                >
-                    <Text style={STYLES.recoveryText}>{LL.unlockVault.openVaultRecovery()}</Text>
-                </Pressable>
-            ) : null}
         </ScreenFrame>
     );
 }
@@ -100,7 +92,7 @@ export function UnlockScreen(props: Props): React.JSX.Element {
 const STYLES = StyleSheet.create({
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 16 },
     centered: { textAlign: 'center' },
-    fieldLabel: { fontSize: 12, fontWeight: '600', color: PaperInk.TEXT_MUTED },
+    fieldLabel: { fontSize: 13, fontWeight: '600', color: PaperInk.TEXT_MUTED },
     form: {
         backgroundColor: PaperInk.CARD,
         borderWidth: 1,
@@ -111,9 +103,8 @@ const STYLES = StyleSheet.create({
         gap: 2,
     },
     input: { fontSize: 17, color: PaperInk.TEXT, paddingVertical: 4 },
-    link: { paddingVertical: 6 },
+    link: { minHeight: Metric.TOUCH, justifyContent: 'center' },
     linkText: { textAlign: 'center', fontSize: 16, fontWeight: '500', color: PaperInk.ACCENT },
-    recovery: { paddingVertical: 6 },
     recoveryText: {
         fontSize: 13,
         fontWeight: '600',

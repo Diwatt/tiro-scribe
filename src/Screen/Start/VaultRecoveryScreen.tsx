@@ -25,8 +25,15 @@ interface Props {
 export function VaultRecoveryScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const isWontOpen = props.cause === VaultRecoveryCause.WontOpen;
-    const title = isWontOpen ? LL.vaultRecovery.wontOpenTitle() : LL.vaultRecovery.title();
-    const message = isWontOpen ? LL.vaultRecovery.wontOpenMessage() : LL.vaultRecovery.message();
+    let title = LL.vaultRecovery.title();
+    let message = LL.vaultRecovery.message();
+    if (isWontOpen && props.isAwaitingConfirmation === true) {
+        title = LL.vaultRecovery.confirmWontOpenTitle();
+        message = LL.vaultRecovery.confirmWontOpenMessage();
+    } else if (isWontOpen) {
+        title = LL.vaultRecovery.wontOpenTitle();
+        message = LL.vaultRecovery.wontOpenMessage();
+    }
 
     let footer: React.JSX.Element;
     if (props.isAwaitingConfirmation === true) {

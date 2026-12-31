@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ButtonKind, PillButton, ProgressBar, Text } from '@/Components';
+import { PillButton, ProgressBar, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import type { RunningEncounterView } from '@/ViewModel/Queue/Value/RunningEncounterView';
@@ -56,8 +56,7 @@ export function QueueRunningEncounter(props: Props): React.JSX.Element {
                     {props.onReadTranscript === undefined ? null : (
                         <PillButton
                             label={LL.queue.readTranscript()}
-                            kind={ButtonKind.Outline}
-                            isCompact
+                            height={44}
                             onPress={props.onReadTranscript}
                         />
                     )}
@@ -75,8 +74,8 @@ const STYLES = StyleSheet.create({
     label: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
     muted: { fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED },
     pressed: { opacity: 0.8 },
-    readable: { alignItems: 'flex-start', gap: 10 },
-    readableStrong: { fontWeight: '700', color: PaperInk.TEXT },
+    readable: { gap: 14 },
+    readableStrong: { fontWeight: '700', color: PaperInk.PROGRESS_INK },
     stage: { flex: 1, gap: 6 },
     stageLabel: { fontSize: 12, fontWeight: '500', color: PaperInk.TEXT },
     stageLabelRunning: { fontWeight: '700' },

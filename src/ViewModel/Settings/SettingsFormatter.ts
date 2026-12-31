@@ -66,7 +66,7 @@ export class SettingsFormatter {
     }
 
     public getProfileDetail(email: string, languageTag: string): string {
-        return [email, this.getLanguageLabel(languageTag)]
+        return [this.getLanguageLabel(languageTag), email]
             .filter((part) => part.length > 0)
             .join(SettingsFormatter.PROFILE_DETAIL_SEPARATOR);
     }
@@ -82,7 +82,7 @@ export class SettingsFormatter {
         const storagePage = this.localization.getLL().storagePage;
 
         return [
-            this.toShare(storagePage.models(), storageFootprint.modelBytes, PaperInk.ACCENT),
+            this.toShare(storagePage.models(), storageFootprint.modelBytes, PaperInk.TEXT_SOFT),
             this.toShare(storagePage.pending(), storageFootprint.audioBytes, PaperInk.OCHRE),
             this.toShare(storagePage.transcripts(), storageFootprint.databaseBytes, PaperInk.PROGRESS),
         ];

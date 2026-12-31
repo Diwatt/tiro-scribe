@@ -29,7 +29,7 @@ export class PatientFormatter {
         return createdAt.from(now);
     }
 
-    /** The sheet's facts: first encounter, cumulated and average duration; none without encounters. */
+    /** The sheet's facts: first encounter, average rhythm, cumulated and average duration; none without encounters. */
     public getFacts(encountersNewestFirst: readonly Encounter[]): Fact[] {
         const firstEncounter = encountersNewestFirst[encountersNewestFirst.length - 1];
         if (firstEncounter === undefined) {
@@ -43,7 +43,8 @@ export class PatientFormatter {
 
         return [
             new Fact(patientSheet.firstEncounter(), this.getSheetDate(firstEncounter.getCreatedAt())),
-            new Fact(patientSheet.total(), this.headingFormatter.getDuration(totalDurationMs)),
+            ...this.getRhythmFacts(encountersNewestFirst),
+            new Fact(patientSheet.total(), this.headingFormatter.getTotalDuration(totalDurationMs)),
             new Fact(
                 patientSheet.average(),
                 this.headingFormatter.getDuration(totalDurationMs / encountersNewestFirst.length),
@@ -91,19 +92,58 @@ export class PatientFormatter {
         return this.localization.getLL().patientList.pseudonym({ number: rank });
     }
 
-    /** The sheet's voice-recognition line, singular for one encounter. */
-    public getRecognisedLabel(nbEncounters: number): string {
+    /** Under the subject's name: the encounters, since when, and about how often. */
+    public getHistoryLabel(encountersNewestFirst: readonly Encounter[], isYearShown: boolean): string {
+        const first = encountersNewestFirst[encountersNewestFirst.length - 1];
+        if (first === undefined) {
+            return '';
+        }
         const patientSheet = this.localization.getLL().patientSheet;
+        const month = first
+            .getCreatedAt()
+            .local()
+            .format(isYearShown ? patientSheet.monthYearFormat() : patientSheet.monthFormat());
+        if (encountersNewestFirst.length === 1) {
+            return patientSheet.sinceOne({ month });
+        }
+        const since = patientSheet.sinceMany({ count: encountersNewestFirst.length, month });
+        const nbDays = this.getNbRhythmDays(encountersNewestFirst);
 
-        return nbEncounters === 1 ? patientSheet.recognisedOne() : patientSheet.recognised({ count: nbEncounters });
+        return nbDays <= 1
+            ? patientSheet.sinceRhythmDay({ since })
+            : patientSheet.sinceRhythmDays({ since, count: nbDays });
     }
 
-    /** One earlier encounter of the sheet: date, duration and the transcript's opening words. */
-    public getRow(encounter: Encounter, excerpt: string, isReadable = true): EncounterRow {
+    /** The last encounter put forward: its day and its duration. */
+    public getLastTitle(encounter: Encounter, isYearShown: boolean): string {
+        const patientSheet = this.localization.getLL().patientSheet;
+        const day = encounter
+            .getCreatedAt()
+            .local()
+            .format(isYearShown ? patientSheet.lastYearFormat() : patientSheet.lastFormat());
+
+        return `${EncounterHeadingFormatter.capitalizeFirst(day)} · ${this.headingFormatter.getDuration(encounter.getTotalDuration())}`;
+    }
+
+    /** One earlier encounter of the sheet: day, duration with the days before the next one, opening words. */
+    public getRow(
+        encounter: Encounter,
+        excerpt: string,
+        isReadable: boolean,
+        next: Encounter,
+        isYearShown: boolean,
+    ): EncounterRow {
+        const patientSheet = this.localization.getLL().patientSheet;
+        const day = encounter.getCreatedAt().local();
+        const duration = this.headingFormatter.getDuration(encounter.getTotalDuration());
+        const nbDays = next.getCreatedAt().local().startOf('day').diff(day.startOf('day'), 'day');
+
         return new EncounterRow(
             encounter.getUuid(),
-            this.getSheetDate(encounter.getCreatedAt()),
-            this.headingFormatter.getDuration(encounter.getTotalDuration()),
+            EncounterHeadingFormatter.capitalizeFirst(
+                day.format(isYearShown ? patientSheet.rowYearFormat() : patientSheet.rowFormat()),
+            ),
+            nbDays === 0 ? duration : patientSheet.daysBefore({ duration, count: nbDays }),
             excerpt,
             false,
             isReadable,
@@ -146,9 +186,25 @@ export class PatientFormatter {
         );
     }
 
-    /** The last encounter's heading, in the encounter sheet's wording. */
-    public getTitle(encounter: Encounter): string {
-        return this.headingFormatter.getTitle(encounter.getCreatedAt());
+    private getNbRhythmDays(encountersNewestFirst: readonly Encounter[]): number {
+        const newest = encountersNewestFirst[0] as Encounter;
+        const oldest = encountersNewestFirst[encountersNewestFirst.length - 1] as Encounter;
+        const nbDays = newest.getCreatedAt().diff(oldest.getCreatedAt(), 'day', true);
+
+        return Math.round(nbDays / (encountersNewestFirst.length - 1));
+    }
+
+    /** No rhythm under two encounters. */
+    private getRhythmFacts(encountersNewestFirst: readonly Encounter[]): Fact[] {
+        if (encountersNewestFirst.length < 2) {
+            return [];
+        }
+        const patientSheet = this.localization.getLL().patientSheet;
+        const count = this.getNbRhythmDays(encountersNewestFirst);
+
+        return [
+            new Fact(patientSheet.rhythm(), count <= 1 ? patientSheet.rhythmDay() : patientSheet.rhythmDays({ count })),
+        ];
     }
 
     /** The stored dayjs reads in UTC (DayjsType): the sheet's dates are the

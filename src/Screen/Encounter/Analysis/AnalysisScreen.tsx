@@ -175,28 +175,28 @@ function ConfirmationCard({
             <View style={STYLES.confirmationActions}>
                 <PillButton
                     label={LL.analysis.newPatient()}
-                    height={Metric.PILL_IN_CARD_HEIGHT}
+                    height={48}
                     onPress={onConfirmAsNewSubject}
                 />
                 {hasClosestPatient ? (
                     <PillButton
                         label={LL.analysis.itIs({ name: closestPatientName })}
                         kind={ButtonKind.Outline}
-                        height={Metric.PILL_IN_CARD_HEIGHT}
+                        height={48}
                         onPress={onAssignToClosest}
                     />
                 ) : null}
                 <PillButton
                     label={hasClosestPatient ? LL.analysis.other() : LL.analysis.chooseSubject()}
                     kind={ButtonKind.Outline}
-                    height={Metric.PILL_IN_CARD_HEIGHT}
+                    height={48}
                     onPress={onChooseOtherSubject}
                 />
                 {onIdentify === undefined ? null : (
                     <PillButton
                         label={LL.analysis.identify()}
                         kind={ButtonKind.Outline}
-                        height={Metric.PILL_IN_CARD_HEIGHT}
+                        height={48}
                         onPress={onIdentify}
                     />
                 )}
@@ -287,7 +287,7 @@ const STYLES = StyleSheet.create({
     empty: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED, paddingHorizontal: 4 },
     flex: { flex: 1, gap: 1 },
     footnote: { paddingHorizontal: 4 },
-    grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: PaperInk.LINE_STRONG },
+    grabber: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: PaperInk.LINE_BUTTON },
     line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: PaperInk.LINE },
     list: {
         paddingHorizontal: Metric.GUTTER,
@@ -317,7 +317,7 @@ const STYLES = StyleSheet.create({
     },
     sheetContent: { gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 24 },
     sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-    sheetTitle: { color: PaperInk.TEXT },
+    sheetTitle: { fontSize: 20, fontWeight: '700', color: PaperInk.TEXT },
     stage: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 },
     status: { gap: 2, padding: 14, borderRadius: Metric.RADIUS_CARD },
     statusActive: { backgroundColor: PaperInk.PROGRESS_SOFT },

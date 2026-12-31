@@ -10,6 +10,7 @@ import { SummaryFormatter } from '@/ViewModel/Encounter/Sheet/SummaryFormatter';
 import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptFormatter';
 import { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
 import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
 import type { VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
@@ -33,6 +34,7 @@ export class EncounterSheetPresenter {
         private readonly patientFormatter: PatientFormatter,
         private readonly voiceHistoryPresenter: VoiceHistoryPresenter,
         private readonly voiceTabPresenter: VoiceTabPresenter,
+        private readonly sampleContent: SampleContent,
     ) {}
 
     public getFailureMessage(): string {
@@ -42,8 +44,8 @@ export class EncounterSheetPresenter {
     public getView(loaded: LoadedEncounter, standing: AnalysisStanding, focusStartMs: number): EncounterSheetView {
         const encounter = loaded.encounter;
         const subject = loaded.subject;
-        const lines = this.transcriptFormatter.getLines(loaded.speechTurns);
         const patientName = this.patientFormatter.getSubjectName(subject);
+        const lines = this.transcriptFormatter.getLines(loaded.speechTurns, patientName);
         const voice = this.getVoiceView(loaded, standing);
         const summary = this.summaryFormatter.getSummaryView(loaded.summary, standing);
         const nbVoiceChanges =
@@ -80,7 +82,8 @@ export class EncounterSheetPresenter {
                 nbVoiceChanges > 0 ? String(nbVoiceChanges) : null,
                 standing.isVoiceMeasured ? null : notReadyLabel,
             ),
-            new SummaryTabView(summary, summary.isReady() ? null : notReadyLabel),
+            // TODO(data): the notes row opens to every build once DraftStore is persisted (DESIGN.md 2.9).
+            new SummaryTabView(summary, summary.isReady() ? null : notReadyLabel, this.sampleContent.isShown()),
         );
     }
 
@@ -100,14 +103,14 @@ export class EncounterSheetPresenter {
         const voice = loaded.voice;
         if (voice.verdict === VoiceVerdict.Measured) {
             return {
-                comparison: this.voiceTabPresenter.getView(voice.prosody, false),
+                comparison: this.voiceTabPresenter.getView(voice.prosody, voice.history),
                 history: this.voiceHistoryPresenter.getView(loaded.subject, voice.history),
             };
         }
         const isProcessing =
             !standing.isVoiceMeasured && loaded.queue.status !== EncounterProcessingStatusKind.Transcribed;
 
-        return { comparison: this.voiceTabPresenter.getView(null, isProcessing), history: null };
+        return { comparison: this.voiceTabPresenter.getView(null, null, isProcessing), history: null };
     }
 }
 
@@ -123,5 +126,6 @@ Container.register(
             Container.get(PatientFormatter),
             Container.get(VoiceHistoryPresenter),
             Container.get(VoiceTabPresenter),
+            Container.get(SampleContent),
         ),
 );

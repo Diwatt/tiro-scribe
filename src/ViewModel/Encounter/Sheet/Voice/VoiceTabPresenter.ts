@@ -7,11 +7,14 @@ import {
     HabitStatus,
     type ProsodyMeasure,
     ProsodyMeasureKind,
-    type ProsodyTrack,
     ShiftDirection,
+    type VoiceHistory,
 } from '@/Pipeline';
+import { SampleContent } from '@/ViewModel/Preview/SampleContent';
+import { EarlierEncounterFormatter } from './EarlierEncounterFormatter';
 import { BuildingVoiceView } from './Value/BuildingVoiceView';
 import { ComparedVoiceView } from './Value/ComparedVoiceView';
+import { MomentTimelineView } from './Value/MomentTimelineView';
 import { NotComparableVoiceView } from './Value/NotComparableVoiceView';
 import { ProcessingVoiceView } from './Value/ProcessingVoiceView';
 import { UnavailableVoiceView } from './Value/UnavailableVoiceView';
@@ -24,7 +27,6 @@ import { VoiceGapLevel } from './Value/VoiceGapLevel';
 import { VoiceGapView } from './Value/VoiceGapView';
 import { VoiceIssueView } from './Value/VoiceIssueView';
 import { VoiceMeasureValue } from './Value/VoiceMeasureValue';
-import { VoiceCurveSet } from './Value/VoiceCurveSet';
 import { VoiceUsualAspectView } from './Value/VoiceUsualAspectView';
 import { VoiceTechnicalFormatter } from './VoiceTechnicalFormatter';
 import { VoiceFormatter } from './VoiceFormatter';
@@ -56,36 +58,39 @@ export class VoiceTabPresenter {
         [ProsodyMeasureKind.PitchVariability]: VoiceAspect.Pitch,
     };
 
-    public constructor(private readonly localization: Localization) {}
+    public constructor(
+        private readonly localization: Localization,
+        private readonly earlierEncounterFormatter: EarlierEncounterFormatter,
+        private readonly sampleContent: SampleContent,
+    ) {}
 
     public static getAspect(kind: ProsodyMeasureKind): VoiceAspect | null {
         return VoiceTabPresenter.ASPECTS[kind] ?? null;
     }
 
-    public getView(report: EncounterProsodyComparison | null, isProcessing = false): VoiceComparisonView {
+    public getView(
+        report: EncounterProsodyComparison | null,
+        history: VoiceHistory | null = null,
+        isProcessing = false,
+    ): VoiceComparisonView {
         if (report === null || report.measures.length === 0) {
             return isProcessing ? new ProcessingVoiceView() : new UnavailableVoiceView();
         }
         const Ll = this.localization.getLL();
         const locale = this.localization.getLocale();
         const values = this.getValues(report.measures, report.talkTimePercent, Ll, locale);
-        const curves = this.getCurves(report, Ll, locale);
         if (report.comparabilityIssues.length > 0) {
+            const issues = this.getIssueViews(report.comparabilityIssues, Ll);
+
             return new NotComparableVoiceView(
-                this.getIssueViews(report.comparabilityIssues, Ll),
+                issues,
+                this.getExplanation(issues, Ll),
                 values,
-                curves,
                 report.voiceRegistries,
             );
         }
         if (!report.status.hasHabit()) {
-            return new BuildingVoiceView(
-                report.status.nbComparableEncounters,
-                HabitStatus.REQUIRED_ENCOUNTERS,
-                values,
-                curves,
-                report.voiceRegistries,
-            );
+            return this.getBuildingView(report, history, values, Ll);
         }
         const changes = report.measures
             .map((measure) => this.buildChange(measure))
@@ -100,7 +105,6 @@ export class VoiceTabPresenter {
             report.status.spokenMinutes,
             report.nbExcludedTurns,
             values,
-            curves,
             report.voiceRegistries,
         );
     }
@@ -139,6 +143,35 @@ export class VoiceTabPresenter {
         );
     }
 
+    private getBuildingView(
+        report: EncounterProsodyComparison,
+        history: VoiceHistory | null,
+        values: readonly VoiceMeasureValue[],
+        Ll: TranslationFunctions,
+    ): BuildingVoiceView {
+        const status = report.status;
+        const isFirst = status.nbComparableEncounters === 0;
+        const total = HabitStatus.REQUIRED_ENCOUNTERS;
+        const progress =
+            status.nbComparableEncounters === 1
+                ? Ll.voiceTab.buildingProgressOne({ total })
+                : Ll.voiceTab.buildingProgress({ current: status.nbComparableEncounters, total });
+
+        return new BuildingVoiceView(
+            status.nbComparableEncounters,
+            total,
+            progress,
+            isFirst
+                ? Ll.voiceTab.buildingFirstBody({ total })
+                : Ll.voiceTab.buildingBody({ progress, missing: status.getNbMissing() }),
+            values,
+            isFirst || history === null ? [] : this.earlierEncounterFormatter.getScales(history),
+            this.earlierEncounterFormatter.getPreviousLabel(status),
+            history === null ? null : this.earlierEncounterFormatter.getSetAside(history),
+            report.voiceRegistries,
+        );
+    }
+
     private static getAspectRank(value: VoiceMeasureValue): number {
         if (value.aspect === null) {
             return VoiceTabPresenter.ASPECT_ORDER.length;
@@ -169,34 +202,21 @@ export class VoiceTabPresenter {
             VoiceFormatter.getRecentSince(Ll, change.nbEncounters),
             Ll.voiceTab.recentLabel({ count: change.getNbRecentOut(), total: change.recent.length }),
             VoiceTechnicalFormatter.getRows(Ll, locale, change, report),
+            this.getMoments(change.kind, Ll),
         );
     }
 
-    private getCurveMedian(
-        track: ProsodyTrack,
-        kind: ProsodyMeasureKind,
-        Ll: TranslationFunctions,
-        locale: string,
-    ): string {
-        return Ll.voiceTab.curveMedian({
-            value: VoiceFormatter.formatValue(kind, track.getMedian(), locale),
-            unit: VoiceFormatter.getUnit(Ll, kind),
-        });
-    }
-
-    private getCurves(
-        report: EncounterProsodyComparison,
-        Ll: TranslationFunctions,
-        locale: string,
-    ): VoiceCurveSet {
-        return new VoiceCurveSet(
-            report.pitch,
-            report.articulation,
-            report.intensity,
-            report.durationMinutes,
-            this.getCurveMedian(report.pitch, ProsodyMeasureKind.MedianPitch, Ll, locale),
-            this.getCurveMedian(report.articulation, ProsodyMeasureKind.ArticulationRate, Ll, locale),
+    /** The issues as one sentence, then why the encounter is not compared. */
+    private getExplanation(issues: readonly VoiceIssueView[], Ll: TranslationFunctions): string {
+        const reasons = issues.reduce(
+            (sentence, issue) =>
+                sentence === ''
+                    ? issue.label
+                    : Ll.voiceTab.issueJoined({ first: sentence, second: VoiceFormatter.lowerFirst(issue.label) }),
+            '',
         );
+
+        return `${reasons}. ${Ll.voiceTab.notComparableBody()}`;
     }
 
     private getIssueViews(
@@ -219,6 +239,30 @@ export class VoiceTabPresenter {
             value,
             VoiceFormatter.getMeasureName(Ll, kind),
             `${VoiceFormatter.formatValue(kind, value, locale)} ${VoiceFormatter.getUnit(Ll, kind)}`,
+            VoiceFormatter.getMeasureNote(Ll, kind),
+        );
+    }
+
+    /*
+     * ======================================================================
+     * TODO(data) - "WHEN IN THE ENCOUNTER" SHOWS SAMPLE POSITIONS
+     * ----------------------------------------------------------------------
+     * Missing: the start time of every counted long pause. The prosody pass
+     * keeps the rate only, never the moments (DESIGN.md 3.3, frame F3).
+     * To plug: read the moments from the encounter's prosody report, compute
+     * the sentence from them, open the transcript on the first one, then
+     * drop SampleContent here and the sample tag in VoiceMomentPanel.
+     * Development builds only: null in a delivered app, the panel is absent.
+     * ======================================================================
+     */
+    private getMoments(kind: ProsodyMeasureKind, Ll: TranslationFunctions): MomentTimelineView | null {
+        if (kind !== ProsodyMeasureKind.LongPauses || !this.sampleContent.isShown()) {
+            return null;
+        }
+
+        return new MomentTimelineView(
+            [0.09, 0.28, 0.52, 0.58, 0.66, 0.72, 0.8, 0.89, 0.94],
+            Ll.voiceTab.momentsSample(),
         );
     }
 
@@ -266,4 +310,12 @@ export class VoiceTabPresenter {
     }
 }
 
-Container.register(VoiceTabPresenter, () => new VoiceTabPresenter(Container.get(Localization)));
+Container.register(
+    VoiceTabPresenter,
+    () =>
+        new VoiceTabPresenter(
+            Container.get(Localization),
+            Container.get(EarlierEncounterFormatter),
+            Container.get(SampleContent),
+        ),
+);

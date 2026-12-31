@@ -19,6 +19,7 @@ function PatientSearchRoute(): React.JSX.Element {
     const selectedTab = state.selectedTab$.get();
     const isPassagesExpanded = state.isPassagesExpanded$.get();
     const isSearching = state.isSearching$.get();
+    const synthesis = state.synthesis.getView();
 
     useEffect(() => () => state.close(), [state]);
     useFocusEffect(
@@ -42,6 +43,7 @@ function PatientSearchRoute(): React.JSX.Element {
                     selectedTab={selectedTab}
                     isPassagesExpanded={isPassagesExpanded}
                     isSearching={isSearching}
+                    synthesis={synthesis}
                     onChangeQuery={(text) => state.setQuery(text)}
                     onClear={() => state.clearSearch()}
                     onSearch={(text) => void state.search(text)}
@@ -49,6 +51,10 @@ function PatientSearchRoute(): React.JSX.Element {
                     onToggleExpanded={() => state.togglePassages()}
                     onOpenPassage={(passage) => state.openEncounterAt(passage.encounterId, passage.startMs)}
                     onSeePassages={(encounterId) => void state.showEncounterPassages(encounterId)}
+                    onLaunchSynthesis={() => state.synthesis.launch()}
+                    onCancelSynthesis={() => state.synthesis.cancel()}
+                    onUseSummaries={() => state.synthesis.useSummaries()}
+                    onOpenSource={(source) => state.openSource(source)}
                     onOpenModels={() => state.openModels()}
                     onRetry={() => void state.retry()}
                     onBack={() => state.goBack()}

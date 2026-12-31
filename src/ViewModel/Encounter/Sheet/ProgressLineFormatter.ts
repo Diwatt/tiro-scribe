@@ -42,7 +42,7 @@ export class ProgressLineFormatter {
         }
         const screen = this.getEncounterScreen();
         const percent = progress.getPercent();
-        const minutes = screen.durationMinutes({ nb: Math.max(1, Math.ceil(remainingMs / 60_000)) });
+        const minutes = Math.max(1, Math.ceil(remainingMs / 60_000));
         if (standing.isReadable) {
             return ProgressLine.running(screen.progressSummaryPhase({ percent }), screen.progressMinutesLeft({ minutes }));
         }

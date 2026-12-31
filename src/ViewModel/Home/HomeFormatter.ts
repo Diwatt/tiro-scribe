@@ -49,7 +49,7 @@ export class HomeFormatter {
                 return new DownloadPanelView(
                     home.installPanelPausedTitle(),
                     hasSizes ? home.installPanelPausedDetail(sizes) : home.installPanelPausedDetailUnknown(),
-                    hasSizes ? summary.getProgress() : null,
+                    null,
                     DownloadPanelAction.None,
                     null,
                 );

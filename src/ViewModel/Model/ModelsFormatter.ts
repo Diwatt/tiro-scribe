@@ -20,6 +20,15 @@ export class ModelsFormatter {
         ModelGroupKey.Transcription,
         ModelGroupKey.Summary,
     ];
+    /** The published name of each model family, found by the start of its catalogue id. */
+    public static readonly FAMILY_NAMES: ReadonlyMap<string, string> = new Map([
+        ['asr-parakeet', 'Parakeet'],
+        ['asr-whisper-large-v3-turbo', 'Whisper large-v3-turbo'],
+        ['crepe', 'CREPE'],
+        ['gemma-4-e2b', 'Gemma 4 E2B'],
+        ['silero-vad', 'Silero VAD'],
+        ['voxceleb-campp', 'CAM++'],
+    ]);
 
     public constructor(
         private readonly localization: Localization,
@@ -38,6 +47,17 @@ export class ModelsFormatter {
             case ModelGroupKey.Summary:
                 return ['llm'];
         }
+    }
+
+    /** The published name of a model; an unknown family reads as its catalogue id. */
+    public static getModelName(modelId: string): string {
+        for (const [prefix, name] of ModelsFormatter.FAMILY_NAMES) {
+            if (modelId.startsWith(prefix)) {
+                return name;
+            }
+        }
+
+        return modelId;
     }
 
     /** The whole installation reading: every required model weighted by its catalogue size. */
@@ -99,7 +119,7 @@ export class ModelsFormatter {
     }
 
     private getDetail(downloads: readonly ModelDownload[]): string {
-        return downloads.map((download) => download.config.id).join(' · ');
+        return downloads.map((download) => ModelsFormatter.getModelName(download.config.id)).join(' · ');
     }
 
     private getDownloads(groups: readonly ModelGroupKey[], downloads: readonly ModelDownload[]): ModelDownload[] {
@@ -176,16 +196,17 @@ export class ModelsFormatter {
             (sum, download) => sum + ModelsFormatter.getDownloadedBytes(download),
             0,
         );
+        const sizeLabel = totalBytes > 0 ? this.settingsFormatter.getSizeLabel(totalBytes) : '';
         const progress = state === ModelRowState.Ready ? 1 : totalBytes > 0 ? downloadedBytes / totalBytes : 0;
 
         return new ModelRow(
             group,
             this.getTitle(group),
-            this.getDetail(groupDownloads),
+            [this.getDetail(groupDownloads), sizeLabel].filter((part) => part !== '').join(' · '),
             state,
             this.getStateLabel(state, progress),
             progress,
-            totalBytes > 0 ? this.settingsFormatter.getSizeLabel(totalBytes) : '',
+            sizeLabel,
         );
     }
 

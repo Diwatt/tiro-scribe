@@ -23,6 +23,7 @@ module audio_lifecycle {
   pure val RESTART = "restart"
   pure val BUMP_VERSION = "bump-version"
   pure val FAIL_DESTROY = "fail-destroy"
+  pure val NO_STEP = "none"
 
   /// Jobs persisted per step, its output, its queue item and its model version.
   var cursor: str -> int
@@ -39,6 +40,7 @@ module audio_lifecycle {
   var isRunToggled: bool
   var isRestartToggled: bool
   var lastEvent: str
+  var lastStep: str
 
   pure def dependsOn(stepKey: str): Set[str] =
     if (stepKey == VAD) Set()
@@ -134,6 +136,7 @@ module audio_lifecycle {
     isRunToggled' = false,
     isRestartToggled' = false,
     lastEvent' = RESTART,
+    lastStep' = NO_STEP,
   }
 
   /// One job: the cursor advances, the output appears, and the shred runs when this
@@ -160,6 +163,7 @@ module audio_lifecycle {
       isRunToggled' = not(isRunToggled),
       isRestartToggled' = isRestartToggled,
       lastEvent' = RUN,
+      lastStep' = stepKey,
     }
   }
 
@@ -182,6 +186,7 @@ module audio_lifecycle {
     isRunToggled' = isRunToggled,
     isRestartToggled' = isRestartToggled,
     lastEvent' = FAIL_JOB,
+    lastStep' = stepKey,
   }
 
   /// A fresh process over the same database (PipelineBootstrapper): the missing
@@ -202,6 +207,7 @@ module audio_lifecycle {
       isRunToggled' = isRunToggled,
       isRestartToggled' = not(isRestartToggled),
       lastEvent' = RESTART,
+      lastStep' = stepKey,
     }
   }
 
@@ -230,6 +236,7 @@ module audio_lifecycle {
       isRunToggled' = isRunToggled,
       isRestartToggled' = isRestartToggled,
       lastEvent' = BUMP_VERSION,
+      lastStep' = stepKey,
     }
   }
 
@@ -247,6 +254,7 @@ module audio_lifecycle {
     isRunToggled' = isRunToggled,
     isRestartToggled' = isRestartToggled,
     lastEvent' = PAUSE,
+    lastStep' = NO_STEP,
   }
 
   action resume: bool = all {
@@ -263,6 +271,7 @@ module audio_lifecycle {
     isRunToggled' = isRunToggled,
     isRestartToggled' = isRestartToggled,
     lastEvent' = RESUME,
+    lastStep' = NO_STEP,
   }
 
   /// The process dies: the recorded state stays, the pass is interrupted.
@@ -280,6 +289,7 @@ module audio_lifecycle {
     isRunToggled' = isRunToggled,
     isRestartToggled' = isRestartToggled,
     lastEvent' = CRASH,
+    lastStep' = NO_STEP,
   }
 
   action failDestroy: bool = all {
@@ -297,6 +307,7 @@ module audio_lifecycle {
     isRunToggled' = isRunToggled,
     isRestartToggled' = isRestartToggled,
     lastEvent' = FAIL_DESTROY,
+    lastStep' = NO_STEP,
   }
 
   /// Every ready job, the action strong fairness is stated on.

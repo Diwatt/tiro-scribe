@@ -1,0 +1,183 @@
+{
+  "format": "quint-trace-v1",
+  "scenario": "pause-resume",
+  "source": "tests/Model/AudioLifecycleTraces.qnt",
+  "events": [
+    {
+      "kind": "run",
+      "step": "vad",
+      "expect": {
+        "cursor": {
+          "asr": 0,
+          "summary": 0,
+          "vad": 1
+        },
+        "hasOutput": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isCompleted": {
+          "asr": false,
+          "summary": false,
+          "vad": false
+        },
+        "isAudioOnDisk": true
+      }
+    },
+    {
+      "kind": "run",
+      "step": "vad",
+      "expect": {
+        "cursor": {
+          "asr": 0,
+          "summary": 0,
+          "vad": 2
+        },
+        "hasOutput": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isCompleted": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isAudioOnDisk": true
+      }
+    },
+    {
+      "kind": "pause",
+      "step": null,
+      "expect": {
+        "cursor": {
+          "asr": 0,
+          "summary": 0,
+          "vad": 2
+        },
+        "hasOutput": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isCompleted": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isAudioOnDisk": true
+      }
+    },
+    {
+      "kind": "resume",
+      "step": null,
+      "expect": {
+        "cursor": {
+          "asr": 0,
+          "summary": 0,
+          "vad": 2
+        },
+        "hasOutput": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isCompleted": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isAudioOnDisk": true
+      }
+    },
+    {
+      "kind": "fail-job",
+      "step": "asr",
+      "expect": {
+        "cursor": {
+          "asr": 0,
+          "summary": 0,
+          "vad": 2
+        },
+        "hasOutput": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isCompleted": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isAudioOnDisk": true
+      }
+    },
+    {
+      "kind": "run",
+      "step": "asr",
+      "expect": {
+        "cursor": {
+          "asr": 1,
+          "summary": 0,
+          "vad": 2
+        },
+        "hasOutput": {
+          "asr": true,
+          "summary": false,
+          "vad": true
+        },
+        "isCompleted": {
+          "asr": false,
+          "summary": false,
+          "vad": true
+        },
+        "isAudioOnDisk": true
+      }
+    },
+    {
+      "kind": "run",
+      "step": "asr",
+      "expect": {
+        "cursor": {
+          "asr": 2,
+          "summary": 0,
+          "vad": 2
+        },
+        "hasOutput": {
+          "asr": true,
+          "summary": false,
+          "vad": true
+        },
+        "isCompleted": {
+          "asr": true,
+          "summary": false,
+          "vad": true
+        },
+        "isAudioOnDisk": false
+      }
+    },
+    {
+      "kind": "run",
+      "step": "summary",
+      "expect": {
+        "cursor": {
+          "asr": 2,
+          "summary": 1,
+          "vad": 2
+        },
+        "hasOutput": {
+          "asr": true,
+          "summary": true,
+          "vad": true
+        },
+        "isCompleted": {
+          "asr": true,
+          "summary": true,
+          "vad": true
+        },
+        "isAudioOnDisk": false
+      }
+    }
+  ]
+}

@@ -30,6 +30,9 @@ import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
+import type { StageState } from '@/ViewModel/PatientSearch/Synthesis/StageState';
+import { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
+import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import type { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
@@ -52,7 +55,7 @@ const localization = new Localization();
 const LL = localization.getLL();
 
 const dateFormatter = new DateFormatter(localization);
-const startFormatter = new StartFormatter(localization, dateFormatter);
+const startFormatter = new StartFormatter(localization, dateFormatter, { getSection: () => null } as unknown as ThemeFormatter);
 const passageFormatter = new PassageFormatter(localization, dateFormatter);
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
@@ -175,6 +178,7 @@ const makeState = (
     const releaseModel = jest.fn().mockResolvedValue(undefined);
     const indexPreparer = { prepare, releaseModel };
     const appRouter = { back: jest.fn(), open: jest.fn() };
+    const synthesis = { clear: jest.fn(), offer: jest.fn() };
     const loader = new PatientSearchLoader(
         patientRepository as unknown as PatientRepository,
         encounterRepository as unknown as EncounterRepository,
@@ -189,10 +193,12 @@ const makeState = (
         indexPreparer as unknown as EmbeddingIndexPreparer,
         appRouter as unknown as AppRouter,
         logger,
+        synthesis as unknown as StageState,
     );
 
     return {
         state,
+        synthesis,
         logger,
         encounterRepository,
         searchTopK,
@@ -853,6 +859,54 @@ describe('PatientSearchState', () => {
             expect(logger.warn).toHaveBeenCalledWith('[PatientSearchState] release model failed', {
                 message: 'release failed',
             });
+        });
+    });
+});
+
+describe('PatientSearchState › synthesis', () => {
+    it('offers the summaries at the start, then the passages of a search', async () => {
+        const { state, synthesis } = makeState();
+        await state.load('patient-1');
+
+        expect(synthesis.offer).toHaveBeenLastCalledWith([ENCOUNTER_NEW, ENCOUNTER_OLD]);
+
+        await state.search('sunday');
+
+        expect(synthesis.offer).toHaveBeenLastCalledWith([ENCOUNTER_NEW, ENCOUNTER_OLD], 'sunday', [
+            expect.objectContaining({ chunkId: 'chunk-1' }),
+        ]);
+    });
+
+    it('stops a running synthesis as soon as a new search starts', async () => {
+        const { state, synthesis } = makeState();
+        await state.load('patient-1');
+        synthesis.clear.mockClear();
+
+        const search = state.search('sunday');
+
+        expect(synthesis.clear).toHaveBeenCalledTimes(1);
+        await search;
+    });
+
+    it('opens a passage source at its time', () => {
+        const { state, appRouter } = makeState();
+
+        state.openSource(new SourceView(1, '24 Jun', '02:14', 'enc-old', 134_000));
+
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, {
+            encounterUuid: 'enc-old',
+            focusStartMs: 134_000,
+        });
+    });
+
+    it('opens a summary source on the summary tab', () => {
+        const { state, appRouter } = makeState();
+
+        state.openSource(new SourceView(1, '24 Jun', 'summary', 'enc-old', null));
+
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, {
+            encounterUuid: 'enc-old',
+            isSummaryOpen: true,
         });
     });
 });

@@ -80,6 +80,9 @@ import { TherapistRepository } from '@/Repository/TherapistRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { FakeStep } from '../Step/StepTestHarness';
 import { FakeDeviceStateReader, makeStepJobThrottlerParts, nominalState } from '../Throttle/ThrottleTestHarness';
+import { type LifecycleAction, LifecycleActionKind } from './LifecycleAction';
+import { LifecycleStepDefinition } from './LifecycleStepDefinition';
+import { QuintTrace, type QuintTraceEvent, type QuintTraceExpectation } from './QuintTrace';
 
 const AUDIO_PATH = '/audio/session.dat';
 const AUDIO_URI = `file://${AUDIO_PATH}`;
@@ -177,23 +180,6 @@ class OutputLedger {
     }
 }
 
-class LifecycleStepDefinition {
-    public static readonly VAD = new LifecycleStepDefinition(StepKey.Vad, [], 2, true);
-    public static readonly ASR = new LifecycleStepDefinition(StepKey.Asr, [StepKey.Vad], 2, true);
-    public static readonly SUMMARY = new LifecycleStepDefinition(StepKey.EncounterSummary, [StepKey.Asr], 1, false);
-    public static readonly ALL: readonly LifecycleStepDefinition[] = [
-        LifecycleStepDefinition.VAD,
-        LifecycleStepDefinition.ASR,
-        LifecycleStepDefinition.SUMMARY,
-    ];
-
-    private constructor(
-        public readonly key: StepKey,
-        public readonly dependsOn: readonly StepKey[],
-        public readonly nbJobs: number,
-        public readonly isAudioRequired: boolean,
-    ) {}
-}
 
 class ModelVersionStamp {
     public constructor(
@@ -251,17 +237,6 @@ class WorldStep extends FakeStep {
     }
 }
 
-enum LifecycleActionKind {
-    Run = 'run',
-    FailJob = 'fail-job',
-    Pause = 'pause',
-    Resume = 'resume',
-    Crash = 'crash',
-    Restart = 'restart',
-    BumpVersion = 'bump-version',
-    FailDestroy = 'fail-destroy',
-}
-
 const LIFECYCLE_ACTIONS = [
     LifecycleActionKind.Run,
     LifecycleActionKind.FailJob,
@@ -273,11 +248,6 @@ const LIFECYCLE_ACTIONS = [
     LifecycleActionKind.FailDestroy,
 ] as const;
 
-interface LifecycleAction {
-    kind: LifecycleActionKind;
-    step: StepKey;
-    crashAfter: number;
-}
 
 const lifecycleActionArbitrary: fc.Arbitrary<LifecycleAction> = fc.record({
     kind: fc.constantFrom(...LIFECYCLE_ACTIONS),
@@ -303,6 +273,7 @@ class LifecycleWorld {
     private failNextDestroy = false;
     private crashed = false;
     private crashAfterWrites: number | null = null;
+    private stopAfterOneJob = false;
     private orm!: MikroORM;
     private encounterUuid = '';
     private graph!: StepGraph;
@@ -348,14 +319,14 @@ class LifecycleWorld {
     }
 
     public async apply(action: LifecycleAction): Promise<void> {
-        if (this.crashed) {
-            if (action.kind === LifecycleActionKind.Restart) {
-                await this.restart();
-            }
-        } else {
-            await this.applyRunningAction(action);
-        }
-        await this.assertSafety();
+        await this.applyAction(action, false);
+    }
+
+    /** Replays one Quint event: a model `run` event is one job, not a full
+     * pass, so the worker stops right after the first persisted job. */
+    public async applyQuintTrace(event: QuintTraceEvent): Promise<void> {
+        await this.applyAction(event.toAction(), event.kind === LifecycleActionKind.Run);
+        await this.assertMatchesExpectation(event.expectation);
     }
 
     public assertNoViolation(action: LifecycleAction): void {
@@ -378,7 +349,7 @@ class LifecycleWorld {
     }
 
     public isJobReady(key: StepKey, cursor: number): boolean {
-        const definition = LifecycleWorld.definitionOf(key);
+        const definition = LifecycleStepDefinition.findByKey(key);
 
         return (
             cursor < definition.nbJobs &&
@@ -421,15 +392,6 @@ class LifecycleWorld {
         );
     }
 
-    private static definitionOf(key: StepKey): LifecycleStepDefinition {
-        const definition = LifecycleStepDefinition.ALL.find((candidate) => candidate.key === key);
-        if (definition === undefined) {
-            throw new PipelineException(`no lifecycle step declares ${key}`);
-        }
-
-        return definition;
-    }
-
     private static toUri(path: string): string {
         return path.startsWith('file://') ? path : `file://${path}`;
     }
@@ -440,6 +402,29 @@ class LifecycleWorld {
 
     private isAudioOnDisk(): boolean {
         return mockFileState.existing.has(AUDIO_URI);
+    }
+
+    private async applyAction(action: LifecycleAction, isSingleJobRun: boolean): Promise<void> {
+        if (this.crashed) {
+            if (action.kind === LifecycleActionKind.Restart) {
+                await this.restart();
+            }
+        } else if (isSingleJobRun) {
+            await this.runOneJob();
+        } else {
+            await this.applyRunningAction(action);
+        }
+        await this.assertSafety();
+    }
+
+    private async runOneJob(): Promise<void> {
+        this.stopAfterOneJob = true;
+        try {
+            await this.runPass();
+        } finally {
+            this.stopAfterOneJob = false;
+            this.worker.resume();
+        }
     }
 
     private async applyRunningAction(action: LifecycleAction): Promise<void> {
@@ -586,10 +571,26 @@ class LifecycleWorld {
 
                 return (...callArgs: unknown[]): unknown => {
                     this.throwOnCrashPoint();
-                    return call.apply(target, callArgs);
+                    const result = call.apply(target, callArgs);
+                    this.afterRepositoryWrite(String(property), callArgs);
+                    return result;
                 };
             },
         });
+    }
+
+    private afterRepositoryWrite(repositoryProperty: string, callArgs: readonly unknown[]): void {
+        if (!this.stopAfterOneJob || repositoryProperty !== 'persist') {
+            return;
+        }
+        const [item] = callArgs;
+        if (!(item instanceof QueueItem)) {
+            return;
+        }
+        const status = item.getStatus();
+        if (status === QueueItemStatus.Pending || status === QueueItemStatus.Completed) {
+            this.worker.requestStop();
+        }
     }
 
     private throwOnCrashPoint(): void {
@@ -637,8 +638,30 @@ class LifecycleWorld {
         }
     }
 
+    private async assertMatchesExpectation(expectation: QuintTraceExpectation): Promise<void> {
+        this.orm.em.clear();
+        const items = await this.queueItemRepository.findByEncounter(this.encounterUuid);
+        for (const definition of LifecycleStepDefinition.ALL) {
+            const item = items.find((candidate) => candidate.getStep() === definition.key);
+            const cursor = item?.getProcessingOffset() ?? 0;
+            const isCompleted = item?.getStatus() === QueueItemStatus.Completed;
+            if (expectation.cursors.get(definition.key) !== cursor) {
+                this.violations.push(`Quint trace: cursor of ${definition.modelName} is ${cursor}`);
+            }
+            if (expectation.hasOutput.get(definition.key) !== this.ledger.hasOutput(definition.key)) {
+                this.violations.push(`Quint trace: output presence of ${definition.modelName} diverges`);
+            }
+            if (expectation.isCompleted.get(definition.key) !== isCompleted) {
+                this.violations.push(`Quint trace: completion of ${definition.modelName} diverges`);
+            }
+        }
+        if (expectation.isAudioOnDisk !== this.isAudioOnDisk()) {
+            this.violations.push('Quint trace: audio-on-disk state diverges');
+        }
+    }
+
     private canRecompute(key: StepKey): boolean {
-        const definition = LifecycleWorld.definitionOf(key);
+        const definition = LifecycleStepDefinition.findByKey(key);
         if (definition.isAudioRequired) {
             return this.isAudioOnDisk();
         }
@@ -729,5 +752,20 @@ describe('Audio lifecycle property', () => {
             { kind: LifecycleActionKind.FailDestroy, step: StepKey.Asr, crashAfter: 0 },
             { kind: LifecycleActionKind.Run, step: StepKey.Asr, crashAfter: 0 },
         ]);
+    });
+
+    describe('Quint trace replay', () => {
+        for (const trace of QuintTrace.loadAll()) {
+            it(`replays ${trace.scenario} and holds R1 to R4`, async () => {
+                const world = new LifecycleWorld(makeLogger());
+                currentWorld = world;
+                await world.setup(orm);
+                for (const event of trace.events) {
+                    await world.applyQuintTrace(event);
+                    world.assertNoViolation(event.toAction());
+                }
+                await world.finish();
+            });
+        }
     });
 });

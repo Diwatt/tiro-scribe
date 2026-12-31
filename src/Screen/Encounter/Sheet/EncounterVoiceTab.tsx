@@ -7,8 +7,9 @@ import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHist
 import { VoiceChangeExplanation } from '../Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '../Voice/VoiceComparedOverview';
 import { VoiceHistoryLink } from '../Voice/VoiceHistoryLink';
+import { VoiceLearningCard } from '../Voice/VoiceLearningCard';
 import { VoiceMeasureList } from '../Voice/VoiceMeasureList';
-import { VoiceCurveList } from '../Voice/VoiceCurveList';
+import { VoiceMeasureScaleList } from '../Voice/VoiceMeasureScaleList';
 import { VoiceStateCard } from '../Voice/VoiceStateCard';
 
 interface Props {
@@ -18,6 +19,7 @@ interface Props {
     onSelectChange?: (kind: ProsodyMeasureKind) => void;
     onCloseChange?: () => void;
     onOpenVoiceHistory?: () => void;
+    onOpenTranscript?: () => void;
 }
 
 /** Voice tab: the verdict picks the content, and one opened change replaces the overview. */
@@ -28,6 +30,7 @@ export function EncounterVoiceTab({
     onSelectChange,
     onCloseChange,
     onOpenVoiceHistory,
+    onOpenTranscript,
 }: Props): React.JSX.Element {
     if (view.verdict === VoiceComparisonVerdict.Unavailable || view.verdict === VoiceComparisonVerdict.Processing) {
         return <VoiceStateCard view={view} />;
@@ -35,8 +38,14 @@ export function EncounterVoiceTab({
     if (view.verdict !== VoiceComparisonVerdict.Compared) {
         return (
             <View style={STYLES.tab}>
-                <VoiceStateCard view={view} />
-                <VoiceCurveList curves={view.curves} />
+                {view.verdict === VoiceComparisonVerdict.Building ? (
+                    <>
+                        <VoiceLearningCard view={view} onOpenHistory={onOpenVoiceHistory} />
+                        <VoiceMeasureScaleList scales={view.scales} previousLabel={view.previousLabel} />
+                    </>
+                ) : (
+                    <VoiceStateCard view={view} />
+                )}
                 <VoiceMeasureList measures={view.measures} />
                 <VoiceHistoryLink onPress={onOpenVoiceHistory} />
             </View>
@@ -49,6 +58,7 @@ export function EncounterVoiceTab({
                 change={selected}
                 historyMeasure={voiceHistory?.getMeasure(selected.kind) ?? null}
                 onOpenHistory={onOpenVoiceHistory}
+                onOpenTranscript={onOpenTranscript}
                 onBack={onCloseChange}
             />
         );

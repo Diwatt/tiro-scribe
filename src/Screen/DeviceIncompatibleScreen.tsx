@@ -44,7 +44,7 @@ export function DeviceIncompatibleScreen({ requirements, onLearnMore }: Props): 
                             <Text style={STYLES.name}>{requirement.name}</Text>
                             <Text style={[STYLES.value, !requirement.isMet && STYLES.valueUnmet]}>
                                 {requirement.isMet
-                                    ? requirement.actual
+                                    ? LL.incompatible.met({ value: requirement.actual })
                                     : `${requirement.actual} · ${requirement.required}`}
                             </Text>
                         </View>

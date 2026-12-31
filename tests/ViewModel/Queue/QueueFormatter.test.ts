@@ -50,20 +50,8 @@ const queueWithText = (textOffset: number, status = QueueItemStatus.Pending): Qu
 ];
 
 describe('QueueFormatter', () => {
-    it('details the running encounter with the stage of its running step', () => {
-        expect(display.getRunningDetail(makeQueued(fullQueue(), StepKey.Asr))).toBe('Text');
-    });
-
-    it('folds the segment plan into the voice stage', () => {
-        expect(display.getRunningDetail(makeQueued(fullQueue(), StepKey.AsrSegmentPlanning))).toBe('Voice');
-    });
-
-    it('names the speaker stage', () => {
-        expect(display.getRunningDetail(makeQueued(fullQueue(), StepKey.SpeakerAttribution))).toBe('Speakers');
-    });
-
-    it('details nothing for an encounter the worker is not on', () => {
-        expect(display.getRunningDetail(makeQueued(fullQueue(), null))).toBe('');
+    it('names the running encounter by its date and its duration', () => {
+        expect(display.getRunningDetail(makeQueued(fullQueue(), StepKey.Asr))).toBe(`${createdAtLabel} · 52 min`);
     });
 
     it('builds the running encounter with done, running and todo stages', () => {

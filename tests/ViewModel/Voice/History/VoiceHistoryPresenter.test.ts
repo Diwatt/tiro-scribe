@@ -149,6 +149,14 @@ describe('VoiceHistoryPresenter', () => {
         expect(measure?.hasChange()).toBe(false);
     });
 
+    it('rings the encounter the screen was opened from, and none from the subject sheet', () => {
+        const point = pointOf('enc-1', '2026-09-02T10:00:00Z', 154, { isCurrentEncounter: true });
+        const history = historyOf([new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [point], null)]);
+
+        expect(display.getView(SUBJECT, history).measures[0].points[0].isCurrentEncounter).toBe(true);
+        expect(display.getView(SUBJECT, history, false).measures[0].points[0].isCurrentEncounter).toBe(false);
+    });
+
     it('orders the measures in the display order regardless of the series order', () => {
         const history = historyOf([
             new VoiceHistorySeries(ProsodyMeasureKind.LongPauses, [], null),

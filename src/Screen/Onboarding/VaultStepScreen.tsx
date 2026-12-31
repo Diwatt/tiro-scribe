@@ -13,10 +13,11 @@ import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
 interface Props {
     step: number;
     total: number;
+    onBack?: () => void;
 }
 
 /** Onboarding step 1: working language + master password, bound to the onboarding form. */
-export const VaultStepScreen = observer(function VaultStepScreen({ step, total }: Props): React.JSX.Element {
+export const VaultStepScreen = observer(function VaultStepScreen({ step, total, onBack }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const { watch, setValue, handleSubmit, formState } = useFormContext<OnboardingFormInput>();
     const onboarding = Container.get(OnboardingState);
@@ -59,6 +60,7 @@ export const VaultStepScreen = observer(function VaultStepScreen({ step, total }
             onConfirmationChange={(value) =>
                 setValue('confirmPassword', value, { shouldValidate: formState.isSubmitted })
             }
+            onBack={onBack}
             onSubmit={() => void submit()}
         />
     );

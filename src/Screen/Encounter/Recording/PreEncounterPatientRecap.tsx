@@ -23,7 +23,7 @@ export function PreEncounterPatientRecap(props: Props): React.JSX.Element {
                 <Text style={[STYLES.avatar, avatarStyle]}>{props.patient.patientInitial}</Text>
                 <View style={STYLES.flex}>
                     <Text style={STYLES.patientName}>{props.patient.name}</Text>
-                    <Text style={STYLES.caption}>{props.patient.lastSeen}</Text>
+                    <Text style={STYLES.caption}>{LL.preEncounter.lastEncounter({ date: props.patient.lastSeen, encounters: props.patient.meta })}</Text>
                 </View>
                 <Text style={STYLES.link} onPress={props.onChangePatient} accessibilityRole="button">
                     {LL.preEncounter.change()}
@@ -56,7 +56,7 @@ const STYLES = StyleSheet.create({
     caption: { fontSize: 13, color: PaperInk.TEXT_MUTED },
     divider: { height: 1, marginTop: 12, backgroundColor: PaperInk.LINE },
     flex: { flex: 1, gap: 1 },
-    link: { fontSize: 14, fontWeight: '600', color: PaperInk.ACCENT },
+    link: { fontSize: 14, fontWeight: '600', color: PaperInk.INK },
     patientName: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
     patientRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     recap: {

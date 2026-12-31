@@ -33,14 +33,12 @@ export class QueueFormatter {
         private readonly stageBuilder: AnalysisStageBuilder,
     ) {}
 
-    /** The stage title of the step the worker runs, the home tile's detail;
-     * empty when the encounter is not the running one. */
+    /** Which encounter the home tile is about: its date and its duration. */
     public getRunningDetail(queuedEncounter: QueuedEncounterProgress): string {
-        if (queuedEncounter.runningStep === null) {
-            return '';
-        }
+        const encounter = queuedEncounter.encounter;
+        const title = this.headingFormatter.getTitle(encounter.getCreatedAt());
 
-        return this.stageBuilder.getStageTitle(queuedEncounter.runningStep);
+        return `${title} · ${this.headingFormatter.getDuration(encounter.getTotalDuration())}`;
     }
 
     public getRunningEncounter(queuedEncounter: QueuedEncounterProgress, isWaitingForRetry: boolean): RunningEncounterView {

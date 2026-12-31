@@ -15,7 +15,7 @@ interface Props {
 /** One recent encounter: subject avatar and name in the subject's color, date, excerpt, out-of-habit badge. */
 export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const patientColor = PatientColor.of(encounter.patientKey !== '' ? encounter.patientKey : encounter.patientName);
+    const patientColor = encounter.patientKey === '' ? null : PatientColor.of(encounter.patientKey);
 
     return (
         <Pressable
@@ -23,10 +23,10 @@ export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Ele
             accessibilityRole="button"
             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
         >
-            <Text style={[STYLES.avatar, patientColor.getAvatarStyle()]}>{encounter.patientInitial}</Text>
+            <Text style={[STYLES.avatar, patientColor === null ? STYLES.avatarUnknown : patientColor.getAvatarStyle()]}>{encounter.patientInitial}</Text>
             <View style={STYLES.texts}>
                 <View style={STYLES.head}>
-                    <Text style={[STYLES.name, { color: patientColor.foreground }]} numberOfLines={1}>
+                    <Text style={[STYLES.name, { color: patientColor?.foreground ?? PaperInk.TEXT_MUTED }]} numberOfLines={1}>
                         {encounter.patientName}
                     </Text>
                     <Text style={STYLES.when}>{encounter.when}</Text>
@@ -65,6 +65,7 @@ const STYLES = StyleSheet.create({
         textAlign: 'center',
         lineHeight: 40,
     },
+    avatarUnknown: { backgroundColor: PaperInk.CHIP, color: PaperInk.TEXT_MUTED },
     badge: {
         alignSelf: 'flex-start',
         flexDirection: 'row',

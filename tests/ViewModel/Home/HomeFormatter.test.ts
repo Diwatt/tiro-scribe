@@ -73,7 +73,7 @@ describe('HomeFormatter.getDownloadPanel', () => {
                 total: settingsFormatter.getSizeLabel(TOTAL),
             }),
         );
-        expect(panel?.progress).toBeCloseTo(DOWNLOADED / TOTAL);
+        expect(panel?.progress).toBeNull();
         expect(panel?.action).toBe(DownloadPanelAction.None);
     });
 

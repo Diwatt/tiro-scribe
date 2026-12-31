@@ -13,6 +13,7 @@ import {
 import { EvolutionEntryKind } from '@/ViewModel/PatientSearch/Value/EvolutionEntryKind';
 import { NoticeKind } from '@/ViewModel/PatientSearch/Value/NoticeKind';
 import { PatientSearchViewKind } from '@/ViewModel/PatientSearch/Value/PatientSearchViewKind';
+import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
 import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
@@ -24,7 +25,7 @@ dayjs.extend(utc);
 const localization = new Localization();
 const LL = localization.getLL();
 const dateFormatter = new DateFormatter(localization);
-const startDisplay = new StartFormatter(localization, dateFormatter);
+const startDisplay = new StartFormatter(localization, dateFormatter, { getSection: () => null } as unknown as ThemeFormatter);
 const passageDisplay = new PassageFormatter(localization, dateFormatter);
 const evolutionDisplay = new EvolutionFormatter(localization, dateFormatter, passageDisplay);
 const noticeDisplay = new NoticeFormatter(localization);

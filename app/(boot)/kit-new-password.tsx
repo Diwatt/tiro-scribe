@@ -45,6 +45,7 @@ const KitNewPasswordRoute = observer(function KitNewPasswordRoute(): React.JSX.E
             validationError={view.validationError}
             onPasswordChange={(value) => state.setPassword(value)}
             onConfirmationChange={(value) => state.setConfirmation(value)}
+            onBack={() => state.openCodeEntry()}
             onSubmit={() => void state.saveNewPassword()}
         />
     );

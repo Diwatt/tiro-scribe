@@ -2,7 +2,6 @@ import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ButtonKind, PillButton, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import type { HomePatientCard } from '@/ViewModel/Home/Value/HomePatientCard';
 import { HomePatientCardKind } from '@/ViewModel/Home/Value/HomePatientCardKind';
@@ -27,8 +26,8 @@ export function PatientCardPanel({ card, onIdentify }: Props): React.JSX.Element
             style={({ pressed }) => [isNewVoice ? STYLES.ochreCard : STYLES.softCard, pressed && STYLES.pressed]}
         >
             <View style={STYLES.head}>
-                <Text style={STYLES.title}>{title}</Text>
-                <Text style={[STYLES.date, isNewVoice ? STYLES.ochreInk : STYLES.mutedInk]}>{card.dateLabel}</Text>
+                <Text style={STYLES.date}>{card.dateLabel}</Text>
+                <Text style={[STYLES.title, isNewVoice && STYLES.ochreInk]}>{title}</Text>
             </View>
             {card.excerpt === '' ? null : (
                 <Text style={STYLES.excerpt} numberOfLines={2}>
@@ -43,7 +42,7 @@ export function PatientCardPanel({ card, onIdentify }: Props): React.JSX.Element
             <PillButton
                 label={actionLabel}
                 kind={isNewVoice ? ButtonKind.Primary : ButtonKind.Outline}
-                height={Metric.PILL_IN_CARD_HEIGHT}
+                height={48}
                 onPress={() => onIdentify(card.encounterId)}
             />
         </Pressable>
@@ -51,15 +50,14 @@ export function PatientCardPanel({ card, onIdentify }: Props): React.JSX.Element
 }
 
 const STYLES = StyleSheet.create({
-    closest: { fontSize: 13, lineHeight: 18, color: PaperInk.OCHRE_INK },
-    date: { fontSize: 13 },
+    closest: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED },
+    date: { fontSize: 13, color: PaperInk.TEXT_MUTED },
     excerpt: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_READING },
-    head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-    mutedInk: { color: PaperInk.TEXT_MUTED },
+    head: { gap: 2 },
     ochreCard: {
-        gap: 8,
+        gap: 12,
         padding: 16,
-        borderRadius: Metric.RADIUS_CARD,
+        borderRadius: 26,
         borderWidth: 2,
         borderColor: PaperInk.OCHRE,
         backgroundColor: PaperInk.CARD,
@@ -67,12 +65,12 @@ const STYLES = StyleSheet.create({
     ochreInk: { color: PaperInk.OCHRE_INK },
     pressed: { backgroundColor: PaperInk.PAPER },
     softCard: {
-        gap: 8,
+        gap: 12,
         padding: 16,
-        borderRadius: Metric.RADIUS_CARD,
+        borderRadius: 26,
         borderWidth: 1,
         borderColor: PaperInk.LINE,
         backgroundColor: PaperInk.CARD,
     },
-    title: { flexShrink: 1, fontSize: 15, fontWeight: '600', color: PaperInk.TEXT },
+    title: { fontSize: 15, fontWeight: '600', color: PaperInk.TEXT },
 });

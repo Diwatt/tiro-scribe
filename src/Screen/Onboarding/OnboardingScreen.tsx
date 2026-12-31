@@ -15,14 +15,14 @@ import { VaultStepScreen } from './VaultStepScreen';
 import { VoiceStepScreen } from './VoiceStepScreen';
 
 export interface OnboardingScreenProps {
-    onComplete?: () => void;
+    onBack?: () => void;
 }
 
 /**
  * Onboarding wizard: vault (languages + master password), voice calibration, recovery kit.
  * The former practice-profile step is gone; any leftover Profile step falls back to the vault.
  */
-export const OnboardingScreen = observer((_props: OnboardingScreenProps): React.JSX.Element => {
+export const OnboardingScreen = observer(({ onBack }: OnboardingScreenProps): React.JSX.Element => {
     const { locale } = useLocalization();
     const onboarding = Container.get(OnboardingState);
     const step = onboarding.step$.get() ?? OnboardingStep.Account;
@@ -47,7 +47,7 @@ export const OnboardingScreen = observer((_props: OnboardingScreenProps): React.
                 ) : step === OnboardingStep.Recovery ? (
                     <RecoveryKitStepScreen step={stepPosition} total={total} />
                 ) : (
-                    <VaultStepScreen step={stepPosition} total={total} />
+                    <VaultStepScreen step={stepPosition} total={total} onBack={onBack} />
                 )}
             </KeyboardAvoidingView>
         </FormProvider>

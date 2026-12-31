@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { Container } from '@/Core/Container';
-import type { EncounterSummary } from '@/Entity';
+import type { Encounter, EncounterSummary } from '@/Entity';
 import { Localization } from '@/Localization';
 import { type Clock, SystemClock } from '@/Pipeline';
 import type { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
@@ -24,20 +24,22 @@ export class PatientSheetPresenter {
 
     public getView(loaded: LoadedPatientSheet): PatientSheetView {
         const lastEncounter = loaded.getLastEncounter();
+        const encounters = loaded.encounters.map((candidate) => candidate.encounter);
+        const isYearShown = this.isYearShown(encounters);
         const name = this.patientFormatter.getSubjectName(loaded.subject);
 
         return new PatientSheetView(
             loaded.patientUuid,
             name,
             this.patientFormatter.getInitial(name),
-            this.patientFormatter.getRecognisedLabel(loaded.encounters.length),
+            this.patientFormatter.getHistoryLabel(encounters, isYearShown),
             loaded.encounters.length,
-            this.patientFormatter.getFacts(loaded.encounters.map((candidate) => candidate.encounter)),
+            this.patientFormatter.getFacts(encounters),
             lastEncounter?.encounter.getUuid() ?? null,
             this.getLastAgo(lastEncounter),
-            this.getLastTitle(lastEncounter),
+            lastEncounter === null ? '' : this.patientFormatter.getLastTitle(lastEncounter.encounter, isYearShown),
             this.getLastSummary(loaded.lastSummary),
-            this.getRows(loaded.getPreviousEncounters()),
+            this.getRows(loaded.encounters, isYearShown),
             loaded.memorableLabel,
         );
     }
@@ -58,18 +60,26 @@ export class PatientSheetPresenter {
         return lastSummary.getText();
     }
 
-    private getLastTitle(lastEncounter: LoadedPatientEncounter | null): string {
-        if (lastEncounter === null) {
-            return '';
-        }
-
-        return this.patientFormatter.getTitle(lastEncounter.encounter);
+    /** The encounters before the last one, each told by its distance to the one that followed. */
+    private getRows(encountersNewestFirst: readonly LoadedPatientEncounter[], isYearShown: boolean): EncounterRow[] {
+        return encountersNewestFirst
+            .slice(1)
+            .map((candidate, index) =>
+                this.patientFormatter.getRow(
+                    candidate.encounter,
+                    candidate.openingWords,
+                    candidate.isReadable,
+                    (encountersNewestFirst[index] as LoadedPatientEncounter).encounter,
+                    isYearShown,
+                ),
+            );
     }
 
-    private getRows(previousEncounters: readonly LoadedPatientEncounter[]): EncounterRow[] {
-        return previousEncounters.map((candidate) =>
-            this.patientFormatter.getRow(candidate.encounter, candidate.openingWords, candidate.isReadable),
-        );
+    /** The year shows as soon as one encounter is not from the current one. */
+    private isYearShown(encounters: readonly Encounter[]): boolean {
+        const currentYear = dayjs(this.clock.now()).year();
+
+        return encounters.some((encounter) => encounter.getCreatedAt().local().year() !== currentYear);
     }
 }
 

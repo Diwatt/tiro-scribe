@@ -21,10 +21,12 @@ import { ScreenLoadState } from '../ScreenLoad/ScreenLoadState';
 import { ScreenLoadVerdict } from '../ScreenLoad/ScreenLoadVerdict';
 import { PatientSearchLoader } from './PatientSearchLoader';
 import { PatientSearchPresenter } from './PatientSearchPresenter';
+import { StageState } from './Synthesis/StageState';
 import { NoticeKind } from './Value/NoticeKind';
 import type { PatientSearchScreenView } from './Value/PatientSearchScreenView';
 import type { PatientSearchView } from './Value/PatientSearchView';
 import { PatientSearchViewKind } from './Value/PatientSearchViewKind';
+import type { SourceView } from './Synthesis/Value/SourceView';
 import type { PreparationView } from './Value/PreparationView';
 import { ResultTab } from './Value/ResultTab';
 
@@ -64,6 +66,7 @@ export class PatientSearchState {
         private readonly indexPreparer: EmbeddingIndexPreparer,
         private readonly appRouter: AppRouter,
         private readonly logger: AppLogger,
+        public readonly synthesis: StageState,
     ) {
         this.view$ = this.loadState.load$;
     }
@@ -73,6 +76,7 @@ export class PatientSearchState {
         const content = this.getContent();
         if (content !== null && !PatientSearchState.isModelUnavailable(content)) {
             this.publish(this.presenter.getStartView(this.encounters));
+            this.synthesis.offer(this.encounters);
         }
     }
 
@@ -124,6 +128,16 @@ export class PatientSearchState {
         this.appRouter.open(RoutePath.ENCOUNTER, { encounterUuid: encounterId, focusStartMs: startMs });
     }
 
+    /** A source opens its passage at its time, or the summary of its encounter. */
+    public openSource(source: SourceView): void {
+        if (source.startMs === null) {
+            this.appRouter.open(RoutePath.ENCOUNTER, { encounterUuid: source.encounterId, isSummaryOpen: true });
+
+            return;
+        }
+        this.openEncounterAt(source.encounterId, source.startMs);
+    }
+
     public openModels(): void {
         this.appRouter.open(RoutePath.MODELS);
     }
@@ -150,6 +164,7 @@ export class PatientSearchState {
             return;
         }
         this.query$.set(trimmed);
+        this.synthesis.clear();
         this.searchNumber += 1;
         await this.runInTurn((patientId, searchNumber) => this.loadResults(patientId, trimmed, searchNumber));
     }
@@ -186,6 +201,7 @@ export class PatientSearchState {
     }
 
     private forgetSearch(): void {
+        this.synthesis.clear();
         this.searchNumber += 1;
         this.searchedQuery = '';
         this.evolution = null;
@@ -239,6 +255,7 @@ export class PatientSearchState {
             );
         }
         this.publishResults();
+        this.synthesis.offer(this.encounters, query, passages.hits);
         this.logger.debug('[PatientSearchState] results loaded', {
             patientUuid: patientId,
             nbHits: passages.hits.length,
@@ -400,6 +417,7 @@ export class PatientSearchState {
         if (this.getContent()?.kind !== PatientSearchViewKind.Results) {
             this.preparation = this.presenter.getPreparingNotice();
             this.publish(this.presenter.getStartView(this.encounters));
+            this.synthesis.offer(this.encounters);
         }
         this.preparationTask = this.prepareIndex(patientUuid);
         await this.preparationTask;
@@ -416,5 +434,6 @@ Container.register(
             Container.get(EmbeddingIndexPreparer),
             Container.get(AppRouter),
             Container.get(AppLogger),
+            Container.get(StageState),
         ),
 );

@@ -106,7 +106,7 @@ describe('ProgressLineFormatter', () => {
 
         expect(line?.kind).toBe(ProgressLineKind.Running);
         expect(line?.title).toBe(localized((translation) => translation.encounterScreen.progressTranscriptionPhase({ percent: 60 })));
-        expect(line?.detail).toBe(localized((translation) => translation.encounterScreen.progressReadableIn({ minutes: '2 min' })));
+        expect(line?.detail).toBe(localized((translation) => translation.encounterScreen.progressReadableIn({ minutes: 2 })));
     });
 
     it('reads the summary phase once the encounter is readable', () => {
@@ -121,7 +121,7 @@ describe('ProgressLineFormatter', () => {
 
         expect(line?.kind).toBe(ProgressLineKind.Running);
         expect(line?.title).toBe(localized((translation) => translation.encounterScreen.progressSummaryPhase({ percent: 40 })));
-        expect(line?.detail).toBe(localized((translation) => translation.encounterScreen.progressMinutesLeft({ minutes: '12 min' })));
+        expect(line?.detail).toBe(localized((translation) => translation.encounterScreen.progressMinutesLeft({ minutes: 12 })));
     });
 
     it('has no line once the voice is measured and no summary awaits', () => {

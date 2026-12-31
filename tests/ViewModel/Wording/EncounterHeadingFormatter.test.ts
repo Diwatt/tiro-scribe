@@ -87,4 +87,16 @@ describe('EncounterHeadingFormatter', () => {
     it('formats the encounter sheet rank caption from the locale', () => {
         expect(display.getRank(3)).toBe(localized((translation) => translation.encounter.nth({ rank: 3 })));
     });
+
+    it('capitalises the first letter only', () => {
+        expect(EncounterHeadingFormatter.capitalizeFirst('mercredi 4 nov.')).toBe('Mercredi 4 nov.');
+        expect(EncounterHeadingFormatter.capitalizeFirst('')).toBe('');
+    });
+
+    it('cumulates in minutes under one hour, then in hours', () => {
+        expect(display.getTotalDuration(3_120_000)).toBe('52 min');
+        expect(display.getTotalDuration(36_480_000)).toBe(
+            localized((translation) => translation.encounterScreen.durationHours({ hours: 10, minutes: '08' })),
+        );
+    });
 });

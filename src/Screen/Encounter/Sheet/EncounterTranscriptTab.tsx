@@ -17,6 +17,8 @@ interface Props {
     timingNote: string | null;
     focusLineId?: string | null;
     scrollRef?: React.RefObject<ScrollViewInstance | null>;
+    patientKey?: string;
+    patientName?: string;
 }
 
 /** Transcript with timing cues only: response delays, long silences, overlaps and out-of-range pace. */
@@ -26,6 +28,8 @@ export function EncounterTranscriptTab({
     timingNote,
     focusLineId = null,
     scrollRef,
+    patientKey,
+    patientName,
 }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const listOffsetRef = useRef<number | null>(null);
@@ -64,7 +68,7 @@ export function EncounterTranscriptTab({
 
     return (
         <View style={STYLES.list} onLayout={handleListLayout}>
-            <SpeakerTimelineBar timeline={timeline} />
+            <SpeakerTimelineBar timeline={timeline} patientName={patientName} />
             {timingNote === null ? null : <Text style={STYLES.note}>{timingNote}</Text>}
             {lines.length === 0 ? <Text style={STYLES.empty}>{LL.encounterScreen.noSpeechDetected()}</Text> : null}
             {lines.map((line, index) => {
@@ -90,6 +94,7 @@ export function EncounterTranscriptTab({
                             speakerInitial={line.speakerInitial}
                             text={line.text}
                             time={line.time}
+                            patientKey={patientKey}
                             isFirstOfGroup={TranscriptLine.isFirstOfGroup(lines, index)}
                             isLastOfGroup={TranscriptLine.isLastOfGroup(lines, index)}
                             headerAccessory={<TurnAccessory isUncertain={line.isUncertain} pace={pace} />}

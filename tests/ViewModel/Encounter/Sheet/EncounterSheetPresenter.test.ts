@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import type { AppConfig } from '@/Core/AppConfig';
 import { Encounter, EncounterSummary, NamedPatient, NumberedPatient, RecoveryStatus, SpeechTurn } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
@@ -28,7 +29,9 @@ import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptForma
 import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolver';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
+import { EarlierEncounterFormatter } from '@/ViewModel/Encounter/Sheet/Voice/EarlierEncounterFormatter';
 import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
+import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
 
 dayjs.extend(utc);
@@ -45,7 +48,12 @@ const presenter = new EncounterSheetPresenter(
     new SummaryFormatter(localization),
     patientFormatter,
     new VoiceHistoryPresenter(localization, patientFormatter),
-    new VoiceTabPresenter(localization),
+    new VoiceTabPresenter(
+        localization,
+        new EarlierEncounterFormatter(localization),
+        new SampleContent({ isDev: false } as unknown as AppConfig),
+    ),
+    new SampleContent({ isDev: false } as unknown as AppConfig),
 );
 
 const ENCOUNTER = new Encounter({

@@ -1,19 +1,15 @@
-import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import type { Duration } from 'dayjs/plugin/duration';
-import duration from 'dayjs/plugin/duration';
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import { SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { type TranscriptSearchHit, TranscriptSearchRequest, type TranscriptSearchResult } from '@/Retrieval';
+import { TimecodeFormatter } from '../Wording/TimecodeFormatter';
 import { DateFormatter } from './DateFormatter';
 import { PassageExcerpt } from './Value/PassageExcerpt';
 import { PassageView } from './Value/PassageView';
 import { PassagesView } from './Value/PassagesView';
-
-dayjs.extend(duration);
 
 /**
  * PassageFormatter - the passages (G5) of docs/DESIGN.md § 2.8: the
@@ -53,7 +49,7 @@ export class PassageFormatter {
             PassageFormatter.getQuote(excerpts, Ll),
             badgeLabel,
             hit.isExactMatch,
-            Ll.subjectSearch.openAt({ time: PassageFormatter.getTimeLabel(hit.startMs) }),
+            Ll.subjectSearch.openAt({ time: TimecodeFormatter.getTimecode(hit.startMs) }),
         );
     }
 
@@ -149,13 +145,6 @@ export class PassageFormatter {
 
     private static getSpeakerLabel(isTherapist: boolean, Ll: TranslationFunctions): string {
         return isTherapist ? Ll.encounter.you() : Ll.encounter.patient();
-    }
-
-    private static getTimeLabel(startMs: number): string {
-        const total: Duration = dayjs.duration(Math.max(0, startMs));
-        const minutes = Math.floor(total.asMinutes());
-
-        return `${String(minutes).padStart(2, '0')}:${total.format('ss')}`;
     }
 
     /** At the search cap the total is unknown: the title names the closest passages, never a total. */

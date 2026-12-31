@@ -3,7 +3,6 @@ import type { VoiceChangeView } from './VoiceChangeView';
 import { VoiceComparisonVerdict } from './VoiceComparisonVerdict';
 import type { VoiceHeadline } from './VoiceHeadline';
 import type { VoiceMeasureValue } from './VoiceMeasureValue';
-import type { VoiceCurveSet } from './VoiceCurveSet';
 import type { VoiceUsualAspectView } from './VoiceUsualAspectView';
 
 /** The encounter against the patient's habit: what changes (strongest first), what stays usual and the opening sentence. */
@@ -18,7 +17,6 @@ export class ComparedVoiceView {
         public readonly spokenMinutes: number,
         public readonly nbExcludedTurns: number,
         public readonly measures: readonly VoiceMeasureValue[],
-        public readonly curves: VoiceCurveSet,
         public readonly voiceRegistries: VoiceRegisterDistribution | null = null,
     ) {}
 

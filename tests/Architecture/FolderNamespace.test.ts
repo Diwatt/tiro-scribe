@@ -148,7 +148,6 @@ const NAMESPACE_EXCEPTIONS: readonly string[] = [
     'src/ViewModel/Encounter/Sheet/Value/EncounterSheetView.ts -> Encounter',
     'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceChangeView.ts -> Voice',
-    'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceCurveSet.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceFigureView.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapView.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline.ts -> Voice',

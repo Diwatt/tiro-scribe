@@ -40,7 +40,7 @@ const headingFormatter = new EncounterHeadingFormatter(localization);
 const patientFormatter = new PatientFormatter(localization, headingFormatter);
 const previewFormatter = new EncounterPreviewFormatter(localization, patientFormatter);
 const queueFormatter = new QueueFormatter(localization, headingFormatter, new AnalysisStageBuilder(localization));
-const presenter = new HomePresenter(homeFormatter, queueFormatter, previewFormatter, patientFormatter);
+const presenter = new HomePresenter(homeFormatter, queueFormatter, previewFormatter, patientFormatter, headingFormatter);
 
 const NOW_MS = dayjs.utc('2026-11-04T10:30:00Z').valueOf();
 const ENCOUNTER = new Encounter({
@@ -154,7 +154,9 @@ describe('HomePresenter', () => {
 
         expect(view.patientCard?.kind).toBe(HomePatientCardKind.NewVoice);
         expect(view.patientCard?.encounterId).toBe('enc-1');
-        expect(view.patientCard?.dateLabel).toBe(previewFormatter.getPreviewDate(ENCOUNTER.getCreatedAt()));
+        expect(view.patientCard?.dateLabel).toBe(
+            `${previewFormatter.getPreviewDate(ENCOUNTER.getCreatedAt())} · 52 min`,
+        );
         expect(view.patientCard?.excerpt).toBe('The first line.');
         expect(view.patientCard?.closestPatientName).toBe('The wolf man');
     });

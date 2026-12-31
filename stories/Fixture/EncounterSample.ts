@@ -129,7 +129,11 @@ export class EncounterSample {
         [EncounterComparabilityIssue.NotEnoughSpeech],
     );
     public static readonly VOICE_UNAVAILABLE: VoiceComparisonView = Container.get(VoiceTabPresenter).getView(null);
-    public static readonly VOICE_PROCESSING: VoiceComparisonView = Container.get(VoiceTabPresenter).getView(null, true);
+    public static readonly VOICE_PROCESSING: VoiceComparisonView = Container.get(VoiceTabPresenter).getView(
+        null,
+        null,
+        true,
+    );
 
     private static readVoice(
         status: HabitStatus,

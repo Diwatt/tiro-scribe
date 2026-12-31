@@ -35,9 +35,9 @@ const STYLES = StyleSheet.create({
         backgroundColor: 'transparent',
         borderWidth: 1.2,
         borderStyle: 'dashed',
-        borderColor: PaperInk.LINE_STRONG,
+        borderColor: PaperInk.CHEVRON_SOFT,
     },
     item: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     label: { fontSize: 12, color: PaperInk.TEXT_MUTED },
-    usual: { backgroundColor: PaperInk.LINE_STRONG },
+    usual: { backgroundColor: PaperInk.VOICE_EARLIER },
 });

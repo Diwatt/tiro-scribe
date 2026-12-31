@@ -1,4 +1,5 @@
 import type { ProsodyMeasureKind, RecentMark } from '@/Pipeline';
+import type { MomentTimelineView } from './MomentTimelineView';
 import type { VoiceFigureView } from './VoiceFigureView';
 import type { VoiceGapView } from './VoiceGapView';
 import type { VoiceTechnicalRow } from './VoiceTechnicalRow';
@@ -17,5 +18,6 @@ export class VoiceChangeView {
         public readonly recentSince: string,
         public readonly recentLabel: string,
         public readonly technicalRows: readonly VoiceTechnicalRow[],
+        public readonly moments: MomentTimelineView | null = null,
     ) {}
 }

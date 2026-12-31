@@ -11,12 +11,14 @@ import type { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
 import { VoiceFigure } from './VoiceFigure';
 import { VoiceGapScale } from './VoiceGapScale';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
+import { VoiceMomentPanel } from './VoiceMomentPanel';
 import { VoiceTechnicalFigures } from './VoiceTechnicalFigures';
 
 interface Props {
     change: VoiceChangeView;
     historyMeasure?: MeasureView | null;
     onOpenHistory?: () => void;
+    onOpenTranscript?: () => void;
     onBack?: () => void;
 }
 
@@ -25,6 +27,7 @@ export function VoiceChangeExplanation({
     change,
     historyMeasure,
     onOpenHistory,
+    onOpenTranscript,
     onBack,
 }: Props): React.JSX.Element {
     const hasHistory = historyMeasure != null && historyMeasure.getPlottedPoints().length > 0;
@@ -73,6 +76,9 @@ export function VoiceChangeExplanation({
                     <Text style={STYLES.body}>{change.recentSince}</Text>
                 </Panel>
             ) : null}
+            {change.moments === null ? null : (
+                <VoiceMomentPanel moments={change.moments} onOpenTranscript={onOpenTranscript} />
+            )}
             <View style={STYLES.definition}>
                 <Text style={STYLES.definitionTitle}>{LL.voiceTab.definitionTitle()}</Text>
                 <Text style={STYLES.body}>{change.definition}</Text>

@@ -1,6 +1,7 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ButtonKind, PillButton, Text } from '@/Components';
+import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { EncounterSummaryKind, type SummaryContentView } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
 
@@ -34,6 +35,7 @@ export function EncounterSummaryTab({ summary, onGenerate }: Props): React.JSX.E
                     <PillButton
                         label={summary.actionLabel ?? ''}
                         kind={summary.isActionPrimary() ? ButtonKind.Primary : ButtonKind.Outline}
+                        height={Metric.PILL_IN_CARD_HEIGHT}
                         onPress={onGenerate}
                     />
                 ) : null}
@@ -45,8 +47,8 @@ export function EncounterSummaryTab({ summary, onGenerate }: Props): React.JSX.E
 const STYLES = StyleSheet.create({
     card: {
         gap: 10,
-        padding: 18,
-        borderRadius: 22,
+        padding: 16,
+        borderRadius: Metric.RADIUS_CARD,
         borderWidth: 1,
         borderColor: PaperInk.LINE,
         backgroundColor: PaperInk.CARD,

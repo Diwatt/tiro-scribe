@@ -29,7 +29,23 @@ describe('VoiceFormatter', () => {
     });
 
     it('names each measure without direction', () => {
-        expect(VoiceFormatter.getMeasureName(LL, ProsodyMeasureKind.ArticulationRate)).toBe('Débit d’articulation');
+        expect(VoiceFormatter.getMeasureName(LL, ProsodyMeasureKind.ArticulationRate)).toBe('Débit de parole');
+        expect(VoiceFormatter.getMeasureName(LL, ProsodyMeasureKind.MedianPitch)).toBe('Hauteur de voix');
+    });
+
+    it('notes what a measure leaves out or counts', () => {
+        expect(VoiceFormatter.getMeasureNote(LL, ProsodyMeasureKind.ArticulationRate)).toBe('sans compter les pauses');
+        expect(VoiceFormatter.getMeasureNote(LL, ProsodyMeasureKind.LongPauses)).toBe('plus de 2 secondes');
+        expect(VoiceFormatter.getMeasureNote(LL, ProsodyMeasureKind.MedianPitch)).toBeNull();
+    });
+
+    it('words the low and high ends of each fixed scale', () => {
+        expect(VoiceFormatter.getScaleLow(LL, ProsodyMeasureKind.MedianPitch)).toBe('grave');
+        expect(VoiceFormatter.getScaleHigh(LL, ProsodyMeasureKind.MedianPitch)).toBe('aiguë');
+        expect(VoiceFormatter.getScaleLow(LL, ProsodyMeasureKind.ArticulationRate)).toBe('lent');
+        expect(VoiceFormatter.getScaleHigh(LL, ProsodyMeasureKind.ArticulationRate)).toBe('rapide');
+        expect(VoiceFormatter.getScaleLow(LL, ProsodyMeasureKind.LongPauses)).toBe('rares');
+        expect(VoiceFormatter.getScaleHigh(LL, ProsodyMeasureKind.LongPauses)).toBe('fréquentes');
     });
 
     it('names aspects, levels and comparability issues', () => {

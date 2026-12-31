@@ -13,6 +13,10 @@ dayjs.extend(duration);
 export class EncounterHeadingFormatter {
     public constructor(private readonly localization: Localization) {}
 
+    public static capitalizeFirst(text: string): string {
+        return `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}`;
+    }
+
     /** The tag of the heading: transcribed on device, and the audio destruction once verified. */
     public getDeviceTag(standing: AnalysisStanding): string {
         const screen = this.localization.getLL().encounterScreen;
@@ -46,7 +50,22 @@ export class EncounterHeadingFormatter {
 
     /** The encounter sheet's heading title, in the app's date wording. */
     public getTitle(createdAt: Dayjs): string {
-        return createdAt.local().format(this.localization.getLL().encounterScreen.titleFormat());
+        return EncounterHeadingFormatter.capitalizeFirst(
+            createdAt.local().format(this.localization.getLL().encounterScreen.titleFormat()),
+        );
+    }
+
+    /** A cumulated duration: minutes under one hour, then '10 h 08'. */
+    public getTotalDuration(totalDurationMs: number): string {
+        const totalMinutes = this.getMinutes(dayjs.duration(totalDurationMs));
+        if (totalMinutes < 60) {
+            return this.getDuration(totalDurationMs);
+        }
+
+        return this.localization.getLL().encounterScreen.durationHours({
+            hours: Math.floor(totalMinutes / 60),
+            minutes: String(totalMinutes % 60).padStart(2, '0'),
+        });
     }
 
     /** The minutes a duration spans: the plugin's format reads modulo (61 min reads 01). */

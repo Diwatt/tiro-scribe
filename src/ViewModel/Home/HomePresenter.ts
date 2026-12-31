@@ -4,6 +4,7 @@ import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/Enco
 import type { LoadedEncounterPreview } from '@/ViewModel/Encounter/List/Value/LoadedEncounterPreview';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
 import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
+import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { HomeScreenView } from './Value/HomeScreenView';
 import { HomePatientCard } from './Value/HomePatientCard';
@@ -18,6 +19,7 @@ export class HomePresenter {
         private readonly queueFormatter: QueueFormatter,
         private readonly previewFormatter: EncounterPreviewFormatter,
         private readonly patientFormatter: PatientFormatter,
+        private readonly headingFormatter: EncounterHeadingFormatter,
     ) {}
 
     public getPreviews(sources: readonly LoadedEncounterPreview[]): EncounterPreviewView[] {
@@ -28,11 +30,13 @@ export class HomePresenter {
         if (loaded === null) {
             return null;
         }
+        const date = this.previewFormatter.getPreviewDate(loaded.encounter.getCreatedAt());
+        const duration = this.headingFormatter.getDuration(loaded.encounter.getTotalDuration());
 
         return new HomePatientCard(
             loaded.kind,
             loaded.encounter.getUuid(),
-            this.previewFormatter.getPreviewDate(loaded.encounter.getCreatedAt()),
+            `${date} · ${duration}`,
             loaded.excerpt,
             loaded.closest === null ? null : this.patientFormatter.getSubjectName(loaded.closest),
         );
@@ -75,5 +79,6 @@ Container.register(
             Container.get(QueueFormatter),
             Container.get(EncounterPreviewFormatter),
             Container.get(PatientFormatter),
+            Container.get(EncounterHeadingFormatter),
         ),
 );

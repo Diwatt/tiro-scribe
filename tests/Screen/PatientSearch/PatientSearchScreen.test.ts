@@ -14,6 +14,7 @@ import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
+import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
 import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
@@ -70,7 +71,7 @@ const EVOLUTION = evolutionFormatter.getEvolutionView(
     ENCOUNTERS_BY_ID,
     new Map(),
 );
-const START = new StartFormatter(localization, dateFormatter).getStartView(ENCOUNTERS);
+const START = new StartFormatter(localization, dateFormatter, { getSection: () => null } as unknown as ThemeFormatter).getStartView(ENCOUNTERS);
 const RESULTS = new ResultsView(PASSAGES, EVOLUTION);
 
 const isLeaf = (name: string): boolean => !name.startsWith('Patient') || name === 'PatientPassageQuote';

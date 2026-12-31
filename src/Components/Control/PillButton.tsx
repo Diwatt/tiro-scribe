@@ -38,7 +38,8 @@ export function PillButton({
     const isUnavailable = isDisabled || isLoading;
     const palette = isUnavailable ? ButtonPalette.DISABLED : ButtonPalette.of(kind);
     const buttonHeight = isCompact ? Metric.PILL_CHIP_HEIGHT : height;
-    const labelSize = buttonHeight <= Metric.PILL_COMPACT_HEIGHT ? 15 : 17;
+    const labelSize =
+        buttonHeight <= Metric.PILL_IN_CARD_HEIGHT ? 15 : buttonHeight <= Metric.PILL_COMPACT_HEIGHT ? 16 : 17;
 
     return (
         <Pressable

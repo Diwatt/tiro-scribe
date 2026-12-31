@@ -12,6 +12,7 @@ import type { ProgressLine } from '@/ViewModel/Encounter/Sheet/Value/ProgressLin
 import type { EncounterSheetView } from '@/ViewModel/Encounter/Sheet/Value/EncounterSheetView';
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import { EncounterHeading } from './EncounterHeading';
+import { EncounterNoteRow } from './EncounterNoteRow';
 import { EncounterProgressBanner } from './EncounterProgressBanner';
 import { EncounterSummaryTab } from './EncounterSummaryTab';
 import { EncounterTranscriptTab } from './EncounterTranscriptTab';
@@ -31,6 +32,7 @@ interface Props {
     onOpenProgressLine?: (line: ProgressLine) => void;
     onBack?: () => void;
     onExport?: () => void;
+    onOpenNotes?: () => void;
 }
 
 /** One encounter: transcript with timing cues, the voice against the patient's habit, and the summary. */
@@ -91,6 +93,8 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                         timingNote={view.transcriptTab.timingNote}
                         focusLineId={view.transcriptTab.focusLineId}
                         scrollRef={scrollRef}
+                        patientKey={view.heading.patientKey}
+                        patientName={view.heading.patientName}
                     />
                 </View>
             ) : props.selectedTab === EncounterTab.Voice ? (
@@ -100,11 +104,13 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                     voiceHistory={view.voiceTab.history}
                     onSelectChange={props.onSelectVoiceKind}
                     onCloseChange={props.onCloseVoiceChange}
+                    onOpenTranscript={() => props.onSelectTab?.(EncounterTab.Transcript)}
                     onOpenVoiceHistory={view.voiceTab.canOpenVoiceHistory ? props.onOpenVoiceHistory : undefined}
                 />
             ) : (
                 <View style={STYLES.sheet}>
                     <EncounterSummaryTab summary={view.summaryTab.summary} onGenerate={props.onGenerateSummary} />
+                    {view.summaryTab.hasNoteRow ? <EncounterNoteRow onPress={props.onOpenNotes} /> : null}
                 </View>
             )}
         </ScreenFrame>

@@ -10,5 +10,7 @@ export class VoiceMeasureValue {
         public readonly value: number,
         public readonly name: string,
         public readonly valueLabel: string,
+        /** What the measure leaves out or counts, in a few words. */
+        public readonly note: string | null = null,
     ) {}
 }
