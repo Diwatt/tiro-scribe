@@ -504,6 +504,57 @@ describe('ProsodyStep', () => {
         expect(resolver.findInstalled).toHaveBeenCalledTimes(2);
     });
 
+    it('reads the transcription once across the isJobReady calls of one pass and invalidates on release and clear', async () => {
+        await persistTranscription([
+            makeTurn('patient-1', 0, 1_000, 'un deux', 'patient', 0),
+            makeTurn('patient-2', 1_000, 2_000, 'trois quatre', 'patient', 1),
+        ]);
+        const transcriptionSpy = jest.spyOn(encounterRepository, 'findTranscription');
+        const step = buildStep();
+
+        expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
+        expect(await step.isJobReady(encounter.getUuid(), 1)).toBe(true);
+        expect(await step.isJobReady(encounter.getUuid(), 2)).toBe(true);
+        expect(transcriptionSpy).toHaveBeenCalledTimes(1);
+
+        await step.releaseResources();
+        expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
+        expect(transcriptionSpy).toHaveBeenCalledTimes(2);
+
+        await step.clearOutput(encounter.getUuid());
+        expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
+        expect(transcriptionSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it('reloads the turn count when the isJobReady pass moves to another encounter', async () => {
+        await persistTranscription([makeTurn('patient-1', 0, 1_000, 'un deux', 'patient', 0)]);
+        const secondEncounter = new Encounter({
+            encryptedAudioPaths: ['/audio/encounter.dat'],
+            therapistId: encounter.therapistId,
+            languageTag: 'fr',
+            totalDuration: 2_000,
+        });
+        await orm.em.persist(secondEncounter);
+        await orm.em.persist(
+            new Transcription({
+                encounterId: secondEncounter.getUuid(),
+                speechTurns: [
+                    makeTurn('second-1', 0, 1_000, 'trois', 'patient', 0),
+                    makeTurn('second-2', 1_000, 2_000, 'quatre', 'patient', 1),
+                ],
+            }),
+        );
+        await orm.em.flush();
+        const transcriptionSpy = jest.spyOn(encounterRepository, 'findTranscription');
+        const step = buildStep();
+
+        expect(await step.isJobReady(encounter.getUuid(), 0)).toBe(true);
+        expect(await step.isJobReady(secondEncounter.getUuid(), 1)).toBe(true);
+        expect(await step.isJobReady(secondEncounter.getUuid(), 2)).toBe(true);
+        expect(await step.isJobReady(secondEncounter.getUuid(), 3)).toBe(false);
+        expect(transcriptionSpy).toHaveBeenCalledTimes(2);
+    });
+
     it('invalidates the pass cache when the encounter changes', async () => {
         await persistTranscription([makeTurn('patient-1', 0, 1_000, 'un deux', 'patient', 0)]);
         const secondEncounter = new Encounter({

@@ -100,17 +100,13 @@ export class ProsodyStep implements Step {
         return true;
     }
 
-    /** One turn job per turn, then the final encounter-quality job once every turn ran. */
+    /** One turn job per turn, then the final encounter-quality job once every turn ran.
+     * The turn count rides the pass cache: the transcription is read once per pass. */
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
-        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
-        if (encounter == null) {
+        const nbTurns = await this.readTurnCount(encounterId);
+        if (nbTurns === null) {
             return false;
         }
-        const transcription = await this.encounterRepository.findTranscription(encounter);
-        if (transcription === null) {
-            return false;
-        }
-        const nbTurns = transcription.getSpeechTurns().length;
         if (nbTurns > cursor) {
             return true;
         }
@@ -165,10 +161,7 @@ export class ProsodyStep implements Step {
             return this.cachedOrderedTurns;
         }
         const transcription = await this.encounterRepository.findTranscription(encounter);
-        const turns = transcription?.getSpeechTurns() ?? [];
-        const orderedTurns = [...turns].sort(
-            (first, second) => first.startTime - second.startTime || first.endTime - second.endTime,
-        );
+        const orderedTurns = ProsodyStep.sortTurns(transcription?.getSpeechTurns() ?? []);
         this.cachedOrderedTurns = orderedTurns;
 
         return orderedTurns;
@@ -355,6 +348,24 @@ export class ProsodyStep implements Step {
         );
     }
 
+    private async readTurnCount(encounterId: string): Promise<number | null> {
+        if (this.cachedEncounterId === encounterId && this.cachedOrderedTurns !== null) {
+            return this.cachedOrderedTurns.length;
+        }
+        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+        if (encounter == null) {
+            return null;
+        }
+        const transcription = await this.encounterRepository.findTranscription(encounter);
+        if (transcription === null) {
+            return null;
+        }
+        this.resetPassCacheForEncounter(encounterId);
+        this.cachedOrderedTurns = ProsodyStep.sortTurns(transcription.getSpeechTurns());
+
+        return this.cachedOrderedTurns.length;
+    }
+
     private async readTurnSamples(encounter: Encounter, turn: SpeechTurn): Promise<Float32Array> {
         const startSample = Math.round(AudioFormat.getNbSamples(turn.startTime));
         const endSample = Math.round(AudioFormat.getNbSamples(turn.endTime));
@@ -385,6 +396,12 @@ export class ProsodyStep implements Step {
         }
         this.invalidatePassCache();
         this.cachedEncounterId = encounterId;
+    }
+
+    private static sortTurns(turns: readonly SpeechTurn[]): SpeechTurn[] {
+        return [...turns].sort(
+            (first, second) => first.startTime - second.startTime || first.endTime - second.endTime,
+        );
     }
 }
 
