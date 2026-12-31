@@ -244,9 +244,9 @@ export const nominalState = (): DeviceState => {
 };
 
 /** Nominal with a measured headroom sitting in the hysteresis band (between
- * the release 0.6 and the downgrade 0.7): neither cold nor strained. */
+ * the release 0.7 and the downgrade 0.8): neither cold nor strained. */
 export const warmState = (): DeviceState => {
-    return new DeviceState(ThermalStatus.Nominal, 0.65, true, false, false, false, 1.0, roomyMemory());
+    return new DeviceState(ThermalStatus.Nominal, 0.75, true, false, false, false, 1.0, roomyMemory());
 };
 
 export const roomyMemory = (): DeviceMemory => new DeviceMemory(8_000_000_000, 16_000_000_000, false, false);

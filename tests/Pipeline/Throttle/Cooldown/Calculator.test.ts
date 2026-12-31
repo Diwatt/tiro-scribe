@@ -22,8 +22,8 @@ describe('Calculator', () => {
     });
 
     it('owes normal the learned ratio on a warm measured headroom', () => {
-        expect(calculator.compute(Pace.Normal, 20000, stateOf(ThermalStatus.Nominal, 0.65, true), 0.1).durationMs).toBe(2000);
-        expect(calculator.compute(Pace.Normal, 20000, stateOf(ThermalStatus.Nominal, 0.65, true), 0.3).durationMs).toBe(6000);
+        expect(calculator.compute(Pace.Normal, 20000, stateOf(ThermalStatus.Nominal, 0.75, true), 0.1).durationMs).toBe(2000);
+        expect(calculator.compute(Pace.Normal, 20000, stateOf(ThermalStatus.Nominal, 0.75, true), 0.3).durationMs).toBe(6000);
     });
 
     it('never drops a gentle cooldown under half the last job, whatever the learned ratio', () => {
@@ -54,11 +54,11 @@ describe('Calculator', () => {
     });
 
     it('owes no normal cooldown at the exact release threshold', () => {
-        expect(calculator.compute(Pace.Normal, 20000, stateOf(ThermalStatus.Nominal, 0.6, true), 0.1).durationMs).toBe(0);
+        expect(calculator.compute(Pace.Normal, 20000, stateOf(ThermalStatus.Nominal, 0.7, true), 0.1).durationMs).toBe(0);
     });
 
     it('keeps the learned ratio past the release threshold', () => {
-        expect(calculator.compute(Pace.Normal, 20000, stateOf(ThermalStatus.Nominal, 0.61, true), 0.1).durationMs).toBe(2000);
+        expect(calculator.compute(Pace.Normal, 20000, stateOf(ThermalStatus.Nominal, 0.71, true), 0.1).durationMs).toBe(2000);
     });
 
     it('keeps the learned ratio under a power saver even at nominal thermal', () => {

@@ -67,10 +67,16 @@ describe('BrakeDetector', () => {
 
     it('brakes on a measured headroom past the strain threshold, never on an estimated one', () => {
         expect(
-            detector.detect(observationOf({ thermalHeadroom: 0.8, isThermalHeadroomMeasured: true }), new PassAccumulator(), false),
+            detector.detect(observationOf({ thermalHeadroom: 0.81, isThermalHeadroomMeasured: true }), new PassAccumulator(), false),
         ).toBe(RatioChangeReason.HeadroomStrain);
         expect(
-            detector.detect(observationOf({ thermalHeadroom: 0.8, isThermalHeadroomMeasured: false }), new PassAccumulator(), false),
+            detector.detect(observationOf({ thermalHeadroom: 0.81, isThermalHeadroomMeasured: false }), new PassAccumulator(), false),
+        ).toBeNull();
+    });
+
+    it('does not brake on the warm Pixel 10a headroom (nominal, 0.74)', () => {
+        expect(
+            detector.detect(observationOf({ thermalHeadroom: 0.74, isThermalHeadroomMeasured: true }), new PassAccumulator(), false),
         ).toBeNull();
     });
 

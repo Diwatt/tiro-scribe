@@ -242,6 +242,10 @@ describe('Policy', () => {
             expect(decide(false, stateOf(ThermalStatus.Nominal, 0.1, false, false, false, null, true), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Normal));
         });
 
+        it('keeps Normal on the warm Pixel 10a headroom (nominal, 0.74)', () => {
+            expect(decide(false, stateOf(ThermalStatus.Nominal, 0.74, false, false, false, null, true), ExecutionMode.Background)).toEqual(new GrantedPace(Pace.Normal));
+        });
+
         it('holds on cooling when the downgrade reaches paused during a recording', () => {
             const choice = decide(true, stateOf(ThermalStatus.Nominal, 0.9, true, false, false, null, true), ExecutionMode.Background);
 
@@ -518,7 +522,7 @@ describe('Policy', () => {
         it('carries the latch from one reading to the next', () => {
             const first = policyWith(false).decide(strainedState(), ExecutionMode.Background, StrainLatch.released());
             const second = policyWith(false).decide(
-                stateOf(ThermalStatus.Nominal, 0.65, false, false, false, null, true),
+                stateOf(ThermalStatus.Nominal, 0.75, false, false, false, null, true),
                 ExecutionMode.Background,
                 first.strainLatch,
             );

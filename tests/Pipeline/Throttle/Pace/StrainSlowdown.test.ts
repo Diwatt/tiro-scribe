@@ -1,6 +1,6 @@
 /**
  * StrainSlowdown tests: the strain overlay on the pace - the hysteresis of the
- * measured headroom (engage past 0.7, release at 0.6, the band in between holds
+ * measured headroom (engage past 0.8, release at 0.7, the band in between holds
  * the previous state), the latch reset when a state arrives without a measured
  * headroom (an iOS estimate never engages the headroom rule), and the
  * power-saver slow-down with its own reason.
@@ -41,11 +41,15 @@ describe('StrainSlowdown', () => {
     });
 
     it('keeps the pace at the exact headroom downgrade threshold', () => {
-        expect(apply(stateOf(0.7, false, true), Pace.Normal).decision).toEqual(new GrantedPace(Pace.Normal));
+        expect(apply(stateOf(0.8, false, true), Pace.Normal).decision).toEqual(new GrantedPace(Pace.Normal));
+    });
+
+    it('keeps Normal on the warm Pixel 10a headroom (nominal, 0.74)', () => {
+        expect(apply(stateOf(0.74, false, true), Pace.Normal).decision).toEqual(new GrantedPace(Pace.Normal));
     });
 
     it('slows one level down past the headroom downgrade threshold', () => {
-        expect(apply(stateOf(0.71, false, true), Pace.Normal).decision).toEqual(new GrantedPace(Pace.Gentle));
+        expect(apply(stateOf(0.81, false, true), Pace.Normal).decision).toEqual(new GrantedPace(Pace.Gentle));
     });
 
     it('waits on cooling with the headroom reason when the slow-down reaches paused', () => {
@@ -56,17 +60,17 @@ describe('StrainSlowdown', () => {
         expect(decision).toMatchObject({ resumeWhen: ResumeCondition.DeviceCooled });
     });
 
-    it('holds the engagement through the hysteresis band (0.6 < headroom <= 0.7)', () => {
+    it('holds the engagement through the hysteresis band (0.7 < headroom <= 0.8)', () => {
         const first = apply(stateOf(0.9, false, true), Pace.Normal);
-        const second = apply(stateOf(0.65, false, true), Pace.Normal, first.strainLatch);
+        const second = apply(stateOf(0.75, false, true), Pace.Normal, first.strainLatch);
 
         expect(second.decision).toEqual(new GrantedPace(Pace.Gentle));
     });
 
     it('releases the engagement at the release threshold and keeps it released in the band', () => {
         const first = apply(stateOf(0.9, false, true), Pace.Normal);
-        const second = apply(stateOf(0.6, false, true), Pace.Normal, first.strainLatch);
-        const third = apply(stateOf(0.65, false, true), Pace.Normal, second.strainLatch);
+        const second = apply(stateOf(0.7, false, true), Pace.Normal, first.strainLatch);
+        const third = apply(stateOf(0.75, false, true), Pace.Normal, second.strainLatch);
 
         expect(second.decision).toEqual(new GrantedPace(Pace.Normal));
         expect(third.decision).toEqual(new GrantedPace(Pace.Normal));
@@ -79,7 +83,7 @@ describe('StrainSlowdown', () => {
     it('resets the latch when a state arrives without a measured headroom', () => {
         const engaged = apply(stateOf(0.9, false, true), Pace.Normal);
         const reset = apply(stateOf(0.4, false, false), Pace.Normal, engaged.strainLatch);
-        const band = apply(stateOf(0.65, false, true), Pace.Normal, reset.strainLatch);
+        const band = apply(stateOf(0.75, false, true), Pace.Normal, reset.strainLatch);
 
         expect(reset.decision).toEqual(new GrantedPace(Pace.Normal));
         expect(band.decision).toEqual(new GrantedPace(Pace.Normal));

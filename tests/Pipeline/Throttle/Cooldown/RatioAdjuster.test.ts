@@ -145,16 +145,28 @@ describe('RatioAdjuster', () => {
 
         const measuredAdjustment = adjust(
             measured,
-            observationOf({ thermalHeadroom: 0.8, isThermalHeadroomMeasured: true }),
+            observationOf({ thermalHeadroom: 0.81, isThermalHeadroomMeasured: true }),
         );
         const estimatedAdjustment = adjust(
             estimated,
-            observationOf({ thermalHeadroom: 0.8, isThermalHeadroomMeasured: false }),
+            observationOf({ thermalHeadroom: 0.81, isThermalHeadroomMeasured: false }),
         );
 
         expect(measuredAdjustment.change?.reason).toBe(RatioChangeReason.HeadroomStrain);
         expect(estimatedAdjustment.change).toBeNull();
         expect(estimated.calibration.getRatioFor(true)).toBe(0.1);
+    });
+
+    it('does not brake on the warm Pixel 10a headroom (nominal, 0.74)', () => {
+        const state = initialRatioAdjusterState();
+
+        const adjustment = adjust(
+            state,
+            observationOf({ thermalHeadroom: 0.74, isThermalHeadroomMeasured: true }),
+        );
+
+        expect(adjustment.change).toBeNull();
+        expect(state.calibration.getRatioFor(true)).toBe(0.1);
     });
 
     it('brakes under power saver', () => {

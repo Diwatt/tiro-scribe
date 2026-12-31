@@ -429,7 +429,7 @@ describe('StepJobThrottler', () => {
         it('a Nominal headroom wait probes on the delay alone, never subscribing', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, 0.75, true, true, false, false, 1.0, roomyMemory()),
+                new DeviceState(ThermalStatus.Nominal, 0.85, true, true, false, false, 1.0, roomyMemory()),
             );
             const stepJobThrottler = stepJobThrottlerWith(clock, signals);
 
@@ -1106,7 +1106,7 @@ describe('StepJobThrottler', () => {
             await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Vad, 0, true));
 
             stepJobThrottler.resetLearning();
-            signals.setState(new DeviceState(ThermalStatus.Nominal, 0.65, true, false, false, false, 1.0, roomyMemory()));
+            signals.setState(new DeviceState(ThermalStatus.Nominal, 0.75, true, false, false, false, 1.0, roomyMemory()));
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
 
             expect(activity.getReading().pace).toBe(Pace.Gentle);

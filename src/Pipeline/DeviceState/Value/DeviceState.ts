@@ -13,10 +13,12 @@ import { ThermalStatus } from './ThermalStatus';
  * never block.
  */
 export class DeviceState {
-    /** Measured headroom past this normalized level engages strain (downgrade). */
-    public static readonly HEADROOM_DOWNGRADE_THRESHOLD = 0.7;
-    /** Measured headroom at or under this normalized level releases strain. */
-    public static readonly HEADROOM_RELEASE_THRESHOLD = 0.6;
+    /** Measured headroom past this normalized level engages strain (downgrade).
+     * Pixel 10a at nominal thermal cruises at 0.64 and peaks at 0.74: 0.8 keeps a 0.20 margin to SEVERE (1.0). */
+    public static readonly HEADROOM_DOWNGRADE_THRESHOLD = 0.8;
+    /** Measured headroom at or under this normalized level releases strain
+     * (0.1 hysteresis below the downgrade threshold). */
+    public static readonly HEADROOM_RELEASE_THRESHOLD = 0.7;
 
     /** The thermal plateaus at or past severe. */
     private static readonly SEVERE_THERMAL_STATUSES: readonly ThermalStatus[] = [

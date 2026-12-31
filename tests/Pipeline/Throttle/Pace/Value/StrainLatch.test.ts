@@ -15,27 +15,31 @@ describe('StrainLatch', () => {
         expect(latch.isEngaged).toBe(false);
     });
 
-    it('keeps the pace below the downgrade threshold and at the exact threshold', () => {
+    it('keeps released below the downgrade threshold and at the exact threshold', () => {
         expect(StrainLatch.released().withReading(stateOf(0.1, true)).isEngaged).toBe(false);
-        expect(StrainLatch.released().withReading(stateOf(0.7, true)).isEngaged).toBe(false);
+        expect(StrainLatch.released().withReading(stateOf(0.8, true)).isEngaged).toBe(false);
     });
 
     it('engages past the downgrade threshold', () => {
-        expect(StrainLatch.released().withReading(stateOf(0.71, true)).isEngaged).toBe(true);
+        expect(StrainLatch.released().withReading(stateOf(0.81, true)).isEngaged).toBe(true);
     });
 
     it('holds the engagement through the hysteresis band', () => {
         const engaged = StrainLatch.released().withReading(stateOf(0.9, true));
 
-        expect(engaged.withReading(stateOf(0.65, true)).isEngaged).toBe(true);
+        expect(engaged.withReading(stateOf(0.75, true)).isEngaged).toBe(true);
     });
 
     it('releases at the release threshold and keeps it released in the band', () => {
         const engaged = StrainLatch.released().withReading(stateOf(0.9, true));
-        const released = engaged.withReading(stateOf(0.6, true));
+        const released = engaged.withReading(stateOf(0.7, true));
 
         expect(released.isEngaged).toBe(false);
-        expect(released.withReading(stateOf(0.65, true)).isEngaged).toBe(false);
+        expect(released.withReading(stateOf(0.75, true)).isEngaged).toBe(false);
+    });
+
+    it('stays released on the measured Pixel 10a profile (nominal, 0.74)', () => {
+        expect(StrainLatch.released().withReading(stateOf(0.74, true)).isEngaged).toBe(false);
     });
 
     it('resets the latch when a state arrives without a measured headroom', () => {
@@ -43,6 +47,6 @@ describe('StrainLatch', () => {
         const reset = engaged.withReading(stateOf(0.4, false));
 
         expect(reset.isEngaged).toBe(false);
-        expect(reset.withReading(stateOf(0.65, true)).isEngaged).toBe(false);
+        expect(reset.withReading(stateOf(0.75, true)).isEngaged).toBe(false);
     });
 });

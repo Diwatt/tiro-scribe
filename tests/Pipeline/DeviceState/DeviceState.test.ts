@@ -35,6 +35,22 @@ describe(DeviceState, () => {
 
         expect(state.getAvailableRamMb()).toBeNull();
     });
+    it('is cold at or under the measured release threshold and warm above it', () => {
+        const cold = new DeviceState(ThermalStatus.Nominal, 0.7, true, false, false, false, 0.8, null);
+        const warm = new DeviceState(ThermalStatus.Nominal, 0.71, true, false, false, false, 0.8, null);
+
+        expect(cold.isCold()).toBe(true);
+        expect(warm.isCold()).toBe(false);
+    });
+
+    it('keeps the measured Pixel 10a headroom warm and below the downgrade threshold', () => {
+        const pixel = new DeviceState(ThermalStatus.Nominal, 0.74, true, false, false, false, 0.3, null);
+
+        expect(pixel.isCold()).toBe(false);
+        expect(pixel.thermalHeadroom).toBeLessThan(DeviceState.HEADROOM_DOWNGRADE_THRESHOLD);
+        expect(pixel.thermalHeadroom).toBeGreaterThan(DeviceState.HEADROOM_RELEASE_THRESHOLD);
+    });
+
     it('an unknown thermal status is neither cold, nor light-or-worse, nor severe', () => {
         const unknown = DeviceState.unknown();
 
