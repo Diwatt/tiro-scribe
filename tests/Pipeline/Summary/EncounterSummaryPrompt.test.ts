@@ -24,11 +24,13 @@ describe(EncounterSummaryPrompt, () => {
         const system = prompt.getSystemMapSummaryPrompt('fr');
 
         expect(system).toContain(
-            'Summarize this therapy session excerpt in French in one concise paragraph (4 to 6 sentences)',
+            'Summarize this therapy session excerpt in French in one short paragraph (2 to 3 sentences, 40 to 60 words)',
         );
-        expect(system).toContain('covering all key topics the patient discussed, felt, or experienced from start to end.');
+        expect(system).toContain('Open with the concrete thread of the excerpt, then keep only its main factual themes.');
         expect(system).toContain('Always refer to the patient in the third person.');
-        expect(system).toContain('never extrapolate, invent numbers, diagnose, or add facts not explicitly stated.');
+        expect(system).toContain(
+            'Never diagnose, never interpret psychologically, never advise, and never add a fact, a number, or a name that was not explicitly stated.',
+        );
         expect(system).toContain('Plain text only, no bullet points, no title, no commentary.');
     });
 
@@ -44,7 +46,7 @@ describe(EncounterSummaryPrompt, () => {
 
     it('falls back to the text language when the tag is unknown', () => {
         const singleFallback = 'in the same language as the text.';
-        const mapFallback = 'in the same language as the text in one concise paragraph';
+        const mapFallback = 'in the same language as the text in one short paragraph';
 
         expect(prompt.getSystemSinglePassSummaryPrompt(null)).toContain(singleFallback);
         expect(prompt.getSystemSinglePassSummaryPrompt('xx')).toContain(singleFallback);
@@ -54,9 +56,66 @@ describe(EncounterSummaryPrompt, () => {
     it('writes the merged summary in the encounter language with one patient term', () => {
         const system = prompt.getSystemReducePrompt('fr');
 
-        expect(system).toContain('one concise, cohesive summary (1 to 2 short paragraphs) in French.');
-        expect(system).toContain('Refer to the patient consistently with the same term throughout');
+        expect(system).toContain('Merge these sequential summaries of one therapy session into one summary in French.');
+        expect(system).toContain(
+            'Use one constant term for the patient throughout the summary; do not alternate synonyms, and never invent a first name or a gender that was not mentioned.',
+        );
+        expect(system).not.toContain('never alternating synonyms or pronouns');
         expect(prompt.getSystemReducePrompt(null)).toContain('in the same language as the text.');
+    });
+
+    it('asks the single-pass and merged summaries for two short paragraphs with no filler', () => {
+        const single = prompt.getSystemSinglePassSummaryPrompt('fr');
+        const reduce = prompt.getSystemReducePrompt('fr');
+
+        for (const system of [single, reduce]) {
+            expect(system).toContain('60 to 100 words in two short paragraphs separated by a blank line');
+            expect(system).toContain('First paragraph: one short sentence stating the concrete thread of the session.');
+            expect(system).toContain('no secondary detail and no repetition');
+            expect(system).toContain(
+                'Start immediately with the subject or the concrete situation; never open with a generic introduction such as "In this session…" or "Au cours de cette séance…".',
+            );
+            expect(system).not.toContain('Never open with filler such as');
+        }
+        expect(single).toContain('the main factual themes or events P explicitly described or expressed');
+        expect(single).not.toContain('discussed, felt, or experienced');
+        expect(reduce).toContain('with only the main factual themes or events');
+    });
+
+    it('carries the same pre-MDR rule on all three summary instructions', () => {
+        const rule =
+            'Never diagnose, never interpret psychologically, never advise, and never add a fact, a number, or a name that was not explicitly stated.';
+
+        for (const system of [
+            prompt.getSystemMapSummaryPrompt('fr'),
+            prompt.getSystemReducePrompt('fr'),
+            prompt.getSystemSinglePassSummaryPrompt('fr'),
+        ]) {
+            expect(system).toContain(rule);
+        }
+    });
+
+    it('separates the patient from the therapist on the map and single-pass summaries', () => {
+        const rule =
+            'Focus strictly on what P says explicitly and never attribute to P the questions, reformulations, or hypotheses of T.';
+
+        expect(prompt.getSystemMapSummaryPrompt('fr')).toContain(rule);
+        expect(prompt.getSystemSinglePassSummaryPrompt('fr')).toContain(rule);
+    });
+
+    it('keeps a greetings-only excerpt to one short sentence on the map summary', () => {
+        expect(prompt.getSystemMapSummaryPrompt('fr')).toContain(
+            'If the excerpt holds only greetings or logistics, say so in one short sentence instead of filling 40 to 60 words.',
+        );
+    });
+
+    it('locks the merged summary to plain text without headings, markdown or block mentions', () => {
+        const system = prompt.getSystemReducePrompt('fr');
+
+        expect(system).toContain(
+            'Plain text only: no title, no headings, no bullet points, no markdown, no mention of blocks or segments.',
+        );
+        expect(system).toContain('No "block 1", no "first part". No commentary.');
     });
 
     it('keeps the single-pass output free of structure and of an example to copy', () => {
@@ -83,7 +142,7 @@ describe(EncounterSummaryPrompt, () => {
     });
 
     it('bumps the prompt version when the wording changes', () => {
-        expect(EncounterSummaryPrompt.VERSION).toBe('8');
+        expect(EncounterSummaryPrompt.VERSION).toBe('9');
     });
 
     it('labels the speakers without numbering the turns', () => {
@@ -104,5 +163,15 @@ describe(EncounterSummaryPrompt, () => {
 
         expect(user).toContain('[block 1] Premier bloc.');
         expect(user).toContain('[block 2] Second bloc.');
+    });
+
+    it('skips empty blocks and renumbers the remaining ones in the merge call', () => {
+        const user = prompt.formatReduceUser([
+            new SummaryBlock(0, 0, 1_000, 'Premier bloc.'),
+            new SummaryBlock(1, 1_000, 2_000, '   '),
+            new SummaryBlock(2, 2_000, 3_000, 'Troisième bloc.'),
+        ]);
+
+        expect(user).toBe('Summaries:\n[block 1] Premier bloc.\n[block 2] Troisième bloc.');
     });
 });

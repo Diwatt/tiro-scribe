@@ -11,21 +11,36 @@ import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
  * persisted block; re-running old summaries is the step's contract version.
  */
 export class EncounterSummaryPrompt {
-    public static readonly VERSION = '8';
+    public static readonly VERSION = '9';
     public static readonly MAP_INSTRUCTION =
-        'Summarize this therapy session excerpt in {language} in one concise paragraph (4 to 6 sentences), ' +
-        'covering all key topics the patient discussed, felt, or experienced from start to end. Always refer to the ' +
-        'patient in the third person. Stick strictly to the transcript: never extrapolate, invent numbers, diagnose, ' +
-        'or add facts not explicitly stated. Ignore greetings and small talk. Plain text only, no bullet points, no ' +
-        'title, no commentary.';
+        'Summarize this therapy session excerpt in {language} in one short paragraph (2 to 3 sentences, 40 to 60 words). ' +
+        'Open with the concrete thread of the excerpt, then keep only its main factual themes. Focus strictly on what P says ' +
+        'explicitly and never attribute to P the questions, reformulations, or hypotheses of T. Always refer to the patient ' +
+        'in the third person. Stick strictly to the transcript. Never diagnose, never interpret psychologically, never ' +
+        'advise, and never add a fact, a number, or a name that was not explicitly stated. Ignore greetings and small talk. ' +
+        'Start immediately with the subject or the concrete situation; never open with a generic introduction such as ' +
+        '"In this session…" or "Au cours de cette séance…". If the excerpt holds only greetings or logistics, say so in ' +
+        'one short sentence instead of filling 40 to 60 words. Plain text only, no bullet points, no title, no commentary.';
     public static readonly REDUCE_INSTRUCTION =
-        'Merge these sequential summaries of one therapy session into one concise, cohesive summary ' +
-        '(1 to 2 short paragraphs) in {language}. Do not add facts, advice, or diagnosis. Refer to the patient ' +
-        'consistently with the same term throughout, never alternating synonyms or pronouns. Plain text only.';
+        'Merge these sequential summaries of one therapy session into one summary in {language}. Keep 60 to 100 words ' +
+        'in two short paragraphs separated by a blank line. First paragraph: one short sentence stating the concrete ' +
+        'thread of the session. Second paragraph: 2 to 3 short sentences with only the main factual themes or events, ' +
+        'no secondary detail and no repetition. Start immediately with the subject or the concrete situation; never ' +
+        'open with a generic introduction such as "In this session…" or "Au cours de cette séance…". Never diagnose, ' +
+        'never interpret psychologically, never advise, and never add a fact, a number, or a name that was not ' +
+        'explicitly stated. Use one constant term for the patient throughout the summary; do not alternate synonyms, ' +
+        'and never invent a first name or a gender that was not mentioned. Plain text only: no title, no headings, no ' +
+        'bullet points, no markdown, no mention of blocks or segments. No "block 1", no "first part". No commentary.';
     public static readonly SINGLE_PASS_INSTRUCTION =
-        'Summarize this therapy session excerpt in {language}. Focus on what the patient discussed, felt, or ' +
-        'experienced. Stick strictly to the transcript. Ignore greetings and small talk. Plain text only, no ' +
-        'bullet points, no title, no commentary.';
+        'Summarize this therapy session excerpt in {language}. Write 60 to 100 words in two short paragraphs separated ' +
+        'by a blank line. First paragraph: one short sentence stating the concrete thread of the session. Second ' +
+        'paragraph: 2 to 3 short sentences with only the main factual themes or events P explicitly described or ' +
+        'expressed, no secondary detail and no repetition. Focus strictly on what P says explicitly and never attribute ' +
+        'to P the questions, reformulations, or hypotheses of T. Start immediately with the subject or the concrete ' +
+        'situation; never open with a generic introduction such as "In this session…" or "Au cours de cette séance…". ' +
+        'Always refer to the patient in the third person. Stick strictly to the transcript. Never diagnose, never ' +
+        'interpret psychologically, never advise, and never add a fact, a number, or a name that was not explicitly ' +
+        'stated. Ignore greetings and small talk. Plain text only, no bullet points, no title, no commentary.';
     public static readonly SPEAKER_HEADER = 'Speakers: T = therapist, P = patient.';
 
     public constructor(private readonly language: PromptLanguage) {}
@@ -42,7 +57,10 @@ export class EncounterSummaryPrompt {
     public formatReduceUser(blocks: readonly SummaryBlock[]): string {
         const lines = ['Summaries:'];
         for (const block of blocks) {
-            lines.push(`[block ${block.index + 1}] ${block.text.trim()}`);
+            const text = block.text.trim();
+            if (text !== '') {
+                lines.push(`[block ${lines.length}] ${text}`);
+            }
         }
 
         return lines.join('\n');
