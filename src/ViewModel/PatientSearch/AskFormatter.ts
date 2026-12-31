@@ -23,7 +23,7 @@ export class AskFormatter {
             Ll.subjectSearch.title(),
             this.getSubtitle(encounters, Ll),
             Ll.subjectSearch.placeholder(),
-            [Ll.subjectSearch.exampleSleep(), Ll.subjectSearch.exampleLastTime()],
+            [Ll.subjectSearch.exampleTheme(), Ll.subjectSearch.examplePerson()],
             Ll.subjectSearch.examples(),
             Ll.subjectSearch.searchAction(),
             Ll.subjectSearch.privacyNote(),

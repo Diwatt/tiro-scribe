@@ -1000,6 +1000,8 @@ type RootTranslation = {
         newVoice: string;
         /** MMM D */
         dateFormat: string;
+        /** MMM D, YYYY */
+        dateFormatWithYear: string;
     };
     patientSheet: {
         /** Recognised by voice · {count} encounters */
@@ -1597,14 +1599,14 @@ type RootTranslation = {
         subtitleMany: RequiredParams<'count' | 'date'>;
         /** No sessions */
         subtitleEmpty: string;
-        /** When was sleep mentioned? */
+        /** A theme, a name or a precise moment… */
         placeholder: string;
         /** Examples */
         examples: string;
-        /** How has sleep changed? */
-        exampleSleep: string;
-        /** What was talked about last time? */
-        exampleLastTime: string;
+        /** sleep */
+        exampleTheme: string;
+        /** their mother */
+        examplePerson: string;
         /** Search */
         searchAction: string;
         /** Computed on this phone, nothing is sent. */
@@ -2722,6 +2724,8 @@ export type TranslationFunctions = {
         newVoice: () => LocalizedString;
         /** MMM D */
         dateFormat: () => LocalizedString;
+        /** MMM D, YYYY */
+        dateFormatWithYear: () => LocalizedString;
     };
     patientSheet: {
         /** Recognised by voice · {count} encounters */
@@ -3270,10 +3274,10 @@ export type TranslationFunctions = {
         placeholder: () => LocalizedString;
         /** Examples */
         examples: () => LocalizedString;
-        /** How has sleep changed? */
-        exampleSleep: () => LocalizedString;
-        /** What was talked about last time? */
-        exampleLastTime: () => LocalizedString;
+        /** sleep */
+        exampleTheme: () => LocalizedString;
+        /** their mother */
+        examplePerson: () => LocalizedString;
         /** Search */
         searchAction: () => LocalizedString;
         /** Computed on this phone, nothing is sent. */
