@@ -105,7 +105,8 @@ export class TherapistVoiceReferenceLoader {
         return farVector;
     }
 
-    /** Diagnostic-only deterministic fingerprint (length + rolling hash), no secret material. */
+    /** Diagnostic-only deterministic fingerprint (length + rolling hash), logged at
+     * debug level only: no secret material, and silent in release builds. */
     private static keyFingerprint(secret: string): string {
         let hash = 0;
         for (let index = 0; index < secret.length; index += 1) {

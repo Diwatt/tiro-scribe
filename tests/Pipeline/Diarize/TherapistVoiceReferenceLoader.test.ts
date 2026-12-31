@@ -94,6 +94,30 @@ describe('TherapistVoiceReferenceLoader', () => {
         expect(await enrollment.load()).toBeNull();
     });
 
+    it('should log only a debug fingerprint of the projection key, never the key itself', async () => {
+        const debug = jest.fn();
+        const info = jest.fn();
+        const enrollment = new TherapistVoiceReferenceLoader(
+            { findCurrent: jest.fn().mockResolvedValue(makeTherapist()) } as never,
+            { getDerivedKey: jest.fn(() => 'derived-key') } as never,
+            {
+                getModel: jest.fn(async () => ({ getConfig: () => ({ embeddingDim: 4 }) })),
+            } as never,
+            { create: jest.fn(() => new ProjectionMatrix(new Float32Array([1, 1, 1, 1]))) } as never,
+            { debug, error: jest.fn(), info } as unknown as AppLogger,
+        );
+
+        await enrollment.load();
+
+        expect(info).not.toHaveBeenCalled();
+        expect(JSON.stringify(debug.mock.calls)).not.toContain('derived-key');
+        expect(debug).toHaveBeenCalledWith('[TherapistVoiceReferenceLoader] voice reference resolved', {
+            therapistUuid: 'therapist-uuid-7',
+            hasFarVector: false,
+            keyFingerprint: expect.stringMatching(/^len=\d+ hash=\d+$/),
+        });
+    });
+
     it('should return null on a legacy biocode measured at another embedding dimension, without touching the projection', async () => {
         const legacyTherapist = {
             uuid: 'therapist-legacy-128',
