@@ -103,13 +103,15 @@ describe('Patient (entity)', () => {
         expect(patient.getBiocodeWeight()).toBe(2);
     });
 
-    it('leaves a provisional patient biocode untouched when a session arrives', () => {
+    it('folds a session into a provisional patient biocode too', () => {
         const patient = new Patient({ biocode: [1, 0], biocodeWeight: 1, isConfirmed: false });
 
         patient.mergeBiocode([0, 1], 3);
 
-        expect(patient.getBiocode()).toEqual([1, 0]);
-        expect(patient.getBiocodeWeight()).toBe(1);
+        expect(patient.getBiocode()[0]).toBeCloseTo(0.316228, 5);
+        expect(patient.getBiocode()[1]).toBeCloseTo(0.948683, 5);
+        expect(patient.getBiocodeWeight()).toBe(4);
+        expect(patient.getIsConfirmed()).toBe(false);
     });
 
     it('initialises an empty biocode from the first merged session', () => {

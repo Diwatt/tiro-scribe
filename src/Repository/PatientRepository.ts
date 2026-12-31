@@ -57,20 +57,29 @@ export class PatientRepository extends AbstractRepository<Patient> {
         return candidates[0] ?? null;
     }
 
-    /** The confirmed compatible patients whose biocode clears the floor, closest first. */
+    /** The compatible patients, confirmed or provisional, whose biocode clears the floor, closest first. */
     public async findCandidatesByBiocode(
         biocode: Biocode,
         floor: number,
         limit = 2,
     ): Promise<PatientCandidate[]> {
-        return PatientRepository.getCandidates(await this.findAll(), biocode, floor, limit);
+        return PatientRepository.getCandidates(await this.findAll(), biocode, floor, limit, false);
+    }
+
+    /** The confirmed compatible patients whose biocode clears the floor, closest first. */
+    public async findConfirmedCandidatesByBiocode(
+        biocode: Biocode,
+        floor: number,
+        limit = 2,
+    ): Promise<PatientCandidate[]> {
+        return PatientRepository.getCandidates(await this.findAll(), biocode, floor, limit, true);
     }
 
     /** Whether a confirmed compatible patient already exists: the first app subject is confirmed without asking. */
     public async hasConfirmedCompatiblePatient(biocode: Biocode): Promise<boolean> {
         const patients = await this.findAll();
 
-        return patients.some((patient) => PatientRepository.isComparablePatient(patient, biocode));
+        return patients.some((patient) => PatientRepository.isConfirmedCompatiblePatient(patient, biocode));
     }
 
     /** Stores the therapist-chosen symbolic label of one patient; a blank label
@@ -90,16 +99,16 @@ export class PatientRepository extends AbstractRepository<Patient> {
         await this.getEntityManager().refresh(patient);
     }
 
-    /** Folds one confirmed session biocode into the patient's cumulative unit biocode.
-     * A provisional patient never absorbs a session; another-model rows are never merged. */
-    public async mergeConfirmedBiocode(
+    /** Folds one session biocode into the patient's cumulative unit biocode,
+     * confirmed or provisional. Another-model rows are never merged. */
+    public async mergeBiocode(
         patient: Patient,
         sessionBiocode: Biocode,
         weight: number,
     ): Promise<void> {
         await this.runWrite(async (entityManager) => {
             const stored = await entityManager.findOne(Patient, { uuid: patient.getUuid() });
-            if (stored === null || !stored.getIsConfirmed()) {
+            if (stored === null) {
                 return;
             }
             if (!SpeakerModelContract.isCompatible(stored.getBiocodeModelVersion())) {
@@ -134,13 +143,17 @@ export class PatientRepository extends AbstractRepository<Patient> {
         biocode: Biocode,
         floor: number,
         limit: number,
+        confirmedOnly: boolean,
     ): PatientCandidate[] {
         if (limit <= 0) {
             return [];
         }
         const candidates: PatientCandidate[] = [];
         for (const patient of patients) {
-            if (!PatientRepository.isComparablePatient(patient, biocode)) {
+            const isComparable = confirmedOnly
+                ? PatientRepository.isConfirmedCompatiblePatient(patient, biocode)
+                : PatientRepository.isCompatiblePatient(patient, biocode);
+            if (!isComparable) {
                 continue;
             }
             const similarity = VectorMath.getCosine(biocode.getVector(), patient.getBiocode());
@@ -152,10 +165,7 @@ export class PatientRepository extends AbstractRepository<Patient> {
         return candidates.sort((first, second) => second.similarity - first.similarity).slice(0, limit);
     }
 
-    private static isComparablePatient(patient: Patient, biocode: Biocode): boolean {
-        if (!patient.getIsConfirmed()) {
-            return false;
-        }
+    private static isCompatiblePatient(patient: Patient, biocode: Biocode): boolean {
         const storedBiocode = patient.getBiocode();
 
         return (
@@ -164,6 +174,10 @@ export class PatientRepository extends AbstractRepository<Patient> {
             biocode.isCompatibleWith(storedBiocode.length) &&
             SpeakerModelContract.isCompatible(patient.getBiocodeModelVersion())
         );
+    }
+
+    private static isConfirmedCompatiblePatient(patient: Patient, biocode: Biocode): boolean {
+        return patient.getIsConfirmed() && PatientRepository.isCompatiblePatient(patient, biocode);
     }
 
 }

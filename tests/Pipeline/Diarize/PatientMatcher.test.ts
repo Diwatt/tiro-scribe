@@ -9,6 +9,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { Patient } from '@/Entity/Patient';
 import { Biocode, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
+import { VectorMath } from '@/Math';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
 import { PatientCandidate } from '@/Repository/Value/PatientCandidate';
@@ -17,8 +18,8 @@ import { PatientMatcher } from '@/Pipeline/Diarize/PatientMatcher';
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const makeEncounter = (patientId: string | null = null): Encounter =>
-    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', encryptedAudioPaths: ['recordings/encounter-1.dat'], patientId });
+const makeEncounter = (patientId: string | null = null, uuid = 'encounter-1'): Encounter =>
+    new Encounter({ therapistId: 'therapist-1', uuid, encryptedAudioPaths: [`recordings/${uuid}.dat`], patientId });
 
 const makePatient = (uuid: string): Patient =>
     new Patient({ uuid, biocode: [0.9, 0.1], biocodeModelVersion: SpeakerModelContract.MODEL_VERSION });
@@ -29,13 +30,17 @@ const makeCandidate = (uuid: string, similarity: number): PatientCandidate =>
 const makePatientRepository = (options: {
     hasConfirmed?: boolean;
     candidates?: PatientCandidate[];
+    confirmedCandidates?: PatientCandidate[];
     nextDisplayRank?: number;
 } = {}): PatientRepository =>
     ({
         findCandidatesByBiocode: jest.fn().mockResolvedValue(options.candidates ?? []),
+        findConfirmedCandidatesByBiocode: jest
+            .fn()
+            .mockResolvedValue(options.confirmedCandidates ?? options.candidates ?? []),
         getNextDisplayRank: jest.fn().mockResolvedValue(options.nextDisplayRank ?? 1),
         hasConfirmedCompatiblePatient: jest.fn().mockResolvedValue(options.hasConfirmed ?? false),
-        mergeConfirmedBiocode: jest.fn(async (): Promise<void> => {}),
+        mergeBiocode: jest.fn(async (): Promise<void> => {}),
         persist: jest.fn(async (patient: Patient): Promise<Patient> => patient),
     }) as unknown as PatientRepository;
 
@@ -86,7 +91,7 @@ describe('PatientMatcher first subject and explicit attachment', () => {
         expect(created.getDisplayRank()).toBe(1);
         expect(created.getBiocodeWeight()).toBe(12.5);
         expect(encounterRepository.attachPatient).toHaveBeenCalledWith(encounter, created.getUuid(), null);
-        expect(patientRepository.mergeConfirmedBiocode).not.toHaveBeenCalled();
+        expect(patientRepository.mergeBiocode).not.toHaveBeenCalled();
     });
 
     it('falls back to a one-session weight when the speech duration is unavailable', async () => {
@@ -113,7 +118,7 @@ describe('PatientMatcher silent attachment', () => {
 
         expect(patientRepository.findCandidatesByBiocode).toHaveBeenCalledWith(expect.any(Biocode), 0.55, 2);
         expect(encounterRepository.attachPatient).toHaveBeenCalledWith(encounter, 'patient-1', null);
-        expect(patientRepository.mergeConfirmedBiocode).toHaveBeenCalledWith(best.patient, biocode, 180);
+        expect(patientRepository.mergeBiocode).toHaveBeenCalledWith(best.patient, biocode, 180);
         expect(patientRepository.persist).not.toHaveBeenCalled();
     });
 
@@ -141,7 +146,7 @@ describe('PatientMatcher silent attachment', () => {
 
         await attach(matcher, encounter, 30_000);
 
-        expect(patientRepository.mergeConfirmedBiocode).not.toHaveBeenCalled();
+        expect(patientRepository.mergeBiocode).not.toHaveBeenCalled();
         const provisional = (patientRepository.persist as jest.Mock).mock.calls[0][0] as Patient;
         expect(provisional.getIsConfirmed()).toBe(false);
         expect(provisional.getDisplayRank()).toBe(4);
@@ -194,8 +199,51 @@ describe('PatientMatcher grey zone and new voice', () => {
 
         const provisional = (patientRepository.persist as jest.Mock).mock.calls[0][0] as Patient;
         expect(provisional.getIsConfirmed()).toBe(false);
-        expect(patientRepository.mergeConfirmedBiocode).not.toHaveBeenCalled();
+        expect(patientRepository.mergeBiocode).not.toHaveBeenCalled();
         expect(encounterRepository.attachPatient).toHaveBeenCalledWith(encounter, provisional.getUuid(), null);
+    });
+
+    it('never suggests a provisional candidate in the grey zone', async () => {
+        const encounter = makeEncounter();
+        const provisionalCandidate = makeCandidate('patient-provisional', 0.7);
+        provisionalCandidate.patient.setIsConfirmed(false);
+        const patientRepository = makePatientRepository({
+            hasConfirmed: true,
+            candidates: [provisionalCandidate],
+            confirmedCandidates: [],
+        });
+        const encounterRepository = makeEncounterRepository();
+        const matcher = new PatientMatcher(patientRepository, encounterRepository, makeLogger());
+
+        await attach(matcher, encounter);
+
+        const provisional = (patientRepository.persist as jest.Mock).mock.calls[0][0] as Patient;
+        expect(encounterRepository.attachPatient).toHaveBeenCalledWith(encounter, provisional.getUuid(), null);
+        expect(patientRepository.mergeBiocode).not.toHaveBeenCalled();
+    });
+
+    it('suggests the closest confirmed candidate even when a provisional ranks first', async () => {
+        const encounter = makeEncounter();
+        const provisionalCandidate = makeCandidate('patient-provisional', 0.7);
+        provisionalCandidate.patient.setIsConfirmed(false);
+        const confirmedCandidate = makeCandidate('patient-confirmed', 0.6);
+        const patientRepository = makePatientRepository({
+            hasConfirmed: true,
+            candidates: [provisionalCandidate, confirmedCandidate],
+            confirmedCandidates: [confirmedCandidate],
+            nextDisplayRank: 3,
+        });
+        const encounterRepository = makeEncounterRepository();
+        const matcher = new PatientMatcher(patientRepository, encounterRepository, makeLogger());
+
+        await attach(matcher, encounter);
+
+        const provisional = (patientRepository.persist as jest.Mock).mock.calls[0][0] as Patient;
+        expect(encounterRepository.attachPatient).toHaveBeenCalledWith(
+            encounter,
+            provisional.getUuid(),
+            'patient-confirmed',
+        );
     });
 
     it('keeps the grey zone candidate when the best candidate sits exactly on the floor', async () => {
@@ -229,5 +277,113 @@ describe('PatientMatcher below-floor candidate', () => {
         const provisional = (patientRepository.persist as jest.Mock).mock.calls[0][0] as Patient;
         expect(provisional.getIsConfirmed()).toBe(false);
         expect(encounterRepository.attachPatient).toHaveBeenCalledWith(encounter, provisional.getUuid(), null);
+    });
+});
+
+describe('PatientMatcher provisional multi-session grouping', () => {
+    const makeInMemoryRepository = (initial: readonly Patient[]) => {
+        const patients = [...initial];
+        const candidatesOf = (
+            pool: readonly Patient[],
+            biocode: Biocode,
+            floor: number,
+            limit: number,
+        ): PatientCandidate[] =>
+            pool
+                .filter(
+                    (patient) =>
+                        patient.getBiocode().length > 0 &&
+                        patient.getBiocodeModelVersion() === SpeakerModelContract.MODEL_VERSION,
+                )
+                .map(
+                    (patient) =>
+                        new PatientCandidate(
+                            patient,
+                            VectorMath.getCosine(biocode.getVector(), patient.getBiocode()),
+                        ),
+                )
+                .filter((candidate) => candidate.similarity >= floor)
+                .sort((first, second) => second.similarity - first.similarity)
+                .slice(0, limit);
+        const repository = {
+            findCandidatesByBiocode: jest.fn(async (biocode: Biocode, floor: number, limit = 2) =>
+                candidatesOf(patients, biocode, floor, limit),
+            ),
+            findConfirmedCandidatesByBiocode: jest.fn(async (biocode: Biocode, floor: number, limit = 2) =>
+                candidatesOf(
+                    patients.filter((patient) => patient.getIsConfirmed()),
+                    biocode,
+                    floor,
+                    limit,
+                ),
+            ),
+            getNextDisplayRank: jest.fn(async () => patients.length + 1),
+            hasConfirmedCompatiblePatient: jest.fn(async () =>
+                patients.some((patient) => patient.getIsConfirmed()),
+            ),
+            mergeBiocode: jest.fn(async (patient: Patient, biocode: Biocode, weight: number) => {
+                patient.mergeBiocode(biocode.getVector(), weight);
+            }),
+            persist: jest.fn(async (patient: Patient) => {
+                patients.push(patient);
+
+                return patient;
+            }),
+        } as unknown as PatientRepository;
+
+        return { repository, patients };
+    };
+
+    const makeInMemoryEncounters = (): EncounterRepository =>
+        ({
+            attachPatient: jest.fn(
+                async (encounter: Encounter, patientUuid: string, suggestedPatientId: string | null) => {
+                    encounter.setPatientId(patientUuid);
+                    encounter.setSuggestedPatientId(suggestedPatientId);
+                },
+            ),
+        }) as unknown as EncounterRepository;
+
+    it('groups three sessions of one unconfirmed voice on one provisional subject and sums their weights', async () => {
+        const first = new Patient({
+            uuid: 'patient-first',
+            biocode: [0, 1],
+            biocodeModelVersion: SpeakerModelContract.MODEL_VERSION,
+            biocodeWeight: 1,
+            isConfirmed: true,
+        });
+        const { repository, patients } = makeInMemoryRepository([first]);
+        const encounterRepository = makeInMemoryEncounters();
+        const matcher = new PatientMatcher(repository, encounterRepository, makeLogger());
+        const encounters = [
+            makeEncounter(null, 'enc-1'),
+            makeEncounter(null, 'enc-2'),
+            makeEncounter(null, 'enc-3'),
+        ];
+        const weights = [60_000, 45_000, 30_000];
+        const biocodes = [
+            new Biocode([0.9, 0.1], 1),
+            new Biocode([0.89, 0.11], 1),
+            new Biocode([0.91, 0.09], 1),
+        ];
+        for (let index = 0; index < encounters.length; index += 1) {
+            await matcher.attachMatchingPatient(
+                encounters[index] as Encounter,
+                biocodes[index] as Biocode,
+                weights[index],
+            );
+        }
+        const provisionals = patients.filter((patient) => !patient.getIsConfirmed());
+
+        expect(provisionals).toHaveLength(1);
+        const provisional = provisionals[0] as Patient;
+        expect(encounters.map((encounter) => encounter.getPatientId())).toEqual([
+            provisional.getUuid(),
+            provisional.getUuid(),
+            provisional.getUuid(),
+        ]);
+        expect(provisional.getBiocodeWeight()).toBeCloseTo(135, 5);
+        expect(repository.mergeBiocode).toHaveBeenCalledTimes(2);
+        expect(repository.persist).toHaveBeenCalledTimes(1);
     });
 });

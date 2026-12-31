@@ -22,7 +22,7 @@ const Schema = defineEntity({
         biocode: p.json<number[]>().onCreate(() => []),
         /** Speaker model version the stored biocode was measured with ('' for legacy rows). */
         biocodeModelVersion: p.string().default(''),
-        /** Cumulative weight of the confirmed sessions folded into the biocode (legacy rows count as 1). */
+        /** Cumulative weight of the sessions folded into the biocode (legacy rows count as 1). */
         biocodeWeight: p.float().default(1),
         /** UTC, stored as ISO string. */
         createdAt: p.type(DayjsType).onCreate(() => dayjs.utc()),
@@ -130,13 +130,10 @@ export class Patient extends Schema.class {
         return this.uuid;
     }
 
-    /** Folds one confirmed session biocode into the cumulative unit biocode,
-     * weighted by the session weight and renormalized; provisional patients
-     * never absorb a session. */
+    /** Folds one matched session biocode into the cumulative unit biocode,
+     * weighted by the session weight and renormalized; a provisional subject
+     * absorbs its matched sessions the same way. */
     public mergeBiocode(vector: readonly number[], weight: number): void {
-        if (!this.getIsConfirmed()) {
-            return;
-        }
         const stored = this.biocode ?? [];
         const addedWeight = Math.max(weight, 0);
         if (stored.length === 0) {

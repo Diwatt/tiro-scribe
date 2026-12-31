@@ -3,17 +3,18 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { Patient } from '@/Entity/Patient';
 import { type Biocode, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
-import type { PatientCandidate } from '@/Repository/Value/PatientCandidate';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
+import type { PatientCandidate } from '@/Repository/Value/PatientCandidate';
 
 /**
  * PatientMatcher - the multi-session identity: the patient repository offers
- * the confirmed patients whose biocode clears the candidate floor, and the
- * matcher either silently attaches the encounter above the calibrated
- * thresholds, or creates a provisional patient waiting for the user
- * confirmation (DESIGN §2.3 B). An encounter that already carries an explicit
- * patient keeps it: the matcher never overwrites a manual attachment.
+ * the compatible patients, confirmed or provisional, whose biocode clears the
+ * candidate floor, and the matcher either silently attaches the encounter
+ * above the calibrated thresholds, or creates a provisional patient waiting
+ * for the user confirmation (DESIGN §2.3 B). A suggested candidate is always
+ * a confirmed patient. An encounter that already carries an explicit patient
+ * keeps it: the matcher never overwrites a manual attachment.
  */
 export class PatientMatcher {
     /** Calibrated on CAM++ 250f (Mac, 27/12): 16 same-speaker pairs scored
@@ -80,7 +81,7 @@ export class PatientMatcher {
             )
         ) {
             await this.encounterRepository.attachPatient(encounter, best.patient.getUuid(), null);
-            await this.patientRepository.mergeConfirmedBiocode(best.patient, patientBiocode, weight);
+            await this.patientRepository.mergeBiocode(best.patient, patientBiocode, weight);
             this.logger.debug('[PatientMatcher] encounter attached to an existing patient', {
                 encounterUuid: encounter.getUuid(),
                 patientUuid: best.patient.getUuid(),
@@ -92,15 +93,7 @@ export class PatientMatcher {
             return;
         }
 
-        const hasUniqueCandidate =
-            best !== null &&
-            PatientMatcher.isAboveThreshold(
-                best,
-                second,
-                PatientMatcher.CANDIDATE_FLOOR,
-                PatientMatcher.CANDIDATE_MIN_MARGIN,
-            );
-        const suggestedPatientId = hasUniqueCandidate ? best.patient.getUuid() : null;
+        const suggestedPatientId = await this.getSuggestedPatientId(patientBiocode);
         const provisional = await this.createPatient(patientBiocode, weight, false);
         await this.encounterRepository.attachPatient(encounter, provisional.getUuid(), suggestedPatientId);
         this.logger.debug('[PatientMatcher] provisional patient created', {
@@ -111,6 +104,30 @@ export class PatientMatcher {
             margin: best === null ? null : PatientMatcher.getMargin(best, second),
             weight,
         });
+    }
+
+    /** The closest confirmed candidate when the grey zone names one; a provisional subject is never suggested. */
+    private async getSuggestedPatientId(patientBiocode: Biocode): Promise<string | null> {
+        const candidates = await this.patientRepository.findConfirmedCandidatesByBiocode(
+            patientBiocode,
+            PatientMatcher.CANDIDATE_FLOOR,
+            2,
+        );
+        const best = candidates[0] ?? null;
+        const second = candidates[1] ?? null;
+        if (
+            best === null ||
+            !PatientMatcher.isAboveThreshold(
+                best,
+                second,
+                PatientMatcher.CANDIDATE_FLOOR,
+                PatientMatcher.CANDIDATE_MIN_MARGIN,
+            )
+        ) {
+            return null;
+        }
+
+        return best.patient.getUuid();
     }
 
     private static isAboveThreshold(
@@ -143,11 +160,7 @@ export class PatientMatcher {
         return Math.round(value * 1000) / 1000;
     }
 
-    private async createPatient(
-        patientBiocode: Biocode,
-        weight: number,
-        isConfirmed: boolean,
-    ): Promise<Patient> {
+    private async createPatient(patientBiocode: Biocode, weight: number, isConfirmed: boolean): Promise<Patient> {
         const displayRank = await this.patientRepository.getNextDisplayRank();
 
         return this.patientRepository.persist(

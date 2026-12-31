@@ -137,7 +137,7 @@ describe('PatientRepository findCandidatesByBiocode', () => {
             isConfirmed: options.isConfirmed ?? true,
         });
 
-    test('returns confirmed compatible candidates closest first, limited to two by default', async () => {
+    test('returns compatible candidates, confirmed or provisional, closest first and limited to two by default', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
         await repository.persist(makeRankedPatient('patient-a', [1, 0]));
@@ -161,7 +161,7 @@ describe('PatientRepository findCandidatesByBiocode', () => {
         await orm.close(true);
     });
 
-    test('skips provisional patients and incompatible models', async () => {
+    test('includes provisional patients and skips incompatible models', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
         await repository.persist(makeRankedPatient('patient-provisional', [1, 0], { isConfirmed: false }));
@@ -169,6 +169,21 @@ describe('PatientRepository findCandidatesByBiocode', () => {
         await repository.persist(makeRankedPatient('patient-confirmed', [0.9, 0.1]));
 
         const candidates = await repository.findCandidatesByBiocode(new Biocode([1, 0], 1), 0.55);
+
+        expect(candidates.map((candidate) => candidate.patient.getUuid())).toEqual([
+            'patient-provisional',
+            'patient-confirmed',
+        ]);
+        await orm.close(true);
+    });
+
+    test('findConfirmedCandidatesByBiocode keeps only confirmed compatible patients', async () => {
+        const orm = await createTestOrm([Patient]);
+        const repository = orm.em.getRepository(Patient);
+        await repository.persist(makeRankedPatient('patient-provisional', [1, 0], { isConfirmed: false }));
+        await repository.persist(makeRankedPatient('patient-confirmed', [0.9, 0.1]));
+
+        const candidates = await repository.findConfirmedCandidatesByBiocode(new Biocode([1, 0], 1), 0.55);
 
         expect(candidates.map((candidate) => candidate.patient.getUuid())).toEqual(['patient-confirmed']);
         await orm.close(true);
@@ -187,7 +202,7 @@ describe('PatientRepository findCandidatesByBiocode', () => {
     });
 });
 
-describe('PatientRepository mergeConfirmedBiocode', () => {
+describe('PatientRepository mergeBiocode', () => {
     test('folds the session vector with its weight, renormalized', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
@@ -199,7 +214,7 @@ describe('PatientRepository mergeConfirmedBiocode', () => {
         });
         await repository.persist(patient);
 
-        await repository.mergeConfirmedBiocode(patient, new Biocode([0, 1], 1), 1);
+        await repository.mergeBiocode(patient, new Biocode([0, 1], 1), 1);
 
         const stored = await repository.findOne({ uuid: 'patient-merged' });
         expect(stored?.getBiocode()[0]).toBeCloseTo(Math.SQRT1_2, 5);
@@ -219,7 +234,7 @@ describe('PatientRepository mergeConfirmedBiocode', () => {
         });
         await repository.persist(patient);
 
-        await repository.mergeConfirmedBiocode(patient, new Biocode([0, 1], 1), 3);
+        await repository.mergeBiocode(patient, new Biocode([0, 1], 1), 3);
 
         const stored = await repository.findOne({ uuid: 'patient-weighted' });
         expect(stored?.getBiocode()[0]).toBeCloseTo(0.316228, 5);
@@ -228,7 +243,7 @@ describe('PatientRepository mergeConfirmedBiocode', () => {
         await orm.close(true);
     });
 
-    test('never updates a provisional patient', async () => {
+    test('folds into a provisional patient too', async () => {
         const orm = await createTestOrm([Patient]);
         const repository = orm.em.getRepository(Patient);
         const patient = new Patient({
@@ -240,11 +255,13 @@ describe('PatientRepository mergeConfirmedBiocode', () => {
         });
         await repository.persist(patient);
 
-        await repository.mergeConfirmedBiocode(patient, new Biocode([0, 1], 1), 5);
+        await repository.mergeBiocode(patient, new Biocode([0, 1], 1), 5);
 
         const stored = await repository.findOne({ uuid: 'patient-provisional' });
-        expect(stored?.getBiocode()).toEqual([1, 0]);
-        expect(stored?.getBiocodeWeight()).toBe(2);
+        expect(stored?.getBiocode()[0]).toBeCloseTo(0.371391, 5);
+        expect(stored?.getBiocode()[1]).toBeCloseTo(0.928477, 5);
+        expect(stored?.getBiocodeWeight()).toBe(7);
+        expect(stored?.getIsConfirmed()).toBe(false);
         await orm.close(true);
     });
 
@@ -259,7 +276,7 @@ describe('PatientRepository mergeConfirmedBiocode', () => {
         });
         await repository.persist(patient);
 
-        await repository.mergeConfirmedBiocode(patient, new Biocode([0, 1], 1), 5);
+        await repository.mergeBiocode(patient, new Biocode([0, 1], 1), 5);
 
         const stored = await repository.findOne({ uuid: 'patient-legacy' });
         expect(stored?.getBiocode()).toEqual([1, 0]);
