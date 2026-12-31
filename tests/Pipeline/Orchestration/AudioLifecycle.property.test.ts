@@ -323,7 +323,8 @@ class LifecycleWorld {
     }
 
     /** Replays one Quint event: a model `run` event is one job, not a full
-     * pass, so the worker stops right after the first persisted job. */
+     * pass; the stop lands after the checkpoint persist, so the shred and
+     * encounter finalization in persistNewCursor still run before the loop ends. */
     public async applyQuintTrace(event: QuintTraceEvent): Promise<void> {
         await this.applyAction(event.toAction(), event.kind === LifecycleActionKind.Run);
         await this.assertMatchesExpectation(event.expectation);
@@ -572,6 +573,12 @@ class LifecycleWorld {
                 return (...callArgs: unknown[]): unknown => {
                     this.throwOnCrashPoint();
                     const result = call.apply(target, callArgs);
+                    if (result instanceof Promise) {
+                        return result.then((value: unknown): unknown => {
+                            this.afterRepositoryWrite(String(property), callArgs);
+                            return value;
+                        });
+                    }
                     this.afterRepositoryWrite(String(property), callArgs);
                     return result;
                 };
@@ -741,18 +748,6 @@ describe('Audio lifecycle property', () => {
         ]);
     });
 
-    // Quint counter-example (stuttering after a failed shred): the next boot destroys the audio,
-    // so the code holds and only the model's fairness assumption is defeated by the stutter.
-    it('destroys the audio on the next boot after a failed shred', async () => {
-        await replay([
-            { kind: LifecycleActionKind.Run, step: StepKey.Vad, crashAfter: 0 },
-            { kind: LifecycleActionKind.Run, step: StepKey.Vad, crashAfter: 0 },
-            { kind: LifecycleActionKind.Run, step: StepKey.Asr, crashAfter: 0 },
-            { kind: LifecycleActionKind.Run, step: StepKey.EncounterSummary, crashAfter: 0 },
-            { kind: LifecycleActionKind.FailDestroy, step: StepKey.Asr, crashAfter: 0 },
-            { kind: LifecycleActionKind.Run, step: StepKey.Asr, crashAfter: 0 },
-        ]);
-    });
 
     describe('Quint trace replay', () => {
         for (const trace of QuintTrace.loadAll()) {

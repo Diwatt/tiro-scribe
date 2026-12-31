@@ -211,7 +211,8 @@ module audio_lifecycle {
     }
   }
 
-  /// A model version replaced: the boot that follows rewinds the outdated step.
+  /// A model version replaced: the boot that follows rewinds the outdated step
+  /// and resumes a fresh process.
   action bumpVersion(stepKey: str): bool = {
     val nextState = boot(
       cursor,
@@ -232,7 +233,7 @@ module audio_lifecycle {
       isAudioOnDisk' = nextState.audioOnDisk,
       isFailNextDestroy' = nextState.failNextDestroy,
       isCrashed' = isCrashed,
-      isPaused' = isPaused,
+      isPaused' = false,
       isRunToggled' = isRunToggled,
       isRestartToggled' = isRestartToggled,
       lastEvent' = BUMP_VERSION,

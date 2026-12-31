@@ -36,6 +36,17 @@ module audio_lifecycle_traces {
       .then(runJob(ASR))
       .then(runJob(SUMMARY))
 
+  run pausedBumpVersionTest =
+    init
+      .then(runJob(VAD))
+      .then(pause)
+      .then(bumpVersion(VAD))
+      .then(runJob(VAD))
+      .then(runJob(VAD))
+      .then(runJob(ASR))
+      .then(runJob(ASR))
+      .then(runJob(SUMMARY))
+
   run failedShredCaughtAtBootTest =
     init
       .then(runJob(VAD))

@@ -1,13 +1,62 @@
 name: Quint model
 
-# Re-verifies the audio lifecycle model (R1–R5) with TLC. Manual only: the
-# model changes rarely, so it is re-run on demand.
+# Fast parity + trace replay runs on PRs touching the model or the pipeline.
+# Full TLC verification stays manual: the model changes rarely and TLC is
+# heavier than the daily loop needs.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/Model/**'
+      - 'tests/Pipeline/Orchestration/**'
+      - 'tests/Architecture/StepGraphNeutrality.test.ts'
+      - 'src/Pipeline/**'
+      - 'scripts/QuintTraces.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/quint-model.yml'
+  push:
+    branches: [main, dev]
+    paths:
+      - 'tests/Model/**'
+      - 'tests/Pipeline/Orchestration/**'
+      - 'tests/Architecture/StepGraphNeutrality.test.ts'
+      - 'src/Pipeline/**'
+      - 'scripts/QuintTraces.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/quint-model.yml'
 
 jobs:
+  parity:
+    name: 🧪 Quint parity & trace replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check model parity and replay traces
+        run: pnpm run quint:replay
+
+      - name: Check ast-grep guards
+        run: pnpm exec ast-grep scan scripts/QuintTraces.ts tests/Model tests/Pipeline/Orchestration tests/Architecture/StepGraphNeutrality.test.ts
+
   verify:
     name: 🧮 Quint model (TLC)
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
