@@ -1,10 +1,16 @@
-import { ExecuTorchProgram, ExecuTorchRunInput, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
+import {
+    ExecuTorchDimension,
+    ExecuTorchParameter,
+    ExecuTorchProgram,
+    ExecuTorchRuntime,
+} from '@/InferenceModel/ExecuTorch';
 import { Pitch } from '@/InferenceModel/Pitch/Pitch';
-import { InferenceModelDownloaderException, PitchException } from '@/Exception';
+import { ExecuTorchException, InferenceModelDownloaderException, PitchException } from '@/Exception';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { File } from 'expo-file-system';
+import { ExecuTorchTestBackend, ExecuTorchTestTensor } from '../../helpers/ExecuTorchTestBackend';
 
 const CONFIG_YAML = `
 pitch_args:
@@ -21,32 +27,60 @@ const PITCH_BINS = 360;
 const VOICED_BIN = 12;
 const VOICED_HZ = 10 * Math.pow(2, (VOICED_BIN * 20) / 1200);
 
+const defaultActivations = (): Float32Array => {
+    const values = new Float32Array(PITCH_BINS);
+    values[VOICED_BIN] = 0.92;
+
+    return values;
+};
+
 const makeArtifact = (options: { text?: string | null; uri?: string }): ModelArtifact =>
     new ModelArtifact(
         { exists: true, text: async () => options.text ?? '' } as unknown as File,
         options.uri ?? '/bundle/artifact',
     );
 
+const constantDims = (shape: readonly number[]): ExecuTorchDimension[] =>
+    shape.map((value) => ExecuTorchDimension.constant(value));
+
 interface Harness {
     readonly pitch: Pitch;
     readonly downloader: { ensureDownloaded: jest.Mock; getArtifact: jest.Mock; repairIfCorrupted: jest.Mock };
-    readonly executorch: { load: jest.Mock; run: jest.Mock };
+    readonly backend: ExecuTorchTestBackend;
     readonly disposeProgram: jest.Mock;
+    readonly programInputs: Float32Array[];
 }
 
 const createHarness = (options: {
     configText?: string | null;
     activations?: Float32Array;
+    hasForwardOutput?: boolean;
 } = {}): Harness => {
     const disposeProgram = jest.fn();
-    const program = new ExecuTorchProgram('/bundle/crepe.pte', new Map(), new Map(), new Map(), null, jest.fn(), disposeProgram);
-
-    const activations =
-        options.activations ?? (() => {
-            const values = new Float32Array(PITCH_BINS);
-            values[VOICED_BIN] = 0.92;
-            return values;
-        })();
+    const activations = options.activations ?? defaultActivations();
+    const programInputs: Float32Array[] = [];
+    const outputSchema = new Map<string, readonly ExecuTorchParameter[]>(
+        options.hasForwardOutput === false
+            ? []
+            : [['forward', [ExecuTorchParameter.tensor('float32', constantDims([1, PITCH_BINS]))]]],
+    );
+    const program = new ExecuTorchProgram(
+        '/bundle/crepe.pte',
+        new Map(),
+        outputSchema,
+        new Map(),
+        null,
+        () => {
+            throw new Error('the pitch path must not call the synchronous execute');
+        },
+        disposeProgram,
+        async (_methodName, inputs, outputTensors) => {
+            programInputs.push(Float32Array.from((inputs[0] as ExecuTorchTestTensor).data as Float32Array));
+            (outputTensors[0] as ExecuTorchTestTensor).writeFloat(activations);
+        },
+    );
+    const backend = new ExecuTorchTestBackend();
+    backend.program = program;
 
     const downloader = {
         ensureDownloaded: jest.fn().mockResolvedValue({ config: { capability: 'pitch' } }),
@@ -59,31 +93,26 @@ const createHarness = (options: {
         }),
     };
 
-    const executorch = {
-        load: jest.fn().mockResolvedValue(program),
-        run: jest.fn().mockResolvedValue([activations]),
-    };
-
     const pitch = new Pitch(
         downloader as unknown as Downloader,
-        executorch as unknown as ExecuTorchRuntime,
+        new ExecuTorchRuntime(backend),
         { debug: jest.fn(), error: jest.fn() } as unknown as AppLogger,
     );
 
-    return { pitch, downloader, executorch, disposeProgram };
+    return { pitch, downloader, backend, disposeProgram, programInputs };
 };
 
 describe('Pitch', () => {
     describe('initialize', () => {
         it('downloads the bundle, loads the program and parses the config', async () => {
-            const { pitch, downloader, executorch } = createHarness();
+            const { pitch, downloader, backend } = createHarness();
 
             await pitch.initialize();
 
             expect(downloader.ensureDownloaded).toHaveBeenCalledWith('pitch');
             expect(downloader.getArtifact).toHaveBeenCalledWith('pitch', 'encoder');
             expect(downloader.getArtifact).toHaveBeenCalledWith('pitch', 'config');
-            expect(executorch.load).toHaveBeenCalledWith('/bundle/crepe.pte');
+            expect(backend.requestedPaths).toEqual(['/bundle/crepe.pte']);
             expect(await pitch.isReady()).toBe(true);
             expect(pitch.getConfig().frameSamples).toBe(FRAME_SAMPLES);
             expect(pitch.getConfig().voicedThreshold).toBe(0.5);
@@ -114,19 +143,27 @@ describe('Pitch', () => {
 
             await expect(pitch.initialize()).rejects.toThrow(InferenceModelDownloaderException);
         });
+
+        it('disposes the allocated input tensor when the program declares no forward output', async () => {
+            const { pitch, backend } = createHarness({ hasForwardOutput: false });
+
+            await expect(pitch.initialize()).rejects.toThrow(ExecuTorchException);
+            expect(backend.createdTensors).toHaveLength(1);
+            expect(backend.createdTensors.every((tensor) => tensor.nbDisposes === 1)).toBe(true);
+            expect(() => pitch.getConfig()).toThrow(PitchException);
+        });
     });
 
     describe('run', () => {
         it('converts the peak activation bin into a pitch frequency', async () => {
-            const { pitch, executorch } = createHarness();
+            const { pitch, backend } = createHarness();
             await pitch.initialize();
 
             const estimate = await pitch.run(new Float32Array(FRAME_SAMPLES));
 
             expect(estimate.hz).toBeCloseTo(VOICED_HZ, 6);
             expect(estimate.confidence).toBeCloseTo(0.92, 6);
-            const [, runInputs] = executorch.run.mock.calls[0] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
-            expect(runInputs[0].shape).toEqual([1, FRAME_SAMPLES]);
+            expect(backend.createdTensors[0].shape).toEqual([1, FRAME_SAMPLES]);
         });
 
         it('returns zero hz when the peak confidence is below the voiced threshold', async () => {
@@ -142,15 +179,15 @@ describe('Pitch', () => {
         });
 
         it('rejects a frame of the wrong length without running the program', async () => {
-            const { pitch, executorch } = createHarness();
+            const { pitch, programInputs } = createHarness();
             await pitch.initialize();
 
             await expect(pitch.run(new Float32Array(FRAME_SAMPLES + 1))).rejects.toThrow(PitchException);
-            expect(executorch.run).not.toHaveBeenCalled();
+            expect(programInputs).toEqual([]);
         });
 
         it('normalizes a copy of the frame identically at -40 dBFS and 0 dBFS without mutating the input', async () => {
-            const { pitch, executorch } = createHarness();
+            const { pitch, programInputs } = createHarness();
             await pitch.initialize();
             const makeFrame = (amplitude: number): Float32Array => {
                 const frame = new Float32Array(FRAME_SAMPLES);
@@ -168,10 +205,8 @@ describe('Pitch', () => {
             await pitch.run(quiet);
             await pitch.run(loud);
 
-            const [, firstInputs] = executorch.run.mock.calls[0] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
-            const [, secondInputs] = executorch.run.mock.calls[1] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
-            const quietNormalized = firstInputs[0].data as Float32Array;
-            const loudNormalized = secondInputs[0].data as Float32Array;
+            const quietNormalized = programInputs[0] as Float32Array;
+            const loudNormalized = programInputs[1] as Float32Array;
             expect(quietNormalized).toHaveLength(FRAME_SAMPLES);
             for (let index = 0; index < FRAME_SAMPLES; index++) {
                 expect(loudNormalized[index]).toBeCloseTo(quietNormalized[index] as number, 5);
@@ -181,13 +216,12 @@ describe('Pitch', () => {
         });
 
         it('keeps a silent frame normalized to zeros without any NaN', async () => {
-            const { pitch, executorch } = createHarness();
+            const { pitch, programInputs } = createHarness();
             await pitch.initialize();
 
             await pitch.run(new Float32Array(FRAME_SAMPLES));
 
-            const [, inputs] = executorch.run.mock.calls[0] as unknown as [ExecuTorchProgram, ExecuTorchRunInput[]];
-            const normalized = inputs[0].data as Float32Array;
+            const normalized = programInputs[0] as Float32Array;
             expect(Array.from(normalized).every((value) => value === 0)).toBe(true);
         });
 
@@ -195,6 +229,19 @@ describe('Pitch', () => {
             const { pitch } = createHarness();
 
             await expect(pitch.run(new Float32Array(FRAME_SAMPLES))).rejects.toThrow(PitchException);
+        });
+
+        it('reuses the same input and output tensors across frames and yields the same estimate every time', async () => {
+            const { pitch, backend } = createHarness();
+            await pitch.initialize();
+            const frame = new Float32Array(FRAME_SAMPLES).fill(0.25);
+
+            const first = await pitch.run(frame);
+            for (let index = 0; index < 19; index++) {
+                expect(await pitch.run(frame)).toEqual(first);
+            }
+
+            expect(backend.createdTensors).toHaveLength(2);
         });
     });
 
@@ -207,6 +254,18 @@ describe('Pitch', () => {
 
             expect(disposeProgram).toHaveBeenCalled();
             expect(() => pitch.getConfig()).toThrow(PitchException);
+        });
+
+        it('disposes every preallocated tensor once, even when called twice', async () => {
+            const { pitch, backend } = createHarness();
+            await pitch.initialize();
+            await pitch.run(new Float32Array(FRAME_SAMPLES));
+
+            await pitch.dispose();
+            await pitch.dispose();
+
+            expect(backend.createdTensors).toHaveLength(2);
+            expect(backend.createdTensors.every((tensor) => tensor.nbDisposes === 1)).toBe(true);
         });
     });
 });
