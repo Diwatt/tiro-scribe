@@ -43,6 +43,9 @@ export class VadStep implements Step {
     public static readonly ESTIMATED_RAM_BYTES = 64_000_000;
     /** [TO BE CALIBRATED ON DEVICE] the audio one vad job covers. */
     public static readonly JOB_SLICE_MS = 60_000;
+    /** One event-loop yield every 16 decrypted chunks (~8 s of audio); the
+     * abort signal stays checked on every chunk. */
+    public static readonly YIELD_EVERY_N_CHUNKS = 16;
 
     public readonly key = StepKey.Vad;
     public readonly dependsOn: readonly StepKey[] = [];
@@ -104,6 +107,8 @@ export class VadStep implements Step {
         const timings = new PipelineStopwatch();
         const sliceEndMs = cursor + this.jobSliceMs;
         const runs: CutPhrase[] = [];
+        let nbChunksRead = 0;
+        let yieldMs = 0;
 
         while (!recordingCut.isExhausted() && recordingCut.getCoveredMs() < sliceEndMs) {
             if (signal.aborted) {
@@ -114,9 +119,14 @@ export class VadStep implements Step {
                 return cursor;
             }
             runs.push(...(await recordingCut.cutNextChunk(timings)));
-            // the JS thread breathes between chunks: the vad windows of a whole
-            // slice run synchronously, the timers and the UI get a window back
-            await EventLoop.yield();
+            nbChunksRead += 1;
+            // the JS thread breathes every 16 chunks: the timers and the UI get
+            // a window back without paying a frame per 512 ms chunk
+            if (nbChunksRead % VadStep.YIELD_EVERY_N_CHUNKS === 0) {
+                const yieldStartedAt = Date.now();
+                await EventLoop.yield();
+                yieldMs += Date.now() - yieldStartedAt;
+            }
         }
         runs.push(...(await recordingCut.cutRemainder(timings)));
 
@@ -158,7 +168,9 @@ export class VadStep implements Step {
             coveredMs: newCursor,
             nbRuns: runs.length,
             decryptMs: timings.getMs(PipelinePhase.Decrypt),
+            convertMs: timings.getMs(PipelinePhase.Convert),
             vadMs: timings.getMs(PipelinePhase.Vad),
+            yieldMs,
         });
 
         return newCursor;

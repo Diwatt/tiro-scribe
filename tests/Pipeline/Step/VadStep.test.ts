@@ -8,6 +8,7 @@
 
 import { ENTITY_CLASSES } from '@/Entity';
 import { Encounter } from '@/Entity/Encounter';
+import { EventLoop } from '@/Core/EventLoop';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Therapist } from '@/Entity/Therapist';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
@@ -324,6 +325,72 @@ describe('VadStep', () => {
 
         const next = await runSlot(step, vad, encounter, 0);
         expect(next).toBeGreaterThan(0);
+    });
+
+    it('yields to the event loop every 16 chunks and logs the convert and yield durations', async () => {
+        const logger = makeLogger();
+        const yieldSpy = jest.spyOn(EventLoop, 'yield').mockResolvedValue();
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() => {
+            const reader = new StepTestReader(makeAmplitudeChunks(CONTINUOUS_AMPLITUDES, 16));
+            mockReader.current = reader;
+
+            return Promise.resolve(reader.asReader());
+        });
+        encounter.setTotalDuration(CONTINUOUS_DURATION_MS);
+        const wholeStep = new TestPolicyVadStep(
+            new PcmSampleConverter(),
+            spokenPhraseRepository,
+            encounterRepository,
+            vadTrackRepository,
+            logger,
+            CONTINUOUS_DURATION_MS,
+        );
+
+        await runSlot(wholeStep, new StepTestVad(CONTINUOUS_SCRIPT), encounter, 0);
+
+        // 64 chunks of 16 frames: one yield every 16 chunks, never one per chunk
+        expect(yieldSpy).toHaveBeenCalledTimes(4);
+        const jobDoneCall = (logger.debug as jest.Mock).mock.calls.find(([message]) => message === '[VadStep] job done');
+        expect(jobDoneCall?.[1]).toEqual(expect.objectContaining({ convertMs: expect.any(Number), yieldMs: expect.any(Number) }));
+        yieldSpy.mockRestore();
+    });
+
+    it('checks the abort signal on every chunk without waiting for a yield', async () => {
+        const controller = new AbortController();
+        const chunks = makeAmplitudeChunks(CONTINUOUS_AMPLITUDES, 16);
+        const close = jest.fn(async (): Promise<void> => {});
+        const abortingReader = {
+            async *[Symbol.asyncIterator]() {
+                for (let index = 0; index < chunks.length; index += 1) {
+                    if (index === 2) {
+                        controller.abort();
+                    }
+                    yield { data: chunks[index], isLast: index === chunks.length - 1 };
+                }
+            },
+            close,
+        };
+        (SecureRecorder.openDecryptedStream as jest.Mock).mockImplementation(() =>
+            Promise.resolve(abortingReader as unknown as DecryptedStreamReader),
+        );
+        encounter.setTotalDuration(CONTINUOUS_DURATION_MS);
+        const wholeStep = new TestPolicyVadStep(
+            new PcmSampleConverter(),
+            spokenPhraseRepository,
+            encounterRepository,
+            vadTrackRepository,
+            makeLogger(),
+            CONTINUOUS_DURATION_MS,
+        );
+        const yieldSpy = jest.spyOn(EventLoop, 'yield').mockResolvedValue();
+
+        const cursor = await runSlot(wholeStep, new StepTestVad(CONTINUOUS_SCRIPT), encounter, 0, controller.signal);
+
+        expect(cursor).toBe(0);
+        expect(await persistedRunsOf(encounter)).toEqual([]);
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(yieldSpy).not.toHaveBeenCalled();
+        yieldSpy.mockRestore();
     });
 
     it('persists a phrase whose emission lands one slice after the slice its endMs belongs to', async () => {
