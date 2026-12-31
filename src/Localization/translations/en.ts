@@ -713,6 +713,7 @@ const en: BaseTranslation = {
         stableTitle: 'Their voice matches their usual encounters.',
         stableBody: 'Pitch, pauses, volume and exchanges within their usual range.',
         buildingTitle: 'Their usual voice is still being learned.',
+        buildingBodyOne: '1 more encounter before telling what changes.',
         buildingBody: '{missing} more encounters before telling what changes.',
         buildingProgress: '{current} of {total} encounters',
         notComparableTitle: 'This encounter is not compared.',

@@ -715,6 +715,7 @@ const fr: Translation = {
         stableTitle: 'Sa voix ressemble à ses séances habituelles.',
         stableBody: 'Hauteur, pauses, volume et échanges dans son habitude.',
         buildingTitle: 'On apprend encore sa voix habituelle.',
+        buildingBodyOne: 'Encore 1 séance avant de pouvoir dire ce qui change.',
         buildingBody: 'Encore {missing} séances avant de pouvoir dire ce qui change.',
         buildingProgress: '{current} séances sur {total}',
         notComparableTitle: 'Cette séance n’est pas comparée.',

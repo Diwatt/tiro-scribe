@@ -1368,6 +1368,8 @@ type RootTranslation = {
         stableBody: string;
         /** Their usual voice is still being learned. */
         buildingTitle: string;
+        /** 1 more encounter before telling what changes. */
+        buildingBodyOne: string;
         /** {missing} more encounters before telling what changes. */
         buildingBody: RequiredParams<'missing'>;
         /** {current} of {total} encounters */
@@ -3047,6 +3049,8 @@ export type TranslationFunctions = {
         stableBody: () => LocalizedString;
         /** Their usual voice is still being learned. */
         buildingTitle: () => LocalizedString;
+        /** 1 more encounter before telling what changes. */
+        buildingBodyOne: () => LocalizedString;
         /** {missing} more encounters before telling what changes. */
         buildingBody: (arg: { missing: unknown }) => LocalizedString;
         /** {current} of {total} encounters */

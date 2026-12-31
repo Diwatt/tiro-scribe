@@ -52,7 +52,11 @@ export function VoiceStateCard({ view }: Props): React.JSX.Element {
                             />
                         ))}
                     </View>
-                    <Text style={STYLES.body}>{LL.voiceTab.buildingBody({ missing: view.getNbMissing() })}</Text>
+                    <Text style={STYLES.body}>
+                        {view.getNbMissing() === 1
+                            ? LL.voiceTab.buildingBodyOne()
+                            : LL.voiceTab.buildingBody({ missing: view.getNbMissing() })}
+                    </Text>
                 </View>
             );
         case VoiceComparisonVerdict.NotComparable:
