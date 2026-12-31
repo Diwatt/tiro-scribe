@@ -69,10 +69,35 @@ const hasProp = (node: unknown, prop: string, expected: string): boolean => {
     return hasProp(element.props?.children, prop, expected);
 };
 
-const renderAsk = (options: { question?: string; preparation?: PreparationView | null } = {}) =>
+const hasPropWhere = (node: unknown, prop: string, predicate: (value: unknown) => boolean): boolean => {
+    if (node === null || node === undefined || typeof node !== 'object') {
+        return false;
+    }
+    if (Array.isArray(node)) {
+        return node.some((child) => hasPropWhere(child, prop, predicate));
+    }
+    const element = node as { props?: Record<string, unknown> };
+    if (predicate(element.props?.[prop])) {
+        return true;
+    }
+
+    return hasPropWhere(element.props?.children, prop, predicate);
+};
+
+const isBusy = (node: unknown): boolean =>
+    hasPropWhere(
+        node,
+        'accessibilityState',
+        (value) => (value as { busy?: boolean } | undefined)?.busy === true,
+    );
+
+const renderAsk = (
+    options: { question?: string; preparation?: PreparationView | null; isSearching?: boolean } = {},
+) =>
     PatientAskScreen({
         view: VIEW,
         question: options.question ?? 'their sister',
+        isSearching: options.isSearching,
         preparation: options.preparation,
         onChangeQuestion: jest.fn(),
         onAsk: jest.fn(),
@@ -87,8 +112,8 @@ describe('PatientAskScreen', () => {
 
         expect(texts).toContain(VIEW.title);
         expect(texts).toContain(VIEW.subtitle);
-        expect(texts).toContain(LL.subjectSearch.exampleSleep());
-        expect(texts).toContain(LL.subjectSearch.exampleLastTime());
+        expect(texts).toContain(LL.subjectSearch.exampleTheme());
+        expect(texts).toContain(LL.subjectSearch.examplePerson());
         expect(texts).toContain(VIEW.privacyNote);
         expect(hasProp(element, 'placeholder', VIEW.placeholder)).toBe(true);
         expect(hasProp(element, 'label', VIEW.examplesLabel)).toBe(true);
@@ -111,5 +136,17 @@ describe('PatientAskScreen', () => {
         const texts = collectText(expand(renderAsk()));
 
         expect(texts).not.toContain(LL.subjectSearch.readyMany({ ready: 9, total: 12 }));
+    });
+
+    it('shows the search action busy while a search is running', () => {
+        const element = expand(renderAsk({ isSearching: true }));
+
+        expect(isBusy(element)).toBe(true);
+    });
+
+    it('leaves the search action idle when no search is running', () => {
+        const element = expand(renderAsk({ isSearching: false }));
+
+        expect(isBusy(element)).toBe(false);
     });
 });

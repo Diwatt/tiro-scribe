@@ -12,6 +12,7 @@ import { PatientPreparationNotice } from './PatientPreparationNotice';
 interface Props {
     view: AskView;
     question: string;
+    isSearching?: boolean;
     preparation?: PreparationView | null;
     onChangeQuestion?: (text: string) => void;
     onAsk?: () => void;
@@ -45,6 +46,7 @@ export function PatientAskScreen(props: Props): React.JSX.Element {
             <PillButton
                 label={props.view.searchActionLabel}
                 onPress={props.onAsk}
+                isLoading={props.isSearching === true}
                 isDisabled={!props.view.isSearchEnabled(props.question)}
             />
             <SectionLabel label={props.view.examplesLabel} />

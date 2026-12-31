@@ -166,7 +166,15 @@ export const Evolution: Story = {
 
 export const Preparing: Story = {
     render: () => (
-        <PatientNoticeScreen view={noticeFormatter.getPreparingView()} onBack={() => undefined} />
+        <PatientAskScreen
+            view={ASK_VIEW}
+            question=""
+            preparation={noticeFormatter.getPreparingNotice()}
+            onChangeQuestion={() => undefined}
+            onAsk={() => undefined}
+            onPickExample={() => undefined}
+            onBack={() => undefined}
+        />
     ),
 };
 

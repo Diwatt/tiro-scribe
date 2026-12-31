@@ -512,13 +512,11 @@ describe('PatientSearchFormatters', () => {
             expect(view.body).toBe(LL.subjectSearch.emptyBodyOne());
         });
 
-        it('describes the preparing state', () => {
-            const view = noticeDisplay.getPreparingView();
+        it('describes the preparation notice shown while the index is built', () => {
+            const view = noticeDisplay.getPreparingNotice();
 
-            expect(view.noticeKind).toBe(NoticeKind.Preparing);
             expect(view.title).toBe(LL.subjectSearch.preparingTitle());
             expect(view.body).toBe(LL.subjectSearch.preparingBody());
-            expect(view.actionLabel).toBeNull();
         });
 
         it('describes the single encounter state', () => {

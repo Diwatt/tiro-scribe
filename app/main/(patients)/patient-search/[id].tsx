@@ -16,6 +16,7 @@ function PatientSearchRoute(): React.JSX.Element {
     const load = state.view$.get();
     const question = state.question$.get();
     const isPassagesExpanded = state.isPassagesExpanded$.get();
+    const isSearching = state.isSearching$.get();
 
     useFocusEffect(
         useCallback(() => {
@@ -40,6 +41,7 @@ function PatientSearchRoute(): React.JSX.Element {
                     view={screen.content}
                     question={question}
                     isPassagesExpanded={isPassagesExpanded}
+                    isSearching={isSearching}
                     preparation={screen.preparation}
                     onQuestionChange={(text) => state.setQuestion(text)}
                     onAsk={() => void state.ask(question)}

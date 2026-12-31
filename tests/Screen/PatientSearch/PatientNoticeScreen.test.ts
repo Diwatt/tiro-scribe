@@ -37,17 +37,6 @@ const hasProp = (node: unknown, prop: string, expected: string): boolean => {
 };
 
 describe('PatientNoticeScreen', () => {
-    it('shows the preparation state without any action', () => {
-        const view = display.getPreparingView();
-        const element = PatientNoticeScreen({ view, onBack: jest.fn() });
-
-        expect(collectText(element)).toEqual(
-            expect.arrayContaining([LL.subjectSearch.preparingTitle(), LL.subjectSearch.preparingBody()]),
-        );
-        expect(hasProp(element, 'label', LL.shell.retry())).toBe(false);
-        expect(hasProp(element, 'backLabel', LL.shell.back())).toBe(true);
-    });
-
     it('shows the nothing-found state with its privacy note', () => {
         const view = display.getEmptyView(12);
         const element = PatientNoticeScreen({ view, onBack: jest.fn() });

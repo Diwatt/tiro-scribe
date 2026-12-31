@@ -69,14 +69,10 @@ export class NoticeFormatter {
         );
     }
 
-    public getPreparingView(): NoticeView {
+    public getPreparingNotice(): PreparationView {
         const Ll = this.localization.getLL();
 
-        return new NoticeView(
-            NoticeKind.Preparing,
-            Ll.subjectSearch.preparingTitle(),
-            Ll.subjectSearch.preparingBody(),
-        );
+        return new PreparationView(Ll.subjectSearch.preparingTitle(), Ll.subjectSearch.preparingBody());
     }
 
     public getSingleEncounterView(): NoticeView {

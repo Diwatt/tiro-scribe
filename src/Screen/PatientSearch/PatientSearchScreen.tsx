@@ -12,6 +12,7 @@ interface Props {
     view: PatientSearchView;
     question: string;
     isPassagesExpanded: boolean;
+    isSearching: boolean;
     preparation: PreparationView | null;
     onQuestionChange: (text: string) => void;
     onAsk: () => void;
@@ -34,6 +35,7 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
                 <PatientAskScreen
                     view={view}
                     question={props.question}
+                    isSearching={props.isSearching}
                     preparation={props.preparation}
                     onChangeQuestion={props.onQuestionChange}
                     onAsk={props.onAsk}

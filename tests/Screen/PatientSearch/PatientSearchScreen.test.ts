@@ -35,6 +35,7 @@ const makeProps = (view: PatientSearchView) => ({
     view,
     question: 'their sister',
     isPassagesExpanded: false,
+    isSearching: false,
     preparation: null,
     onQuestionChange: jest.fn(),
     onAsk: jest.fn(),
@@ -54,13 +55,14 @@ const renderScreen = (props: ScreenInput) => PatientSearchScreen(props) as unkno
 
 describe('PatientSearchScreen', () => {
     it('renders the ask screen with its events forwarded', () => {
-        const props = makeProps(ASK_VIEW);
+        const props = { ...makeProps(ASK_VIEW), isSearching: true };
         const element = renderScreen(props);
         const screenProps = element.props;
 
         expect(element.type).toBe(PatientAskScreen);
         expect(screenProps.view).toBe(ASK_VIEW);
         expect(screenProps.question).toBe('their sister');
+        expect(screenProps.isSearching).toBe(true);
         expect(screenProps.onChangeQuestion).toBe(props.onQuestionChange);
         expect(screenProps.onAsk).toBe(props.onAsk);
         expect(screenProps.onBack).toBe(props.onBack);

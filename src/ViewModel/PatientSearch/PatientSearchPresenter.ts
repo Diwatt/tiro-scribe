@@ -66,8 +66,8 @@ export class PatientSearchPresenter {
         return this.noticeFormatter.getPreparationNotice(preparation);
     }
 
-    public getPreparingView(): NoticeView {
-        return this.noticeFormatter.getPreparingView();
+    public getPreparingNotice(): PreparationView {
+        return this.noticeFormatter.getPreparingNotice();
     }
 
     public getScreenView(

@@ -196,6 +196,12 @@ const makeState = (
 const logCalls = (logger: AppLogger): string =>
     JSON.stringify([...Object.values(logger)].flatMap((method) => (method as jest.Mock).mock.calls));
 
+const flush = async (): Promise<void> => {
+    await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+    });
+};
+
 describe('PatientSearchState', () => {
     it('starts on the loading reading', () => {
         const { state } = makeState();
@@ -254,6 +260,52 @@ describe('PatientSearchState', () => {
             expect(load).toBeInstanceOf(FailedScreen);
             expect((load as FailedScreen).message).toBe(LL.subjectSearch.failureTitle());
             expect(prepare).not.toHaveBeenCalled();
+        });
+
+        it('shows the ask screen with the preparing notice while the index is still building', async () => {
+            const { state, prepare } = makeState();
+            let resolvePrepare = (preparation: PatientIndexPreparation): void => undefined;
+            prepare.mockImplementation(
+                () =>
+                    new Promise<PatientIndexPreparation>((resolve) => {
+                        resolvePrepare = resolve;
+                    }),
+            );
+
+            const loading = state.load('patient-1');
+            await flush();
+
+            expect(contentOf(state)).toBeInstanceOf(AskView);
+            expect(screenOf(state).preparation?.title).toBe(LL.subjectSearch.preparingTitle());
+
+            resolvePrepare(new PatientIndexPreparation(true, 2, 2));
+            await loading;
+            expect(screenOf(state).preparation).toBeNull();
+        });
+
+        it('ignores a preparation that finishes after the screen moved to another subject', async () => {
+            const { state, prepare } = makeState({
+                patients: [
+                    new Patient({ uuid: 'patient-1', displayRank: 1 }),
+                    new Patient({ uuid: 'patient-2', displayRank: 2 }),
+                ],
+            });
+            let resolveFirst = (preparation: PatientIndexPreparation): void => undefined;
+            prepare.mockImplementationOnce(
+                () =>
+                    new Promise<PatientIndexPreparation>((resolve) => {
+                        resolveFirst = resolve;
+                    }),
+            );
+
+            const firstLoad = state.load('patient-1');
+            await flush();
+            await state.load('patient-2');
+            resolveFirst(new PatientIndexPreparation(false, 0, 2));
+            await firstLoad;
+
+            expect(contentOf(state)).toBeInstanceOf(AskView);
+            expect(screenOf(state).preparation).toBeNull();
         });
     });
 
@@ -332,6 +384,78 @@ describe('PatientSearchState', () => {
             await state.ask('their sister');
 
             expect(screenOf(state).preparation?.title).toBe(LL.subjectSearch.readyOne({ total: 2 }));
+        });
+
+        it('flags the search as running until the top-k search ends', async () => {
+            const { state, searchTopK } = makeState();
+            await state.load('patient-1');
+            let resolveSearch = (result: TranscriptSearchResult): void => undefined;
+            searchTopK.mockImplementation(
+                () =>
+                    new Promise<TranscriptSearchResult>((resolve) => {
+                        resolveSearch = resolve;
+                    }),
+            );
+
+            const pending = state.ask('their sister');
+            expect(state.isSearching$.get()).toBe(true);
+            await flush();
+
+            resolveSearch(new TranscriptSearchResult([hitOf()], 10, 2));
+            await pending;
+
+            expect(state.isSearching$.get()).toBe(false);
+        });
+
+        it('ignores a second question while a search is running', async () => {
+            const { state, searchTopK } = makeState();
+            await state.load('patient-1');
+            let resolveSearch = (result: TranscriptSearchResult): void => undefined;
+            searchTopK.mockImplementation(
+                () =>
+                    new Promise<TranscriptSearchResult>((resolve) => {
+                        resolveSearch = resolve;
+                    }),
+            );
+
+            const pending = state.ask('their sister');
+            await state.ask('sleep');
+
+            expect(searchTopK).toHaveBeenCalledTimes(1);
+            expect(state.question$.get()).toBe('their sister');
+            resolveSearch(new TranscriptSearchResult([hitOf()], 10, 2));
+            await pending;
+        });
+
+        it('waits for the running index preparation before searching', async () => {
+            const { state, prepare, searchTopK } = makeState();
+            let resolvePrepare = (preparation: PatientIndexPreparation): void => undefined;
+            prepare.mockImplementation(
+                () =>
+                    new Promise<PatientIndexPreparation>((resolve) => {
+                        resolvePrepare = resolve;
+                    }),
+            );
+            const loading = state.load('patient-1');
+            await flush();
+
+            const pending = state.ask('their sister');
+            expect(searchTopK).not.toHaveBeenCalled();
+            resolvePrepare(new PatientIndexPreparation(true, 2, 2));
+            await loading;
+            await pending;
+
+            expect(searchTopK).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not search when the embedding model is unavailable', async () => {
+            const { state, searchTopK } = makeState({ preparation: new PatientIndexPreparation(false, 0, 2) });
+            await state.load('patient-1');
+
+            await state.ask('their sister');
+
+            expect(searchTopK).not.toHaveBeenCalled();
+            expect(state.isSearching$.get()).toBe(false);
         });
     });
 
