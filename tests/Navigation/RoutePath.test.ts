@@ -4,7 +4,6 @@ describe('RoutePath', () => {
     it.each([
         ['ANALYSIS', RoutePath.ANALYSIS, RouteName.Analysis, '/main/analysis/:encounterUuid'],
         ['DEV_CONSOLE', RoutePath.DEV_CONSOLE, RouteName.DevConsole, '/dev-console'],
-        ['DEV_OVERLAY', RoutePath.DEV_OVERLAY, RouteName.DevOverlay, '/dev-overlay'],
         ['ENCOUNTER', RoutePath.ENCOUNTER, RouteName.Encounter, '/main/encounter/:encounterUuid'],
         [
             'ENCOUNTER_EXPORT',

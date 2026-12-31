@@ -2,7 +2,6 @@
 export enum RouteName {
     Analysis = 'analysis',
     DevConsole = 'devConsole',
-    DevOverlay = 'devOverlay',
     Encounter = 'encounter',
     EncounterNote = 'encounterNote',
     EncounterExporter = 'encounterExport',

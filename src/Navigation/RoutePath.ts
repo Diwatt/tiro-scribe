@@ -5,7 +5,6 @@ import { RouteName } from './RouteName';
 export class RoutePath {
     public static readonly ANALYSIS = new Route(RouteName.Analysis, '/main/analysis/:encounterUuid');
     public static readonly DEV_CONSOLE = new Route(RouteName.DevConsole, '/dev-console');
-    public static readonly DEV_OVERLAY = new Route(RouteName.DevOverlay, '/dev-overlay');
     public static readonly ENCOUNTER = new Route(RouteName.Encounter, '/main/encounter/:encounterUuid');
     public static readonly ENCOUNTER_EXPORT = new Route(
         RouteName.EncounterExporter,
