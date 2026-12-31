@@ -55,6 +55,9 @@ class StreamDecryptionManager(
   private var fileUuid = ByteArray(0)
   private var blockIndex = 0
   private val envelope = DekEnvelope(kek)
+  /** One provider lookup per reader: every block re-initializes this instance
+   * with its own key and IV, so no cipher state ever crosses readers. */
+  private val cipher: Cipher = Cipher.getInstance("AES/GCM/NoPadding")
 
   /**
    * Decrypts and returns the next block, or null when the file is exhausted.
@@ -226,7 +229,6 @@ class StreamDecryptionManager(
 
   private fun decryptWithAad(iv: ByteArray, encryptedDataWithTag: ByteArray, isLast: Boolean): ByteArray {
     val dek = dataKey ?: throw IllegalStateException("Data key unavailable")
-    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.DECRYPT_MODE, dek, GCMParameterSpec(SealedAudioBlock.TAG_LENGTH * 8, iv))
     cipher.updateAAD(SealedAudioBlock.blockAad(fileUuid, blockIndex, isLast))
 
