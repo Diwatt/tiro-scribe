@@ -6,6 +6,11 @@ describe(StopWordFilter, () => {
         expect(StopWordFilter.isStopWord('dans', 'fr')).toBe(true);
     });
 
+    it('flags a French accented grammatical word by its diacritic-free token', () => {
+        expect(StopWordFilter.isStopWord('ete', 'fr')).toBe(true);
+        expect(StopWordFilter.isStopWord('etre', 'fr')).toBe(true);
+    });
+
     it('keeps a French content word', () => {
         expect(StopWordFilter.isStopWord('sommeil', 'fr')).toBe(false);
     });
@@ -20,6 +25,10 @@ describe(StopWordFilter, () => {
 
     it('flags a German grammatical word', () => {
         expect(StopWordFilter.isStopWord('und', 'de')).toBe(true);
+    });
+
+    it('flags a German accented grammatical word by its diacritic-free token', () => {
+        expect(StopWordFilter.isStopWord('uber', 'de')).toBe(true);
     });
 
     it('reads a regional tag by its primary language', () => {

@@ -14,7 +14,7 @@ describe(LexicalQuery, () => {
     });
 
     it('drops the grammatical words of an English question', () => {
-        const query = LexicalQuery.fromText('What did she say about sleep?', 'en');
+        const query = LexicalQuery.fromText('What did you say about sleep?', 'en');
 
         expect(query.tokens).toEqual(['say', 'sleep']);
     });
