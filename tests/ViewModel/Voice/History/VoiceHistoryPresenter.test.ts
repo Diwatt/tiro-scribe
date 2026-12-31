@@ -11,7 +11,7 @@ import {
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { DecimalLabel } from '@/Localization';
-import { NamedSubject } from '@/Entity';
+import { NamedPatient } from '@/Entity';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
@@ -21,7 +21,7 @@ dayjs.extend(utc);
 const localization = new Localization();
 const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
 const display = new VoiceHistoryPresenter(localization, patientFormatter);
-const SUBJECT = new NamedSubject('patient-2', 'Subject 2');
+const SUBJECT = new NamedPatient('patient-2', 'Subject 2');
 const LL = localization.getLL();
 const locale = localization.getLocale();
 

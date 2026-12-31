@@ -4,7 +4,7 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
 import { EncounterReadinessReader } from '@/Pipeline';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
-import { EncounterPreviewSource } from '@/ViewModel/Encounter/List/Value/EncounterPreviewSource';
+import { LoadedEncounterPreview } from '@/ViewModel/Encounter/List/Value/LoadedEncounterPreview';
 import { ReadableEncounter } from './Value/ReadableEncounter';
 
 /** EncounterPreviewLoader - reads the readable encounters into the home's preview
@@ -17,29 +17,29 @@ export class EncounterPreviewLoader {
         private readonly identityReader: PatientIdentityReader,
     ) {}
 
-    public async loadAll(): Promise<EncounterPreviewSource[]> {
+    public async loadAll(): Promise<LoadedEncounterPreview[]> {
         const encounters = await this.encounterRepository.findAllNewestFirst();
 
         return this.buildSources(await this.keepReadable(encounters));
     }
 
-    public async loadRecent(limit: number): Promise<EncounterPreviewSource[]> {
+    public async loadRecent(limit: number): Promise<LoadedEncounterPreview[]> {
         const encounters = await this.encounterRepository.findAllNewestFirst();
 
         return this.buildSources((await this.keepReadable(encounters)).slice(0, limit));
     }
 
-    private async buildSources(readable: readonly ReadableEncounter[]): Promise<EncounterPreviewSource[]> {
+    private async buildSources(readable: readonly ReadableEncounter[]): Promise<LoadedEncounterPreview[]> {
         const patients = await this.patientRepository.findAllInCreationOrder();
         const identities = this.identityReader.readAll(patients);
-        const sources: EncounterPreviewSource[] = [];
+        const sources: LoadedEncounterPreview[] = [];
         for (const entry of readable) {
             const encounter = entry.encounter;
             const transcription = await this.encounterRepository.findTranscription(encounter);
             const patientId = encounter.getPatientId();
             const subject = patientId === null ? null : (identities.get(patientId) ?? null);
             sources.push(
-                new EncounterPreviewSource(
+                new LoadedEncounterPreview(
                     encounter.getUuid(),
                     encounter.getCreatedAt(),
                     transcription?.getOpeningWords() ?? '',

@@ -8,7 +8,7 @@ import { AbstractClient } from './AbstractClient';
 
 export class ProfileAttributesClient extends AbstractClient {
     public async getProfileAttributes(locale?: string): Promise<ProfileAttributes> {
-        return await this.fetchWithCachedData<ProfileAttributes>(
+        return await this.fetchSharedData<ProfileAttributes>(
             () =>
                 getProfileAttributes({
                     client: this.client,

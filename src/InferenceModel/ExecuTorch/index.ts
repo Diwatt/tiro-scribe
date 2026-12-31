@@ -6,7 +6,7 @@ export {
     type ExecuTorchDType,
     type ExecuTorchNonTensorTag,
     ExecuTorchProgramSchema,
-    ExecuTorchProgramSchemas,
+    ExecuTorchProgramSchemaCollection,
     type ExecuTorchTag,
 } from './ExecuTorchProgramSchema';
 export { ExecuTorchRunInput } from './ExecuTorchRunInput';

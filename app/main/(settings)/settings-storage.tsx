@@ -3,8 +3,8 @@ import { useFocusEffect } from 'expo-router';
 import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
-import { StoragePageScreen } from '@/Screen/Settings/StoragePageScreen';
-import { ModelsScreenState } from '@/ViewModel/Models/ModelsScreenState';
+import { StorageScreen } from '@/Screen/Settings/StorageScreen';
+import { ModelsScreenState } from '@/ViewModel/Model/ModelsScreenState';
 import { SettingsState } from '@/ViewModel/Settings/SettingsState';
 
 /** Settings storage route: the disk footprint split by holder and the installed models from the models page data. */
@@ -20,7 +20,7 @@ export const SettingsStorageRoute = observer(function SettingsStorageRoute(): Re
     );
 
     return (
-        <StoragePageScreen
+        <StorageScreen
             totalLabel={view.totalLabel}
             shares={view.shares}
             models={modelsState.storageRows$.get()}

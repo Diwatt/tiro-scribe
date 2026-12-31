@@ -83,6 +83,12 @@ class FakeBackend implements ExecuTorchBackend {
     }
 }
 
+const doubleInto = (inputs: readonly ExecuTorchTensor[], outputTensors: readonly ExecuTorchTensor[]): void => {
+    const source = (inputs[0] as FakeTensor).data;
+    const doubled = source instanceof Float32Array ? Float32Array.from(source, (value) => value * 2) : new Float32Array(0);
+    (outputTensors[0] as FakeTensor).writeFloat(doubled);
+};
+
 const makeDoublingModel = (schema: ReadonlyMap<string, readonly ExecuTorchParameter[]>): ExecuTorchProgram =>
     new ExecuTorchProgram(
         '/m.pte',
@@ -90,12 +96,13 @@ const makeDoublingModel = (schema: ReadonlyMap<string, readonly ExecuTorchParame
         schema,
         new Map(),
         null,
-        (_methodName: string, inputs: readonly ExecuTorchTensor[], outputTensors: readonly ExecuTorchTensor[]) => {
-            const source = (inputs[0] as FakeTensor).data;
-            const doubled = source instanceof Float32Array ? Float32Array.from(source, (value) => value * 2) : new Float32Array(0);
-            (outputTensors[0] as FakeTensor).writeFloat(doubled);
+        () => {
+            throw new Error('the runtime must not call the synchronous execute');
         },
         () => undefined,
+        async (_methodName: string, inputs: ExecuTorchTensor[], outputTensors: ExecuTorchTensor[]) => {
+            doubleInto(inputs, outputTensors);
+        },
     );
 
 const SIMPLE_SCHEMA = new Map([['forward', [floatTensor([1, 2])]]]);
@@ -136,7 +143,7 @@ describe('ExecuTorchRuntime', () => {
     });
 
     it('refuses executeAsync when the program carries no async executor', async () => {
-        const model = makeDoublingModel(SIMPLE_SCHEMA);
+        const model = new ExecuTorchProgram('/m.pte', new Map(), SIMPLE_SCHEMA, new Map(), null, jest.fn(), () => undefined);
 
         await expect(model.executeAsync('forward', [], [])).rejects.toThrow(ExecuTorchException);
     });
@@ -145,7 +152,7 @@ describe('ExecuTorchRuntime', () => {
         backend.models.set('/m.pte', makeDoublingModel(SIMPLE_SCHEMA));
 
         const program = await runtime.load('/m.pte');
-        const outputs = runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])]);
+        const outputs = await runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])]);
 
         expect(Array.from(outputs[0])).toEqual([2, 4]);
     });
@@ -163,7 +170,9 @@ describe('ExecuTorchRuntime', () => {
 
         const program = await runtime.load('/m.pte');
 
-        expect(() => runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])], 'backward')).toThrow(ExecuTorchException);
+        await expect(runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])], 'backward')).rejects.toThrow(
+            ExecuTorchException,
+        );
     });
 
     it('rejects outputs that declare dynamic dimensions', async () => {
@@ -172,7 +181,7 @@ describe('ExecuTorchRuntime', () => {
 
         const program = await runtime.load('/m.pte');
 
-        expect(() => runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])])).toThrow(/constant/i);
+        await expect(runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])])).rejects.toThrow(/constant/i);
     });
 
     it('rejects outputs that are not tensors', async () => {
@@ -183,7 +192,7 @@ describe('ExecuTorchRuntime', () => {
 
         const program = await runtime.load('/m.pte');
 
-        expect(() => runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])])).toThrow(/tensor/i);
+        await expect(runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])])).rejects.toThrow(/tensor/i);
     });
 
     it('rejects inputs whose data does not match their declared shape', async () => {
@@ -191,7 +200,9 @@ describe('ExecuTorchRuntime', () => {
 
         const program = await runtime.load('/m.pte');
 
-        expect(() => runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2, 3]), [1, 2])])).toThrow(ExecuTorchException);
+        await expect(async () => runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2, 3]), [1, 2])])).rejects.toThrow(
+            ExecuTorchException,
+        );
         expect(backend.createdTensors.length).toBe(0);
     });
 
@@ -199,7 +210,7 @@ describe('ExecuTorchRuntime', () => {
         backend.models.set('/m.pte', makeDoublingModel(SIMPLE_SCHEMA));
 
         const program = await runtime.load('/m.pte');
-        runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])]);
+        await runtime.run(program, [ExecuTorchRunInput.create(new Float32Array([1, 2]), [1, 2])]);
 
         expect(backend.createdTensors.length).toBe(2);
         expect(backend.createdTensors.every((tensor) => tensor.nbDisposes === 1)).toBe(true);

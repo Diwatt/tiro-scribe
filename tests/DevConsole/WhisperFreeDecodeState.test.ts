@@ -1,5 +1,5 @@
 import { AppLogger } from '@/Core/AppLogger';
-import { AsrEngineIdentity, AsrTranscriptionOptions, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
+import { AsrEngineIdentity, AsrTranscriptionRequest, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
 import { AsrTranscriptionReport } from '@/InferenceModel/Asr';
 import { AudioFileDecoder } from '@/DevConsole/Ingest/AudioFileDecoder';
 import { WhisperEngine } from '@/InferenceModel/Asr';
@@ -133,7 +133,7 @@ describe(WhisperFreeDecodeState, () => {
         );
 
         expect(transcribe).toHaveBeenCalledTimes(2);
-        for (const [audio, options] of transcribe.mock.calls as Array<[Float32Array, AsrTranscriptionOptions]>) {
+        for (const [audio, options] of transcribe.mock.calls as Array<[Float32Array, AsrTranscriptionRequest]>) {
             expect(audio).toHaveLength(ONE_SECOND_OF_SAMPLES);
             expect(options.language).toBe('fr');
         }

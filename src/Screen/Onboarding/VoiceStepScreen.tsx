@@ -1,127 +1,62 @@
-import { Bluetooth, CircleAlert, Lock, Mic, Square } from 'lucide-react-native';
+import { observer } from '@legendapp/state/react';
 import type React from 'react';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { Notice, Panel, PillButton, Text } from '@/Components';
-import { useLocalization } from '@/Localization';
-import { FontFamily } from '@/theme/FontFamily';
-import { PaperInk } from '@/theme/PaperInk';
-import { Tone } from '@/theme/Tone';
-import type { CalibrationStatus } from '@/ViewModel/Onboarding/CalibrationStatus';
-import { CalibrationStatusView } from '@/ViewModel/Onboarding/Value/CalibrationStatusView';
-import { OnboardingStepFrame } from './OnboardingStepFrame';
+import { useEffect } from 'react';
+import { Container } from '@/Core/Container';
+import { VoiceStepLayout } from '@/Screen/Onboarding/VoiceStepLayout';
+import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
+import { NotificationPermissionCard } from './NotificationPermissionCard';
 
 interface Props {
     step: number;
     total: number;
-    status: CalibrationStatus;
-    error?: string;
-    isMicrophoneOnBluetooth: boolean;
-    onStart?: () => void;
-    onGrantPermission?: () => void;
-    onBack?: () => void;
-    children?: ReactNode;
 }
 
-/** The round record button: the icon tells the calibration phase. */
-function RecordButton({
-    view,
-    onStart,
-}: {
-    view: CalibrationStatusView;
-    onStart?: () => void;
-}): React.JSX.Element {
-    const { LL } = useLocalization();
+/** Onboarding voice step bound to VoiceCalibrationState (permission, speaker model download, calibration). */
+export const VoiceStepScreen = observer(function VoiceStepScreen({ step, total }: Props): React.JSX.Element {
+    const onboarding = Container.get(OnboardingState);
+    const voice = onboarding.voice;
+    const notificationPermission = onboarding.notificationPermission;
+    const status = voice.getCalibrationStatus();
+    useEffect(() => {
+        voice.startMicrophoneRouteWatch();
+
+        return () => voice.stopMicrophoneRouteWatch();
+    }, [voice]);
+    // the notification card waits for the microphone answer and steps aside
+    // while the microphone flow is active - the system dialog would sit over
+    // the recording
+    const isNotificationCardVisible =
+        notificationPermission.isEligible &&
+        !notificationPermission.hasAnswered$.get() &&
+        !voice.isMicrophoneFlowActive();
 
     return (
-        <Pressable
-            onPress={onStart}
-            disabled={!view.isStartEnabled()}
-            accessibilityRole="button"
-            accessibilityLabel={LL.onboarding.startCalibration()}
-            style={[STYLES.record, !view.isStartEnabled() && !view.isRecording() && STYLES.dimmed]}
-        >
-            {view.isWaiting() ? (
-                <ActivityIndicator color={PaperInk.WHITE} />
-            ) : view.isRecording() ? (
-                <Square size={22} color={PaperInk.WHITE} fill={PaperInk.WHITE} />
-            ) : (
-                <Mic size={26} color={PaperInk.WHITE} strokeWidth={2.2} />
-            )}
-        </Pressable>
-    );
-}
-
-/** The one-line status under the record button, worded by the calibration phase. */
-function StatusText({ label }: { label: string }): React.JSX.Element {
-    return <Text style={STYLES.status}>{label}</Text>;
-}
-
-/** Onboarding voice step: read a passage aloud so Tiro learns the therapist's voice print. */
-export function VoiceStepScreen({
-    step,
-    total,
-    status,
-    error,
-    isMicrophoneOnBluetooth,
-    onStart,
-    onGrantPermission,
-    onBack,
-    children,
-}: Props): React.JSX.Element {
-    const { LL } = useLocalization();
-    const view = CalibrationStatusView.of(LL, status);
-
-    return (
-        <OnboardingStepFrame
+        <VoiceStepLayout
             step={step}
             total={total}
-            overline={LL.voiceStep.step({ current: step })}
-            title={LL.voiceStep.title()}
-            subtitle={LL.voiceStep.subtitle()}
-            onBack={onBack}
-            footer={
-                <View style={STYLES.footer}>
-                    {view.isPermissionRequired() ? (
-                        <PillButton label={LL.onboarding.grantPermission()} icon={Mic} onPress={onGrantPermission} />
-                    ) : (
-                        <RecordButton view={view} onStart={onStart} />
-                    )}
-                    <StatusText label={view.statusLabel} />
-                    <View style={STYLES.privacy}>
-                        <Lock size={13} color={PaperInk.TEXT_MUTED} strokeWidth={2.4} />
-                        <Text style={STYLES.privacyText}>{LL.voiceStep.footnote()}</Text>
-                    </View>
-                </View>
-            }
+            status={status}
+            isMicrophoneOnBluetooth={voice.isMicrophoneOnBluetooth()}
+            error={voice.error$.get()}
+            onStart={() => {
+                const therapist = onboarding.getPendingTherapist();
+                if (voice.isAwaitingFarCapture$.get()) {
+                    void voice.captureFarVoice(therapist);
+                    return;
+                }
+                void voice.calibrateVoice(therapist);
+            }}
+            onGrantPermission={() => voice.requestPermission()}
+            onBack={() => onboarding.reset()}
         >
-            <Panel>
-                <Text style={STYLES.passage}>{LL.voiceStep.passage()}</Text>
-            </Panel>
-            {isMicrophoneOnBluetooth ? (
-                <Notice text={LL.onboarding.microphoneBluetoothWarning()} icon={Bluetooth} tone={Tone.Ochre} />
+            {isNotificationCardVisible ? (
+                <NotificationPermissionCard
+                    isBusy={notificationPermission.isBusy$.get()}
+                    onRequest={() => {
+                        void notificationPermission.request();
+                    }}
+                    onDecline={() => notificationPermission.decline()}
+                />
             ) : null}
-            {children}
-            {error ? <Notice text={error} icon={CircleAlert} tone={Tone.Danger} /> : null}
-        </OnboardingStepFrame>
+        </VoiceStepLayout>
     );
-}
-
-const STYLES = StyleSheet.create({
-    dimmed: { opacity: 0.5 },
-    footer: { alignItems: 'center', gap: 12 },
-    passage: { fontSize: 23, lineHeight: 33, fontFamily: FontFamily.READING, color: PaperInk.TEXT_READING },
-    privacy: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    privacyText: { fontSize: 13, color: PaperInk.TEXT_MUTED },
-    record: {
-        width: 76,
-        height: 76,
-        borderRadius: 38,
-        backgroundColor: PaperInk.INK,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 5,
-        borderColor: PaperInk.TRACK,
-    },
-    status: { fontSize: 15, fontWeight: '600', color: PaperInk.TEXT, textAlign: 'center' },
 });

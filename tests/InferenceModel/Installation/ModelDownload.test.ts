@@ -10,7 +10,7 @@
 
 import type { InferenceModelFile, ModelConfig } from '@/Api';
 import { InferenceModelDownloaderException } from '@/Exception';
-import { DownloadQueue, DownloadQueueStatus } from '@/Entity';
+import { ModelDownloadTask, ModelDownloadTaskStatus } from '@/Entity';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import type { AppLogger } from '@/Core/AppLogger';
 
@@ -83,12 +83,12 @@ const makeConfig = (files: InferenceModelFile[] = [makeFile()]): ModelConfig => 
     capability: 'test_capability',
 });
 
-const makeQueueEntity = (status: DownloadQueueStatus = DownloadQueueStatus.Pending): DownloadQueue => {
-    const entity = new DownloadQueue({ capability: 'test_capability' });
+const makeQueueEntity = (status: ModelDownloadTaskStatus = ModelDownloadTaskStatus.Pending): ModelDownloadTask => {
+    const entity = new ModelDownloadTask({ capability: 'test_capability' });
     entity.uuid = 'queue-test-uuid';
     entity.capability = 'test_capability';
     entity.status = status;
-    entity.progressPercent = status === DownloadQueueStatus.Completed ? 100 : 0;
+    entity.progressPercent = status === ModelDownloadTaskStatus.Completed ? 100 : 0;
     entity.errorMessage = '';
     return entity;
 };
@@ -313,7 +313,7 @@ describe('ModelDownload', () => {
             const config = makeConfig([makeFile()]);
             const download = new ModelDownload(
                 mockLogger,
-                makeQueueEntity(DownloadQueueStatus.Pending),
+                makeQueueEntity(ModelDownloadTaskStatus.Pending),
                 config,
                 { verify: mockVerify } as any,
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
@@ -402,7 +402,7 @@ describe('ModelDownload', () => {
             const config = makeConfig([makeFile()]);
             const download = new ModelDownload(
                 mockLogger,
-                makeQueueEntity(DownloadQueueStatus.Completed),
+                makeQueueEntity(ModelDownloadTaskStatus.Completed),
                 config,
                 { verify: mockVerify } as any,
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,
@@ -419,7 +419,7 @@ describe('ModelDownload', () => {
             const config = makeConfig([makeFile()]);
             const download = new ModelDownload(
                 mockLogger,
-                makeQueueEntity(DownloadQueueStatus.Pending),
+                makeQueueEntity(ModelDownloadTaskStatus.Pending),
                 config,
                 { verify: mockVerify } as any,
                 { getFile: mockGetFile, ensureDirectories: mockEnsureDirectories } as any,

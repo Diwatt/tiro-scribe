@@ -55,7 +55,7 @@ export class Vad extends AbstractInferenceModel {
             programInput.set(pcmChunk, config.contextSamples);
 
             const stateShape = [Vad.STATE_BATCH, Vad.STATE_BATCHES, config.hiddenSize];
-            const outputs = this.bundle.runProgram(Vad.ENCODER_FILE_ROLE, [
+            const outputs = await this.bundle.runProgram(Vad.ENCODER_FILE_ROLE, [
                 ExecuTorchRunInput.create(programInput, [1, programSamples]),
                 ExecuTorchRunInput.create(this.hiddenState, stateShape),
             ]);

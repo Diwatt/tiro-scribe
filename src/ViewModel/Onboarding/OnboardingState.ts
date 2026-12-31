@@ -4,18 +4,11 @@ import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
 import { type AccountCreationResult, AccountState } from './AccountState';
 import { NotificationPermissionState } from './NotificationPermissionState';
-import { OnboardingStep, type PendingTherapistProvider } from './OnboardingStep';
+import type { PendingTherapistProvider } from './PendingTherapistProvider';
 import { ProfileState } from './ProfileState';
 import { RecoveryKitStepState } from './RecoveryKitStepState';
-import { VoiceState } from './VoiceState';
-
-/** Re-export for consumers. */
-export type {
-    OnboardingStep,
-    PendingPasswordProvider,
-    PendingTherapistProvider,
-    ValidationResult,
-} from './OnboardingStep';
+import { OnboardingStep } from './Value/OnboardingStep';
+import { VoiceCalibrationState } from './VoiceCalibrationState';
 
 /**
  * OnboardingState – ViewModel for the onboarding wizard. Orchestrates flow via Entity (Therapist),
@@ -53,7 +46,7 @@ export class OnboardingState implements PendingTherapistProvider {
     public constructor(
         public readonly account: AccountState,
         public readonly profile: ProfileState,
-        public readonly voice: VoiceState,
+        public readonly voice: VoiceCalibrationState,
         public readonly recovery: RecoveryKitStepState,
         public readonly notificationPermission: NotificationPermissionState,
         private readonly logger: AppLogger,
@@ -93,7 +86,7 @@ export class OnboardingState implements PendingTherapistProvider {
         this.logger.debug('[OnboardingState] goToStep', { step, stepBefore: this.step$.get() });
         this.step$.set(step);
         if (step === OnboardingStep.Voice) {
-            // VoiceState handles permission errors itself
+            // VoiceCalibrationState handles permission errors itself
             void this.voice.checkPermission();
             this.voice.ensureSpeakerModel().catch(() => {
                 // swallow; voice state already updates global activity status
@@ -118,7 +111,7 @@ export class OnboardingState implements PendingTherapistProvider {
         this.pendingPassword.set(result.password);
         this.recovery.recoveryCode$.set(result.recoveryCode);
         this.step$.set(OnboardingStep.Voice);
-        // VoiceState handles permission errors itself
+        // VoiceCalibrationState handles permission errors itself
         void this.voice.checkPermission();
         this.voice.ensureSpeakerModel().catch(() => {
             // errors are surfaced by the voice state itself
@@ -146,7 +139,7 @@ Container.register(OnboardingState, () => {
     const logger = Container.get(AppLogger);
     const account = Container.get(AccountState);
     const profile = Container.get(ProfileState);
-    const voice = Container.get(VoiceState);
+    const voice = Container.get(VoiceCalibrationState);
     const recovery = Container.get(RecoveryKitStepState);
     const notificationPermission = Container.get(NotificationPermissionState);
 

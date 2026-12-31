@@ -78,7 +78,7 @@ const makeAnalysis = (
     qualityByEncounterId?: (encounterId: string) => EncounterAcousticQuality,
 ): { comparator: EncounterProsodyComparator; read: jest.Mock } => {
     const read = jest.fn(async (encounter: Encounter) => readings.get(encounter.getUuid()) as EncounterProsodyMeasurement);
-    const readingLoader = { read } as unknown as EncounterProsodyReadingLoader;
+    const readingLoader = { load: read } as unknown as EncounterProsodyReadingLoader;
     const qualityOf = (encounterId: string): EncounterAcousticQuality =>
         qualityByEncounterId?.(encounterId) ??
         new EncounterAcousticQuality({ encounterId, signalToNoiseDb: 20, deviceModel: 'Pixel 10a' });

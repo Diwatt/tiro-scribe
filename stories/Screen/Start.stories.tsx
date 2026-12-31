@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { LaunchScreen } from '../../src/Screen/Start/LaunchScreen';
-import { RecoveryKitStepScreen } from '../../src/Screen/Onboarding/RecoveryKitStepScreen';
-import { VaultStepScreen } from '../../src/Screen/Onboarding/VaultStepScreen';
-import { VoiceStepScreen } from '../../src/Screen/Onboarding/VoiceStepScreen';
+import { RecoveryKitStepLayout } from '../../src/Screen/Onboarding/RecoveryKitStepLayout';
+import { VaultStepLayout } from '../../src/Screen/Onboarding/VaultStepLayout';
+import { VoiceStepLayout } from '../../src/Screen/Onboarding/VoiceStepLayout';
 import { WelcomeScreen } from '../../src/Screen/Start/WelcomeScreen';
 import { LanguageOption } from '@/ViewModel/Onboarding/Value/LanguageOption';
-import { CalibrationStatus } from '../../src/ViewModel/Onboarding/CalibrationStatus';
+import { CalibrationStatus } from '../../src/ViewModel/Onboarding/Value/CalibrationStatus';
 
 const meta: Meta<typeof LaunchScreen> = {
     title: 'Screen/Start',
@@ -21,7 +21,7 @@ export const Welcome: Story = { render: () => <WelcomeScreen /> };
 
 export const VaultStep: Story = {
     render: () => (
-        <VaultStepScreen
+        <VaultStepLayout
             step={1}
             total={2}
             languages={[new LanguageOption('fr', 'French'), new LanguageOption('en', 'English')]}
@@ -36,25 +36,25 @@ export const VaultStep: Story = {
 };
 
 export const RecoveryKitStep: Story = {
-    render: () => <RecoveryKitStepScreen step={3} total={3} codeGroups={['XXXX', 'XXXX', 'XXXX', 'XXXX', 'XXXX', 'XXXX']} isStored={false} />,
+    render: () => <RecoveryKitStepLayout step={3} total={3} codeGroups={['XXXX', 'XXXX', 'XXXX', 'XXXX', 'XXXX', 'XXXX']} isStored={false} />,
 };
 
 export const VoiceStep: Story = {
-    render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.Ready} isMicrophoneOnBluetooth={false} />,
+    render: () => <VoiceStepLayout step={2} total={2} status={CalibrationStatus.Ready} isMicrophoneOnBluetooth={false} />,
 };
 
 export const VoiceStepBluetooth: Story = {
-    render: () => <VoiceStepScreen step={2} total={2} status={CalibrationStatus.Ready} isMicrophoneOnBluetooth />,
+    render: () => <VoiceStepLayout step={2} total={2} status={CalibrationStatus.Ready} isMicrophoneOnBluetooth />,
 };
 
 export const VoiceStepRecording: Story = {
     render: () => (
-        <VoiceStepScreen step={2} total={2} status={CalibrationStatus.RecordingClose} isMicrophoneOnBluetooth={false} />
+        <VoiceStepLayout step={2} total={2} status={CalibrationStatus.RecordingClose} isMicrophoneOnBluetooth={false} />
     ),
 };
 
 export const VoiceStepPermission: Story = {
     render: () => (
-        <VoiceStepScreen step={2} total={2} status={CalibrationStatus.NeedsPermission} isMicrophoneOnBluetooth={false} />
+        <VoiceStepLayout step={2} total={2} status={CalibrationStatus.NeedsPermission} isMicrophoneOnBluetooth={false} />
     ),
 };

@@ -1,21 +1,21 @@
 import {
-    EncounterProgressAction,
-    EncounterProgressLine,
-    EncounterProgressLineKind,
-} from '@/ViewModel/Encounter/Sheet/Value/EncounterProgressLine';
-import { EncounterProgressBanner } from '@/Screen/Encounter/Detail/EncounterProgressBanner';
+    ProgressLineAction,
+    ProgressLine,
+    ProgressLineKind,
+} from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
+import { EncounterProgressBanner } from '@/Screen/Encounter/Sheet/EncounterProgressBanner';
 import { collectText, expandTree, findElementsByProp } from '../../helpers/renderTree';
 
-const renderBanner = (line: EncounterProgressLine, onPress?: () => void): unknown =>
+const renderBanner = (line: ProgressLine, onPress?: () => void): unknown =>
     expandTree(EncounterProgressBanner({ line, onPress: onPress === undefined ? undefined : () => onPress() }));
 
 describe('EncounterProgressBanner', () => {
     it('shows the voice to confirm on its own', () => {
-        const line = new EncounterProgressLine(
-            EncounterProgressLineKind.ConfirmVoice,
+        const line = new ProgressLine(
+            ProgressLineKind.ConfirmVoice,
             'Whose voice is this?',
             null,
-            EncounterProgressAction.OpenIdentification,
+            ProgressLineAction.OpenIdentification,
         );
         const texts = collectText(renderBanner(line));
 
@@ -24,8 +24,8 @@ describe('EncounterProgressBanner', () => {
     });
 
     it('shows the running title and what remains on one line', () => {
-        const line = new EncounterProgressLine(
-            EncounterProgressLineKind.Running,
+        const line = new ProgressLine(
+            ProgressLineKind.Running,
             'Analysis in progress',
             'summary remains',
         );
@@ -36,8 +36,8 @@ describe('EncounterProgressBanner', () => {
     });
 
     it('shows the charge wait title and what remains', () => {
-        const line = new EncounterProgressLine(
-            EncounterProgressLineKind.WaitingForCharge,
+        const line = new ProgressLine(
+            ProgressLineKind.WaitingForCharge,
             'Resumes on charge',
             'voice and summary remain',
         );
@@ -48,7 +48,7 @@ describe('EncounterProgressBanner', () => {
     });
 
     it('shows the paused title and its automatic resume', () => {
-        const line = new EncounterProgressLine(EncounterProgressLineKind.Paused, 'Analysis paused', 'resumes automatically');
+        const line = new ProgressLine(ProgressLineKind.Paused, 'Analysis paused', 'resumes automatically');
         const texts = collectText(renderBanner(line));
 
         expect(texts).toContain('Analysis paused');
@@ -56,7 +56,7 @@ describe('EncounterProgressBanner', () => {
     });
 
     it('hands the pressed line back to the caller', () => {
-        const line = new EncounterProgressLine(EncounterProgressLineKind.Running, 'Analysis in progress', 'summary remains');
+        const line = new ProgressLine(ProgressLineKind.Running, 'Analysis in progress', 'summary remains');
         const onPress = jest.fn();
         const element = renderBanner(line, onPress);
 

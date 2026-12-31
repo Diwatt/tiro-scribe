@@ -4,7 +4,7 @@ import { AsrException } from '@/Exception';
 import {
     AsrEngineIdentity,
     AsrEngineProfile,
-    AsrTranscriptionOptions,
+    AsrTranscriptionRequest,
     ParakeetModel,
     ParakeetUltraEngine,
 } from '@/InferenceModel/Asr';
@@ -92,7 +92,7 @@ describe(ParakeetUltraEngine, () => {
         const engine = new EngineFixture().makeEngine();
 
         await expect(
-            engine.transcribe(new Float32Array(16_000), new AsrTranscriptionOptions('fr')),
+            engine.transcribe(new Float32Array(16_000), new AsrTranscriptionRequest('fr')),
         ).rejects.toThrow(AsrException);
     });
 
@@ -106,7 +106,7 @@ describe(ParakeetUltraEngine, () => {
         const engine = fixture.makeEngine();
         await engine.initialize();
 
-        const transcription = await engine.transcribe(new Float32Array(16_000), new AsrTranscriptionOptions('fr'));
+        const transcription = await engine.transcribe(new Float32Array(16_000), new AsrTranscriptionRequest('fr'));
 
         expect(fixture.dsp.lastPcm16Bytes?.length).toBe(32_000);
         expect(fixture.backend.lastEncoderInput?.[0]).toBe(0.5);
@@ -147,7 +147,7 @@ describe(ParakeetUltraEngine, () => {
         const engine = fixture.makeEngine();
         await engine.initialize();
 
-        const transcription = await engine.transcribe(new Float32Array(16_000), new AsrTranscriptionOptions('fr'));
+        const transcription = await engine.transcribe(new Float32Array(16_000), new AsrTranscriptionRequest('fr'));
 
         expect(transcription.tokenIds).toEqual([
             ParakeetTestAssets.PIECE_SPECIAL_UNK,
@@ -161,7 +161,7 @@ describe(ParakeetUltraEngine, () => {
         const engine = fixture.makeEngine();
         await engine.initialize();
 
-        const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscriptionOptions('fr'));
+        const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscriptionRequest('fr'));
 
         expect(transcription.segments).toEqual([]);
         expect(transcription.tokenIds).toEqual([]);
@@ -176,10 +176,10 @@ describe(ParakeetUltraEngine, () => {
         await engine.initialize();
 
         await expect(
-            engine.transcribe(new Float32Array(448_001), new AsrTranscriptionOptions('fr')),
+            engine.transcribe(new Float32Array(448_001), new AsrTranscriptionRequest('fr')),
         ).rejects.toThrow(AsrException);
         await expect(
-            engine.transcribe(new Float32Array(448_001), new AsrTranscriptionOptions('fr')),
+            engine.transcribe(new Float32Array(448_001), new AsrTranscriptionRequest('fr')),
         ).rejects.toThrow(/accepts at most 28000 ms/);
     });
 
@@ -190,7 +190,7 @@ describe(ParakeetUltraEngine, () => {
         const audio = new Float32Array(16_000);
         audio[0] = Number.NaN;
 
-        await expect(engine.transcribe(audio, new AsrTranscriptionOptions('fr'))).rejects.toThrow(
+        await expect(engine.transcribe(audio, new AsrTranscriptionRequest('fr'))).rejects.toThrow(
             /float samples within \[-1, 1\]/,
         );
     });
@@ -202,7 +202,7 @@ describe(ParakeetUltraEngine, () => {
         const audio = new Float32Array(16_000);
         audio[0] = 1.5;
 
-        await expect(engine.transcribe(audio, new AsrTranscriptionOptions('fr'))).rejects.toThrow(
+        await expect(engine.transcribe(audio, new AsrTranscriptionRequest('fr'))).rejects.toThrow(
             /float samples within \[-1, 1\]/,
         );
     });
@@ -214,7 +214,7 @@ describe(ParakeetUltraEngine, () => {
         await engine.initialize();
 
         await expect(
-            engine.transcribe(new Float32Array(16_000), new AsrTranscriptionOptions('fr')),
+            engine.transcribe(new Float32Array(16_000), new AsrTranscriptionRequest('fr')),
         ).rejects.toThrow(/expects a 2800x128 mel input, got 1000x128/);
     });
 
@@ -225,7 +225,7 @@ describe(ParakeetUltraEngine, () => {
         await engine.initialize();
 
         await expect(
-            engine.transcribe(new Float32Array(16_000), new AsrTranscriptionOptions('fr')),
+            engine.transcribe(new Float32Array(16_000), new AsrTranscriptionRequest('fr')),
         ).rejects.toThrow(/expects a 2800x128 mel input, got 2800x64/);
     });
 
@@ -241,7 +241,7 @@ describe(ParakeetUltraEngine, () => {
         expect(await engine.isReady()).toBe(false);
         expect(fixture.backend.nbDisposedPrograms).toBe(3);
         await expect(
-            engine.transcribe(new Float32Array(16_000), new AsrTranscriptionOptions('fr')),
+            engine.transcribe(new Float32Array(16_000), new AsrTranscriptionRequest('fr')),
         ).rejects.toThrow(/not initialized/);
         await engine.initialize();
         expect(await engine.isReady()).toBe(true);

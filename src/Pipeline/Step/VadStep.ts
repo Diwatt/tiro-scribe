@@ -17,10 +17,10 @@ import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
 import { AudioCutterTuning } from '../Cut/Value/AudioCutterTuning';
 import type { CutPhrase } from '../Cut/Value/CutPhrase';
 import { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
-import { StepRequirements } from '../Throttle/Value/StepRequirements';
-import { PipelinePhase, PipelineTimings } from '../Value/PipelineTimings';
+import { StepDemand } from '../Throttle/Value/StepDemand';
+import { PipelinePhase, PipelineStopwatch } from '../Value/PipelineStopwatch';
 import type { Step } from './Step';
 
 /**
@@ -51,7 +51,7 @@ export class VadStep implements Step {
     public readonly isCoveredByExistingTranscription = true;
     public readonly isAudioRequired = true;
     public readonly supersededVersions: readonly string[] = [];
-    public readonly requirements: StepRequirements = new StepRequirements({
+    public readonly requirements: StepDemand = new StepDemand({
         capabilities: [Vad.CAPABILITY],
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
@@ -95,13 +95,13 @@ export class VadStep implements Step {
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number> {
         const vad = models.get<Vad>(Vad.CAPABILITY);
         const encounter = await this.requireEncounter(encounterId);
         const recordingCut = await this.getOpenCut(encounter, vad);
-        const timings = new PipelineTimings();
+        const timings = new PipelineStopwatch();
         const sliceEndMs = cursor + this.jobSliceMs;
         const runs: CutPhrase[] = [];
 

@@ -4,7 +4,7 @@ Everything a screen renders, prepared before React: the observable state that dr
 reads that fill it, and the wording that turns values into a view. Screens stay dumb and bind actions;
 this folder owns the chain `Route → State → Loader → Loaded*` and `State → Presenter → *View`.
 
-There is no barrel: import the sub-path (`@/ViewModel/Encounter/Sheet/EncounterScreenState`).
+There is no barrel: import the sub-path (`@/ViewModel/Encounter/Sheet/EncounterSheetState`).
 
 ## Roles
 
@@ -27,6 +27,9 @@ Rules that follow:
   `RecordingScreenState` (`VoiceLevelFormatter`), `AccountState` (`PasswordStrengthFormatter`) and the
   shared `ModelInstallState` (`ModelsFormatter`, for the non-worded `ModelInstallSummary`). A Presenter
   appears here only once the wording outgrows one call.
+- A Formatter that renders one small view (a card, a panel, a row) stays a Formatter: `NoticeFormatter`,
+  `AskFormatter`, `HomeFormatter.getDownloadPanel` and `getRecordHero`, `SummaryFormatter`. A
+  Presenter is the role that assembles the whole screen view.
 - Public observables carry the `$` suffix (`view$`, `selectedTab$`, `queue$`).
 - A screen loading its data uses `ScreenLoadState` + `ScreenLoadFrame` (`ScreenLoad/`); Legend-State
   distributes `Observable<Union>` across union members, so the one cast lives in `ScreenLoadState`.
@@ -37,23 +40,23 @@ Rules that follow:
 
 One folder per screen. A domain with several screens groups them under its name, with the screen
 folder as the next level. The folder name follows the screen role rather than the `src/Screen/` path:
-the encounter screen under `Screen/Encounter/Detail/` lives in `Encounter/Sheet/`.
+the encounter screen under `Screen/Encounter/Sheet/` lives in `Encounter/Sheet/`.
 
 | Domain | Screens and actors |
 |---|---|
-| `Encounter/Sheet/` | encounter sheet: `EncounterScreenState`, loader, presenter, formatters, `Value/`, voice tab in `Voice/` |
+| `Encounter/Sheet/` | encounter sheet: `EncounterSheetState`, loader, presenter, formatters, `Value/`, voice tab in `Voice/` |
 | `Encounter/Analysis/` | analysis follow-up: state, loader, presenter, `Value/` |
-| `Encounter/Recording/` | pre-encounter and capture: `PreEncounterState`, `RecordingScreenState`, `AudioRecording`, `VoiceLevelTracker`, voice level values |
+| `Encounter/Recording/` | pre-encounter and capture: `PreEncounterState`, `RecordingScreenState`, `AudioRecordingState`, `VoiceLevelTracker`, voice level values |
 | `Encounter/List/` | encounters list and previews: `EncounterListState`, `EncounterPreviewLoader`, `EncounterPreviewFormatter` |
-| `Encounter/Export/` | `EncounterExportState` |
+| `Encounter/Export/` | `ExportState` |
 | `Voice/History/`, `Voice/Identification/` | voice history and identification |
-| `Patient/Sheet/`, `Patient/List/` | patient sheet and list (`PatientSummary`, `PatientStatus` in `Patient/Value/`) |
+| `Patient/Sheet/`, `Patient/List/` | patient sheet and list (`PatientRowView`, `PatientStatus` in `Patient/Value/`) |
 | `Queue/` | background queue: `QueueState`, `QueueScreenState`, `QueueScreenPresenter`, `QueueFormatter`, analysis stages |
 | `Home/`, `Models/`, `Settings/` | home feed, models page, settings pages |
-| `Onboarding/`, `Start/`, `SubjectSearch/`, `Scenario/` | onboarding wizard, unlock and recovery, subject search, scenario loader |
+| `Onboarding/`, `Start/`, `PatientSearch/`, `Scenario/` | onboarding wizard, unlock and recovery, patient search, scenario loader |
 | `Wording/` | shared formatters used by two screens or more: `PatientFormatter`, `EncounterHeadingFormatter` |
 | `Device/` | `DeviceMonitor`, `DiskSpaceAvailability` |
-| `Activity/` | `GlobalActivityStatus` |
+| `Activity/` | `ActivityBarState` |
 | `ScreenLoad/` | `ScreenLoadState`, `ScreenLoad`, `ReadyScreen`, `LoadingScreen`, `FailedScreen`; the `ScreenLoadFrame` component lives in `src/Screen/` |
 
 ## Not here

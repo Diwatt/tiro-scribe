@@ -2,7 +2,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { InferenceModelDownloaderException, ModelDownloadBlockedException } from '@/Exception';
 import type { ModelConfig } from '../../Api';
-import { DownloadQueueRepository } from '../../Repository';
+import { ModelDownloadTaskRepository } from '../../Repository';
 import { ChecksumVerifier } from './ChecksumVerifier';
 import { DownloadNetworkAuthorizer } from './DownloadNetworkAuthorizer';
 import type { InferenceModelFileRole } from './ModelArtifactStorage';
@@ -11,7 +11,7 @@ import { ModelConfigResolver } from './ModelConfigResolver';
 import { ModelDownload } from './ModelDownload';
 import { ModelDownloadQueue } from './ModelDownloadQueue';
 import { ModelInstallationAnnouncer } from './ModelInstallationAnnouncer';
-import { ModelIntegrity } from './ModelIntegrity';
+import { IntegrityChecker } from './IntegrityChecker';
 import { DownloadState } from './Value/DownloadState';
 import type { ModelArtifact } from './Value/ModelArtifact';
 
@@ -29,7 +29,7 @@ export class Downloader {
         private readonly artifactStorage: ModelArtifactStorage,
         private readonly downloadTaskManager: ModelDownloadQueue,
         private readonly configResolver: ModelConfigResolver,
-        private readonly integrity: ModelIntegrity,
+        private readonly integrity: IntegrityChecker,
         private readonly networkAuthorizer: DownloadNetworkAuthorizer,
         // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
         private readonly installationAnnouncer: ModelInstallationAnnouncer = new ModelInstallationAnnouncer(),
@@ -221,13 +221,13 @@ Container.register(Downloader, () => {
             logger,
             // lazy: the ORM is not ready while the boot graph resolves
             // (same constraint as the TherapistRepository accessor in AppStartup)
-            () => Container.get(DownloadQueueRepository),
+            () => Container.get(ModelDownloadTaskRepository),
             checksumVerifier,
             artifactStorage,
             Container.get(ModelInstallationAnnouncer),
         ),
         Container.get(ModelConfigResolver),
-        Container.get(ModelIntegrity),
+        Container.get(IntegrityChecker),
         Container.get(DownloadNetworkAuthorizer),
         Container.get(ModelInstallationAnnouncer),
         checksumVerifier,

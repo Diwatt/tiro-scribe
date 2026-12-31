@@ -2,7 +2,7 @@ import { observable } from '@legendapp/state';
 import { Paths } from 'expo-file-system';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import type { CreateTherapistInput } from '@/Security/TherapistAccount';
+import type { CreateTherapistInput } from '@/Security/TherapistAccountCreator';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
 import { FixtureException } from '../Exception/FixtureException';
 import { EnrollmentRecording } from '../Seed/EnrollmentRecording';

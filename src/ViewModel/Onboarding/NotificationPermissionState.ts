@@ -2,7 +2,7 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { NativeNotificationPermissionRequester, NotificationPermissionAnswer } from '@/Service';
-import { AbstractState } from './AbstractState';
+import { AbstractStepState } from './AbstractStepState';
 
 /**
  * NotificationPermissionState - the onboarding decision on the posting
@@ -10,7 +10,7 @@ import { AbstractState } from './AbstractState';
  * answered the card never comes back. A refusal answers too: the background
  * service runs without the notification anyway.
  */
-export class NotificationPermissionState extends AbstractState {
+export class NotificationPermissionState extends AbstractStepState {
     public readonly hasAnswered$ = observable<boolean>(false);
     public readonly isGranted$ = observable<boolean>(false);
 

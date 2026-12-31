@@ -1,6 +1,6 @@
 import { WaitReason } from '@/Pipeline';
 import { EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
-import { EncounterStanding } from '@/ViewModel/Encounter/Sheet/Value/EncounterStanding';
+import { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
@@ -24,8 +24,8 @@ const localized = (label: (translation: TranslationFunctions) => string): string
     return label(localization.getTranslationFunctions(localization.getLocale()));
 };
 
-const makeStanding = (options: Partial<Record<string, unknown>> = {}): EncounterStanding =>
-    new EncounterStanding(
+const makeStanding = (options: Partial<Record<string, unknown>> = {}): AnalysisStanding =>
+    new AnalysisStanding(
         (options.isReadable as boolean) ?? true,
         (options.isVoiceMeasured as boolean) ?? true,
         (options.isSummaryWritten as boolean) ?? true,
@@ -35,6 +35,7 @@ const makeStanding = (options: Partial<Record<string, unknown>> = {}): Encounter
         (options.summaryJob as EncounterSummaryJobState) ?? EncounterSummaryJobState.Missing,
         (options.waitReason as WaitReason | null) ?? null,
         (options.isCharging as boolean) ?? false,
+        (options.progress as AnalysisStanding['progress']) ?? null,
     );
 
 describe('EncounterHeadingFormatter', () => {

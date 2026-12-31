@@ -34,6 +34,9 @@ const Schema = defineEntity({
         text: p.string().default(''),
         /** True once the reduce is persisted: the summary is then readable. */
         isComplete: p.boolean().default(false),
+        /** Symbolic subject-name proposals drawn from this summary; nullable so
+         * the additive column sync never rebuilds the populated table. */
+        pseudonymProposals: p.json<string[]>().nullable(),
     },
 });
 
@@ -41,7 +44,14 @@ type EncounterSummaryInput = Pick<EncounterSummary, 'encounterId'> &
     Partial<
         Pick<
             EncounterSummary,
-            'uuid' | 'modelName' | 'modelVersion' | 'promptVersion' | 'blocks' | 'text' | 'isComplete'
+            | 'uuid'
+            | 'modelName'
+            | 'modelVersion'
+            | 'promptVersion'
+            | 'blocks'
+            | 'text'
+            | 'isComplete'
+            | 'pseudonymProposals'
         >
     >;
 
@@ -53,6 +63,7 @@ export class EncounterSummary extends Schema.class {
         this.modelName = '';
         this.modelVersion = '';
         this.promptVersion = '';
+        this.pseudonymProposals = [];
         this.text = '';
         this.uuid = uuidv4();
         Object.assign(this, data);
@@ -90,6 +101,15 @@ export class EncounterSummary extends Schema.class {
             .split(/\n\n+/)
             .map((paragraph) => paragraph.trim())
             .filter((paragraph) => paragraph !== '');
+    }
+
+    /** The subject-name proposals generated from this summary, empty when none. */
+    public getPseudonymProposals(): readonly string[] {
+        return this.pseudonymProposals ?? [];
+    }
+
+    public setPseudonymProposals(proposals: readonly string[]): void {
+        this.pseudonymProposals = [...proposals];
     }
 
     public getText(): string {

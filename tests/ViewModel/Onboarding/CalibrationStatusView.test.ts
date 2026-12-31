@@ -1,5 +1,5 @@
 import { Localization } from '@/Localization';
-import { CalibrationStatus } from '@/ViewModel/Onboarding/CalibrationStatus';
+import { CalibrationStatus } from '@/ViewModel/Onboarding/Value/CalibrationStatus';
 import { CalibrationStatusView } from '@/ViewModel/Onboarding/Value/CalibrationStatusView';
 
 const localization = new Localization();

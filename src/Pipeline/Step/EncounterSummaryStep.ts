@@ -10,12 +10,13 @@ import type { Therapist } from '@/Entity/Therapist';
 import { PipelineException } from '@/Exception';
 import { type LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
+import { PseudonymSuggester } from '../Naming/PseudonymSuggester';
 import { EncounterSummaryPlanner } from '../Summary/EncounterSummaryPlanner';
 import { EncounterSummaryPrompt } from '../Summary/EncounterSummaryPrompt';
 import type { SummaryBlockPlan } from '../Summary/Value/SummaryBlockPlan';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
-import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { StepDemand } from '../Throttle/Value/StepDemand';
 import type { Step } from './Step';
 
 /**
@@ -32,7 +33,7 @@ export class EncounterSummaryStep implements Step {
     /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
      * for the tokenizer and the prompt buffers. */
     public static readonly LLM_ESTIMATED_RAM_BYTES = 2_900_000_000;
-    /** The multi-block map returns short factual bullets and fits a smaller cap. */
+    /** The multi-block map returns one short factual paragraph and fits a smaller cap. */
     public static readonly MAP_MAX_NEW_TOKENS = 250;
     /** The single-pass summary and the merge keep the full prose budget. */
     public static readonly MAX_NEW_TOKENS = 400;
@@ -58,7 +59,7 @@ export class EncounterSummaryStep implements Step {
         'encounter-summary@2.0.0',
         'encounter-summary@2.1.0',
     ];
-    public readonly requirements: StepRequirements = new StepRequirements({
+    public readonly requirements: StepDemand = new StepDemand({
         capabilities: [LlmRunner.CAPABILITY],
         estimatedRamBytes: EncounterSummaryStep.LLM_ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
@@ -69,6 +70,7 @@ export class EncounterSummaryStep implements Step {
         private readonly prompt: EncounterSummaryPrompt,
         private readonly encounterRepository: EncounterRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
+        private readonly pseudonymSuggester: PseudonymSuggester,
         private readonly logger: AppLogger,
     ) {}
 
@@ -92,23 +94,22 @@ export class EncounterSummaryStep implements Step {
         return summary?.isSummarized() ?? false;
     }
 
-    /** A job exists while a block or the merge is left, once the transcription
-     * holds turns and the LLM model is installed: no work is ever queued for a
-     * model the device does not carry. */
+    /** A job exists while a block or the merge is left; the model check reads
+     * the local entry only, the queue never waits on the network. */
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         const plans = await this.getBlockPlans(encounterId);
         if (plans === null || plans.length === 0 || cursor > plans.length) {
             return false;
         }
 
-        return this.modelConfigResolver.isInstalled(LlmRunner.CAPABILITY);
+        return (await this.modelConfigResolver.findInstalled(LlmRunner.CAPABILITY)) !== null;
     }
 
     public async runJob(
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted) {
@@ -152,7 +153,7 @@ export class EncounterSummaryStep implements Step {
         encounter: Encounter,
         plan: SummaryBlockPlan,
         nbBlocks: number,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number> {
         const config = await this.modelConfigResolver.findInstalled(LlmRunner.CAPABILITY);
@@ -172,6 +173,7 @@ export class EncounterSummaryStep implements Step {
         );
         if (nbBlocks === 1) {
             await this.encounterRepository.completeEncounterSummary(encounter.getUuid(), block.text);
+            await this.persistPseudonymProposals(encounter, block.text, models, signal);
         }
         this.logger.debug('[EncounterSummaryStep] block summarized', {
             block: plan.index,
@@ -185,7 +187,7 @@ export class EncounterSummaryStep implements Step {
 
     private async getBlock(
         encounter: Encounter,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         plan: SummaryBlockPlan,
         nbBlocks: number,
         signal: AbortSignal,
@@ -204,6 +206,9 @@ export class EncounterSummaryStep implements Step {
                 return this.getEmptyBlock(plan);
             }
             const text = await this.generate(system, user, runner, maxNewTokens, signal);
+            if (signal.aborted) {
+                return this.getEmptyBlock(plan);
+            }
             if (text !== '') {
                 return new SummaryBlock(plan.index, plan.getStartTime(), plan.getEndTime(), text);
             }
@@ -224,7 +229,7 @@ export class EncounterSummaryStep implements Step {
     private async reduceSummary(
         encounter: Encounter,
         cursor: number,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number> {
         const encounterId = encounter.getUuid();
@@ -237,6 +242,7 @@ export class EncounterSummaryStep implements Step {
             return cursor; // aborted mid-generation: nothing persisted, the merge resumes
         }
         await this.encounterRepository.completeEncounterSummary(encounterId, merged);
+        await this.persistPseudonymProposals(encounter, merged, models, signal);
         this.logger.debug('[EncounterSummaryStep] summary completed', {
             encounterUuid: encounterId,
             nbBlocks: summary.getBlocks().length,
@@ -249,7 +255,7 @@ export class EncounterSummaryStep implements Step {
     private async getMergedText(
         encounter: Encounter,
         summary: EncounterSummary,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<string | null> {
         const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
@@ -271,6 +277,26 @@ export class EncounterSummaryStep implements Step {
         this.logger.warn('[EncounterSummaryStep] reduce fell back to the block texts');
 
         return this.getFallbackText(summary);
+    }
+
+    /** The subject-name proposals follow the completed summary in its own job:
+     * the reserved LLM is already loaded, so the naming screen never has to
+     * load a model when it opens. */
+    private async persistPseudonymProposals(
+        encounter: Encounter,
+        summaryText: string,
+        models: ReservedModelCollection,
+        signal: AbortSignal,
+    ): Promise<void> {
+        if (signal.aborted) {
+            return;
+        }
+        const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
+        const proposals = await this.pseudonymSuggester.suggestOnRunner(runner, summaryText, encounter.getLanguageTag(), signal);
+        if (signal.aborted || proposals.length === 0) {
+            return;
+        }
+        await this.encounterRepository.persistSummaryPseudonymProposals(encounter.getUuid(), proposals);
     }
 
     private getFallbackText(summary: EncounterSummary): string {
@@ -334,6 +360,7 @@ Container.register(
             Container.get(EncounterSummaryPrompt),
             Container.get(EncounterRepository),
             Container.get(ModelConfigResolver),
+            Container.get(PseudonymSuggester),
             Container.get(AppLogger),
         ),
 );

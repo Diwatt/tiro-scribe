@@ -8,7 +8,7 @@ import type React from 'react';
 import { useCallback } from 'react';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { EncounterListScreen } from '@/Screen/Encounter/Home/EncounterListScreen';
 import { EncounterListState } from '@/ViewModel/Encounter/List/EncounterListState';
 
@@ -26,7 +26,7 @@ const EncountersListRoute = observer(function EncountersListRoute(): React.JSX.E
         <EncounterListScreen
             previews={encounterList.previews$.get()}
             onBack={() => appRouter.back()}
-            onOpenEncounter={(id) => appRouter.open(Routes.ENCOUNTER, { encounterUuid: id })}
+            onOpenEncounter={(id) => appRouter.open(RoutePath.ENCOUNTER, { encounterUuid: id })}
         />
     );
 });

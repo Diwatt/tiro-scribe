@@ -10,7 +10,7 @@ import { AudioFormat } from '@/Core/AudioFormat';
 import { Encounter } from '@/Entity/Encounter';
 import {
     AudioFrameGrid,
-    EncounterChunkLevels,
+    ChunkLevelTrack,
     EncounterSignalToNoiseAnalyzer,
     SignalLevelMeasurer,
     VoiceActivityTrace,
@@ -144,7 +144,7 @@ describe('EncounterSignalToNoiseAnalyzer', () => {
         const samples = samplesOf(6_000, (ms) => (ms >= 1_000 && ms <= 2_000 ? SPEECH_AMPLITUDE : NOISE_AMPLITUDE));
         const trace = traceOf([1_000, 2_000]);
         const chunk = analyzer().measureChunk(samples, 0);
-        const noSamples = new EncounterChunkLevels(0, []);
+        const noSamples = new ChunkLevelTrack(0, []);
 
         const reading = analyzer().readFromChunkLevels(trace, [chunk]);
 

@@ -295,7 +295,7 @@ describe(LlmRuntimeBenchState, () => {
         expect(llmRunner.load).toHaveBeenCalledWith(
             expect.objectContaining({ modelPath: '/models/model', tokenizerPath: '/models/tokenizer' }),
         );
-        expect(bench.report$.get()).toContain('catalog bundle');
+        expect(bench.report$.get()).toContain('catalogue bundle');
     });
 
     it('skips the delta prompt when no encounter exists', async () => {

@@ -15,7 +15,7 @@ import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { LivePhraseCutter } from '../../../src/Pipeline/Live/LivePhraseCutter';
 import { ModelCache } from '../../../src/Pipeline/ModelLoading/ModelCache';
-import { ReservedModels } from '../../../src/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '../../../src/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
 
 const WINDOW_SAMPLES = 512;
@@ -57,7 +57,7 @@ const makePass = (probabilities: number[], engineSetting: StubAsrEngineSetting =
     );
     const modelCache = {
         load: jest.fn().mockResolvedValue(undefined),
-        reserve: jest.fn((_owner: string) => ReservedModels.create(new Map([[Vad.CAPABILITY, vad]]))),
+        reserve: jest.fn((_owner: string) => ReservedModelCollection.create(new Map([[Vad.CAPABILITY, vad]]))),
         releaseReservations: jest.fn(),
     };
     const spokenPhraseRepository = { replacePhrasesStartingBetween: jest.fn().mockResolvedValue(undefined) };

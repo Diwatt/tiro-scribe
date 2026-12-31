@@ -1,6 +1,6 @@
-import { EncounterVoiceVerdict } from './EncounterVoiceVerdict';
+import { VoiceVerdict } from './VoiceVerdict';
 
 /** UnmeasuredVoice - the encounter's voice report is not readable: analysis pending or read failed. */
 export class UnmeasuredVoice {
-    public readonly verdict = EncounterVoiceVerdict.Unmeasured;
+    public readonly verdict = VoiceVerdict.Unmeasured;
 }

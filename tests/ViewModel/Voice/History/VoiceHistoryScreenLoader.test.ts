@@ -7,7 +7,7 @@ jest.mock('@/Core/Container', () => ({
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { Encounter, EncounterSubjectVerdict, NamedSubject, Patient } from '@/Entity';
+import { Encounter, EncounterPatientVerdict, NamedPatient, Patient } from '@/Entity';
 import { PatientNotFoundException } from '@/Exception';
 import { HabitStatus, ProsodyMeasure, ProsodyMeasureKind, VoiceHistory, VoiceHistorySeries } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -71,7 +71,7 @@ describe('VoiceHistoryScreenLoader', () => {
 
         const loaded = await loader.load('patient-b');
 
-        expect(loaded.subject?.verdict).toBe(EncounterSubjectVerdict.Numbered);
+        expect(loaded.subject?.verdict).toBe(EncounterPatientVerdict.Numbered);
         expect(loaded.history).toBe(HISTORY);
         expect(voiceHistoryLoader.load).toHaveBeenCalledWith(
             ENCOUNTER_NEW,
@@ -84,7 +84,7 @@ describe('VoiceHistoryScreenLoader', () => {
 
         const loaded = await loader.load('patient-b');
 
-        expect(loaded.subject).toEqual(new NamedSubject('patient-b', 'Marc'));
+        expect(loaded.subject).toEqual(new NamedPatient('patient-b', 'Marc'));
     });
 
     it('anchors the history on the requested encounter when one is given', async () => {

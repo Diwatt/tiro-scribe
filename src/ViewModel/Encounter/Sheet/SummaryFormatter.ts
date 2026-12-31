@@ -1,0 +1,67 @@
+import { Container } from '@/Core/Container';
+import { Localization } from '@/Localization';
+import { EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
+import type { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
+import type { LoadedSummary } from '@/ViewModel/Encounter/Sheet/Value/LoadedSummary';
+import { SummaryVerdict } from '@/ViewModel/Encounter/Sheet/Value/SummaryVerdict';
+import type { WrittenSummary } from '@/ViewModel/Encounter/Sheet/Value/WrittenSummary';
+import { WaitReasonCategory } from '../../Queue/Value/WaitReasonCategory';
+import { WaitReasonClassifier } from '../../Queue/WaitReasonClassifier';
+import { SummaryContentView } from './Value/SummaryContentView';
+
+/** SummaryFormatter - the summary tab's case: one message at a time. */
+export class SummaryFormatter {
+    public constructor(private readonly localization: Localization) {}
+
+    public getSummaryView(summary: LoadedSummary, standing: AnalysisStanding): SummaryContentView {
+        const screen = this.localization.getLL().encounterScreen;
+        if (!standing.hasSpeech) {
+            return SummaryContentView.nothing(screen.summaryNothingTitle(), screen.summaryNothingNoSpeechBody());
+        }
+        if (summary.verdict === SummaryVerdict.Written && summary.summary.isComplete) {
+            return this.getCompleteView(summary);
+        }
+
+        return this.getPendingView(standing);
+    }
+
+    private getCompleteView(summary: WrittenSummary): SummaryContentView {
+        const screen = this.localization.getLL().encounterScreen;
+        const paragraphs = summary.summary.getParagraphs();
+        if (paragraphs.length === 0) {
+            return SummaryContentView.nothing(screen.summaryNothingTitle());
+        }
+
+        return SummaryContentView.ready(screen.summaryOrigin(), paragraphs);
+    }
+
+    private getPendingView(standing: AnalysisStanding): SummaryContentView {
+        const screen = this.localization.getLL().encounterScreen;
+        if (standing.summaryJob === EncounterSummaryJobState.Missing) {
+            return SummaryContentView.onDemand(
+                screen.summaryOnDemandTitle(),
+                screen.summaryOnDemandBody(),
+                screen.summaryOnDemandAction(),
+            );
+        }
+        if (standing.summaryJob === EncounterSummaryJobState.Exhausted) {
+            return SummaryContentView.failed(
+                screen.summaryFailedTitle(),
+                screen.summaryFailedBody(),
+                screen.summaryFailedAction(),
+            );
+        }
+        const category = WaitReasonClassifier.getCategory(standing.waitReason, standing.isCharging);
+        if (category === WaitReasonCategory.CoolingDown || category === WaitReasonCategory.WaitingForCharge) {
+            return SummaryContentView.waitingForCharge(
+                screen.summaryWaitingTitle(),
+                screen.summaryWaitingBody(),
+                screen.summaryWaitingAction(),
+            );
+        }
+
+        return SummaryContentView.preparing(screen.summaryPreparingTitle(), screen.summaryPreparingBody());
+    }
+}
+
+Container.register(SummaryFormatter, () => new SummaryFormatter(Container.get(Localization)));

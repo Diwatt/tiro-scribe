@@ -3,11 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import { SubjectColor } from '@/theme/SubjectColor';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import { PatientColor } from '@/theme/PatientColor';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 
 interface Props {
-    patient: PatientSummary;
+    patient: PatientRowView;
     lastSummary?: string;
     onChangePatient?: () => void;
 }
@@ -15,7 +15,7 @@ interface Props {
 /** The chosen subject card: avatar, name, last seen, change link and last summary line. */
 export function PreEncounterPatientRecap(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const avatarStyle = SubjectColor.of(props.patient.id).getAvatarStyle();
+    const avatarStyle = PatientColor.of(props.patient.id).getAvatarStyle();
 
     return (
         <View style={STYLES.recap}>

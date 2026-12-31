@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { HardwareVerifier } from './HardwareVerifier';
+import { MinimumHardwareVerifier } from './MinimumHardwareVerifier';
 
 /** Native platforms we run hardware checks for. RN Platform.OS and expo-device (Device.osName) use strings only; no OS enum. */
 const NATIVE_OS_VALUES = ['ios', 'android'] as const;
@@ -9,14 +9,14 @@ type NativeOs = (typeof NATIVE_OS_VALUES)[number];
 
 const NATIVE_OS: readonly NativeOs[] = [...NATIVE_OS_VALUES];
 
-export interface PlatformRequirements {
+export interface PlatformMinimum {
     minRamGigabytes: number;
     minSemver: string;
 }
 
 export interface CompatibilityMatrix {
-    ios: PlatformRequirements;
-    android: PlatformRequirements;
+    ios: PlatformMinimum;
+    android: PlatformMinimum;
 }
 
 export const DEFAULT_MATRIX: CompatibilityMatrix = {
@@ -34,7 +34,7 @@ export const DEFAULT_MATRIX: CompatibilityMatrix = {
 export class DeviceCompatibilityVerifier {
     // --- public ---
 
-    private activeVerifier: HardwareVerifier | null = null;
+    private activeVerifier: MinimumHardwareVerifier | null = null;
 
     public constructor(
         private readonly matrix: CompatibilityMatrix = DEFAULT_MATRIX,
@@ -52,10 +52,10 @@ export class DeviceCompatibilityVerifier {
         return this.getActiveVerifier(platform as NativeOs).isCompatible();
     }
 
-    private getActiveVerifier(platform: NativeOs): HardwareVerifier {
+    private getActiveVerifier(platform: NativeOs): MinimumHardwareVerifier {
         if (this.activeVerifier == null) {
             const requirements = this.matrix[platform];
-            this.activeVerifier = new HardwareVerifier(
+            this.activeVerifier = new MinimumHardwareVerifier(
                 this.logger,
                 requirements.minRamGigabytes,
                 requirements.minSemver,

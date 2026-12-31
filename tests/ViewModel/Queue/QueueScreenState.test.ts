@@ -11,8 +11,8 @@ import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
-import { Routes } from '@/Navigation';
-import { EncounterProgress, EncounterReadiness } from '@/Pipeline';
+import { RoutePath } from '@/Navigation';
+import { EncounterProgress, EncounterProgressInput, EncounterReadiness } from '@/Pipeline';
 import type { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import type { QueueState } from '@/ViewModel/Queue/QueueState';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
@@ -32,7 +32,7 @@ const pendingItems = (encounterId: string): QueueItem[] => [
 const makeQueued = (encounterId: string, items: QueueItem[], runningStep: StepKey | null = null): QueuedEncounterProgress =>
     new QueuedEncounterProgress(
         new Encounter({ therapistId: 'therapist-1', uuid: encounterId, totalDuration: 60_000 }),
-        EncounterProgress.fromQueueItems(items, 60_000, 0),
+        EncounterProgress.fromQueueItems(items, new EncounterProgressInput(60_000, 0)),
         runningStep,
         EncounterReadiness.fromQueueItems(items),
     );
@@ -98,7 +98,7 @@ describe('QueueScreenState', () => {
 
         state.openEncounter('enc-b');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ANALYSIS, { encounterUuid: 'enc-b' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ANALYSIS, { encounterUuid: 'enc-b' });
     });
 
     it('opens the transcript of a queued encounter once it is readable', () => {
@@ -107,7 +107,7 @@ describe('QueueScreenState', () => {
 
         state.openEncounter('enc-a');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTER, { encounterUuid: 'enc-a' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-a' });
     });
 
     it('opens an unknown encounter on its analysis follow-up', () => {
@@ -115,7 +115,7 @@ describe('QueueScreenState', () => {
 
         state.openEncounter('enc-missing');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ANALYSIS, { encounterUuid: 'enc-missing' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ANALYSIS, { encounterUuid: 'enc-missing' });
     });
 
     it('opens the running encounter through the same readable rule', () => {
@@ -124,7 +124,7 @@ describe('QueueScreenState', () => {
 
         state.openCurrent();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTER, { encounterUuid: 'enc-a' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-a' });
     });
 
     it('opens the running encounter on its analysis follow-up while it is not readable', () => {
@@ -133,7 +133,7 @@ describe('QueueScreenState', () => {
 
         state.openCurrent();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ANALYSIS, { encounterUuid: 'enc-a' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ANALYSIS, { encounterUuid: 'enc-a' });
     });
 
     it('opens nothing when no encounter runs', () => {

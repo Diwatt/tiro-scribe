@@ -2,7 +2,7 @@ import type { ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AsrEngineSetting } from '@/InferenceModel/Asr/AsrEngineSetting';
 import { AsrEngineKind } from '@/InferenceModel/Asr/Contract/AsrEngineKind';
-import type { CatalogCache } from '@/InferenceModel/Installation/CatalogCache';
+import type { CatalogueCache } from '@/InferenceModel/Installation/CatalogueCache';
 import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
@@ -26,7 +26,7 @@ describe('ModelConfigResolver', () => {
     let config: ModelConfig;
     let logger: { debug: jest.Mock; info: jest.Mock; warn: jest.Mock; error: jest.Mock };
     let storage: { hasAllFiles: jest.Mock };
-    let catalogCache: { read: jest.Mock; write: jest.Mock; invalidate: jest.Mock };
+    let catalogueCache: { read: jest.Mock; write: jest.Mock; invalidate: jest.Mock };
     let configProvider: { getConfig: jest.Mock };
     let networkAuthorizer: { assertOnline: jest.Mock };
     let localization: { getLocale: jest.Mock };
@@ -36,7 +36,7 @@ describe('ModelConfigResolver', () => {
         new ModelConfigResolver(
             logger as unknown as AppLogger,
             storage as unknown as ModelArtifactStorage,
-            catalogCache as unknown as CatalogCache,
+            catalogueCache as unknown as CatalogueCache,
             configProvider as unknown as ConfigProvider,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
             localization as unknown as Localization,
@@ -47,7 +47,7 @@ describe('ModelConfigResolver', () => {
         config = makeConfig();
         logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
         storage = { hasAllFiles: jest.fn(() => true) };
-        catalogCache = {
+        catalogueCache = {
             read: jest.fn(async () => null),
             write: jest.fn(async () => undefined),
             invalidate: jest.fn(),
@@ -75,26 +75,26 @@ describe('ModelConfigResolver', () => {
         });
 
         it('answers null when the local entry is present but its files are not all on disk', async () => {
-            catalogCache.read.mockResolvedValue(config);
+            catalogueCache.read.mockResolvedValue(config);
             storage.hasAllFiles.mockReturnValue(false);
 
             await expect(makeResolver().findInstalled(CAPABILITY)).resolves.toBeNull();
         });
 
         it('answers the cached config without touching the network', async () => {
-            catalogCache.read.mockResolvedValue(config);
+            catalogueCache.read.mockResolvedValue(config);
 
             await expect(makeResolver().findInstalled(CAPABILITY, 'fr')).resolves.toEqual(config);
-            expect(catalogCache.read).toHaveBeenCalledWith(CAPABILITY, 'fr');
+            expect(catalogueCache.read).toHaveBeenCalledWith(CAPABILITY, 'fr');
             expect(configProvider.getConfig).not.toHaveBeenCalled();
         });
 
         it('rejects a stale cached variant, drops the entry and answers null', async () => {
-            catalogCache.read.mockResolvedValue(makeConfig({ id: 'silero-vad-v5' }));
+            catalogueCache.read.mockResolvedValue(makeConfig({ id: 'silero-vad-v5' }));
 
             await expect(makeResolver().findInstalled(CAPABILITY, 'fr')).resolves.toBeNull();
 
-            expect(catalogCache.invalidate).toHaveBeenCalledWith(CAPABILITY, 'fr');
+            expect(catalogueCache.invalidate).toHaveBeenCalledWith(CAPABILITY, 'fr');
             expect(storage.hasAllFiles).not.toHaveBeenCalled();
             expect(logger.warn).toHaveBeenCalledWith(
                 '[ModelConfigResolver] stale catalogue entry rejected',
@@ -105,7 +105,7 @@ describe('ModelConfigResolver', () => {
 
     describe('isInstalled', () => {
         it('answers true from the installed entry without the network', async () => {
-            catalogCache.read.mockResolvedValue(config);
+            catalogueCache.read.mockResolvedValue(config);
 
             await expect(makeResolver().isInstalled(CAPABILITY)).resolves.toBe(true);
             expect(configProvider.getConfig).not.toHaveBeenCalled();
@@ -119,7 +119,7 @@ describe('ModelConfigResolver', () => {
         it('primes the catalogue when the bundle already sits on disk', async () => {
             await expect(makeResolver().isInstalled(CAPABILITY)).resolves.toBe(true);
 
-            expect(catalogCache.write).toHaveBeenCalledWith(config, 'fr');
+            expect(catalogueCache.write).toHaveBeenCalledWith(config, 'fr');
         });
 
         it('never primes the catalogue while the files are missing', async () => {
@@ -127,7 +127,7 @@ describe('ModelConfigResolver', () => {
 
             await expect(makeResolver().isInstalled(CAPABILITY)).resolves.toBe(false);
 
-            expect(catalogCache.write).not.toHaveBeenCalled();
+            expect(catalogueCache.write).not.toHaveBeenCalled();
         });
 
         it('answers false when the network config has files missing', async () => {
@@ -146,14 +146,14 @@ describe('ModelConfigResolver', () => {
     describe('markAsInstalled', () => {
         it('writes the entry once its files are on disk', async () => {
             await expect(makeResolver().markAsInstalled(config, 'fr')).resolves.toBeUndefined();
-            expect(catalogCache.write).toHaveBeenCalledWith(config, 'fr');
+            expect(catalogueCache.write).toHaveBeenCalledWith(config, 'fr');
         });
 
         it('skips the write while the files are missing', async () => {
             storage.hasAllFiles.mockReturnValue(false);
 
             await expect(makeResolver().markAsInstalled(config)).resolves.toBeUndefined();
-            expect(catalogCache.write).not.toHaveBeenCalled();
+            expect(catalogueCache.write).not.toHaveBeenCalled();
         });
 
         it('skips the write when the variant is outside the contract', async () => {
@@ -161,7 +161,7 @@ describe('ModelConfigResolver', () => {
 
             await expect(makeResolver().markAsInstalled(stale, 'fr')).resolves.toBeUndefined();
 
-            expect(catalogCache.write).not.toHaveBeenCalled();
+            expect(catalogueCache.write).not.toHaveBeenCalled();
             expect(logger.warn).toHaveBeenCalledWith(
                 '[ModelConfigResolver] catalogue entry outside the variant contract, not cached',
                 expect.objectContaining({ capability: CAPABILITY, variantId: 'silero-vad-v5' }),
@@ -176,7 +176,7 @@ describe('ModelConfigResolver', () => {
 
             await makeResolver().refreshInstalled(CAPABILITY);
 
-            expect(catalogCache.write).toHaveBeenCalledWith(fresh, 'fr');
+            expect(catalogueCache.write).toHaveBeenCalledWith(fresh, 'fr');
         });
 
         it('keeps the working entry when the fresh version is not downloaded yet', async () => {
@@ -185,7 +185,7 @@ describe('ModelConfigResolver', () => {
 
             await makeResolver().refreshInstalled(CAPABILITY);
 
-            expect(catalogCache.write).not.toHaveBeenCalled();
+            expect(catalogueCache.write).not.toHaveBeenCalled();
         });
 
         it('never touches the network while offline', async () => {
@@ -194,7 +194,7 @@ describe('ModelConfigResolver', () => {
             await expect(makeResolver().refreshInstalled(CAPABILITY)).resolves.toBeUndefined();
 
             expect(configProvider.getConfig).not.toHaveBeenCalled();
-            expect(catalogCache.write).not.toHaveBeenCalled();
+            expect(catalogueCache.write).not.toHaveBeenCalled();
         });
 
         it('keeps the installed entry when the catalogue fetch fails', async () => {
@@ -202,13 +202,13 @@ describe('ModelConfigResolver', () => {
 
             await expect(makeResolver().refreshInstalled(CAPABILITY)).resolves.toBeUndefined();
 
-            expect(catalogCache.write).not.toHaveBeenCalled();
+            expect(catalogueCache.write).not.toHaveBeenCalled();
         });
     });
 
     describe('resolve', () => {
         it('answers from the cache without touching the network', async () => {
-            catalogCache.read.mockResolvedValue(config);
+            catalogueCache.read.mockResolvedValue(config);
 
             await expect(makeResolver().resolve(CAPABILITY)).resolves.toEqual(config);
             expect(configProvider.getConfig).not.toHaveBeenCalled();
@@ -220,11 +220,11 @@ describe('ModelConfigResolver', () => {
         });
 
         it('ignores a stale cached entry, drops it and fetches the catalogue', async () => {
-            catalogCache.read.mockResolvedValue(makeConfig({ id: 'silero-vad-v5' }));
+            catalogueCache.read.mockResolvedValue(makeConfig({ id: 'silero-vad-v5' }));
 
             await expect(makeResolver().resolve(CAPABILITY, 'fr')).resolves.toEqual(config);
 
-            expect(catalogCache.invalidate).toHaveBeenCalledWith(CAPABILITY, 'fr');
+            expect(catalogueCache.invalidate).toHaveBeenCalledWith(CAPABILITY, 'fr');
             expect(configProvider.getConfig).toHaveBeenCalledWith(CAPABILITY, 'fr');
         });
 
@@ -251,10 +251,10 @@ describe('ModelConfigResolver', () => {
         });
 
         it('reads the bare capability key for the default Whisper engine', async () => {
-            catalogCache.read.mockResolvedValue(whisperConfig);
+            catalogueCache.read.mockResolvedValue(whisperConfig);
 
             await expect(makeResolver().findInstalled('asr')).resolves.toEqual(whisperConfig);
-            expect(catalogCache.read).toHaveBeenCalledWith('asr', 'fr');
+            expect(catalogueCache.read).toHaveBeenCalledWith('asr', 'fr');
         });
 
         it('reads and fetches the Parakeet variant under its own cache key', async () => {
@@ -262,31 +262,31 @@ describe('ModelConfigResolver', () => {
             configProvider.getConfig.mockResolvedValue(parakeetConfig);
 
             await expect(makeResolver().resolve('asr')).resolves.toEqual(parakeetConfig);
-            expect(catalogCache.read).toHaveBeenCalledWith('asr-parakeet-ultra', 'fr');
+            expect(catalogueCache.read).toHaveBeenCalledWith('asr-parakeet-ultra', 'fr');
             expect(configProvider.getConfig).toHaveBeenCalledWith('asr', 'fr', 'asr-parakeet-ultra-int8');
         });
 
         it('writes the Parakeet config under its own cache key', async () => {
             await makeResolver().markAsInstalled(parakeetConfig, 'fr');
 
-            expect(catalogCache.write).toHaveBeenCalledWith(parakeetConfig, 'fr', 'asr-parakeet-ultra');
+            expect(catalogueCache.write).toHaveBeenCalledWith(parakeetConfig, 'fr', 'asr-parakeet-ultra');
         });
 
         it('keeps the two-argument write for the Whisper and non-ASR configs', async () => {
             await makeResolver().markAsInstalled(whisperConfig, 'fr');
             await makeResolver().markAsInstalled(config, 'fr');
 
-            expect(catalogCache.write).toHaveBeenNthCalledWith(1, whisperConfig, 'fr');
-            expect(catalogCache.write).toHaveBeenNthCalledWith(2, config, 'fr');
+            expect(catalogueCache.write).toHaveBeenNthCalledWith(1, whisperConfig, 'fr');
+            expect(catalogueCache.write).toHaveBeenNthCalledWith(2, config, 'fr');
         });
 
         it('rejects a cached ASR entry outside the supported engine variants', async () => {
-            catalogCache.read.mockResolvedValue(makeConfig({ capability: 'asr', id: 'asr-whisper-fr' }));
+            catalogueCache.read.mockResolvedValue(makeConfig({ capability: 'asr', id: 'asr-whisper-fr' }));
             configProvider.getConfig.mockResolvedValue(whisperConfig);
 
             await expect(makeResolver().resolve('asr')).resolves.toEqual(whisperConfig);
 
-            expect(catalogCache.invalidate).toHaveBeenCalledWith('asr', 'fr');
+            expect(catalogueCache.invalidate).toHaveBeenCalledWith('asr', 'fr');
             expect(configProvider.getConfig).toHaveBeenCalledWith('asr', 'fr', 'asr-whisper-large-v3-turbo-int8');
         });
     });
@@ -294,17 +294,17 @@ describe('ModelConfigResolver', () => {
     describe('variant contract', () => {
         it('accepts the Parakeet variant under the Parakeet engine key', async () => {
             asrEngineSetting.getKind.mockReturnValue(AsrEngineKind.ParakeetUltra);
-            catalogCache.read.mockResolvedValue(makeConfig({ capability: 'asr', id: 'asr-parakeet-ultra-int8' }));
+            catalogueCache.read.mockResolvedValue(makeConfig({ capability: 'asr', id: 'asr-parakeet-ultra-int8' }));
 
             await expect(makeResolver().resolve('asr')).resolves.toMatchObject({ id: 'asr-parakeet-ultra-int8' });
-            expect(catalogCache.invalidate).not.toHaveBeenCalled();
+            expect(catalogueCache.invalidate).not.toHaveBeenCalled();
         });
 
         it('accepts a capability that has no contract yet', async () => {
-            catalogCache.read.mockResolvedValue(makeConfig({ capability: 'telemetry', id: 'anything' }));
+            catalogueCache.read.mockResolvedValue(makeConfig({ capability: 'telemetry', id: 'anything' }));
 
             await expect(makeResolver().resolve('telemetry')).resolves.toMatchObject({ id: 'anything' });
-            expect(catalogCache.invalidate).not.toHaveBeenCalled();
+            expect(catalogueCache.invalidate).not.toHaveBeenCalled();
         });
     });
 

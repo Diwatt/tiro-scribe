@@ -5,7 +5,7 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     PitchTurnSelector,
     ProsodyMeasurePolicy,
@@ -16,7 +16,7 @@ import {
 const prosodyTurnOf = (id: string, hz: number): ProsodyTurn =>
     new ProsodyTurn(
         new SpeechTurn(id, 0, 1_000, 'texte', 'patient', 0.9, 'fr', 1, 0),
-        new TurnProsodyMetrics({
+        new TurnProsodyRecord({
             encounterId: 'encounter-1',
             turnId: id,
             medianPitchHz: hz,

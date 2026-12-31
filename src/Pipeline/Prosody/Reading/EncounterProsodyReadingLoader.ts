@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
+import { TurnProsodyRecordRepository } from '@/Repository/TurnProsodyRecordRepository';
 import { VoiceActivityTrace } from '../Quality/Value/VoiceActivityTrace';
 import { EncounterProsodyReader } from './EncounterProsodyReader';
 import type { EncounterProsodyMeasurement } from './Value/EncounterProsodyMeasurement';
@@ -16,12 +16,12 @@ import type { EncounterProsodyMeasurement } from './Value/EncounterProsodyMeasur
 export class EncounterProsodyReadingLoader {
     public constructor(
         private readonly encounterRepository: EncounterRepository,
-        private readonly turnProsodyMetricsRepository: TurnProsodyMetricsRepository,
+        private readonly turnProsodyMetricsRepository: TurnProsodyRecordRepository,
         private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
         private readonly reader: EncounterProsodyReader,
     ) {}
 
-    public async read(encounter: Encounter): Promise<EncounterProsodyMeasurement> {
+    public async load(encounter: Encounter): Promise<EncounterProsodyMeasurement> {
         const encounterId = encounter.getUuid();
         const rows = await this.turnProsodyMetricsRepository.findByEncounter(encounterId);
         const quality = await this.acousticQualityRepository.findByEncounter(encounterId);
@@ -40,7 +40,7 @@ Container.register(
     () =>
         new EncounterProsodyReadingLoader(
             Container.get(EncounterRepository),
-            Container.get(TurnProsodyMetricsRepository),
+            Container.get(TurnProsodyRecordRepository),
             Container.get(EncounterAcousticQualityRepository),
             Container.get(EncounterProsodyReader),
         ),

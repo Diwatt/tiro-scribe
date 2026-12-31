@@ -34,7 +34,7 @@ export class UnlockPresenter {
     }
 
     public getView(
-        hasBiometricSlot: boolean,
+        hasBiometrySlot: boolean,
         isPasswordRevealed: boolean,
         password: string,
         error: string | null,
@@ -42,7 +42,7 @@ export class UnlockPresenter {
         isBusy: boolean,
     ): UnlockView {
         return new UnlockView(
-            this.actionFormatter.getView(hasBiometricSlot, this.biometricKindReader.read(), isPasswordRevealed),
+            this.actionFormatter.getView(hasBiometrySlot, this.biometricKindReader.read(), isPasswordRevealed),
             password,
             error,
             isRecoveryOffered,

@@ -1,7 +1,7 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { PhraseVoiceprint } from '@/Pipeline/Diarize/Value/PhraseVoiceprint';
 import { TurnSelection } from '@/Pipeline/Diarize/Value/TurnSelection';
-import { TurnVoiceprints } from '@/Pipeline/Diarize/Value/TurnVoiceprints';
+import { TurnVoiceprintCollection } from '@/Pipeline/Diarize/Value/TurnVoiceprintCollection';
 import { VoiceCentroidPair } from '@/Pipeline/Diarize/Value/VoiceCentroidPair';
 import { VoiceCluster } from '@/Pipeline/Diarize/Value/VoiceCentroidPair';
 import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
@@ -18,7 +18,7 @@ const phraseOf = (turn: SpeechTurn, vector: readonly number[]): PhraseVoiceprint
     new PhraseVoiceprint(turn.startTime, turn.endTime, turn.endTime - turn.startTime, turn.endTime - turn.startTime, vector);
 
 const selectionOf = (turns: readonly SpeechTurn[], phrases: readonly PhraseVoiceprint[]): TurnSelection =>
-    TurnSelection.of(turns, TurnVoiceprints.fromPhrases(turns, phrases), MIN_TURN_MS);
+    TurnSelection.of(turns, TurnVoiceprintCollection.fromPhrases(turns, phrases), MIN_TURN_MS);
 
 describe(TurnSelection, () => {
     describe('of', () => {

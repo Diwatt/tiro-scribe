@@ -1,5 +1,6 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
+import { PromptLanguage } from '@/Pipeline/PromptLanguage';
 import { EncounterSummaryPrompt } from '@/Pipeline/Summary/EncounterSummaryPrompt';
 import { SummaryBlockPlan } from '@/Pipeline/Summary/Value/SummaryBlockPlan';
 
@@ -10,7 +11,7 @@ const planOf = (): SummaryBlockPlan =>
     ]);
 
 describe(EncounterSummaryPrompt, () => {
-    const prompt = new EncounterSummaryPrompt();
+    const prompt = new EncounterSummaryPrompt(new PromptLanguage());
 
     it('writes the single-pass summary in the encounter language', () => {
         const system = prompt.getSystemSinglePassSummaryPrompt('fr');
@@ -41,9 +42,9 @@ describe(EncounterSummaryPrompt, () => {
         expect(prompt.getSystemMapSummaryPrompt('EN-gb')).toContain('in English');
     });
 
-    it('falls back to the transcript language when the tag is unknown', () => {
-        const singleFallback = 'in the same language as the transcript.';
-        const mapFallback = 'in the same language as the transcript in one concise paragraph';
+    it('falls back to the text language when the tag is unknown', () => {
+        const singleFallback = 'in the same language as the text.';
+        const mapFallback = 'in the same language as the text in one concise paragraph';
 
         expect(prompt.getSystemSinglePassSummaryPrompt(null)).toContain(singleFallback);
         expect(prompt.getSystemSinglePassSummaryPrompt('xx')).toContain(singleFallback);
@@ -55,7 +56,7 @@ describe(EncounterSummaryPrompt, () => {
 
         expect(system).toContain('one concise, cohesive summary (1 to 2 short paragraphs) in French.');
         expect(system).toContain('Refer to the patient consistently with the same term throughout');
-        expect(prompt.getSystemReducePrompt(null)).toContain('in the same language as the summaries below.');
+        expect(prompt.getSystemReducePrompt(null)).toContain('in the same language as the text.');
     });
 
     it('keeps the single-pass output free of structure and of an example to copy', () => {

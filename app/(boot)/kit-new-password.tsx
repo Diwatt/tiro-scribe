@@ -3,7 +3,7 @@ import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { KitNewPasswordScreen } from '@/Screen';
 import { KitRecoveryState } from '@/ViewModel/Start/KitRecovery/KitRecoveryState';
 
@@ -27,7 +27,7 @@ const KitNewPasswordRoute = observer(function KitNewPasswordRoute(): React.JSX.E
         }
         hasGuardedEntry.current = true;
         if (!state.isCodeVerified$.get()) {
-            Container.get(AppRouter).replace(Routes.KIT_CODE);
+            Container.get(AppRouter).replace(RoutePath.KIT_CODE);
         }
     }, [state]);
 

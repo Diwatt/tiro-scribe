@@ -156,7 +156,7 @@ export class StepByStepRunner {
 
                 return `${phrases.length} phrase(s) · ${Math.round(totalDurationMs)} ms`;
             }
-            case StepKey.Segmenting: {
+            case StepKey.AsrSegmentPlanning: {
                 const segments = await this.asrSegmentRepository.findByEncounter(encounterId);
 
                 return `${segments.length} segment(s)`;
@@ -195,7 +195,7 @@ export class StepByStepRunner {
     }
 
     private async summarizeProsody(encounter: Encounter): Promise<string> {
-        const measurement = await this.prosodyReadingLoader.read(encounter);
+        const measurement = await this.prosodyReadingLoader.load(encounter);
         const quality = await this.acousticQualityRepository.findByEncounter(encounter.getUuid());
         const format = (value: number | null): string =>
             value === null || !Number.isFinite(value) ? 'n/a' : String(Math.round(value * 100) / 100);

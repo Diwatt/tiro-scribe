@@ -2,7 +2,7 @@ import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { useEffect } from 'react';
 import { Container } from '@/Core/Container';
-import { ProcessingPageScreen } from '@/Screen/Settings/ProcessingPageScreen';
+import { ProcessingScreen } from '@/Screen/Settings/ProcessingScreen';
 import { SettingsState } from '@/ViewModel/Settings/SettingsState';
 
 /** Settings processing route: the timing and summary preferences, read from
@@ -16,7 +16,7 @@ export const SettingsProcessingRoute = observer(function SettingsProcessingRoute
     }, [settings]);
 
     return (
-        <ProcessingPageScreen
+        <ProcessingScreen
             timing={settings.processingTiming$.get()}
             isSummaryPrepared={settings.isSummaryPrepared$.get()}
             onBack={() => settings.goBack()}

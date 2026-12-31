@@ -103,6 +103,48 @@ describe('EncryptedAudioPresence.hasAudioOnDisk', () => {
     });
 });
 
+describe('EncryptedAudioPresence.hasReadableAudio', () => {
+    beforeEach(() => {
+        mockFileState.existing.clear();
+        mockFileState.throwing.clear();
+    });
+
+    it('is false when the encounter carries no audio path', () => {
+        expect(makePresence().hasReadableAudio(makeEncounter([]))).toBe(false);
+    });
+
+    it('is false once an encrypted file is gone', () => {
+        expect(makePresence().hasReadableAudio(makeEncounter(['/documents/a.dat']))).toBe(false);
+    });
+
+    it('needs every encrypted file on disk, not just the first', () => {
+        mockFileState.existing.add('file:///documents/first.dat');
+
+        expect(
+            makePresence().hasReadableAudio(makeEncounter(['/documents/first.dat', '/documents/second.dat'])),
+        ).toBe(false);
+    });
+
+    it('is true when every encrypted file is on disk', () => {
+        mockFileState.existing.add('file:///documents/first.dat');
+        mockFileState.existing.add('file:///documents/second.dat');
+
+        expect(
+            makePresence().hasReadableAudio(makeEncounter(['/documents/first.dat', '/documents/second.dat'])),
+        ).toBe(true);
+    });
+
+    it('treats an unreadable file as not readable and logs it', () => {
+        mockFileState.throwing.add('file:///documents/bad.dat');
+        const logger = makeLogger();
+
+        expect(makePresence(true, logger).hasReadableAudio(makeEncounter(['/documents/bad.dat']))).toBe(false);
+        expect(logger.warn).toHaveBeenCalledWith('[EncryptedAudioPresence] audio presence unreadable', {
+            message: 'unreadable',
+        });
+    });
+});
+
 describe('EncryptedAudioPresence.isAudioDestroyed', () => {
     beforeEach(() => {
         mockFileState.existing.clear();

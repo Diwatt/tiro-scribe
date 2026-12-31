@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { Database, Lock, Sparkles } from 'lucide-react-native';
 import { ScrollView, StyleSheet } from 'react-native';
-import { Disclosure, ListRow, SwitchRow } from '../../src/Components/Controls';
+import { Disclosure, ListRow, SwitchRow } from '../../src/Components/Control';
 import { TranscriptTurn } from '../../src/Components/DataDisplay';
 import { FactGrid } from '../../src/Screen/Patient/FactGrid';
 import { GroupedList, Panel, SectionLabel } from '../../src/Components/Layout';
-import { IconTile } from '../../src/Components/Primitives';
+import { IconTile } from '../../src/Components/Primitive';
 import { Speaker } from '../../src/Entity';
 import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine';
 import { Tone } from '../../src/theme/Tone';

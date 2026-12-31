@@ -7,7 +7,7 @@ jest.mock('@/Core/Container', () => ({
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { EncounterSubjectVerdict, NamedSubject, NumberedSubject, Patient } from '@/Entity';
+import { EncounterPatientVerdict, NamedPatient, NumberedPatient, Patient } from '@/Entity';
 import type { PatientRepository } from '@/Repository/PatientRepository';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 
@@ -46,13 +46,13 @@ describe('PatientIdentityReader.readAll', () => {
         const identities = reader.readAll([NUMBERED, NAMED]);
 
         const named = identities.get(NAMED.uuid);
-        expect(named?.verdict).toBe(EncounterSubjectVerdict.Named);
-        expect(named).toBeInstanceOf(NamedSubject);
-        expect((named as NamedSubject).label).toBe('The Wolf Man');
+        expect(named?.verdict).toBe(EncounterPatientVerdict.Named);
+        expect(named).toBeInstanceOf(NamedPatient);
+        expect((named as NamedPatient).label).toBe('The Wolf Man');
         const numbered = identities.get(NUMBERED.uuid);
-        expect(numbered?.verdict).toBe(EncounterSubjectVerdict.Numbered);
-        expect(numbered).toBeInstanceOf(NumberedSubject);
-        expect((numbered as NumberedSubject).patientRank).toBe(1);
+        expect(numbered?.verdict).toBe(EncounterPatientVerdict.Numbered);
+        expect(numbered).toBeInstanceOf(NumberedPatient);
+        expect((numbered as NumberedPatient).patientRank).toBe(1);
     });
 
     it('returns an empty map without patients', () => {
@@ -68,8 +68,8 @@ describe('PatientIdentityReader.read', () => {
 
         const identity = await reader.read(NAMED.uuid);
 
-        expect(identity).toBeInstanceOf(NamedSubject);
-        expect((identity as NamedSubject).label).toBe('The Wolf Man');
+        expect(identity).toBeInstanceOf(NamedPatient);
+        expect((identity as NamedPatient).label).toBe('The Wolf Man');
         expect(patientRepository.getCreationRank).not.toHaveBeenCalled();
     });
 
@@ -78,8 +78,8 @@ describe('PatientIdentityReader.read', () => {
 
         const identity = await reader.read(NUMBERED.uuid);
 
-        expect(identity).toBeInstanceOf(NumberedSubject);
-        expect((identity as NumberedSubject).patientRank).toBe(4);
+        expect(identity).toBeInstanceOf(NumberedPatient);
+        expect((identity as NumberedPatient).patientRank).toBe(4);
     });
 
     it('returns null when the patient row is gone', async () => {

@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import type { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { VoiceLabel } from '../../Diarize/Value/VoiceLabel';
 import { ProsodyMeasureAggregator } from '../Measure/ProsodyMeasureAggregator';
 import { ProsodyTrackSetBuilder } from '../Measure/ProsodyTrackSetBuilder';
@@ -17,9 +17,9 @@ import { PitchTurnSelector } from './PitchTurnSelector';
 import { ProsodyTurnMatcher } from './ProsodyTurnMatcher';
 import { ProsodyTurnSelector } from './ProsodyTurnSelector';
 import { ResponseDelayAnalyzer } from './ResponseDelayAnalyzer';
-import { VoiceRegistryClassifier } from './VoiceRegistryClassifier';
-import { VoiceRegistryUnitInput } from './Value/VoiceRegistryUnitInput';
-import type { VoiceRegistryDistribution } from './Value/VoiceRegistryDistribution';
+import { VoiceRegisterClassifier } from './VoiceRegisterClassifier';
+import { VoiceRegisterUnitInput } from './Value/VoiceRegisterUnitInput';
+import type { VoiceRegisterDistribution } from './Value/VoiceRegisterDistribution';
 import type { ArticulationSample } from './Value/ArticulationSample';
 import { EncounterProsodyMeasurement } from './Value/EncounterProsodyMeasurement';
 import type { ProsodyTurn } from './Value/ProsodyTurn';
@@ -44,12 +44,12 @@ export class EncounterProsodyReader {
         private readonly aggregator: ProsodyMeasureAggregator,
         private readonly rejectedFinder: RejectedMeasureFinder,
         private readonly trackBuilder: ProsodyTrackSetBuilder,
-        private readonly voiceRegistryClassifier: VoiceRegistryClassifier,
+        private readonly voiceRegistryClassifier: VoiceRegisterClassifier,
     ) {}
 
     public read(
         encounter: Encounter,
-        rows: readonly TurnProsodyMetrics[],
+        rows: readonly TurnProsodyRecord[],
         turns: readonly SpeechTurn[],
         trace: VoiceActivityTrace,
     ): EncounterProsodyMeasurement {
@@ -120,10 +120,10 @@ export class EncounterProsodyReader {
         samples: readonly ArticulationSample[],
         prosodyTurns: readonly ProsodyTurn[],
         trace: VoiceActivityTrace,
-    ): VoiceRegistryDistribution | null {
+    ): VoiceRegisterDistribution | null {
         const sampleByStartTime = new Map(samples.map((sample) => [sample.startTime, sample]));
         const prosodyByTurnId = new Map(prosodyTurns.map((prosodyTurn) => [prosodyTurn.turn.id, prosodyTurn]));
-        const inputs: VoiceRegistryUnitInput[] = [];
+        const inputs: VoiceRegisterUnitInput[] = [];
         for (const mergedTurn of mergedTurns) {
             if (!mergedTurn.isRetainedPatient()) {
                 continue;
@@ -133,7 +133,7 @@ export class EncounterProsodyReader {
                 .map((turn) => prosodyByTurnId.get(turn.id))
                 .filter((prosodyTurn) => prosodyTurn !== undefined);
             inputs.push(
-                new VoiceRegistryUnitInput(
+                new VoiceRegisterUnitInput(
                     sample?.phonationMs ?? trace.getVoicedMsIn(mergedTurn.startTime, mergedTurn.endTime),
                     sample?.nbSyllables ?? null,
                     trace.getPausesIn(mergedTurn.startTime, mergedTurn.endTime).map((pause) => pause.getDurationMs()),
@@ -152,11 +152,11 @@ export class EncounterProsodyReader {
         return this.voiceRegistryClassifier.classify(inputs);
     }
 
-    private static getDspVersion(rows: readonly TurnProsodyMetrics[]): string {
+    private static getDspVersion(rows: readonly TurnProsodyRecord[]): string {
         return rows.find((row) => row.getDspVersion() !== '')?.getDspVersion() ?? '';
     }
 
-    private static getModelVersion(rows: readonly TurnProsodyMetrics[]): string {
+    private static getModelVersion(rows: readonly TurnProsodyRecord[]): string {
         return rows.find((row) => row.getModelVersion() !== '')?.getModelVersion() ?? '';
     }
 
@@ -204,6 +204,6 @@ Container.register(
             Container.get(ProsodyMeasureAggregator),
             Container.get(RejectedMeasureFinder),
             Container.get(ProsodyTrackSetBuilder),
-            Container.get(VoiceRegistryClassifier),
+            Container.get(VoiceRegisterClassifier),
         ),
 );

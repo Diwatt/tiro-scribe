@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import type { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { ProsodyMeasurePolicy } from '../Measure/Value/ProsodyMeasurePolicy';
 import { RejectedMeasure, RejectedMeasureKind } from '../Measure/Value/RejectedMeasure';
 import type { MergedTurn } from '../MergedTurn/Value/MergedTurn';
@@ -20,7 +20,7 @@ export class ArticulationRateAnalyzer {
 
     public analyze(
         mergedTurns: readonly MergedTurn[],
-        rows: readonly TurnProsodyMetrics[],
+        rows: readonly TurnProsodyRecord[],
         trace: VoiceActivityTrace,
     ): ArticulationSelection {
         const rowsByTurnId = new Map(rows.map((row) => [row.getTurnId(), row] as const));
@@ -55,7 +55,7 @@ export class ArticulationRateAnalyzer {
 
     private buildSample(
         mergedTurn: MergedTurn,
-        rowsByTurnId: ReadonlyMap<string, TurnProsodyMetrics>,
+        rowsByTurnId: ReadonlyMap<string, TurnProsodyRecord>,
         trace: VoiceActivityTrace,
     ): ArticulationSample | null {
         const phonationMs = trace.getVoicedMsIn(mergedTurn.startTime, mergedTurn.endTime);
@@ -80,7 +80,7 @@ export class ArticulationRateAnalyzer {
 
     private countSyllables(
         mergedTurn: MergedTurn,
-        rowsByTurnId: ReadonlyMap<string, TurnProsodyMetrics>,
+        rowsByTurnId: ReadonlyMap<string, TurnProsodyRecord>,
     ): number | null {
         let nbSyllables = 0;
         for (const turn of mergedTurn.turns) {

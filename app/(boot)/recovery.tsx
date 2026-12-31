@@ -1,17 +1,17 @@
 /**
  * Recovery route – explicit path for an interrupted vault setup or a vault that
  * will not open: binds the recovery state to its screen (Expo Router). Logic
- * lives in src/ViewModel/Start/Recovery/OrphanVaultResetState.ts.
+ * lives in src/ViewModel/Start/Recovery/VaultRecoveryState.ts.
  */
 
 import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { Container } from '@/Core/Container';
 import { VaultRecoveryScreen } from '@/Screen';
-import { OrphanVaultResetState } from '@/ViewModel/Start/Recovery/OrphanVaultResetState';
+import { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryState';
 
 const RecoveryRoute = observer(function RecoveryRoute(): React.JSX.Element {
-    const state = Container.get(OrphanVaultResetState);
+    const state = Container.get(VaultRecoveryState);
     const view = state.view$.get();
 
     return (

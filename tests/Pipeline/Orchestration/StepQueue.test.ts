@@ -37,8 +37,8 @@ describe('StepQueue', () => {
 
     const scheduledSteps = (): FakeStep[] => [
         new FakeStep(StepKey.Vad, [], CursorUnit.Ms),
-        new FakeStep(StepKey.Segmenting, [StepKey.Vad], CursorUnit.SegmentIndex),
-        new FakeStep(StepKey.Asr, [StepKey.Segmenting], CursorUnit.SegmentIndex),
+        new FakeStep(StepKey.AsrSegmentPlanning, [StepKey.Vad], CursorUnit.SegmentIndex),
+        new FakeStep(StepKey.Asr, [StepKey.AsrSegmentPlanning], CursorUnit.SegmentIndex),
     ];
 
     const itemOf = async (step: StepKey): Promise<QueueItem> => {
@@ -72,7 +72,7 @@ describe('StepQueue', () => {
         await makeQueue(scheduledSteps()).ensureQueueForEncounter(encounter);
 
         const vad = await itemOf(StepKey.Vad);
-        const plan = await itemOf(StepKey.Segmenting);
+        const plan = await itemOf(StepKey.AsrSegmentPlanning);
         const asr = await itemOf(StepKey.Asr);
         expect(await queueItemRepository.find({ encounterId: encounter.getUuid() })).toHaveLength(3);
 
@@ -92,7 +92,7 @@ describe('StepQueue', () => {
         await makeQueue(scheduledSteps(), ProcessingProfile.lowEndPhone()).ensureQueueForEncounter(encounter);
 
         const vad = await itemOf(StepKey.Vad);
-        const plan = await itemOf(StepKey.Segmenting);
+        const plan = await itemOf(StepKey.AsrSegmentPlanning);
         const asr = await itemOf(StepKey.Asr);
 
         expect(vad.getExecutionMode()).toBe(ExecutionMode.OnCharge);
@@ -106,7 +106,7 @@ describe('StepQueue', () => {
 
         await makeQueue(scheduledSteps()).ensureQueueForEncounter(encounter);
 
-        for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
+        for (const step of [StepKey.Vad, StepKey.AsrSegmentPlanning, StepKey.Asr]) {
             expect((await itemOf(step)).getExecutionMode()).toBe(ExecutionMode.OnCharge);
         }
     });

@@ -11,7 +11,7 @@ import {
 import { AsrEngineKind } from '@/InferenceModel/Asr';
 import type { AsrEngineSetting } from '@/InferenceModel/Asr';
 import type { ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
-import { CatalogCache } from '@/InferenceModel/Installation/CatalogCache';
+import { CatalogueCache } from '@/InferenceModel/Installation/CatalogueCache';
 import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
@@ -21,7 +21,7 @@ import { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigRe
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import type { ModelDownloadQueue } from '@/InferenceModel/Installation/ModelDownloadQueue';
 import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
-import type { ModelIntegrity } from '@/InferenceModel/Installation/ModelIntegrity';
+import type { IntegrityChecker } from '@/InferenceModel/Installation/IntegrityChecker';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Vad } from '@/InferenceModel/Vad/Vad';
 import type { Localization } from '@/Localization';
@@ -95,7 +95,7 @@ describe('stale catalogue entry guarding', () => {
     let installedIds: Set<string>;
     let isOnline: boolean;
     let freshConfigs: Map<string, ModelConfig>;
-    let cache: CatalogCache;
+    let cache: CatalogueCache;
     let storage: ModelArtifactStorage;
     let resolver: ModelConfigResolver;
     let downloader: Downloader;
@@ -103,7 +103,7 @@ describe('stale catalogue entry guarding', () => {
     let configProvider: { getConfig: jest.Mock };
     let networkAuthorizer: { assertOnline: jest.Mock; assertDownloadAllowed: jest.Mock };
 
-    const catalogDirectory = (): Directory => new Directory(Paths.document, 'models/catalog');
+    const catalogueDirectory = (): Directory => new Directory(Paths.document, 'models/catalogue');
 
     const createStorage = (): ModelArtifactStorage =>
         ({
@@ -146,7 +146,7 @@ describe('stale catalogue entry guarding', () => {
             storage,
             queueManager as unknown as ModelDownloadQueue,
             resolver,
-            { isBundleCorrupted: jest.fn(async () => false) } as unknown as ModelIntegrity,
+            { isBundleCorrupted: jest.fn(async () => false) } as unknown as IntegrityChecker,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
             { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationAnnouncer,
             { verify: jest.fn() } as unknown as ChecksumVerifier,
@@ -154,8 +154,8 @@ describe('stale catalogue entry guarding', () => {
     };
 
     beforeEach(() => {
-        if (catalogDirectory().exists) {
-            catalogDirectory().delete();
+        if (catalogueDirectory().exists) {
+            catalogueDirectory().delete();
         }
         installedIds = new Set<string>();
         isOnline = true;
@@ -163,7 +163,7 @@ describe('stale catalogue entry guarding', () => {
             ['speaker_id', FRESH_SPEAKER_CONFIG],
             ['vad', FRESH_VAD_CONFIG],
         ]);
-        cache = new CatalogCache(makeLogger());
+        cache = new CatalogueCache(makeLogger());
         storage = createStorage();
         configProvider = {
             getConfig: jest.fn(async (capability: string): Promise<ModelConfig> => {

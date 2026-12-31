@@ -1,13 +1,13 @@
 import type React from 'react';
 import { Fragment } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { RecentEncounterRow } from './RecentEncounterRow';
 
 interface Props {
-    encounters: readonly EncounterPreview[];
+    encounters: readonly EncounterPreviewView[];
     onOpenEncounter: (id: string) => void;
 }
 

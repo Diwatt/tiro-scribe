@@ -16,7 +16,7 @@ import {
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
-import { SubjectColor } from '@/theme/SubjectColor';
+import { PatientColor } from '@/theme/PatientColor';
 import { TypeScale } from '@/theme/TypeScale';
 import type { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
 import type { Fact } from '@/ViewModel/Patient/Value/Fact';
@@ -58,7 +58,7 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 }
             />
             <View style={STYLES.identity}>
-                <Text style={[STYLES.avatar, SubjectColor.of(props.patientKey).getAvatarStyle()]}>
+                <Text style={[STYLES.avatar, PatientColor.of(props.patientKey).getAvatarStyle()]}>
                     {props.patientInitial}
                 </Text>
                 <View style={STYLES.flex}>

@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import type React from 'react';
-import { ExportSheet } from '../../src/Screen/Encounter/Detail/ExportSheet';
+import { ExportSheet } from '../../src/Screen/Encounter/Export/ExportSheet';
 import { PreEncounterSheet } from '../../src/Screen/Encounter/Recording/PreEncounterSheet';
-import { EncounterExportFormat } from '../../src/ViewModel/Encounter/Export/Value/EncounterExportOptions';
+import { ExportFormat } from '../../src/ViewModel/Encounter/Export/Value/ExportRequest';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
 const meta: Meta<typeof ExportSheet> = {
@@ -16,7 +16,7 @@ type Story = StoryObj<typeof ExportSheet>;
 export const ExportDefault: Story = {
     render: () => (
         <ExportSheet
-            format={EncounterExportFormat.Pdf}
+            format={ExportFormat.Pdf}
             isTranscriptAvailable
             isSummaryAvailable
             hasTranscript
@@ -29,7 +29,7 @@ export const ExportDefault: Story = {
 export const ExportText: Story = {
     render: () => (
         <ExportSheet
-            format={EncounterExportFormat.Text}
+            format={ExportFormat.Text}
             isTranscriptAvailable
             isSummaryAvailable
             hasTranscript
@@ -42,7 +42,7 @@ export const ExportText: Story = {
 export const ExportNothingChecked: Story = {
     render: () => (
         <ExportSheet
-            format={EncounterExportFormat.Pdf}
+            format={ExportFormat.Pdf}
             isTranscriptAvailable
             isSummaryAvailable
             hasTranscript={false}
@@ -55,7 +55,7 @@ export const ExportNothingChecked: Story = {
 export const ExportSummaryUnavailable: Story = {
     render: () => (
         <ExportSheet
-            format={EncounterExportFormat.Pdf}
+            format={ExportFormat.Pdf}
             isTranscriptAvailable
             isSummaryAvailable={false}
             hasTranscript
@@ -68,7 +68,7 @@ export const ExportSummaryUnavailable: Story = {
 export const ExportBusy: Story = {
     render: () => (
         <ExportSheet
-            format={EncounterExportFormat.Pdf}
+            format={ExportFormat.Pdf}
             isTranscriptAvailable
             isSummaryAvailable
             hasTranscript
@@ -82,7 +82,7 @@ export const ExportBusy: Story = {
 export const ExportError: Story = {
     render: () => (
         <ExportSheet
-            format={EncounterExportFormat.Pdf}
+            format={ExportFormat.Pdf}
             isTranscriptAvailable
             isSummaryAvailable
             hasTranscript

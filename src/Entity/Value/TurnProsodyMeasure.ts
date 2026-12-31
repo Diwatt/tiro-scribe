@@ -1,4 +1,4 @@
-/** The acoustic markers measured on one turn before they are persisted in a TurnProsodyMetrics row. */
+/** The acoustic markers measured on one turn before they are persisted in a TurnProsodyRecord row. */
 export class TurnProsodyMeasure {
     public constructor(
         public readonly nbFrames: number,

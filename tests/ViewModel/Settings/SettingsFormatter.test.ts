@@ -2,7 +2,7 @@ import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
-import { StorageFootprint } from '@/Service/StorageFootprint';
+import { StorageFootprint } from '@/Service/Value/StorageFootprint';
 import { PaperInk } from '@/theme/PaperInk';
 
 const localization = new Localization();

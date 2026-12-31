@@ -1,25 +1,17 @@
 import { Container } from '@/Core/Container';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { SummaryBlock } from '@/Entity/Value/SummaryBlock';
+import { PromptLanguage } from '../PromptLanguage';
 import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
 
 /**
  * EncounterSummaryPrompt - the versioned wording of the summary calls: free
  * text, no structure the model must respect (no JSON, no citation). The output
- * language is the encounter's, never the app's. Bumping VERSION invalidates
- * summaries.
+ * language is the encounter's, never the app's. VERSION is stamped on every
+ * persisted block; re-running old summaries is the step's contract version.
  */
 export class EncounterSummaryPrompt {
     public static readonly VERSION = '8';
-    /** Prompt vocabulary, not UI copy: the names stay English whatever the app
-     * locale. An unknown tag falls back to the transcript's own language. */
-    public static readonly LANGUAGE_NAMES: Readonly<Record<string, string>> = {
-        de: 'German',
-        en: 'English',
-        es: 'Spanish',
-        fr: 'French',
-        it: 'Italian',
-    };
     public static readonly MAP_INSTRUCTION =
         'Summarize this therapy session excerpt in {language} in one concise paragraph (4 to 6 sentences), ' +
         'covering all key topics the patient discussed, felt, or experienced from start to end. Always refer to the ' +
@@ -35,6 +27,8 @@ export class EncounterSummaryPrompt {
         'experienced. Stick strictly to the transcript. Ignore greetings and small talk. Plain text only, no ' +
         'bullet points, no title, no commentary.';
     public static readonly SPEAKER_HEADER = 'Speakers: T = therapist, P = patient.';
+
+    public constructor(private readonly language: PromptLanguage) {}
 
     public formatBlockUser(plan: SummaryBlockPlan): string {
         const lines = [EncounterSummaryPrompt.SPEAKER_HEADER, '', 'Transcript:'];
@@ -55,34 +49,15 @@ export class EncounterSummaryPrompt {
     }
 
     public getSystemMapSummaryPrompt(languageTag: string | null): string {
-        return EncounterSummaryPrompt.MAP_INSTRUCTION.replace(
-            '{language}',
-            EncounterSummaryPrompt.getLanguageName(languageTag) ?? 'the same language as the transcript',
-        );
+        return EncounterSummaryPrompt.MAP_INSTRUCTION.replace('{language}', this.language.getLanguageName(languageTag));
     }
 
     public getSystemReducePrompt(languageTag: string | null): string {
-        return EncounterSummaryPrompt.REDUCE_INSTRUCTION.replace(
-            '{language}',
-            EncounterSummaryPrompt.getLanguageName(languageTag) ?? 'the same language as the summaries below',
-        );
+        return EncounterSummaryPrompt.REDUCE_INSTRUCTION.replace('{language}', this.language.getLanguageName(languageTag));
     }
 
     public getSystemSinglePassSummaryPrompt(languageTag: string | null): string {
-        return EncounterSummaryPrompt.SINGLE_PASS_INSTRUCTION.replace(
-            '{language}',
-            EncounterSummaryPrompt.getLanguageName(languageTag) ?? 'the same language as the transcript',
-        );
-    }
-
-    /** The primary subtag only: `fr-CA` and `fr` name the same language. */
-    private static getLanguageName(languageTag: string | null): string | null {
-        if (languageTag === null) {
-            return null;
-        }
-        const primaryTag = languageTag.trim().toLowerCase().split('-')[0] ?? '';
-
-        return EncounterSummaryPrompt.LANGUAGE_NAMES[primaryTag] ?? null;
+        return EncounterSummaryPrompt.SINGLE_PASS_INSTRUCTION.replace('{language}', this.language.getLanguageName(languageTag));
     }
 
     private static getSpeaker(turn: SpeechTurn): string {
@@ -90,4 +65,4 @@ export class EncounterSummaryPrompt {
     }
 }
 
-Container.register(EncounterSummaryPrompt, () => new EncounterSummaryPrompt());
+Container.register(EncounterSummaryPrompt, () => new EncounterSummaryPrompt(Container.get(PromptLanguage)));

@@ -35,11 +35,13 @@ export class ExecuTorchRuntime {
         return this.backend.loadProgram(this.toModelPath(modelUri));
     }
 
-    public run(
+    /** Runs one method on the native worker thread (program.executeAsync): the
+     * JS thread is free while the forward runs. */
+    public async run(
         program: ExecuTorchProgram,
         inputs: readonly ExecuTorchRunInput[],
         methodName = 'forward',
-    ): readonly Float32Array[] {
+    ): Promise<readonly Float32Array[]> {
         const outputs = program.outputSchema.get(methodName);
         if (outputs == null) {
             throw new ExecuTorchException(`ExecuTorch program '${program.path}' declares no method '${methodName}'`);
@@ -54,7 +56,7 @@ export class ExecuTorchRuntime {
             ),
         );
         try {
-            program.execute(methodName, inputTensors, outputTensors);
+            await program.executeAsync(methodName, inputTensors, outputTensors);
 
             return outputTensors.map((tensor) => this.readTensor(tensor));
         } finally {

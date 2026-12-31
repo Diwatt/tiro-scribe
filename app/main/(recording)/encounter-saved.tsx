@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { EncounterSavedScreen } from '@/Screen/Encounter/Recording/EncounterSavedScreen';
 
 export default function EncounterSavedRoute(): React.JSX.Element {
@@ -16,7 +16,7 @@ export default function EncounterSavedRoute(): React.JSX.Element {
         <EncounterSavedScreen
             duration={duration ?? ''}
             timeRange={range ?? ''}
-            onDone={() => Container.get(AppRouter).replace(Routes.HOME)}
+            onDone={() => Container.get(AppRouter).replace(RoutePath.HOME)}
         />
     );
 }

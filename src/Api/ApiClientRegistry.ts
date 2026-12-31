@@ -8,10 +8,11 @@ import isEmpty from 'lodash/isEmpty';
 import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { SystemVerifier } from '@/Service/SystemVerifier';
+import { ModelRequirementEvaluator } from '@/Service/ModelRequirementEvaluator';
 import { ApiClientException } from '../Exception';
 import { InferenceModelClient } from './Client/InferenceModelClient';
 import { ProfileAttributesClient } from './Client/ProfileAttributesClient';
+import { TimedFetch } from './Client/TimedFetch';
 import { client } from './generated/Client';
 import type { ResolvedRequestOptions } from './generated/client/Index';
 
@@ -24,6 +25,7 @@ export class ApiClientRegistry {
     public constructor(
         private readonly appConfig: AppConfig,
         private readonly logger: AppLogger,
+        private readonly timedFetch: TimedFetch,
     ) {}
 
     public get(model: typeof ProfileAttributesClient): ProfileAttributesClient;
@@ -44,7 +46,7 @@ export class ApiClientRegistry {
             return new ProfileAttributesClient(httpClient);
         }
         if (model === InferenceModelClient) {
-            return new InferenceModelClient(httpClient, Container.get(SystemVerifier));
+            return new InferenceModelClient(httpClient, Container.get(ModelRequirementEvaluator));
         }
         throw new Error(`Unknown model: ${model.name}`);
     }
@@ -65,7 +67,7 @@ export class ApiClientRegistry {
 
             client.interceptors.response.use(this.validateResponse.bind(this));
             client.interceptors.error.use((error: unknown) => ApiClientException.from(error));
-            client.setConfig({ baseUrl: base });
+            client.setConfig({ baseUrl: base, fetch: this.timedFetch.getFetch() });
             this.isConfigured = true;
         }
 
@@ -90,4 +92,7 @@ export class ApiClientRegistry {
     }
 }
 
-Container.register(ApiClientRegistry, () => new ApiClientRegistry(Container.get(AppConfig), Container.get(AppLogger)));
+Container.register(
+    ApiClientRegistry,
+    () => new ApiClientRegistry(Container.get(AppConfig), Container.get(AppLogger), Container.get(TimedFetch)),
+);

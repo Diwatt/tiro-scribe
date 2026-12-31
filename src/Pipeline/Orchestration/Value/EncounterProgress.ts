@@ -1,60 +1,71 @@
-import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { QueueItem } from '@/Entity/QueueItem';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
-import { StepKey } from '@/Entity/Value/StepKey';
+import type { StepKey } from '@/Entity/Value/StepKey';
+import { VadStep } from '../../Step/VadStep';
+import type { EncounterProgressInput } from './EncounterProgressInput';
 
 /**
- * EncounterProgress - how far the background processing of one encounter
- * went, read from its queue items: every queued step counts by its real
- * processing cost (the ASR dominates the wall time), a completed step counts
- * whole, a stream step its cursor over the recording duration, a per-segment
- * step its cursor over the planned segments. A step whose total is unknown
- * (clip index, nothing planned yet) counts zero until it completes.
+ * EncounterProgress - how far one encounter went: every queued step weighs its
+ * forecasted duration, its cursor, and the running job's elapsed time (95% cap).
  */
 export class EncounterProgress {
-    /** The steps' relative cost, the progress weights (measured pipeline wall
-     * time: the ASR pass carries almost the whole run). */
-    public static readonly VAD_WEIGHT = 5;
-    public static readonly SEGMENTING_WEIGHT = 2;
-    public static readonly ASR_WEIGHT = 85;
-    public static readonly SPEAKER_ATTRIBUTION_WEIGHT = 8;
+    /** A running job never claims more than this share of itself before its
+     * cursor actually moves. */
+    public static readonly MAX_JOB_RATIO = 0.95;
 
-    private constructor(private readonly ratiosByStep: ReadonlyMap<StepKey, number>) {}
+    private constructor(
+        private readonly ratiosByStep: ReadonlyMap<StepKey, number>,
+        private readonly expectedMsByStep: ReadonlyMap<StepKey, number>,
+        private readonly minimumPercent: number,
+    ) {}
 
-    public static fromQueueItems(
-        queueItems: readonly QueueItem[],
-        totalDurationMs: number,
-        nbPlannedSegments: number,
-    ): EncounterProgress {
+    public static fromQueueItems(queueItems: readonly QueueItem[], input: EncounterProgressInput): EncounterProgress {
         const ratiosByStep = new Map<StepKey, number>();
         for (const queueItem of queueItems) {
-            ratiosByStep.set(
-                queueItem.getStep(),
-                EncounterProgress.computeStepRatio(queueItem, totalDurationMs, nbPlannedSegments),
-            );
+            ratiosByStep.set(queueItem.getStep(), EncounterProgress.computeStepRatio(queueItem, input));
         }
 
-        return new EncounterProgress(ratiosByStep);
+        return new EncounterProgress(ratiosByStep, input.expectedMsByStep, input.minimumPercent);
     }
 
-    /** Whole percent, floored. */
+    /** Whole percent, floored, never below the floor the previous reading set. */
     public getPercent(): number {
-        return Math.floor(this.getRatio() * 100);
+        return Math.max(this.minimumPercent, Math.floor(this.getRatio() * 100));
     }
 
-    /** The cost-weighted mean of the queued steps' ratios, 0 while nothing
-     * is queued: the denominator only carries the steps the encounter queued,
-     * so a finished cheap stage never dilutes the expensive one in flight. */
+    /** The weighted work left, in milliseconds of forecasted duration. */
+    public getRemainingMs(): number {
+        let remainingMs = 0;
+        for (const [step, ratio] of this.ratiosByStep) {
+            remainingMs += (this.expectedMsByStep.get(step) ?? 0) * (1 - ratio);
+        }
+
+        return Math.max(0, Math.round(remainingMs));
+    }
+
+    /** The duration-weighted mean of the queued steps' ratios; without any
+     * forecasted duration the plain mean keeps the reading meaningful. */
     public getRatio(): number {
         let weightedSum = 0;
         let weightSum = 0;
         for (const [step, ratio] of this.ratiosByStep) {
-            const weight = EncounterProgress.getWeight(step);
+            const weight = this.expectedMsByStep.get(step) ?? 0;
             weightedSum += weight * ratio;
             weightSum += weight;
         }
+        if (weightSum > 0) {
+            return weightedSum / weightSum;
+        }
+        if (this.ratiosByStep.size === 0) {
+            return 0;
+        }
+        let ratioSum = 0;
+        for (const ratio of this.ratiosByStep.values()) {
+            ratioSum += ratio;
+        }
 
-        return weightSum === 0 ? 0 : weightedSum / weightSum;
+        return ratioSum / this.ratiosByStep.size;
     }
 
     /** The ratio of one step, null when the encounter has no item for it. */
@@ -62,40 +73,70 @@ export class EncounterProgress {
         return this.ratiosByStep.get(step) ?? null;
     }
 
-    private static computeBoundedRatio(cursor: number, total: number): number {
-        if (total <= 0) {
-            return 0;
-        }
-
-        return Math.min(1, Math.max(0, cursor / total));
-    }
-
-    private static computeStepRatio(queueItem: QueueItem, totalDurationMs: number, nbPlannedSegments: number): number {
+    private static computeStepRatio(queueItem: QueueItem, input: EncounterProgressInput): number {
         if (queueItem.getStatus() === QueueItemStatus.Completed) {
             return 1;
         }
-        const cursorUnit = queueItem.getCursorUnit();
-        if (cursorUnit === CursorUnit.Ms) {
-            return EncounterProgress.computeBoundedRatio(queueItem.getProcessingOffset(), totalDurationMs);
+        const units = EncounterProgress.getTotalUnits(queueItem, input);
+        if (units <= 0) {
+            return 0;
         }
-        if (cursorUnit === CursorUnit.SegmentIndex) {
-            return EncounterProgress.computeBoundedRatio(queueItem.getProcessingOffset(), nbPlannedSegments);
-        }
+        const cursor = EncounterProgress.getCursorUnits(queueItem);
+        const jobAdvance = EncounterProgress.getJobAdvance(queueItem, units, input);
 
-        return 0;
+        return Math.min(1, Math.max(0, (cursor + jobAdvance) / units));
     }
 
-    private static getWeight(step: StepKey): number {
-        if (step === StepKey.Asr) {
-            return EncounterProgress.ASR_WEIGHT;
+    private static getTotalUnits(queueItem: QueueItem, input: EncounterProgressInput): number {
+        const cursorUnit = queueItem.getCursorUnit();
+        if (cursorUnit === CursorUnit.Ms) {
+            if (input.totalDurationMs <= 0) {
+                return 0;
+            }
+
+            return Math.max(1, Math.ceil(input.totalDurationMs / VadStep.JOB_SLICE_MS));
         }
-        if (step === StepKey.SpeakerAttribution) {
-            return EncounterProgress.SPEAKER_ATTRIBUTION_WEIGHT;
+        if (cursorUnit === CursorUnit.SegmentIndex) {
+            return Math.max(0, input.nbPlannedSegments);
         }
-        if (step === StepKey.Segmenting) {
-            return EncounterProgress.SEGMENTING_WEIGHT;
+        if (cursorUnit === CursorUnit.TurnIndex) {
+            return Math.max(1, input.nbSpeechTurns + 1);
+        }
+        if (cursorUnit === CursorUnit.BlockIndex) {
+            const blocks = Math.max(1, input.nbSummaryBlocks);
+
+            return blocks + (blocks > 1 ? 1 : 0);
         }
 
-        return EncounterProgress.VAD_WEIGHT;
+        return 1;
+    }
+
+    private static getCursorUnits(queueItem: QueueItem): number {
+        if (queueItem.getCursorUnit() === CursorUnit.Ms) {
+            return queueItem.getProcessingOffset() / VadStep.JOB_SLICE_MS;
+        }
+        if (queueItem.getCursorUnit() === CursorUnit.ClipIndex) {
+            return 0;
+        }
+
+        return queueItem.getProcessingOffset();
+    }
+
+    private static getJobAdvance(queueItem: QueueItem, units: number, input: EncounterProgressInput): number {
+        const runningJob = input.runningJob;
+        if (
+            runningJob === null ||
+            runningJob.step !== queueItem.getStep() ||
+            runningJob.encounterId !== queueItem.getEncounterId()
+        ) {
+            return 0;
+        }
+        const expectedJobMs = (input.expectedMsByStep.get(queueItem.getStep()) ?? 0) / units;
+        if (expectedJobMs <= 0) {
+            return 0;
+        }
+        const elapsedMs = Math.max(0, input.nowMs - runningJob.startedAtMs);
+
+        return Math.min(EncounterProgress.MAX_JOB_RATIO, elapsedMs / expectedJobMs);
     }
 }

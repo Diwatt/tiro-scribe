@@ -1,10 +1,10 @@
 import type { AppRouter } from '@/Core/AppRouter';
-import { CalibrationStatus } from '@/ViewModel/Onboarding/CalibrationStatus';
+import { CalibrationStatus } from '@/ViewModel/Onboarding/Value/CalibrationStatus';
 import { Localization } from '@/Localization';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import { SettingsVoicePresenter } from '@/ViewModel/Settings/SettingsVoicePresenter';
 import { SettingsVoiceState } from '@/ViewModel/Settings/SettingsVoiceState';
-import { VoiceState } from '@/ViewModel/Onboarding/VoiceState';
+import { VoiceCalibrationState } from '@/ViewModel/Onboarding/VoiceCalibrationState';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 
 const localization = new Localization();
@@ -15,7 +15,7 @@ const makeVoiceState = (
     isCalibrated: boolean,
     isAwaitingFarCapture = false,
     speakerModelProgress = 0,
-): VoiceState =>
+): VoiceCalibrationState =>
     ({
         checkPermission: jest.fn().mockResolvedValue(undefined),
         ensureSpeakerModel: jest.fn().mockResolvedValue(undefined),
@@ -30,7 +30,7 @@ const makeVoiceState = (
         isMicrophoneOnBluetooth: jest.fn(() => false),
         startMicrophoneRouteWatch: jest.fn(),
         stopMicrophoneRouteWatch: jest.fn(),
-    }) as unknown as VoiceState;
+    }) as unknown as VoiceCalibrationState;
 
 const makeRepository = (therapist: unknown): TherapistRepository =>
     ({

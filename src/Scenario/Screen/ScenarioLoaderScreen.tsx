@@ -5,13 +5,13 @@ import { ButtonKind, GroupedList, NavigationBar, Panel, PillButton, ScreenFrame,
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import type { ScenarioLoaderView } from '@/ViewModel/Scenario/Value/ScenarioLoaderView';
+import type { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
 import { ScenarioGuestRow } from './ScenarioGuestRow';
 import { ScenarioProgressCard } from './ScenarioProgressCard';
 import { ScenarioTherapistRow } from './ScenarioTherapistRow';
 
 interface Props {
-    view: ScenarioLoaderView;
+    view: ScenarioPackView;
     onReload?: () => void;
     onIngestGuest?: (guestId: string) => void;
     onIngestAll?: () => void;

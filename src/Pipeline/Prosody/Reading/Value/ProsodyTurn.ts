@@ -1,5 +1,5 @@
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import type { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 
 /** One attributed speech turn paired with its persisted prosody measure. */
 export class ProsodyTurn {
@@ -7,7 +7,7 @@ export class ProsodyTurn {
 
     public constructor(
         public readonly turn: SpeechTurn,
-        public readonly row: TurnProsodyMetrics,
+        public readonly row: TurnProsodyRecord,
     ) {
         this.nbSyllables = row.getNbSyllables();
     }

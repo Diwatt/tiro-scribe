@@ -34,7 +34,7 @@ export class Pitch extends AbstractInferenceModel {
                 throw new PitchException(`Pitch expects ${config.frameSamples} samples per frame, got ${frame.length}`);
             }
 
-            const outputs = this.bundle.runProgram(Pitch.ENCODER_FILE_ROLE, [
+            const outputs = await this.bundle.runProgram(Pitch.ENCODER_FILE_ROLE, [
                 ExecuTorchRunInput.create(Pitch.getNormalizedFrame(frame), [1, config.frameSamples]),
             ]);
 

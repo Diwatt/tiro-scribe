@@ -10,7 +10,7 @@ import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect
 import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
 import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
 
 const localization = new Localization();
 const locale = localization.getLocale();
@@ -61,19 +61,19 @@ describe('VoiceTechnicalFormatter', () => {
 
     it('formats the value with the measure unit', () => {
         const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), reportOf());
-        const unit = VoiceWording.getUnit(Ll, ProsodyMeasureKind.MedianPitch);
+        const unit = VoiceFormatter.getUnit(Ll, ProsodyMeasureKind.MedianPitch);
 
-        expect(rows[0].value).toBe(`${VoiceWording.formatValue(ProsodyMeasureKind.MedianPitch, 186, locale)} ${unit}`);
+        expect(rows[0].value).toBe(`${VoiceFormatter.formatValue(ProsodyMeasureKind.MedianPitch, 186, locale)} ${unit}`);
     });
 
     it('formats the habit range with its low and high bounds', () => {
         const rows = VoiceTechnicalFormatter.getRows(Ll, locale, changeOf(1.26), reportOf());
-        const unit = VoiceWording.getUnit(Ll, ProsodyMeasureKind.MedianPitch);
+        const unit = VoiceFormatter.getUnit(Ll, ProsodyMeasureKind.MedianPitch);
 
         expect(rows[1].value).toBe(
             Ll.voiceTab.range({
-                low: VoiceWording.formatValue(ProsodyMeasureKind.MedianPitch, 150, locale),
-                high: VoiceWording.formatValue(ProsodyMeasureKind.MedianPitch, 170, locale),
+                low: VoiceFormatter.formatValue(ProsodyMeasureKind.MedianPitch, 150, locale),
+                high: VoiceFormatter.formatValue(ProsodyMeasureKind.MedianPitch, 170, locale),
                 unit,
             }),
         );

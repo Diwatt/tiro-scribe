@@ -21,7 +21,8 @@ import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { Typeface } from '@/theme/Typeface';
 import { TypeScale } from '@/theme/TypeScale';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 
 interface Props {
     encounterTitle: string;
@@ -32,7 +33,7 @@ interface Props {
     isProvisional: boolean;
     isSelectorOpen?: boolean;
     query?: string;
-    patients?: readonly PatientSummary[];
+    patients?: readonly PatientRowView[];
     isNameZoneOpen?: boolean;
     proposals?: readonly string[];
     isGenerating?: boolean;
@@ -108,7 +109,7 @@ export function VoiceIdentificationScreen(props: Props): React.JSX.Element {
                 {props.error == null ? null : <Notice text={props.error} icon={CircleAlert} tone={Tone.Danger} />}
             </ScreenFrame>
             {props.isSelectorOpen === true ? (
-                <SubjectSelector
+                <PatientSelector
                     query={props.query}
                     patients={props.patients ?? []}
                     onClose={props.onCloseSubjectSelector}
@@ -223,7 +224,6 @@ function NamingZone({
     onRegenerateNames,
 }: NamingZoneProps): React.JSX.Element {
     const { LL } = useLocalization();
-    const hasProposals = proposals.length > 0;
 
     return (
         <>
@@ -235,7 +235,7 @@ function NamingZone({
                 selectedProposal={selectedProposal}
                 onSelectProposal={onSelectProposal}
             />
-            {isGenerating || !hasProposals ? null : (
+            {isGenerating ? null : (
                 <PillButton
                     label={LL.voiceIdentification.regenerate()}
                     kind={ButtonKind.Outline}
@@ -358,22 +358,22 @@ function ProposalRow({ name, isSelected, onSelectProposal }: ProposalRowProps): 
     );
 }
 
-interface SubjectSelectorProps {
+interface PatientSelectorProps {
     query?: string;
-    patients: readonly PatientSummary[];
+    patients: readonly PatientRowView[];
     onClose?: () => void;
     onQueryChange?: (query: string) => void;
     onSelectSubject?: (patientId: string) => void;
 }
 
 /** Sheet over the confirmed subjects: search field and the subject rows. */
-function SubjectSelector({
+function PatientSelector({
     query,
     patients,
     onClose,
     onQueryChange,
     onSelectSubject,
-}: SubjectSelectorProps): React.JSX.Element {
+}: PatientSelectorProps): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (
@@ -403,7 +403,17 @@ function SubjectSelector({
                     ) : (
                         <GroupedList>
                             {patients.map((patient) => (
-                                <PatientRow key={patient.id} patient={patient} onPress={onSelectSubject} />
+                                                                <PatientRow
+                                    key={patient.id}
+                                    patientId={patient.id}
+                                    patientInitial={patient.patientInitial}
+                                    name={patient.name}
+                                    lastSeen={patient.lastSeen}
+                                    meta={patient.meta}
+                                    statusLabel={patient.hasStatus() ? patient.statusLabel : null}
+                                    statusTone={patient.status === PatientStatus.NewVoice ? Tone.Ochre : Tone.Accent}
+                                    onPress={onSelectSubject}
+                                />
                             ))}
                         </GroupedList>
                     )}

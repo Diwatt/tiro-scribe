@@ -1,4 +1,4 @@
-import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import type { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { Statistics } from '@/Math';
 
 /**
@@ -17,7 +17,7 @@ export class SpeakerProsodySummary {
         public readonly averageVoicedRatio: number,
     ) {}
 
-    public static of(rows: readonly TurnProsodyMetrics[]): SpeakerProsodySummary {
+    public static of(rows: readonly TurnProsodyRecord[]): SpeakerProsodySummary {
         return new SpeakerProsodySummary(
             rows.length,
             SpeakerProsodySummary.getMedianPitch(rows),
@@ -27,23 +27,23 @@ export class SpeakerProsodySummary {
         );
     }
 
-    private static getAverageIntensity(rows: readonly TurnProsodyMetrics[]): number | null {
+    private static getAverageIntensity(rows: readonly TurnProsodyRecord[]): number | null {
         const values = rows.map((row) => row.getAverageIntensityDbfs()).filter((value) => value !== 0);
 
         return values.length === 0 ? null : Statistics.getAverage(values);
     }
 
-    private static getAverageRate(rows: readonly TurnProsodyMetrics[]): number | null {
+    private static getAverageRate(rows: readonly TurnProsodyRecord[]): number | null {
         const values = rows.map((row) => row.getSpeakingRateWordsPerMinute()).filter((value) => value !== 0);
 
         return values.length === 0 ? null : Statistics.getAverage(values);
     }
 
-    private static getAverageVoicedRatio(rows: readonly TurnProsodyMetrics[]): number {
+    private static getAverageVoicedRatio(rows: readonly TurnProsodyRecord[]): number {
         return Statistics.getAverage(rows.map((row) => row.getVoicedRatio()));
     }
 
-    private static getMedianPitch(rows: readonly TurnProsodyMetrics[]): number | null {
+    private static getMedianPitch(rows: readonly TurnProsodyRecord[]): number | null {
         const values = rows.map((row) => row.getMedianPitchHz()).filter((value) => value > 0);
 
         return values.length === 0 ? null : Statistics.getMedian(values);

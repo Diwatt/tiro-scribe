@@ -2,7 +2,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import type React from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../Primitives/Text';
+import { Text } from '../Primitive/Text';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 

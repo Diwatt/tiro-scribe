@@ -7,7 +7,7 @@ import { SpeechTurn } from './SpeechTurn';
 /**
  * Transcription entity: list of speechTurns (raw ASR output) and model metadata per encounter.
  * Only speechTurns (SpeechTurn[]) and modelName, modelVersion, modelFileChecksum; no server-side analysis.
- * Time coherence: SpeechTurn.startTime and endTime are in milliseconds from recording start (same time base as ProsodyMetrics VoiceFrame and Encounter.totalDuration).
+ * Time coherence: SpeechTurn.startTime and endTime are in milliseconds from recording start (same time base as TurnProsodyRecord and Encounter.totalDuration).
  * One-to-one with Encounter; cascade delete when encounter is removed.
  */
 const Schema = defineEntity({
@@ -20,7 +20,7 @@ const Schema = defineEntity({
             .primary()
             .onCreate(() => uuidv4()),
         /** Owning 1:1 FK to the encounter; mapToPk keeps the scalar surface consistent with
-            the other encounter children (Patient, QueueItem, ProsodyMetrics).
+            the other encounter children (Patient, QueueItem, TurnProsodyRecord).
             Lazy builder: breaks the Encounter -> Repository -> Transcription -> Encounter cycle. */
         encounterId: () => p.oneToOne(Encounter).mapToPk().deleteRule('cascade'),
         /** ASR model name (e.g. asr-whisper-large-v3-turbo-int8). */

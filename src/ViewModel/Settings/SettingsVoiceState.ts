@@ -4,22 +4,22 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity';
 import { TherapistRepository } from '@/Repository';
-import { VoiceState } from '@/ViewModel/Onboarding/VoiceState';
+import { VoiceCalibrationState } from '@/ViewModel/Onboarding/VoiceCalibrationState';
 import { SettingsVoicePresenter } from './SettingsVoicePresenter';
-import type { SettingsVoiceView } from './Value/SettingsVoiceView';
+import type { VoiceView } from './Value/VoiceView';
 
 /**
  * SettingsVoiceState - the recalibration flow of the settings page: drives the
- * shared VoiceState against the persisted therapist row and persists the
+ * shared VoiceCalibrationState against the persisted therapist row and persists the
  * recalibrated row right away (onboarding commits its own row at end of flow).
  */
 export class SettingsVoiceState {
-    public readonly view$: ObservableComputed<SettingsVoiceView>;
+    public readonly view$: ObservableComputed<VoiceView>;
 
     private target: Therapist | null = null;
 
     public constructor(
-        private readonly voiceState: VoiceState,
+        private readonly voiceState: VoiceCalibrationState,
         private readonly therapistRepository: TherapistRepository,
         private readonly appRouter: AppRouter,
         presenter: SettingsVoicePresenter,
@@ -98,7 +98,7 @@ Container.register(
     SettingsVoiceState,
     () =>
         new SettingsVoiceState(
-            Container.get(VoiceState),
+            Container.get(VoiceCalibrationState),
             Container.get(TherapistRepository),
             Container.get(AppRouter),
             Container.get(SettingsVoicePresenter),

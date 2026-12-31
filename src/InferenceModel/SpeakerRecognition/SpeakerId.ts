@@ -41,7 +41,7 @@ export class SpeakerId extends AbstractInferenceModel {
             const numMelBins = this.getConfig().numMelBins;
             const buffer = FixedLengthBuffer.fit(spectrogram, SpeakerId.FIXED_TIME_FRAMES * numMelBins);
             const shape = [1, SpeakerId.FIXED_TIME_FRAMES, numMelBins];
-            const outputs = this.bundle.runProgram(SpeakerId.ENCODER_FILE_ROLE, [ExecuTorchRunInput.create(buffer, shape)]);
+            const outputs = await this.bundle.runProgram(SpeakerId.ENCODER_FILE_ROLE, [ExecuTorchRunInput.create(buffer, shape)]);
 
             return Array.from(outputs[0]);
         } catch (error) {

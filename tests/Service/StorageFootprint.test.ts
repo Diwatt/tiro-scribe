@@ -1,4 +1,4 @@
-import { StorageFootprint } from '@/Service/StorageFootprint';
+import { StorageFootprint } from '@/Service/Value/StorageFootprint';
 
 describe('StorageFootprint', () => {
     it('sums audio, database and models', () => {

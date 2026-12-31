@@ -4,7 +4,7 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { ProsodyTurn } from '@/Pipeline';
 
 const prosodyTurnOf = (
@@ -15,7 +15,7 @@ const prosodyTurnOf = (
 ): ProsodyTurn =>
     new ProsodyTurn(
         new SpeechTurn('turn-1', 0, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0),
-        new TurnProsodyMetrics({
+        new TurnProsodyRecord({
             encounterId: 'encounter-1',
             turnId: 'turn-1',
             nbFrames,

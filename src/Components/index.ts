@@ -1,5 +1,5 @@
 export * from './Brand';
-export * from './Controls';
+export * from './Control';
 export * from './DataDisplay';
 export { AppErrorBoundary } from './Feedback/AppErrorBoundary';
 export { AppToast } from './Feedback/AppToast';
@@ -7,5 +7,5 @@ export { WifiRequiredModal } from './Feedback/WifiRequiredModal';
 export * from './Form';
 export * from './Layout';
 export * from './Patient';
-export * from './Primitives';
-export { StatusState } from './Status/StatusTypes';
+export * from './Primitive';
+export { StatusState } from './Status/StatusState';

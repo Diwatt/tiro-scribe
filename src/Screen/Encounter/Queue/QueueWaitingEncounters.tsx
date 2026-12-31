@@ -3,11 +3,11 @@ import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { QueuedEncounter } from '@/ViewModel/Queue/Value/QueuedEncounter';
+import type { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    encounters: readonly QueuedEncounter[];
+    encounters: readonly QueuedEncounterView[];
     /** Present only while a resume is wired: the interrupted rows then show
      * the action, they stay plain otherwise. */
     onResume?: (id: string) => void;

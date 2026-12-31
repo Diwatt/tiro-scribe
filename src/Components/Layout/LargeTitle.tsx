@@ -1,7 +1,7 @@
 import type React from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '../Primitives/Text';
+import { Text } from '../Primitive/Text';
 import { TypeScale } from '@/theme/TypeScale';
 
 interface Props {

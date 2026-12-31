@@ -4,7 +4,7 @@ export enum RouteName {
     DevConsole = 'devConsole',
     DevOverlay = 'devOverlay',
     Encounter = 'encounter',
-    EncounterExport = 'encounterExport',
+    EncounterExporter = 'encounterExport',
     EncounterSaved = 'encounterSaved',
     Encounters = 'encounters',
     Home = 'home',
@@ -29,7 +29,7 @@ export enum RouteName {
     SettingsSecurity = 'settingsSecurity',
     SettingsStorage = 'settingsStorage',
     SettingsVoice = 'settingsVoice',
-    SubjectSearch = 'subjectSearch',
+    PatientSearch = 'patientSearch',
     Unlock = 'unlock',
     VoiceHistory = 'voiceHistory',
 }

@@ -6,7 +6,7 @@ import type {
 } from '@/InferenceModel/SpeakerRecognition';
 import { VectorMath } from '@/Math';
 import type { RecordingCutter } from '../Cut/RecordingCutter';
-import { PipelineTimings } from '../Value/PipelineTimings';
+import { PipelineStopwatch } from '../Value/PipelineStopwatch';
 import type { DiarizationCalibration } from './Value/DiarizationCalibration';
 import { PhraseVoiceprint } from './Value/PhraseVoiceprint';
 import { PhraseAttribution } from './Value/PhraseAttribution';
@@ -63,7 +63,7 @@ export class VoiceRecognizer {
         const voiceprints: PhraseVoiceprint[] = [];
         let embeddingMs = 0;
 
-        for await (const asrInput of this.inputSource.cutAll(encryptedPath, new PipelineTimings())) {
+        for await (const asrInput of this.inputSource.cutAll(encryptedPath, new PipelineStopwatch())) {
             for (const segment of asrInput.getSegments()) {
                 const embeddingStartedAt = Date.now();
                 const speakerVector = await this.speakerVectorExtractor.extract(

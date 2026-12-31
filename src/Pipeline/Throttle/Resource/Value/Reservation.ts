@@ -1,4 +1,4 @@
-import type { ReservedModels } from '../../../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../../../ModelLoading/Value/ReservedModelCollection';
 import type { ComputeTarget } from '../../Value/ComputeTarget';
 import { Verdict } from '../../Value/Verdict';
 
@@ -8,6 +8,6 @@ export class Reservation {
 
     public constructor(
         public readonly target: ComputeTarget,
-        public readonly models: ReservedModels,
+        public readonly models: ReservedModelCollection,
     ) {}
 }

@@ -8,10 +8,10 @@ import { EncounterRepository, LexicalSearchScope, TranscriptChunkRepository } fr
 import { InflectorResolver, type MergedRank, ReciprocalRankMerger } from '@/Search';
 import { ChunkVector, PatientChunkVectorLoader } from '@/Service';
 import { EncounterThemePresence } from './Value/EncounterThemePresence';
-import type { EvolutionSearchOptions } from './Value/EvolutionSearchOptions';
+import type { EvolutionSearchRequest } from './Value/EvolutionSearchRequest';
 import { EvolutionSearchResult } from './Value/EvolutionSearchResult';
 import { TranscriptSearchHit } from './Value/TranscriptSearchHit';
-import type { TranscriptSearchOptions } from './Value/TranscriptSearchOptions';
+import type { TranscriptSearchRequest } from './Value/TranscriptSearchRequest';
 import { TranscriptSearchResult } from './Value/TranscriptSearchResult';
 
 /**
@@ -32,7 +32,7 @@ export class TranscriptSearch {
         private readonly logger: AppLogger,
     ) {}
 
-    public async searchEvolution(query: string, options: EvolutionSearchOptions): Promise<EvolutionSearchResult> {
+    public async searchEvolution(query: string, options: EvolutionSearchRequest): Promise<EvolutionSearchResult> {
         const queryVector = await this.embedder.embed(query);
         const encounters = await this.getChronologicalEncounters(options.patientId);
         const vectors = await this.vectorLoader.getVectors(options.patientId);
@@ -61,7 +61,7 @@ export class TranscriptSearch {
         return new EvolutionSearchResult(presences, indexedEncounterCount, presences.length);
     }
 
-    public async searchTopK(query: string, options: TranscriptSearchOptions): Promise<TranscriptSearchResult> {
+    public async searchTopK(query: string, options: TranscriptSearchRequest): Promise<TranscriptSearchResult> {
         const queryVector = await this.embedder.embed(query);
         const vectors = await this.getScopeVectors(options);
         const similaritiesByChunkId = new Map<string, number>();
@@ -123,7 +123,7 @@ export class TranscriptSearch {
         encounterId: string,
         vectors: readonly ChunkVector[],
         queryVector: Float32Array,
-        options: EvolutionSearchOptions,
+        options: EvolutionSearchRequest,
     ): EncounterThemePresence {
         const isIndexed = vectors.length > 0;
         const filteredVectors = vectors.filter(
@@ -170,7 +170,7 @@ export class TranscriptSearch {
         );
     }
 
-    private async getLanguageTag(options: TranscriptSearchOptions): Promise<string> {
+    private async getLanguageTag(options: TranscriptSearchRequest): Promise<string> {
         if (options.languageTag !== null) {
             return options.languageTag;
         }
@@ -186,7 +186,7 @@ export class TranscriptSearch {
 
     private async getLexicalMatches(
         query: string,
-        options: TranscriptSearchOptions,
+        options: TranscriptSearchRequest,
         candidateLimit: number,
     ): Promise<TranscriptChunkMatch[]> {
         const languageTag = await this.getLanguageTag(options);
@@ -217,7 +217,7 @@ export class TranscriptSearch {
         return new Map(encounters.map((encounter) => [encounter.getUuid(), encounter.getPatientId()]));
     }
 
-    private async getScopeVectors(options: TranscriptSearchOptions): Promise<ChunkVector[]> {
+    private async getScopeVectors(options: TranscriptSearchRequest): Promise<ChunkVector[]> {
         if (options.patientId !== null) {
             const vectors = await this.vectorLoader.getVectors(options.patientId);
 
@@ -230,7 +230,7 @@ export class TranscriptSearch {
             .map((chunk) => new ChunkVector(chunk, chunk.getEmbedding()));
     }
 
-    private async getChunksInScope(options: TranscriptSearchOptions): Promise<TranscriptChunk[]> {
+    private async getChunksInScope(options: TranscriptSearchRequest): Promise<TranscriptChunk[]> {
         if (options.encounterIds === null) {
             return this.repository.findByFilter();
         }
@@ -290,7 +290,7 @@ export class TranscriptSearch {
         return vectorsByEncounterId;
     }
 
-    private static isChunkInScope(chunk: TranscriptChunk, options: TranscriptSearchOptions): boolean {
+    private static isChunkInScope(chunk: TranscriptChunk, options: TranscriptSearchRequest): boolean {
         if (options.encounterIds !== null && !options.encounterIds.includes(chunk.getEncounterId())) {
             return false;
         }

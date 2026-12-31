@@ -5,14 +5,14 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { ProsodyMeasurePolicy, ProsodyTurn, VoicedCoverageMeasurer } from '@/Pipeline';
 
 const turnOf = (id: string): SpeechTurn =>
     new SpeechTurn(id, 0, 1_000, 'texte', 'patient', 0.9, 'fr', 1, 0);
 
 const prosodyTurnOf = (id: string, nbFrames: number, voicedRatio: number): ProsodyTurn =>
-    new ProsodyTurn(turnOf(id), new TurnProsodyMetrics({ encounterId: 'encounter-1', turnId: id, nbFrames, voicedRatio }));
+    new ProsodyTurn(turnOf(id), new TurnProsodyRecord({ encounterId: 'encounter-1', turnId: id, nbFrames, voicedRatio }));
 
 describe('VoicedCoverageMeasurer', () => {
     const measurer = (): VoicedCoverageMeasurer =>

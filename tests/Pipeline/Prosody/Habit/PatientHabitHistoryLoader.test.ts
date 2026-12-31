@@ -133,7 +133,7 @@ const makeLoader = (
     return {
         loader: new PatientHabitHistoryLoader(
             { findComparableHistory, findMostRecentComparableDeviceModel } as unknown as EncounterRepository,
-            { read } as unknown as EncounterProsodyReadingLoader,
+            { load: read } as unknown as EncounterProsodyReadingLoader,
             new EncounterComparability(),
         ),
         read,

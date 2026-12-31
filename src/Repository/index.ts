@@ -7,7 +7,7 @@
 export { AdaptiveDutyCycleCalibrationRepository } from './AdaptiveDutyCycleCalibrationRepository';
 export { AsrSegmentRepository } from './AsrSegmentRepository';
 
-export { DownloadQueueRepository } from './DownloadQueueRepository';
+export { ModelDownloadTaskRepository } from './ModelDownloadTaskRepository';
 export { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
 export { EncounterRepository } from './EncounterRepository';
 export { EncounterVadTrackRepository } from './EncounterVadTrackRepository';
@@ -15,9 +15,10 @@ export { PatientRepository } from './PatientRepository';
 export { QueueItemRepository } from './QueueItemRepository';
 export { SpeechTrackStatementRepository } from './SpeechTrackStatementRepository';
 export { SpokenPhraseRepository } from './SpokenPhraseRepository';
+export { StepDurationCalibrationRepository } from './StepDurationCalibrationRepository';
 export { TherapistRepository } from './TherapistRepository';
 export { TranscriptChunkRepository } from './TranscriptChunkRepository';
-export { TurnProsodyMetricsRepository } from './TurnProsodyMetricsRepository';
+export { TurnProsodyRecordRepository } from './TurnProsodyRecordRepository';
 export { LexicalSearchScope } from './Value/LexicalSearchScope';
 export { PatientCandidate } from './Value/PatientCandidate';
 export { TranscriptChunkMatch } from './Value/TranscriptChunkMatch';

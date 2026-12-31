@@ -7,7 +7,7 @@ jest.mock('@/Core/Container', () => ({
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { Encounter, NamedSubject, NumberedSubject, Patient } from '@/Entity';
+import { Encounter, NamedPatient, NumberedPatient, Patient } from '@/Entity';
 import { PatientRepository } from '@/Repository/PatientRepository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
@@ -113,8 +113,8 @@ describe('PatientConfirmationReader.findClosestConfirmedPatient', () => {
             PROVISIONAL.uuid,
         );
 
-        expect(closest).toBeInstanceOf(NamedSubject);
-        expect((closest as NamedSubject).label).toBe('The Wolf Man');
+        expect(closest).toBeInstanceOf(NamedPatient);
+        expect((closest as NamedPatient).label).toBe('The Wolf Man');
     });
 
     it('reads an unnamed confirmed patient by its creation rank', async () => {
@@ -125,8 +125,8 @@ describe('PatientConfirmationReader.findClosestConfirmedPatient', () => {
             PROVISIONAL.uuid,
         );
 
-        expect(closest).toBeInstanceOf(NumberedSubject);
-        expect((closest as NumberedSubject).patientRank).toBe(1);
+        expect(closest).toBeInstanceOf(NumberedPatient);
+        expect((closest as NumberedPatient).patientRank).toBe(1);
     });
 
     it('ignores an encounter without suggested patient', async () => {

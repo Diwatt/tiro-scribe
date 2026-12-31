@@ -6,7 +6,7 @@ import type { AsrEngine } from '../AsrEngine';
 import type { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
 import { AsrEngineSpec } from '../Contract/AsrEngineSpec';
 import { AsrTranscription } from '../Contract/AsrTranscription';
-import type { AsrTranscriptionOptions } from '../Contract/AsrTranscriptionOptions';
+import type { AsrTranscriptionRequest } from '../Contract/AsrTranscriptionRequest';
 import type { AsrWaveformPreparer } from './AsrWaveformPreparer';
 import { NextTokenPicker } from './Decoding/NextTokenPicker';
 import { TokenGenerator } from './Decoding/TokenGenerator';
@@ -70,7 +70,7 @@ export class WhisperEngine implements AsrEngine {
         return this.tokenGenerator != null;
     }
 
-    public async transcribe(audio: Float32Array, options: AsrTranscriptionOptions): Promise<AsrTranscription> {
+    public async transcribe(audio: Float32Array, options: AsrTranscriptionRequest): Promise<AsrTranscription> {
         if (this.tokenGenerator == null) {
             throw new AsrException('WhisperEngine is not initialized: call initialize() first');
         }

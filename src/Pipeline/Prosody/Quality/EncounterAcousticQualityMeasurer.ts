@@ -5,7 +5,7 @@ import type { RecordingSampleReader } from '../../Recording/RecordingSampleReade
 import { AudioChunkLayout } from '../Value/AudioChunkLayout';
 import { EncounterSignalToNoiseAnalyzer } from './EncounterSignalToNoiseAnalyzer';
 import { EncounterAcousticQualityReading } from './Value/EncounterAcousticQualityReading';
-import type { EncounterChunkLevels } from './Value/EncounterChunkLevels';
+import type { ChunkLevelTrack } from './Value/ChunkLevelTrack';
 import { VoiceActivityTrace } from './Value/VoiceActivityTrace';
 import { VoiceActivityTraceBuilder } from './VoiceActivityTraceBuilder';
 
@@ -33,7 +33,7 @@ export class EncounterAcousticQualityMeasurer {
 
         const accumulator = this.traceBuilder.createAccumulator(vad);
         const chunkLayout = AudioChunkLayout.fromDurations(durationMs, VoiceActivityTraceBuilder.CHUNK_MS);
-        const chunkLevels: EncounterChunkLevels[] = [];
+        const chunkLevels: ChunkLevelTrack[] = [];
         for (let index = 0; index < chunkLayout.getNbChunks(); index++) {
             const samples = await reader.read(
                 chunkLayout.getChunkStartSample(index),

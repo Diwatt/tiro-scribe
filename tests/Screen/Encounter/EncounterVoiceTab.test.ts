@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { NamedSubject } from '@/Entity';
+import { NamedPatient } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
     HabitStatus,
@@ -17,11 +17,11 @@ import { VoiceFigureView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceFi
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
 import { VoiceGapView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapView';
 import { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline';
-import { VoiceSessionCurves } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceSessionCurves';
+import { VoiceCurveSet } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceCurveSet';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
-import { EncounterVoiceTab } from '@/Screen/Encounter/Detail/EncounterVoiceTab';
+import { EncounterVoiceTab } from '@/Screen/Encounter/Sheet/EncounterVoiceTab';
 import { VoiceChangeExplanation } from '@/Screen/Encounter/Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '@/Screen/Encounter/Voice/VoiceComparedOverview';
 import { VoiceHistoryLink } from '@/Screen/Encounter/Voice/VoiceHistoryLink';
@@ -31,10 +31,10 @@ dayjs.extend(utc);
 const localization = new Localization();
 const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
 const display = new VoiceHistoryPresenter(localization, patientFormatter);
-const SUBJECT = new NamedSubject('patient-2', 'Sujet 2');
+const SUBJECT = new NamedPatient('patient-2', 'Sujet 2');
 
 const EMPTY_TRACK = new ProsodyTrack([], 0, 1);
-const curves = new VoiceSessionCurves(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30, 'méd. 0 Hz', 'méd. 0 Hz');
+const curves = new VoiceCurveSet(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 30, 'méd. 0 Hz', 'méd. 0 Hz');
 
 const changeOf = (kind: ProsodyMeasureKind): VoiceChangeView =>
     new VoiceChangeView(

@@ -1,43 +1,53 @@
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Tag, Text } from '@/Components/Primitives';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
-import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
+import { Tag, Text } from '@/Components/Primitive';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
-import { SubjectColor } from '@/theme/SubjectColor';
+import { PatientColor } from '@/theme/PatientColor';
 import { Tone } from '@/theme/Tone';
 
 interface Props {
-    patient: PatientSummary;
+    patientId: string;
+    patientInitial: string;
+    name: string;
+    lastSeen: string;
+    meta: string;
+    statusLabel: string | null;
+    statusTone?: Tone;
     onPress?: (id: string) => void;
 }
 
 /** One patient row: avatar, pseudonym, last encounter and status badge. */
-export function PatientRow({ patient, onPress }: Props): React.JSX.Element {
+export function PatientRow({
+    patientId,
+    patientInitial,
+    name,
+    lastSeen,
+    meta,
+    statusLabel,
+    statusTone = Tone.Accent,
+    onPress,
+}: Props): React.JSX.Element {
     return (
         <Pressable
-            onPress={() => onPress?.(patient.id)}
+            onPress={() => onPress?.(patientId)}
             accessibilityRole="button"
             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
         >
-            <Text style={[STYLES.avatar, SubjectColor.of(patient.id).getAvatarStyle()]}>{patient.patientInitial}</Text>
+            <Text style={[STYLES.avatar, PatientColor.of(patientId).getAvatarStyle()]}>{patientInitial}</Text>
             <View style={STYLES.texts}>
                 <View style={STYLES.head}>
                     <Text style={STYLES.name} numberOfLines={1}>
-                        {patient.name}
+                        {name}
                     </Text>
-                    <Text style={STYLES.muted}>{patient.lastSeen}</Text>
+                    <Text style={STYLES.muted}>{lastSeen}</Text>
                 </View>
-                <Text style={STYLES.muted}>{patient.meta}</Text>
-                {patient.hasStatus() ? (
+                <Text style={STYLES.muted}>{meta}</Text>
+                {statusLabel === null ? null : (
                     <View style={STYLES.status}>
-                        <Tag
-                            label={patient.statusLabel}
-                            tone={patient.status === PatientStatus.NewVoice ? Tone.Ochre : Tone.Accent}
-                        />
+                        <Tag label={statusLabel} tone={statusTone} />
                     </View>
-                ) : null}
+                )}
             </View>
         </Pressable>
     );

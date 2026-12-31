@@ -1,7 +1,7 @@
 import { observable } from '@legendapp/state';
 import type { InferenceModelFile, ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
-import { DownloadQueue } from '@/Entity/DownloadQueue';
+import { ModelDownloadTask } from '@/Entity/ModelDownloadTask';
 import type { ChecksumVerifier } from './ChecksumVerifier';
 import { DownloadState } from './Value/DownloadState';
 import { HttpFileTransfer } from './HttpFileTransfer';
@@ -24,7 +24,7 @@ export class ModelDownload {
 
     public constructor(
         private readonly logger: AppLogger,
-        private readonly queueEntity: DownloadQueue,
+        private readonly queueEntity: ModelDownloadTask,
         private readonly modelConfig: ModelConfig,
         private readonly checksumVerifier: ChecksumVerifier,
         private readonly artifactStorage: ModelArtifactStorage,
@@ -75,7 +75,7 @@ export class ModelDownload {
         installationAnnouncer: ModelInstallationAnnouncer = new ModelInstallationAnnouncer(),
     ): ModelDownload {
         // use entity helper to avoid repeating fields inline
-        const fakeQueue = DownloadQueue.createCompleted(capability);
+        const fakeQueue = ModelDownloadTask.createCompleted(capability);
 
         const download = new ModelDownload(
             logger,

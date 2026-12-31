@@ -1,7 +1,7 @@
 /**
  * Reserver tests: a granted job reserves EVERY capability its step
  * declares (the vad and the speaker_id models travel together in one
- * ReservedModels), the reservation follows the load before the compute-target
+ * ReservedModelCollection), the reservation follows the load before the compute-target
  * probe, a failing probe releases it, and a memory shortage answers a
  * Shortage instead of failing the job.
  */
@@ -10,13 +10,13 @@ import { InsufficientMemoryException, ModelUnavailableException } from '@/Except
 import type { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import type { ModelLoader } from '@/Pipeline/ModelLoading/ModelLoader';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { WaitReason } from '@/Pipeline/Throttle/Postponement/Value/WaitReason';
 import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { Reservation } from '@/Pipeline/Throttle/Resource/Value/Reservation';
 import type { ReservationAttempt } from '@/Pipeline/Throttle/Resource/Value/ReservationAttempt';
 import { Shortage } from '@/Pipeline/Throttle/Resource/Value/Shortage';
-import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
+import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { Verdict } from '@/Pipeline/Throttle/Value/Verdict';
 
@@ -36,8 +36,8 @@ const shortageOf = (attempt: ReservationAttempt): Shortage => {
 
 describe('Reserver', () => {
     it('reserves every capability of the job demand under the worker owner, not only the first one', async () => {
-        const reserve = jest.fn((_owner: string, capabilities: readonly string[]): ReservedModels =>
-            ReservedModels.create(new Map(capabilities.map((capability) => [capability, { capability }]))),
+        const reserve = jest.fn((_owner: string, capabilities: readonly string[]): ReservedModelCollection =>
+            ReservedModelCollection.create(new Map(capabilities.map((capability) => [capability, { capability }]))),
         );
         const models = {
             freeExcept: jest.fn(async (): Promise<void> => {}),
@@ -45,7 +45,7 @@ describe('Reserver', () => {
             reserve,
         } as unknown as ModelCache;
         const reserver = new Reserver(models, async () => false);
-        const requirements = new StepRequirements({
+        const requirements = new StepDemand({
             capabilities: ['vad', 'speaker_id'],
             estimatedRamBytes: 160_000_000,
             canUseAccelerator: false,
@@ -67,7 +67,7 @@ describe('Reserver', () => {
             releaseReservations: jest.fn(),
         } as unknown as ModelCache;
         const reserver = new Reserver(models, async () => false);
-        const requirements = new StepRequirements({ capabilities: ['vad'], estimatedRamBytes: 64_000_000, canUseAccelerator: false });
+        const requirements = new StepDemand({ capabilities: ['vad'], estimatedRamBytes: 64_000_000, canUseAccelerator: false });
 
         const shortage = shortageOf(await reserver.reserve(requirements, memoryUnknownState()));
 
@@ -84,7 +84,7 @@ describe('Reserver', () => {
             reserve: jest.fn(),
         } as unknown as ModelCache;
         const reserver = new Reserver(models, async () => false);
-        const requirements = new StepRequirements({ capabilities: ['asr'], estimatedRamBytes: 0, canUseAccelerator: false });
+        const requirements = new StepDemand({ capabilities: ['asr'], estimatedRamBytes: 0, canUseAccelerator: false });
 
         const shortage = shortageOf(await reserver.reserve(requirements, memoryUnknownState()));
 
@@ -101,7 +101,7 @@ describe('Reserver', () => {
             reserve: jest.fn(),
         } as unknown as ModelCache;
         const reserver = new Reserver(models, async () => false);
-        const requirements = new StepRequirements({ capabilities: ['asr'], estimatedRamBytes: 0, canUseAccelerator: false });
+        const requirements = new StepDemand({ capabilities: ['asr'], estimatedRamBytes: 0, canUseAccelerator: false });
 
         await expect(reserver.reserve(requirements, memoryUnknownState())).rejects.toThrow('the model store is unreadable');
     });
@@ -112,12 +112,12 @@ describe('Reserver', () => {
         const models = {
             freeExcept,
             load,
-            reserve: jest.fn((): ReservedModels => ReservedModels.create(new Map())),
+            reserve: jest.fn((): ReservedModelCollection => ReservedModelCollection.create(new Map())),
         } as unknown as ModelCache;
         const reserver = new Reserver(models, async () => false);
 
         await reserver.reserve(
-            new StepRequirements({ capabilities: ['vad', 'speaker_id'], estimatedRamBytes: 160_000_000, canUseAccelerator: false }),
+            new StepDemand({ capabilities: ['vad', 'speaker_id'], estimatedRamBytes: 160_000_000, canUseAccelerator: false }),
             memoryUnknownState(),
         );
 
@@ -139,8 +139,8 @@ describe('Reserver', () => {
             },
         };
         const reserver = new Reserver(new ModelCache(loader as unknown as ModelLoader), async () => false);
-        const requirementsOf = (capabilities: readonly string[]): StepRequirements =>
-            new StepRequirements({ capabilities, estimatedRamBytes: 1_600_000_000, canUseAccelerator: false });
+        const requirementsOf = (capabilities: readonly string[]): StepDemand =>
+            new StepDemand({ capabilities, estimatedRamBytes: 1_600_000_000, canUseAccelerator: false });
 
         await reserver.reserve(requirementsOf(['asr']), memoryUnknownState());
         reserver.release();
@@ -164,7 +164,7 @@ describe('Reserver', () => {
     });
 
     it('reserves right after the load, before the compute-target probe runs', async () => {
-        const reserve = jest.fn((): ReservedModels => ReservedModels.create(new Map([['asr', { capability: 'asr' }]])));
+        const reserve = jest.fn((): ReservedModelCollection => ReservedModelCollection.create(new Map([['asr', { capability: 'asr' }]])));
         const probe = jest.fn(async (): Promise<boolean> => false);
         const models = {
             freeExcept: jest.fn(async (): Promise<void> => {}),
@@ -172,7 +172,7 @@ describe('Reserver', () => {
             reserve,
         } as unknown as ModelCache;
         const reserver = new Reserver(models, probe);
-        const requirements = new StepRequirements({ capabilities: ['asr'], estimatedRamBytes: 0, canUseAccelerator: true });
+        const requirements = new StepDemand({ capabilities: ['asr'], estimatedRamBytes: 0, canUseAccelerator: true });
 
         reservationOf(await reserver.reserve(requirements, memoryUnknownState()));
 
@@ -184,13 +184,13 @@ describe('Reserver', () => {
         const models = {
             freeExcept: jest.fn(async (): Promise<void> => {}),
             load: jest.fn(async (): Promise<void> => {}),
-            reserve: jest.fn((): ReservedModels => ReservedModels.create(new Map())),
+            reserve: jest.fn((): ReservedModelCollection => ReservedModelCollection.create(new Map())),
             releaseReservations,
         } as unknown as ModelCache;
         const reserver = new Reserver(models, async () => {
             throw new Error('the accelerator probe crashed');
         });
-        const requirements = new StepRequirements({ capabilities: ['asr'], estimatedRamBytes: 0, canUseAccelerator: true });
+        const requirements = new StepDemand({ capabilities: ['asr'], estimatedRamBytes: 0, canUseAccelerator: true });
 
         await expect(reserver.reserve(requirements, memoryUnknownState())).rejects.toThrow('the accelerator probe crashed');
 
@@ -209,7 +209,7 @@ describe('Reserver', () => {
     });
 
     it('takes the accelerator when the step declares it possible and the probe answers available', async () => {
-        const reserve = jest.fn((): ReservedModels => ReservedModels.create(new Map()));
+        const reserve = jest.fn((): ReservedModelCollection => ReservedModelCollection.create(new Map()));
         const models = {
             freeExcept: jest.fn(async (): Promise<void> => {}),
             load: jest.fn(async (): Promise<void> => {}),
@@ -219,7 +219,7 @@ describe('Reserver', () => {
 
         const answer = reservationOf(
             await reserver.reserve(
-                new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: true }),
+                new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: true }),
                 memoryUnknownState(),
             ),
         );
@@ -232,13 +232,13 @@ describe('Reserver', () => {
         const models = {
             freeExcept: jest.fn(async (): Promise<void> => {}),
             load: jest.fn(async (): Promise<void> => {}),
-            reserve: jest.fn((): ReservedModels => ReservedModels.create(new Map())),
+            reserve: jest.fn((): ReservedModelCollection => ReservedModelCollection.create(new Map())),
         } as unknown as ModelCache;
         const reserver = new Reserver(models, async () => false);
 
         const answer = reservationOf(
             await reserver.reserve(
-                new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: true }),
+                new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: true }),
                 memoryUnknownState(),
             ),
         );
@@ -251,13 +251,13 @@ describe('Reserver', () => {
         const models = {
             freeExcept: jest.fn(async (): Promise<void> => {}),
             load: jest.fn(async (): Promise<void> => {}),
-            reserve: jest.fn((): ReservedModels => ReservedModels.create(new Map())),
+            reserve: jest.fn((): ReservedModelCollection => ReservedModelCollection.create(new Map())),
         } as unknown as ModelCache;
         const reserver = new Reserver(models, probe);
 
         const answer = reservationOf(
             await reserver.reserve(
-                new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false }),
+                new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false }),
                 memoryUnknownState(),
             ),
         );

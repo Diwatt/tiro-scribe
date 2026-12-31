@@ -4,7 +4,7 @@ import { TherapistRepository } from '@/Repository/TherapistRepository';
 
 /**
  * Therapist entity: pure domain object (schema + data).
- * Creation is in TherapistAccount; the vault opening lives in the keyfile.
+ * Creation is in TherapistAccountCreator; the vault opening lives in the keyfile.
  */
 const Schema = defineEntity({
     name: 'Therapist',

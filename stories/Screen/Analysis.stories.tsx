@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { AnalysisStatus, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatus';
-import { AnalysisScreen } from '../../src/Screen/Encounter/Detail/AnalysisScreen';
-import { EncounterAnalysisConfirmation } from '../../src/ViewModel/Encounter/Analysis/Value/EncounterAnalysisConfirmation';
+import { AnalysisScreen } from '../../src/Screen/Encounter/Analysis/AnalysisScreen';
+import { AnalysisConfirmation } from '../../src/ViewModel/Encounter/Analysis/Value/AnalysisConfirmation';
 
 const meta: Meta<typeof AnalysisScreen> = {
     title: 'Screen/Analysis',
@@ -133,7 +133,7 @@ export const AwaitingConfirmationWithClosest: Story = {
         <AnalysisScreen
             encounterLabel="Tuesday · 28 min"
             stages={AWAITING_STAGES}
-            subjectConfirmation={new EncounterAnalysisConfirmation('Subject Saule')}
+            patientConfirmation={new AnalysisConfirmation('Subject Saule')}
         />
     ),
 };
@@ -143,7 +143,7 @@ export const AwaitingConfirmationWithoutClosest: Story = {
         <AnalysisScreen
             encounterLabel="Tuesday · 28 min"
             stages={AWAITING_STAGES}
-            subjectConfirmation={new EncounterAnalysisConfirmation(null)}
+            patientConfirmation={new AnalysisConfirmation(null)}
         />
     ),
 };

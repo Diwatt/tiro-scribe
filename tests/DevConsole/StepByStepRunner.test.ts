@@ -83,7 +83,7 @@ const makeHarness = (items: QueueItem[], options: { isScenarioRunning?: boolean;
         ['responseDelay' as ProsodyMeasureKind, 0.064],
     ]);
     const prosodyReadingLoader = {
-        read: jest.fn(async () => ({
+        load: jest.fn(async () => ({
             rejected: [{ kind: 'pitch', value: 999, durationMs: 0 }],
             nbExcludedTurns: 4,
             getValue: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,

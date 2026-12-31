@@ -9,7 +9,11 @@
 // The ExecuTorch JSI bridge throws at import time without the native module;
 // the runtimes are exercised through spied prototype methods and mocked
 // downloader artifacts (see ExecuTorch tests for the engine itself).
-jest.mock('react-native-executorch', () => ({ loadModel: jest.fn(), tensor: jest.fn() }));
+jest.mock('react-native-executorch', () => ({
+    loadModel: jest.fn(),
+    tensor: jest.fn(),
+    wrapAsync: (fn: (...args: unknown[]) => unknown) => async (...args: unknown[]) => fn(...args),
+}));
 
 const mockEngine = {
     initialize: jest.fn(),

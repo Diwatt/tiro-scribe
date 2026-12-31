@@ -1,7 +1,7 @@
 /**
- * Patients tab – PatientTabScreen.
+ * Patients tab – PatientListScreen.
  */
 
-import { PatientTabScreen } from '@/Screen/PatientTabScreen';
+import { PatientListScreen } from '@/Screen/PatientListScreen';
 
-export default PatientTabScreen;
+export default PatientListScreen;

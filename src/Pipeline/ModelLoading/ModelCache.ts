@@ -1,10 +1,10 @@
 import { Container } from '@/Core/Container';
 import { ErrorMessage, InsufficientMemoryException } from '@/Exception';
 import type { DeviceMemory } from '../DeviceState/Value/DeviceMemory';
-import type { StepRequirements } from '../Throttle/Value/StepRequirements';
+import type { StepDemand } from '../Throttle/Value/StepDemand';
 import type { ModelLoader } from './ModelLoader';
 import { RegistryModelLoader } from './RegistryModelLoader';
-import { ReservedModels } from './Value/ReservedModels';
+import { ReservedModelCollection } from './Value/ReservedModelCollection';
 
 export type { ModelLoader };
 
@@ -34,7 +34,7 @@ export class ModelCache {
 
     public constructor(private readonly loader: ModelLoader) {}
 
-    public async load(requirements: StepRequirements, memory: DeviceMemory | null): Promise<void> {
+    public async load(requirements: StepDemand, memory: DeviceMemory | null): Promise<void> {
         const missing = requirements.capabilities.filter((capability) => !this.loaded.has(capability));
         if (missing.length === 0) {
             return;
@@ -105,10 +105,10 @@ export class ModelCache {
     /** The frozen reservation of one owner: nothing it lists can be freed
      * until this owner's releaseReservations. A fresh demand from the same
      * owner replaces its previous reservation. */
-    public reserve(owner: string, capabilities: readonly string[]): ReservedModels {
+    public reserve(owner: string, capabilities: readonly string[]): ReservedModelCollection {
         this.reservationsByOwner.set(owner, new Set(capabilities));
 
-        return ReservedModels.create(this.loaded);
+        return ReservedModelCollection.create(this.loaded);
     }
 
     /** Ends one owner's reservation: the other owners keep theirs. */

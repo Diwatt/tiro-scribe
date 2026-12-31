@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import type { Encounter, EncounterSubject, Patient } from '@/Entity';
+import type { Encounter, EncounterPatient, Patient } from '@/Entity';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
 import { PatientIdentityReader } from './PatientIdentityReader';
@@ -22,7 +22,7 @@ export class PatientConfirmationReader {
     public async findClosestConfirmedPatient(
         encounter: Encounter,
         provisionalPatientId: string,
-    ): Promise<EncounterSubject | null> {
+    ): Promise<EncounterPatient | null> {
         const suggestedPatientId = encounter.getSuggestedPatientId();
         if (suggestedPatientId === null || suggestedPatientId === provisionalPatientId) {
             return null;

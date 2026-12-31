@@ -5,7 +5,7 @@ import type { RecordingSampleReader } from '../../Recording/RecordingSampleReade
 import { SignalLevelMeasurer } from '../SpeechTurn/SignalLevelMeasurer';
 import { AudioChunkLayout } from '../Value/AudioChunkLayout';
 import { AudioFrameGrid } from '../Value/AudioFrameGrid';
-import { EncounterChunkLevels } from './Value/EncounterChunkLevels';
+import { ChunkLevelTrack } from './Value/ChunkLevelTrack';
 import { EncounterSignalMeasurement } from './Value/EncounterSignalMeasurement';
 import { EncounterSignalToNoiseReading } from './Value/EncounterSignalToNoiseReading';
 import type { VoiceActivityTrace } from './Value/VoiceActivityTrace';
@@ -48,7 +48,7 @@ export class EncounterSignalToNoiseAnalyzer {
             durationMs,
             EncounterSignalToNoiseAnalyzer.CHUNK_MS,
         );
-        const chunkLevels: EncounterChunkLevels[] = [];
+        const chunkLevels: ChunkLevelTrack[] = [];
         for (let index = 0; index < chunkLayout.getNbChunks(); index++) {
             const samples = await reader.read(
                 chunkLayout.getChunkStartSample(index),
@@ -60,18 +60,18 @@ export class EncounterSignalToNoiseAnalyzer {
         return this.readFromChunkLevels(trace, chunkLevels);
     }
 
-    public measureChunk(samples: Float32Array, chunkStartMs: number): EncounterChunkLevels {
+    public measureChunk(samples: Float32Array, chunkStartMs: number): ChunkLevelTrack {
         const frameGrid = AudioFrameGrid.fromDurations(
             EncounterSignalToNoiseAnalyzer.FRAME_MS,
             EncounterSignalToNoiseAnalyzer.HOP_MS,
         );
 
-        return new EncounterChunkLevels(chunkStartMs, this.signalLevelMeasurer.getLevelsDbfs(samples, frameGrid));
+        return new ChunkLevelTrack(chunkStartMs, this.signalLevelMeasurer.getLevelsDbfs(samples, frameGrid));
     }
 
     public readFromChunkLevels(
         trace: VoiceActivityTrace,
-        chunkLevels: readonly EncounterChunkLevels[],
+        chunkLevels: readonly ChunkLevelTrack[],
     ): EncounterSignalToNoiseReading | null {
         if (trace.intervals.length === 0) {
             return null;

@@ -8,7 +8,7 @@ import { AsrStep } from '../Step/AsrStep';
 import { EmbeddingIndexStep } from '../Step/EmbeddingIndexStep';
 import { EncounterSummaryStep } from '../Step/EncounterSummaryStep';
 import { ProsodyStep } from '../Step/ProsodyStep';
-import { SegmentingStep } from '../Step/SegmentingStep';
+import { AsrSegmentPlanningStep } from '../Step/AsrSegmentPlanningStep';
 import { SpeakerAttributionStep } from '../Step/SpeakerAttributionStep';
 import { VadStep } from '../Step/VadStep';
 
@@ -135,7 +135,7 @@ Container.register(
     () =>
         new StepGraph([
             Container.get(VadStep),
-            Container.get(SegmentingStep),
+            Container.get(AsrSegmentPlanningStep),
             Container.get(AsrStep),
             Container.get(SpeakerAttributionStep),
             Container.get(ProsodyStep),

@@ -9,27 +9,27 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
-import { NamedSubject } from '@/Entity/Value/NamedSubject';
+import { NamedPatient } from '@/Entity/Value/NamedPatient';
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Localization } from '@/Localization';
-import { EncounterProgress, EncounterReadiness } from '@/Pipeline';
+import { EncounterProgress, EncounterProgressInput, EncounterReadiness } from '@/Pipeline';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { EncounterPreviewFormatter } from '@/ViewModel/Encounter/List/EncounterPreviewFormatter';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
-import { ModelInstallStatus } from '@/ViewModel/Models/Value/ModelInstallStatus';
-import { ModelInstallSummary } from '@/ViewModel/Models/Value/ModelInstallSummary';
+import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import { HomePresenter } from '@/ViewModel/Home/HomePresenter';
-import { HomeSubjectCardKind } from '@/ViewModel/Home/Value/HomeSubjectCardKind';
+import { HomePatientCardKind } from '@/ViewModel/Home/Value/HomePatientCardKind';
 import { LoadedHome } from '@/ViewModel/Home/Value/LoadedHome';
-import { LoadedHomeSubjectCard } from '@/ViewModel/Home/Value/LoadedHomeSubjectCard';
+import { LoadedHomePatientCard } from '@/ViewModel/Home/Value/LoadedHomePatientCard';
 
 dayjs.extend(utc);
 
@@ -62,7 +62,7 @@ const queuedOf = (runningStep: StepKey | null): QueuedEncounterProgress => {
 
     return new QueuedEncounterProgress(
         ENCOUNTER,
-        EncounterProgress.fromQueueItems(items, 3_120_000, 4),
+        EncounterProgress.fromQueueItems(items, new EncounterProgressInput(3_120_000, 4)),
         runningStep,
         EncounterReadiness.fromQueueItems(items),
     );
@@ -73,7 +73,7 @@ const readingsOf = (options: {
     isCharging?: boolean;
     availableDiskBytes?: number | null;
     installed?: boolean;
-    card?: LoadedHomeSubjectCard | null;
+    card?: LoadedHomePatientCard | null;
 } = {}): LoadedHome =>
     new LoadedHome(
         NOW_MS,
@@ -95,7 +95,7 @@ describe('HomePresenter', () => {
 
         expect(view.dateLabel).toBe(homeFormatter.getDateLabel(NOW_MS));
         expect(view.recent).toEqual([]);
-        expect(view.subjectCard).toBeNull();
+        expect(view.patientCard).toBeNull();
         expect(view.runningPercent).toBeNull();
         expect(view.runningTitle).toBeNull();
         expect(view.runningDetail).toBeNull();
@@ -143,25 +143,25 @@ describe('HomePresenter', () => {
     });
 
     it('words the subject card of a provisional voice with its date and closest subject', () => {
-        const card = new LoadedHomeSubjectCard(
-            HomeSubjectCardKind.NewVoice,
+        const card = new LoadedHomePatientCard(
+            HomePatientCardKind.NewVoice,
             ENCOUNTER,
             'The first line.',
-            new NamedSubject('patient-closest', 'The wolf man'),
+            new NamedPatient('patient-closest', 'The wolf man'),
         );
 
         const view = presenter.getView(readingsOf({ card }));
 
-        expect(view.subjectCard?.kind).toBe(HomeSubjectCardKind.NewVoice);
-        expect(view.subjectCard?.encounterId).toBe('enc-1');
-        expect(view.subjectCard?.dateLabel).toBe(previewFormatter.getPreviewDate(ENCOUNTER.getCreatedAt()));
-        expect(view.subjectCard?.excerpt).toBe('The first line.');
-        expect(view.subjectCard?.closestPatientName).toBe('The wolf man');
+        expect(view.patientCard?.kind).toBe(HomePatientCardKind.NewVoice);
+        expect(view.patientCard?.encounterId).toBe('enc-1');
+        expect(view.patientCard?.dateLabel).toBe(previewFormatter.getPreviewDate(ENCOUNTER.getCreatedAt()));
+        expect(view.patientCard?.excerpt).toBe('The first line.');
+        expect(view.patientCard?.closestPatientName).toBe('The wolf man');
     });
 
     it('leaves the closest subject name empty when none is suggested', () => {
-        const card = new LoadedHomeSubjectCard(
-            HomeSubjectCardKind.FirstName,
+        const card = new LoadedHomePatientCard(
+            HomePatientCardKind.FirstName,
             ENCOUNTER,
             'The opening line.',
             null,
@@ -169,7 +169,7 @@ describe('HomePresenter', () => {
 
         const view = presenter.getView(readingsOf({ card }));
 
-        expect(view.subjectCard?.kind).toBe(HomeSubjectCardKind.FirstName);
-        expect(view.subjectCard?.closestPatientName).toBeNull();
+        expect(view.patientCard?.kind).toBe(HomePatientCardKind.FirstName);
+        expect(view.patientCard?.closestPatientName).toBeNull();
     });
 });

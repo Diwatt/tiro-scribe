@@ -9,10 +9,12 @@ jest.mock('@/Core/Container', () => ({
 
 const mockLoadModel = jest.fn();
 const mockLoadTokenizer = jest.fn();
+const mockWrapAsync = jest.fn((fn: (...args: unknown[]) => unknown) => async (...args: unknown[]) => fn(...args));
 
 jest.mock('react-native-executorch', () => ({
     loadModel: (...args: unknown[]) => mockLoadModel(...args),
     nlp: { loadTokenizer: (...args: unknown[]) => mockLoadTokenizer(...args) },
+    wrapAsync: (fn: (...args: unknown[]) => unknown) => mockWrapAsync(fn),
 }));
 
 const mockTextRunnerCreate = jest.fn();
@@ -29,6 +31,7 @@ const makeTokenizer = (): { dispose: jest.Mock; kind: string } => ({ dispose: je
 describe(LlmRunnerLoader, () => {
     beforeEach(() => {
         mockTextRunnerCreate.mockReset();
+        mockWrapAsync.mockClear();
     });
 
     it('loads the model and the tokenizer with the bundle paths and hands them to the text runner', async () => {
@@ -44,6 +47,7 @@ describe(LlmRunnerLoader, () => {
 
         expect(mockLoadModel).toHaveBeenCalledWith('/Documents/model.pte');
         expect(mockLoadTokenizer).toHaveBeenCalledWith('/Documents/tokenizer.json');
+        expect(mockWrapAsync).toHaveBeenCalledTimes(2);
         expect(mockTextRunnerCreate).toHaveBeenCalledWith(model, tokenizer);
         expect(runner).toBe(textRunner);
     });

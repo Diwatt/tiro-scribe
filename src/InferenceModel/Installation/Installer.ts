@@ -4,7 +4,7 @@ import { ConfigProvider } from './ConfigProvider';
 import { Downloader } from './Downloader';
 import { ModelConfigResolver } from './ModelConfigResolver';
 import type { ModelDownload } from './ModelDownload';
-import { ModelDownloadProgress } from './ModelDownloadProgress';
+import { ModelDownloadTracker } from './ModelDownloadTracker';
 
 /**
  * Installer - Handles inference model download orchestration.
@@ -65,9 +65,9 @@ export class Installer {
     /**
      * Get the download progress of all required models.
      */
-    public async getDownloadProgress(): Promise<ModelDownloadProgress> {
+    public async getDownloadProgress(): Promise<ModelDownloadTracker> {
         const appLanguage = this.localization.getLocale();
-        const downloadProgress = new ModelDownloadProgress();
+        const downloadProgress = new ModelDownloadTracker();
         const downloads: ModelDownload[] = [];
 
         for (const capability of Installer.CAPABILITIES) {

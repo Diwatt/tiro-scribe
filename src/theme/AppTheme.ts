@@ -10,11 +10,11 @@ import { colord, extend } from 'colord';
 import mixPlugin from 'colord/plugins/mix';
 import type { MD3Theme } from 'react-native-paper';
 import { MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
-import { StatusState } from '@/Components/Status/StatusTypes';
+import { StatusState } from '@/Components/Status/StatusState';
 
 import { PaperInk } from '@/theme/PaperInk';
-import type { StatusColors } from '@/theme/SemanticStatusColors';
-import { SemanticStatusColors } from '@/theme/SemanticStatusColors';
+import type { StatusPalette } from '@/theme/SemanticStatusPalette';
+import { SemanticStatusPalette } from '@/theme/SemanticStatusPalette';
 import { Typeface } from '@/theme/Typeface';
 
 extend([mixPlugin]);
@@ -74,28 +74,28 @@ const TEXT_COLOR_LIGHT = '#FFFFFF';
 // access to theme.colors.statusError, theme.colors.actions, etc.
 // ---------------------------------------------------------------------------
 
-interface ActionButtonColors {
+interface ActionButtonPalette {
     background: string;
     text: string;
     pressed: string;
     shadow: string;
 }
 
-interface ActionGroupColors {
-    critical: ActionButtonColors;
-    primary: ActionButtonColors;
-    success: ActionButtonColors;
+interface ActionGroupPalette {
+    critical: ActionButtonPalette;
+    primary: ActionButtonPalette;
+    success: ActionButtonPalette;
 }
 
 /** MD3 colors + our semantic status and action keys. */
-type ExtendedColors = typeof MD3LightTheme.colors & {
-    statusIdle: StatusColors;
-    statusProcessing: StatusColors;
-    statusBatchWaiting: StatusColors;
-    statusSetup: StatusColors;
-    statusError: StatusColors;
-    statusWarning: StatusColors;
-    actions: ActionGroupColors;
+type ExtendedPalette = typeof MD3LightTheme.colors & {
+    statusIdle: StatusPalette;
+    statusProcessing: StatusPalette;
+    statusBatchWaiting: StatusPalette;
+    statusSetup: StatusPalette;
+    statusError: StatusPalette;
+    statusWarning: StatusPalette;
+    actions: ActionGroupPalette;
 };
 
 // ---------------------------------------------------------------------------
@@ -159,12 +159,12 @@ const SEMANTIC_THEME = {
     onSurfaceDisabled: colord(TEXT_COLOR).mix(TEXT_COLOR_LIGHT, 0.38).toHex(),
     backdrop: colord(PRIMITIVES.espresso).alpha(0.5).toHex(),
 
-    statusIdle: new SemanticStatusColors(SEMANTIC.success).light(TEXT_COLOR),
-    statusProcessing: new SemanticStatusColors(SEMANTIC.processing).light(TEXT_COLOR),
-    statusBatchWaiting: new SemanticStatusColors(SEMANTIC.pending).light(TEXT_COLOR),
-    statusSetup: new SemanticStatusColors(SEMANTIC.info).light(TEXT_COLOR),
-    statusError: new SemanticStatusColors(SEMANTIC.error).light(TEXT_COLOR),
-    statusWarning: new SemanticStatusColors(SEMANTIC.warning).light(TEXT_COLOR),
+    statusIdle: new SemanticStatusPalette(SEMANTIC.success).light(TEXT_COLOR),
+    statusProcessing: new SemanticStatusPalette(SEMANTIC.processing).light(TEXT_COLOR),
+    statusBatchWaiting: new SemanticStatusPalette(SEMANTIC.pending).light(TEXT_COLOR),
+    statusSetup: new SemanticStatusPalette(SEMANTIC.info).light(TEXT_COLOR),
+    statusError: new SemanticStatusPalette(SEMANTIC.error).light(TEXT_COLOR),
+    statusWarning: new SemanticStatusPalette(SEMANTIC.warning).light(TEXT_COLOR),
 
     actions: {
         critical: {
@@ -200,7 +200,7 @@ const PLEX_FONTS = Object.fromEntries(
 // Light theme
 // ---------------------------------------------------------------------------
 
-export const APP_LIGHT_THEME: MD3Theme & { colors: ExtendedColors } = {
+export const APP_LIGHT_THEME: MD3Theme & { colors: ExtendedPalette } = {
     ...MD3LightTheme,
     colors: {
         ...MD3LightTheme.colors,
@@ -217,7 +217,7 @@ export const APP_LIGHT_THEME: MD3Theme & { colors: ExtendedColors } = {
 const DARK_SURFACE = colord(SEMANTIC.success).darken(0.83).toHex();
 const DARK_SURFACE_LIGHT = colord(SEMANTIC.success).lighten(0.8).toHex();
 
-export const APP_DARK_THEME: MD3Theme & { colors: ExtendedColors } = {
+export const APP_DARK_THEME: MD3Theme & { colors: ExtendedPalette } = {
     ...MD3DarkTheme,
     fonts: PLEX_FONTS,
     colors: {
@@ -267,12 +267,12 @@ export const APP_DARK_THEME: MD3Theme & { colors: ExtendedColors } = {
         onSurfaceDisabled: colord(DARK_SURFACE_LIGHT).mix(DARK_SURFACE, 0.38).toHex(),
         backdrop: colord(PRIMITIVES.espresso).alpha(0.5).toHex(),
 
-        statusIdle: new SemanticStatusColors(SEMANTIC.success).dark(TEXT_COLOR_LIGHT),
-        statusProcessing: new SemanticStatusColors(SEMANTIC.processing).dark(TEXT_COLOR_LIGHT),
-        statusBatchWaiting: new SemanticStatusColors(SEMANTIC.pending).dark(TEXT_COLOR_LIGHT),
-        statusSetup: new SemanticStatusColors(SEMANTIC.info).dark(TEXT_COLOR_LIGHT),
-        statusError: new SemanticStatusColors(SEMANTIC.error).dark(TEXT_COLOR_LIGHT),
-        statusWarning: new SemanticStatusColors(SEMANTIC.warning).dark(TEXT_COLOR_LIGHT),
+        statusIdle: new SemanticStatusPalette(SEMANTIC.success).dark(TEXT_COLOR_LIGHT),
+        statusProcessing: new SemanticStatusPalette(SEMANTIC.processing).dark(TEXT_COLOR_LIGHT),
+        statusBatchWaiting: new SemanticStatusPalette(SEMANTIC.pending).dark(TEXT_COLOR_LIGHT),
+        statusSetup: new SemanticStatusPalette(SEMANTIC.info).dark(TEXT_COLOR_LIGHT),
+        statusError: new SemanticStatusPalette(SEMANTIC.error).dark(TEXT_COLOR_LIGHT),
+        statusWarning: new SemanticStatusPalette(SEMANTIC.warning).dark(TEXT_COLOR_LIGHT),
 
         actions: {
             critical: {
@@ -299,14 +299,14 @@ export const APP_DARK_THEME: MD3Theme & { colors: ExtendedColors } = {
 };
 
 export type AppTheme = typeof APP_LIGHT_THEME;
-export type ExtendedTheme = MD3Theme & { colors: ExtendedColors };
+export type ExtendedTheme = MD3Theme & { colors: ExtendedPalette };
 export const APP_THEME = APP_LIGHT_THEME;
 
 /**
- * Canonical mapping from StatusState -> ExtendedColors keyname.
+ * Canonical mapping from StatusState -> ExtendedPalette keyname.
  * This replaces dynamic string-building and provides compile-time safety.
  */
-export const STATUS_STATE_TO_COLOR_KEY: Record<StatusState, keyof ExtendedColors> = {
+export const STATUS_STATE_TO_COLOR_KEY: Record<StatusState, keyof ExtendedPalette> = {
     [StatusState.Ready]: 'statusIdle',
     [StatusState.Processing]: 'statusProcessing',
     [StatusState.BatchWaiting]: 'statusBatchWaiting',
@@ -316,16 +316,16 @@ export const STATUS_STATE_TO_COLOR_KEY: Record<StatusState, keyof ExtendedColors
 };
 
 /**
- * Returns the `StatusColors` from the theme for a given `StatusState`.
+ * Returns the `StatusPalette` from the theme for a given `StatusState`.
  * Uses the typed `STATUS_STATE_TO_COLOR_KEY` map and falls back to `statusIdle`.
  */
-export function getThemeColorsForStatusState(theme: ExtendedTheme, state: StatusState): StatusColors {
+export function getThemeColorsForStatusState(theme: ExtendedTheme, state: StatusState): StatusPalette {
     const key = STATUS_STATE_TO_COLOR_KEY[state] ?? 'statusIdle';
-    // Narrow the dynamic lookup to `StatusColors`. `theme.colors[key]` can otherwise
+    // Narrow the dynamic lookup to `StatusPalette`. `theme.colors[key]` can otherwise
     // be a union including unrelated keys (strings, action groups, etc.), which
-    // causes TypeScript errors. Cast the indexed lookup to `StatusColors | undefined`
+    // causes TypeScript errors. Cast the indexed lookup to `StatusPalette | undefined`
     // and provide a safe fallback.
-    const colors = (theme.colors as Record<string, unknown>)[key] as StatusColors | undefined;
+    const colors = (theme.colors as Record<string, unknown>)[key] as StatusPalette | undefined;
     return colors ?? theme.colors.statusIdle;
 }
 

@@ -20,7 +20,7 @@ import { ModelCache, PipelineActivity, PipelineLifecycle, PipelineWorker, StepJo
 import { StepByStepRunner } from '@/DevConsole/StepRun/StepByStepRunner';
 import { StepRunState } from '@/DevConsole/State/StepRunState';
 import { AppStartup } from '@/ViewModel/Start/AppStartup';
-import type { VaultLifecycle } from '@/ViewModel/Start/VaultLifecycle';
+import type { VaultFileStore } from '@/ViewModel/Start/VaultFileStore';
 
 const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
 
@@ -38,7 +38,7 @@ const makeResetter = (options: { isScenarioRunning?: boolean; isSyntheticArmed?:
         lifecycle as unknown as PipelineLifecycle,
         syntheticMicrophone as unknown as SyntheticMicrophoneState,
         e2eScenarioState as unknown as E2eScenarioState,
-        vaultLifecycle as unknown as VaultLifecycle,
+        vaultLifecycle as unknown as VaultFileStore,
         filePurger as unknown as DevResetFilePurger,
         logger,
         reloadApp,

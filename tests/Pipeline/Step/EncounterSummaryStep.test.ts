@@ -8,12 +8,14 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { LlmRunner } from '@/InferenceModel';
 import type { ModelConfigResolver } from '@/InferenceModel';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterSummaryPlanner } from '@/Pipeline/Summary/EncounterSummaryPlanner';
+import { PromptLanguage } from '@/Pipeline/PromptLanguage';
 import { EncounterSummaryPrompt } from '@/Pipeline/Summary/EncounterSummaryPrompt';
 import { EncounterSummaryStep } from '@/Pipeline/Step/EncounterSummaryStep';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
+import type { PseudonymSuggester } from '@/Pipeline/Naming/PseudonymSuggester';
 
 const TARGET = new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS);
 
@@ -111,9 +113,29 @@ class FakeRepository {
             this.summary.markComplete(text);
         },
     );
+    public readonly persistSummaryPseudonymProposals = jest.fn(async (_encounterId: string, proposals: readonly string[]): Promise<void> => {
+        this.summary?.setPseudonymProposals(proposals);
+    });
     public readonly deleteEncounterSummary = jest.fn(async (): Promise<void> => {
         this.summary = null;
     });
+}
+
+class FakePseudonymSuggester {
+    public readonly calls: Array<{ summaryText: string; languageTag: string; signal?: AbortSignal }> = [];
+    public proposals: readonly string[] = ['The open door', 'The long winter', 'The quiet shore'];
+    public readonly suggestOnRunner = jest.fn(
+        async (
+            _runner: unknown,
+            summaryText: string,
+            languageTag: string,
+            signal?: AbortSignal,
+        ): Promise<readonly string[]> => {
+            this.calls.push({ summaryText, languageTag, signal });
+
+            return signal?.aborted === true ? [] : this.proposals;
+        },
+    );
 }
 
 const makeResolver = (isInstalled: boolean): ModelConfigResolver =>
@@ -122,19 +144,21 @@ const makeResolver = (isInstalled: boolean): ModelConfigResolver =>
         isInstalled: jest.fn(async () => isInstalled),
     }) as unknown as ModelConfigResolver;
 
-const makeModels = (runner: FakeLlmRunner): ReservedModels =>
-    ReservedModels.create(new Map([[LlmRunner.CAPABILITY, { getRunner: (): FakeLlmRunner => runner }]]));
+const makeModels = (runner: FakeLlmRunner): ReservedModelCollection =>
+    ReservedModelCollection.create(new Map([[LlmRunner.CAPABILITY, { getRunner: (): FakeLlmRunner => runner }]]));
 
 const makeStep = (
     repository: FakeRepository,
     resolver: ModelConfigResolver,
     logger: AppLogger = makeLogger(),
+    suggester: FakePseudonymSuggester = new FakePseudonymSuggester(),
 ): EncounterSummaryStep =>
     new EncounterSummaryStep(
         new EncounterSummaryPlanner(),
-        new EncounterSummaryPrompt(),
+        new EncounterSummaryPrompt(new PromptLanguage()),
         repository as unknown as EncounterRepository,
         resolver,
+        suggester as unknown as PseudonymSuggester,
         logger,
     );
 
@@ -182,6 +206,15 @@ describe(EncounterSummaryStep, () => {
         repository.summary.setBlock(new SummaryBlock(0, 0, 1_000, 'premier'));
 
         expect(await makeStep(repository, makeResolver(true)).hasPersistedOutput('encounter-1')).toBe(false);
+    });
+
+    it('answers readiness from the local entry and never asks the network', async () => {
+        const resolver = makeResolver(true);
+        const step = makeStep(new FakeRepository(), resolver);
+
+        expect(await step.isJobReady('encounter-1', 0)).toBe(true);
+        expect(resolver.isInstalled as unknown as jest.Mock).not.toHaveBeenCalled();
+        expect(resolver.findInstalled as unknown as jest.Mock).toHaveBeenCalledWith(LlmRunner.CAPABILITY);
     });
 
     it('is not ready without a transcription', async () => {
@@ -234,6 +267,78 @@ describe(EncounterSummaryStep, () => {
         expect(promptVersion).toBe(EncounterSummaryPrompt.VERSION);
     });
 
+    it('persists the subject-name proposals drawn from a one-block summary through the reserved runner', async () => {
+        const repository = new FakeRepository();
+        const runner = new FakeLlmRunner([VALID_REPLY]);
+        const suggester = new FakePseudonymSuggester();
+
+        await makeStep(repository, makeResolver(true), makeLogger(), suggester).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect(suggester.suggestOnRunner).toHaveBeenCalledTimes(1);
+        expect(suggester.calls[0].summaryText).toBe(VALID_REPLY);
+        expect(suggester.calls[0].languageTag).toBe('fr');
+        expect(repository.persistSummaryPseudonymProposals).toHaveBeenCalledWith('encounter-1', suggester.proposals);
+        expect(repository.summary?.getPseudonymProposals()).toEqual(suggester.proposals);
+    });
+
+    it('asks the subject-name proposals in the encounter language', async () => {
+        const repository = new FakeRepository();
+        repository.encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', languageTag: 'en' });
+        const suggester = new FakePseudonymSuggester();
+
+        await makeStep(repository, makeResolver(true), makeLogger(), suggester).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(new FakeLlmRunner([VALID_REPLY])),
+            new AbortController().signal,
+        );
+
+        expect(suggester.calls[0].languageTag).toBe('en');
+    });
+
+    it('persists the subject-name proposals drawn from the merged summary', async () => {
+        const repository = new FakeRepository();
+        repository.summary = new EncounterSummary({ encounterId: 'encounter-1' });
+        repository.summary.setBlock(new SummaryBlock(0, 0, 3_400, 'Premier bloc.'));
+        repository.summary.setBlock(new SummaryBlock(1, 3_400, 6_000, 'Second bloc.'));
+        const runner = new FakeLlmRunner([VALID_REPLY]);
+        const suggester = new FakePseudonymSuggester();
+
+        await makeStep(repository, makeResolver(true), makeLogger(), suggester).runJob(
+            'encounter-1',
+            1,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect(repository.persistSummaryPseudonymProposals).toHaveBeenCalledWith('encounter-1', suggester.proposals);
+    });
+
+    it('skips the subject-name proposals when the suggester returns none', async () => {
+        const repository = new FakeRepository();
+        const runner = new FakeLlmRunner([VALID_REPLY]);
+        const suggester = new FakePseudonymSuggester();
+        suggester.proposals = [];
+
+        await makeStep(repository, makeResolver(true), makeLogger(), suggester).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect(repository.persistSummaryPseudonymProposals).not.toHaveBeenCalled();
+    });
+
     it('completes the summary from the map output on a one-block encounter', async () => {
         const repository = new FakeRepository();
         const runner = new FakeLlmRunner([VALID_REPLY]);
@@ -261,7 +366,7 @@ describe(EncounterSummaryStep, () => {
             new AbortController().signal,
         );
 
-        expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt().getSystemSinglePassSummaryPrompt('fr'));
+        expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt(new PromptLanguage()).getSystemSinglePassSummaryPrompt('fr'));
         expect(runner.calls[0].system).toContain('Summarize this therapy session excerpt in French.');
         expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 400 }));
         expect(runner.calls[0].user).toContain('T: comment ça va ?');
@@ -286,7 +391,7 @@ describe(EncounterSummaryStep, () => {
         expect(await step.runJob('encounter-1', 2, TARGET, models, new AbortController().signal)).toBe(3);
 
         expect(runner.calls).toHaveLength(3);
-        expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt().getSystemMapSummaryPrompt('fr'));
+        expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt(new PromptLanguage()).getSystemMapSummaryPrompt('fr'));
         expect(runner.calls[0].system).toContain(
             'Summarize this therapy session excerpt in French in one concise paragraph (4 to 6 sentences)',
         );
@@ -294,7 +399,7 @@ describe(EncounterSummaryStep, () => {
         expect(runner.calls[0].system).not.toContain('Extract 5 to 7');
         expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 250 }));
         expect(runner.calls[1].config).toEqual(expect.objectContaining({ maxNewTokens: 250 }));
-        expect(runner.calls[2].system).toBe(new EncounterSummaryPrompt().getSystemReducePrompt('fr'));
+        expect(runner.calls[2].system).toBe(new EncounterSummaryPrompt(new PromptLanguage()).getSystemReducePrompt('fr'));
         expect(runner.calls[2].config).toEqual(expect.objectContaining({ maxNewTokens: 400 }));
         expect(runner.calls[2].user).toContain('[block 1] Résumé prose du bloc 0.');
         expect(runner.calls[2].user).toContain('[block 2] Résumé prose du bloc 1.');
@@ -340,7 +445,7 @@ describe(EncounterSummaryStep, () => {
             new AbortController().signal,
         );
 
-        expect(runner.calls[0].system).toContain('in the same language as the transcript.');
+        expect(runner.calls[0].system).toContain('in the same language as the text.');
     });
 
     it('retries once on an empty reply', async () => {
@@ -445,7 +550,8 @@ describe(EncounterSummaryStep, () => {
         const controller = new AbortController();
         const { gate, release } = makeGate();
         const runner = new FakeLlmRunner([VALID_REPLY], gate);
-        const step = makeStep(repository, makeResolver(true));
+        const logger = makeLogger();
+        const step = makeStep(repository, makeResolver(true), logger);
         const running = step.runJob('encounter-1', 0, TARGET, makeModels(runner), controller.signal);
         await waitForFirstCall(runner);
         controller.abort();
@@ -456,6 +562,7 @@ describe(EncounterSummaryStep, () => {
         expect(runner.stop).toHaveBeenCalledTimes(1);
         expect(cursor).toBe(0);
         expect(repository.persistSummaryBlock).not.toHaveBeenCalled();
+        expect(logger.warn).not.toHaveBeenCalledWith('[EncounterSummaryStep] block reply empty', expect.anything());
     });
 
     it('stops the runner and persists nothing when the merge job is aborted mid-generation', async () => {

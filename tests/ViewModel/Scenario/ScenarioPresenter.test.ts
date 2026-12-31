@@ -6,10 +6,10 @@ jest.mock('@/Core/Container', () => ({
 }));
 
 import { Localization } from '@/Localization';
-import { ScenarioGuest } from '@/Scenario/Value/ScenarioGuest';
-import { ScenarioIngestProgress } from '@/Scenario/Value/ScenarioIngestProgress';
-import { ScenarioPack } from '@/Scenario/Value/ScenarioPack';
-import { ScenarioSession } from '@/Scenario/Value/ScenarioSession';
+import { Guest } from '@/Scenario/Value/Guest';
+import { IngestProgress } from '@/Scenario/Value/IngestProgress';
+import { Pack } from '@/Scenario/Value/Pack';
+import { Session } from '@/Scenario/Value/Session';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
 import { ScenarioRunPhase } from '@/ViewModel/Scenario/Value/ScenarioRunPhase';
 
@@ -17,8 +17,8 @@ const localization = new Localization();
 const LL = localization.getLL();
 const formatter = new ScenarioPresenter(localization);
 
-const makePack = (): ScenarioPack =>
-    ScenarioPack.fromJson({
+const makePack = (): Pack =>
+    Pack.fromJson({
         version: 1,
         packId: 'metamorphose',
         guests: [
@@ -130,11 +130,11 @@ describe('ScenarioPresenter', () => {
     });
 
     it('formats the progress line with the session and the elapsed time', () => {
-        const guest = new ScenarioGuest('guest-1', 'Invité 1', [
-            new ScenarioSession('g1-s1', 'g1/s1.wav', makePack().guests[0]!.sessions[0]!.recordedAt, 1500),
+        const guest = new Guest('guest-1', 'Invité 1', [
+            new Session('g1-s1', 'g1/s1.wav', makePack().guests[0]!.sessions[0]!.recordedAt, 1500),
         ]);
         const reading = formatter.getProgressView(
-            new ScenarioIngestProgress(guest, guest.sessions[0] as ScenarioSession, 2, 4, 61_000),
+            new IngestProgress(guest, guest.sessions[0] as Session, 2, 4, 61_000),
         );
 
         expect(reading.sessionLabel).toBe(

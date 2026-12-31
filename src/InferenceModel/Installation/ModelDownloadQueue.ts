@@ -1,9 +1,9 @@
 import type { ModelConfig } from '@/Api';
 import type { AppLogger } from '@/Core/AppLogger';
-import { DownloadQueue } from '@/Entity/DownloadQueue';
-import { DownloadQueueStatus } from '@/Entity/Value/DownloadQueueStatus';
+import { ModelDownloadTask } from '@/Entity/ModelDownloadTask';
+import { ModelDownloadTaskStatus } from '@/Entity/Value/ModelDownloadTaskStatus';
 import { InferenceModelDownloaderException } from '@/Exception';
-import type { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
+import type { ModelDownloadTaskRepository } from '@/Repository/ModelDownloadTaskRepository';
 import type { ChecksumVerifier } from './ChecksumVerifier';
 import type { ModelArtifactStorage } from './ModelArtifactStorage';
 import { ModelDownload } from './ModelDownload';
@@ -11,7 +11,7 @@ import type { ModelInstallationAnnouncer } from './ModelInstallationAnnouncer';
 
 /**
  * ModelDownloadQueue – Tracks active download sessions.
- * Persists queue entries via DownloadQueueRepository and caches one download
+ * Persists queue entries via ModelDownloadTaskRepository and caches one download
  * per capability while its download runs.
  */
 export class ModelDownloadQueue {
@@ -21,7 +21,7 @@ export class ModelDownloadQueue {
      * unlock, while this manager is built with the boot graph. */
     public constructor(
         private readonly logger: AppLogger,
-        private readonly repositoryProvider: () => DownloadQueueRepository,
+        private readonly repositoryProvider: () => ModelDownloadTaskRepository,
         private readonly checksumVerifier: ChecksumVerifier,
         private readonly artifactStorage: ModelArtifactStorage,
         private readonly installationAnnouncer: ModelInstallationAnnouncer,
@@ -30,7 +30,7 @@ export class ModelDownloadQueue {
     /**
      * Add a new download task to the queue.
      */
-    public async add(capability: string, language?: string, maxRetries = 3): Promise<DownloadQueue> {
+    public async add(capability: string, language?: string, maxRetries = 3): Promise<ModelDownloadTask> {
         try {
             // Validate inputs
             if (!capability || capability.trim() === '') {
@@ -41,12 +41,12 @@ export class ModelDownloadQueue {
                 throw new InferenceModelDownloaderException('Language cannot be empty string');
             }
 
-            // Create DownloadQueue entity with minimal required properties
-            const downloadEntity = new DownloadQueue({
+            // Create ModelDownloadTask entity with minimal required properties
+            const downloadEntity = new ModelDownloadTask({
                 capability,
                 language: language || '',
                 maxRetries,
-                status: DownloadQueueStatus.Pending,
+                status: ModelDownloadTaskStatus.Pending,
                 progressPercent: 0,
                 nbRetries: 0,
                 filePath: '',
@@ -83,7 +83,7 @@ export class ModelDownloadQueue {
         return null;
     }
 
-    public getOrCreateDownload(queueEntity: DownloadQueue, config: ModelConfig): ModelDownload {
+    public getOrCreateDownload(queueEntity: ModelDownloadTask, config: ModelConfig): ModelDownload {
         const existing = this.activeDownloads.get(config.id);
         if (existing) {
             this.logger.debug(`Download already exists for model ${config.id}`);

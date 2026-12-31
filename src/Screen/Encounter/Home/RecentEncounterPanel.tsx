@@ -2,14 +2,14 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
-import { FirstEncounterGuide } from '../Recording/FirstEncounterGuide';
+import { FirstEncounterGuide } from './FirstEncounterGuide';
 import { EncounterRowList } from './EncounterRowList';
 
 interface Props {
-    recent: readonly EncounterPreview[];
+    recent: readonly EncounterPreviewView[];
     hasQueue: boolean;
     onOpenEncounter: (id: string) => void;
     onSeeAll?: () => void;

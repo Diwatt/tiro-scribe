@@ -1,17 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
-import { SettingsHomeScreen } from '../../src/Screen/Settings/SettingsHomeScreen';
+import { SettingsLayout } from '../../src/Screen/Settings/SettingsLayout';
 
-const meta: Meta<typeof SettingsHomeScreen> = {
+const meta: Meta<typeof SettingsLayout> = {
     title: 'Screen/Settings',
-    component: SettingsHomeScreen,
+    component: SettingsLayout,
 };
 
 export default meta;
-type Story = StoryObj<typeof SettingsHomeScreen>;
+type Story = StoryObj<typeof SettingsLayout>;
 
 export const Home: Story = {
     render: () => (
-        <SettingsHomeScreen
+        <SettingsLayout
             initials="CM"
             profileDetail="French · practice@example.org"
             securityValue="Face ID"

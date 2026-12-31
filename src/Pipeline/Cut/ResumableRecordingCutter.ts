@@ -3,7 +3,7 @@ import { SecureRecorder } from 'secure-recorder';
 import { AudioFormat } from '@/Core/AudioFormat';
 import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import type { PcmSampleConverter } from '@/Math';
-import { PipelinePhase, type PipelineTimings } from '../Value/PipelineTimings';
+import { PipelinePhase, type PipelineStopwatch } from '../Value/PipelineStopwatch';
 import { AudioCutter } from './AudioCutter';
 import { VadFramer } from './VadFramer';
 import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
@@ -84,7 +84,7 @@ export class ResumableRecordingCutter {
     /** Consumes ONE decrypted chunk through the VAD pipeline and returns the
      * run inputs it closed; empty once the stream is exhausted. Any internal
      * error closes the cut before rethrowing. */
-    public async cutNextChunk(timings: PipelineTimings): Promise<CutPhrase[]> {
+    public async cutNextChunk(timings: PipelineStopwatch): Promise<CutPhrase[]> {
         if (this.isClosed() || this.isDone) {
             return [];
         }
@@ -107,7 +107,7 @@ export class ResumableRecordingCutter {
 
     /** Flushes the framing leftover and the open phrase at the end of the
      * stream; once per cut. */
-    public async cutRemainder(timings: PipelineTimings): Promise<CutPhrase[]> {
+    public async cutRemainder(timings: PipelineStopwatch): Promise<CutPhrase[]> {
         if (!this.isDone || this.isTailDone) {
             return [];
         }
@@ -140,7 +140,7 @@ export class ResumableRecordingCutter {
 
     private async runChunk(
         chunk: DecryptedChunk,
-        timings: PipelineTimings,
+        timings: PipelineStopwatch,
         callStartedAt: number,
         phasesBefore: number,
     ): Promise<CutPhrase[]> {
@@ -159,7 +159,7 @@ export class ResumableRecordingCutter {
         return runs;
     }
 
-    private convertChunk(chunk: DecryptedChunk, timings: PipelineTimings): Float32Array {
+    private convertChunk(chunk: DecryptedChunk, timings: PipelineStopwatch): Float32Array {
         const startedAt = Date.now();
         const samples = this.sampleConverter.int16ToFloat32(this.sampleConverter.bytesToInt16(chunk.data));
         timings.add(PipelinePhase.Convert, Date.now() - startedAt);
@@ -167,7 +167,7 @@ export class ResumableRecordingCutter {
         return samples;
     }
 
-    private async getSpeechProbability(vadFrame: Float32Array, timings: PipelineTimings): Promise<number> {
+    private async getSpeechProbability(vadFrame: Float32Array, timings: PipelineStopwatch): Promise<number> {
         if (this.probabilityTrack !== null) {
             const startedAt = Date.now();
             const probability = this.probabilityTrack.getFrameProbability(this.frameIndex);
@@ -182,7 +182,7 @@ export class ResumableRecordingCutter {
         return probability;
     }
 
-    private async runVad(vadFrame: Float32Array, timings: PipelineTimings): Promise<number> {
+    private async runVad(vadFrame: Float32Array, timings: PipelineStopwatch): Promise<number> {
         const startedAt = Date.now();
         const probability = await this.vad.run(vadFrame);
         timings.add(PipelinePhase.Vad, Date.now() - startedAt);
@@ -193,7 +193,7 @@ export class ResumableRecordingCutter {
     private cutOnVadFrame(
         vadFrame: Float32Array,
         speechProbability: number,
-        timings: PipelineTimings,
+        timings: PipelineStopwatch,
     ): CutPhrase | null {
         const startedAt = Date.now();
         const asrInput = this.cutter.cut(vadFrame, speechProbability);

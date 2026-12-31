@@ -15,9 +15,9 @@ import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
 import { AudioCutterTuning } from '../Cut/Value/AudioCutterTuning';
 import type { CutPhrase } from '../Cut/Value/CutPhrase';
 import { ModelCache } from '../ModelLoading/ModelCache';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import { VadStep } from '../Step/VadStep';
-import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { StepDemand } from '../Throttle/Value/StepDemand';
 import { ErrorMessage } from '@/Exception';
 
 /**
@@ -35,7 +35,7 @@ export class LivePhraseCutter {
      * release, no worker job end can evict the vad model mid-recording. */
     public static readonly RESERVATION_OWNER = 'live-vad';
 
-    public static readonly VAD_REQUIREMENTS: StepRequirements = new StepRequirements({
+    public static readonly VAD_REQUIREMENTS: StepDemand = new StepDemand({
         capabilities: [Vad.CAPABILITY],
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
@@ -43,7 +43,7 @@ export class LivePhraseCutter {
 
     private isLive = false;
     private cutter: LiveRecordingCutter | null = null;
-    private reservedModels: ReservedModels | null = null;
+    private reservedModels: ReservedModelCollection | null = null;
     private encounterId: string | null = null;
     private firstGapStartMs: number | null = null;
     private lastCursorMs = 0;

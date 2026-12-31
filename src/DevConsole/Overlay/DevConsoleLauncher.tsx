@@ -6,7 +6,7 @@ import { useRef } from 'react';
 import { Dimensions, PanResponder, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { DevOverlayState } from './DevOverlayState';
@@ -57,13 +57,13 @@ export const DevConsoleLauncher = observer(function DevConsoleLauncher(): React.
             onPanResponderRelease: (_event, gesture) => {
                 overlayState.persistLauncherPosition();
                 if (!dragRef.current.hasMoved && Math.abs(gesture.dx) < 8 && Math.abs(gesture.dy) < 8) {
-                    appRouter.open(Routes.DEV_CONSOLE);
+                    appRouter.open(RoutePath.DEV_CONSOLE);
                 }
             },
         }),
     ).current;
 
-    if (pathname === Routes.DEV_CONSOLE.getPath()) {
+    if (pathname === RoutePath.DEV_CONSOLE.getPath()) {
         return null;
     }
 

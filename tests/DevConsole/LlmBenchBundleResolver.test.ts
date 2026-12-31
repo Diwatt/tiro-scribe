@@ -130,7 +130,7 @@ describe(LlmBenchBundleResolver, () => {
         expect(artifactStorage.getArtifact).toHaveBeenCalledWith(expect.anything(), 'model');
         expect(artifactStorage.getArtifact).toHaveBeenCalledWith(expect.anything(), 'tokenizer_config');
         expect(artifactStorage.getUri).toHaveBeenCalledWith(expect.anything(), { role: 'tokenizer', url: TOKENIZER_URL });
-        expect(bundle.source).toBe(LlmBenchBundleSource.Catalog);
+        expect(bundle.source).toBe(LlmBenchBundleSource.Catalogue);
         expect(bundle.modelPath).toBe(MODEL_URL);
         expect(bundle.tokenizerPath).toBe(TOKENIZER_URL);
         expect(bundle.tokenizerConfigPath).toBe(TOKENIZER_CONFIG_URL);

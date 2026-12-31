@@ -7,7 +7,7 @@ import { ErrorMessage } from '@/Exception';
 import { EncounterRepository, PatientRepository, QueueItemRepository } from '@/Repository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 
 /**
@@ -15,7 +15,7 @@ import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
  * recognised, newest encounter first, filtered by the search query.
  */
 export class PatientListState {
-    public readonly patients$: Observable<PatientSummary[]> = observable<PatientSummary[]>([]);
+    public readonly patients$: Observable<PatientRowView[]> = observable<PatientRowView[]>([]);
     public readonly query$: Observable<string> = observable('');
 
     public constructor(
@@ -29,7 +29,7 @@ export class PatientListState {
     ) {}
 
     /** The patients whose pseudonym contains the query, case-insensitive; all of them for a blank query. */
-    public getVisiblePatients(): PatientSummary[] {
+    public getVisiblePatients(): PatientRowView[] {
         const query = this.query$.get().trim().toLocaleLowerCase();
         const patients = this.patients$.get();
         if (query.length === 0) {

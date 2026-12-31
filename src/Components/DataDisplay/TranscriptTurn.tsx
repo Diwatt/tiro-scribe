@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Speaker } from '@/Entity';
 import { PaperInk } from '@/theme/PaperInk';
-import { Text } from '../Primitives/Text';
+import { Text } from '../Primitive/Text';
 
 interface Props {
     speaker: Speaker;

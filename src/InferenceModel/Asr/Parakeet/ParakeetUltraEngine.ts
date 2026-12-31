@@ -7,7 +7,7 @@ import type { AsrEngineIdentity } from '../Contract/AsrEngineIdentity';
 import { AsrEngineProfile } from '../Contract/AsrEngineProfile';
 import { AsrEngineSpec } from '../Contract/AsrEngineSpec';
 import { AsrTranscription } from '../Contract/AsrTranscription';
-import type { AsrTranscriptionOptions } from '../Contract/AsrTranscriptionOptions';
+import type { AsrTranscriptionRequest } from '../Contract/AsrTranscriptionRequest';
 import { AsrTranscriptionReport } from '../Contract/AsrTranscriptionReport';
 import type { ParakeetModel } from './ParakeetModel';
 import type { ParakeetTokenizer } from './ParakeetTokenizer';
@@ -72,7 +72,7 @@ export class ParakeetUltraEngine implements AsrEngine {
         return this.decoder != null;
     }
 
-    public async transcribe(audio: Float32Array, options: AsrTranscriptionOptions): Promise<AsrTranscription> {
+    public async transcribe(audio: Float32Array, options: AsrTranscriptionRequest): Promise<AsrTranscription> {
         const decoder = this.requireDecoder();
         const startedAtMs = Date.now();
         ParakeetUltraEngine.validateAudio(audio);

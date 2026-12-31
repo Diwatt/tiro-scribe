@@ -11,10 +11,10 @@ export {
     type CompatibilityMatrix,
     DEFAULT_MATRIX,
     DeviceCompatibilityVerifier,
-    type PlatformRequirements,
+    type PlatformMinimum,
 } from './DeviceCompatibilityVerifier';
-export { HardwareVerifier } from './HardwareVerifier';
+export { MinimumHardwareVerifier } from './MinimumHardwareVerifier';
 export { RecoveryCode } from './RecoveryCode';
 export { RecoveryKitExporter } from './RecoveryKitExporter';
-export type { CreateTherapistInput, CreateTherapistResult } from './TherapistAccount';
-export { TherapistAccount } from './TherapistAccount';
+export type { CreateTherapistInput, CreateTherapistResult } from './TherapistAccountCreator';
+export { TherapistAccountCreator } from './TherapistAccountCreator';

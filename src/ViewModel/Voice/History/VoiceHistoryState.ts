@@ -4,7 +4,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { ProsodyMeasureKind } from '@/Pipeline';
 import { VoiceHistoryPresenter } from './VoiceHistoryPresenter';
 import type { VoiceHistoryView } from './Value/VoiceHistoryView';
@@ -51,7 +51,7 @@ export class VoiceHistoryState {
     }
 
     public openEncounter(encounterUuid: string): void {
-        this.appRouter.open(Routes.ENCOUNTER, { encounterUuid });
+        this.appRouter.open(RoutePath.ENCOUNTER, { encounterUuid });
     }
 
     public async retry(): Promise<void> {

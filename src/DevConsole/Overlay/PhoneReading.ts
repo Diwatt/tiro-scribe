@@ -1,7 +1,7 @@
 import type { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
 import type { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import type { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
-import type { LiveSignals } from './LiveSignals';
+import type { LivePhoneStatus } from './LivePhoneStatus';
 
 /**
  * PhoneReading - what is known about the phone at one moment: the battery and
@@ -47,7 +47,7 @@ export class PhoneReading {
 
     /** The live battery and thermal pushes overlaid on this reading: a null
      * thermal push keeps the current one. */
-    public setLive(live: LiveSignals): this {
+    public setLive(live: LivePhoneStatus): this {
         this.batteryLevel = live.batteryLevel;
         this.isCharging = live.isCharging;
         this.thermalStatus = live.thermalStatus ?? this.thermalStatus;

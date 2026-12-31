@@ -40,7 +40,7 @@ export class PatientHabitHistoryLoader {
             if (comparableReadings.length >= HabitStatus.MAX_ENCOUNTERS) {
                 break;
             }
-            const reading = await this.readingLoader.read(candidate);
+            const reading = await this.readingLoader.load(candidate);
             if (this.comparability.isComparable(reading, currentReading)) {
                 comparableReadings.push(reading);
             }

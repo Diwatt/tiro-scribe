@@ -11,7 +11,7 @@ import { Container } from '@/Core/Container';
 import { ApiClientException, InferenceModelDownloaderException } from '@/Exception';
 import { ErrorMessage } from '@/Exception';
 
-enum ErrorCodes {
+enum ErrorCode {
     UnknownCapability = 'UNKNOWN_CAPABILITY',
     UnknownVariant = 'UNKNOWN_VARIANT',
 }
@@ -37,16 +37,16 @@ export class ConfigProvider {
                     ? await this.inferenceModels.getInferenceModels(appLanguage)
                     : await this.inferenceModels.getInferenceModels(appLanguage, variantId);
             if (!resolved || typeof resolved !== 'object') {
-                throw new ApiClientException('Configs unavailable or not an object', ErrorCodes.UnknownCapability);
+                throw new ApiClientException('Configs unavailable or not an object', ErrorCode.UnknownCapability);
             }
             const one = resolved[key];
             if (one == null) {
-                throw new ApiClientException(`Unknown capability: ${key}`, ErrorCodes.UnknownCapability);
+                throw new ApiClientException(`Unknown capability: ${key}`, ErrorCode.UnknownCapability);
             }
             if (variantId != null && one.id !== variantId) {
                 throw new ApiClientException(
                     `Model variant ${variantId} is not available for capability ${key}`,
-                    ErrorCodes.UnknownVariant,
+                    ErrorCode.UnknownVariant,
                 );
             }
             return one;

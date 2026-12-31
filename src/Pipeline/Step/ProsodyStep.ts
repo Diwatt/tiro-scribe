@@ -7,16 +7,16 @@ import type { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/Value/StepKey';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { PipelineException } from '@/Exception';
 import { ModelConfigResolver } from '@/InferenceModel';
 import { Pitch } from '@/InferenceModel/Pitch';
 import { Vad } from '@/InferenceModel/Vad';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
-import { DeviceModelReader } from '@/Service';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import { TurnProsodyRecordRepository } from '@/Repository/TurnProsodyRecordRepository';
+import { DeviceModelReader } from '../DeviceState/DeviceModelReader';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import { EncounterAcousticQualityMeasurer } from '../Prosody/Quality/EncounterAcousticQualityMeasurer';
 import { EncounterAcousticQualityReading } from '../Prosody/Quality/Value/EncounterAcousticQualityReading';
 import { VoiceActivityTrace } from '../Prosody/Quality/Value/VoiceActivityTrace';
@@ -27,7 +27,7 @@ import type { SpeechTurnProsodyMode } from '../Prosody/SpeechTurn/Value/SpeechTu
 import type { SpeechTurnProsodyTiming } from '../Prosody/SpeechTurn/Value/SpeechTurnProsodyTiming';
 import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
-import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { StepDemand } from '../Throttle/Value/StepDemand';
 import type { Step } from './Step';
 
 /**
@@ -51,7 +51,7 @@ export class ProsodyStep implements Step {
     public readonly isCoveredByExistingTranscription = false;
     public readonly supersededVersions: readonly string[] = [];
     public readonly isAudioRequired = true;
-    public readonly requirements: StepRequirements = new StepRequirements({
+    public readonly requirements: StepDemand = new StepDemand({
         capabilities: [Pitch.CAPABILITY, Vad.CAPABILITY],
         estimatedRamBytes: ProsodyStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
@@ -64,7 +64,7 @@ export class ProsodyStep implements Step {
 
     public constructor(
         private readonly heldReader: RecordingReaderCache,
-        private readonly metricsRepository: TurnProsodyMetricsRepository,
+        private readonly metricsRepository: TurnProsodyRecordRepository,
         private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
@@ -129,7 +129,7 @@ export class ProsodyStep implements Step {
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted) {
@@ -226,7 +226,7 @@ export class ProsodyStep implements Step {
     private async measureAcousticQuality(
         encounter: Encounter,
         cursor: number,
-        models: ReservedModels,
+        models: ReservedModelCollection,
     ): Promise<number> {
         const encounterId = encounter.getUuid();
         const reading = await this.readAcousticQuality(encounter, models);
@@ -258,13 +258,13 @@ export class ProsodyStep implements Step {
         encounter: Encounter,
         turn: SpeechTurn,
         cursor: number,
-        models: ReservedModels,
+        models: ReservedModelCollection,
     ): Promise<number> {
         const modelConfig = await this.getPitchModelConfig();
         const samples = await this.readTurnSamples(encounter, turn);
         const analysis = await this.prosodyAnalyzer.analyze(samples, turn, models.get<Pitch>(Pitch.CAPABILITY));
         await this.metricsRepository.saveTurn(
-            TurnProsodyMetrics.createForTurn(
+            TurnProsodyRecord.createForTurn(
                 encounter.getUuid(),
                 turn,
                 analysis.prosody.getTurnProsodyMeasure(),
@@ -290,7 +290,7 @@ export class ProsodyStep implements Step {
         const samples = await this.readTurnSamples(encounter, turn);
         const analysis = this.prosodyAnalyzer.measureIntensity(samples);
         await this.metricsRepository.saveTurn(
-            TurnProsodyMetrics.createIntensityOnlyForTurn(
+            TurnProsodyRecord.createIntensityOnlyForTurn(
                 encounter.getUuid(),
                 turn,
                 analysis.intensity.averageDbfs,
@@ -315,7 +315,7 @@ export class ProsodyStep implements Step {
         encounter: Encounter,
         turn: SpeechTurn,
         cursor: number,
-        models: ReservedModels,
+        models: ReservedModelCollection,
     ): Promise<number> {
         const route = this.turnSelector.getRoute(turn);
         if (route === ProsodyTurnRoute.Excluded) {
@@ -336,7 +336,7 @@ export class ProsodyStep implements Step {
 
     private async readAcousticQuality(
         encounter: Encounter,
-        models: ReservedModels,
+        models: ReservedModelCollection,
     ): Promise<EncounterAcousticQualityReading> {
         if (encounter.getTotalDuration() <= 0) {
             return new EncounterAcousticQualityReading(new VoiceActivityTrace([]), null);
@@ -384,7 +384,7 @@ Container.register(
     () =>
         new ProsodyStep(
             Container.get(RecordingReaderCache),
-            Container.get(TurnProsodyMetricsRepository),
+            Container.get(TurnProsodyRecordRepository),
             Container.get(EncounterAcousticQualityRepository),
             Container.get(EncounterRepository),
             Container.get(ModelConfigResolver),

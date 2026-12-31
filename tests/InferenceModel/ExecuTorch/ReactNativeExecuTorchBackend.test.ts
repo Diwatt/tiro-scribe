@@ -13,10 +13,12 @@ import { ExecuTorchException, ModelUnavailableException } from '@/Exception';
 
 const mockLoadModel = jest.fn();
 const mockTensor = jest.fn();
+const mockWrapAsync = jest.fn((fn: (...args: unknown[]) => unknown) => async (...args: unknown[]) => fn(...args));
 
 jest.mock('react-native-executorch', () => ({
     loadModel: (...args: unknown[]) => mockLoadModel(...args),
     tensor: (...args: unknown[]) => mockTensor(...args),
+    wrapAsync: (fn: (...args: unknown[]) => unknown) => mockWrapAsync(fn),
 }));
 
 const mockFilesOnDisk = new Set<string>();
@@ -106,6 +108,7 @@ describe('ReactNativeExecuTorchBackend', () => {
             expect(program.outputSchema.get('forward')).toEqual(expectedForwardOutputs());
             expect(program.inputSchema.get('forward')).toEqual(expectedForwardInputs());
             expect(mockLoadModel).toHaveBeenCalledWith('/m.pte');
+            expect(mockWrapAsync).toHaveBeenCalledTimes(1);
         });
 
         it('rejects a native payload whose schema does not match the .pte method format', async () => {

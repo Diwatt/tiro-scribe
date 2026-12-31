@@ -5,7 +5,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import type { Therapist } from '@/Entity';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
 import {
     BiometricKeyVault,
@@ -16,13 +16,14 @@ import {
     RecoveryKitExporter,
 } from '@/Security';
 import { ActivityStatus } from '@/Entity';
-import { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
+import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import { AppStartup } from '@/ViewModel/Start/AppStartup';
-import { AbstractState } from './AbstractState';
-import type { PendingPasswordProvider, PendingTherapistProvider } from './OnboardingStep';
+import { AbstractStepState } from './AbstractStepState';
+import type { PendingPasswordProvider } from './PendingPasswordProvider';
+import type { PendingTherapistProvider } from './PendingTherapistProvider';
 import { ErrorMessage } from '@/Exception';
 
-export class RecoveryKitStepState extends AbstractState {
+export class RecoveryKitStepState extends AbstractStepState {
     public readonly isBiometryRequested$ = observable(false);
     public readonly recoveryCode$ = observable<string>('');
     private pendingTherapistProvider: PendingTherapistProvider | null = null;
@@ -34,7 +35,7 @@ export class RecoveryKitStepState extends AbstractState {
         private readonly keyfile: DatabaseKeyfileStore,
         private readonly keyEncryption: DatabaseKeyCipher,
         private readonly biometricKeyVault: BiometricKeyVault,
-        private readonly globalActivityStatus: GlobalActivityStatus,
+        private readonly globalActivityStatus: ActivityBarState,
         private readonly localization: Localization,
         private readonly appStartup: AppStartup,
     ) {
@@ -160,7 +161,7 @@ export class RecoveryKitStepState extends AbstractState {
     // failure never propagates into the state flow.
     private navigateToMain(): void {
         try {
-            Container.get(AppRouter).replace(Routes.HOME);
+            Container.get(AppRouter).replace(RoutePath.HOME);
         } catch (navError) {
             this.logger.debug('[RecoveryKitStepState] navigation to /main failed', { navError });
         }
@@ -248,7 +249,7 @@ Container.register(RecoveryKitStepState, () => {
     const keyfile = Container.get(DatabaseKeyfileStore);
     const keyEncryption = Container.get(DatabaseKeyCipher);
     const biometricKeyVault = Container.get(BiometricKeyVault);
-    const globalActivityStatus = Container.get(GlobalActivityStatus);
+    const globalActivityStatus = Container.get(ActivityBarState);
     const localization = Container.get(Localization);
     const appStartup = Container.get(AppStartup);
 

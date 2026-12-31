@@ -7,9 +7,9 @@ jest.mock('@/Core/Container', () => ({
 
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
-import { NamedSubject } from '@/Entity';
+import { NamedPatient } from '@/Entity';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import {
     HabitStatus,
     ProsodyMeasureKind,
@@ -31,7 +31,7 @@ const presenter = new VoiceHistoryPresenter(localization, patientFormatter);
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const SUBJECT = new NamedSubject('patient-b', 'Marc');
+const SUBJECT = new NamedPatient('patient-b', 'Marc');
 const HISTORY = new VoiceHistory(
     new Map([[ProsodyMeasureKind.MedianPitch, new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], null)]]),
     new HabitStatus(1, 30, true),
@@ -132,7 +132,7 @@ describe('VoiceHistoryState', () => {
 
         state.openEncounter('enc-1');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTER, { encounterUuid: 'enc-1' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-1' });
     });
 
     it('goes back through the router', () => {

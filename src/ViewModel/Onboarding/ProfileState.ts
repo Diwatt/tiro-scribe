@@ -2,11 +2,10 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
-import { AbstractState } from './AbstractState';
-import { FormValidator, type ProfileStepInput } from './FormValidator';
-import type { ValidationResult } from './OnboardingStep';
+import { AbstractStepState } from './AbstractStepState';
+import { FormValidator, type ProfileStepInput, type ValidationResult } from './FormValidator';
 
-export class ProfileState extends AbstractState {
+export class ProfileState extends AbstractStepState {
     public readonly practiceLanguages$ = observable<string[]>([]);
     private readonly locale: string;
 

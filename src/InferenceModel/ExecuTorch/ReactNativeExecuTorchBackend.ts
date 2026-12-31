@@ -1,10 +1,10 @@
 import { File } from 'expo-file-system';
-import { type DType, loadModel, type Model, type Tensor, tensor } from 'react-native-executorch';
+import { type DType, loadModel, type Model, type Tensor, tensor, wrapAsync } from 'react-native-executorch';
 import { AppLogger } from '@/Core/AppLogger';
 import { ExecuTorchException, ModelUnavailableException } from '@/Exception';
 import { ModelLoadedTuningEvent } from '@/InferenceModel/ExecuTorch/Value/ModelLoadedTuningEvent';
 import { ExecuTorchProgram, type ExecuTorchProgramAsyncExecutor, type ExecuTorchProgramDisposer, type ExecuTorchProgramExecutor } from './ExecuTorchProgram';
-import type { ExecuTorchDType, ExecuTorchProgramSchemas } from './ExecuTorchProgramSchema';
+import type { ExecuTorchDType, ExecuTorchProgramSchemaCollection } from './ExecuTorchProgramSchema';
 import { ExecuTorchProgramSchema } from './ExecuTorchProgramSchema';
 import type { ExecuTorchBackend, ExecuTorchTensor } from './ExecuTorchRuntime';
 
@@ -29,7 +29,9 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
             throw new ModelUnavailableException(`The program file is missing: ${path}`);
         }
 
-        const native: NativeModel = loadModel(path);
+        // loading a .pte blocks the JS thread for seconds on the large bundles:
+        // the binding's worklet runtime owns the native load, the promise keeps the UI alive
+        const native: NativeModel = await wrapAsync(loadModel)(path);
         const execute = ReactNativeExecuTorchBackend.requireExecuteFunction(native, path);
         const dispose = ReactNativeExecuTorchBackend.requireDisposeFunction(native, path);
         const executeAsync = ReactNativeExecuTorchBackend.getExecuteAsyncFunction(native);
@@ -53,7 +55,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
         return tensor(dtype as DType, [...shape], source);
     }
 
-    private parseSchema(raw: unknown, path: string): ExecuTorchProgramSchemas {
+    private parseSchema(raw: unknown, path: string): ExecuTorchProgramSchemaCollection {
         try {
             return ExecuTorchProgramSchema.parseMethods(raw);
         } catch (error) {

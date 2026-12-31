@@ -1,10 +1,10 @@
 import { Container } from '@/Core/Container';
 import { ActivityStatus } from '@/Entity';
-import { ActivityStatusState } from '@/Components/Status/ActivityStatusState';
-import { StatusState } from '@/Components/Status/StatusTypes';
+import { ActivityStatusMapping } from '@/Components/Status/ActivityStatusMapping';
+import { StatusState } from '@/Components/Status/StatusState';
 import { getThemeColorsForStatusState } from '@/theme/AppTheme';
 import type { ExtendedTheme } from '@/theme/AppTheme';
-import { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
+import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 
 // minimal fake theme containing the required color sections
 const fakeTheme = {
@@ -25,12 +25,12 @@ describe('GlobalActivityBar helpers', () => {
     ])('maps %s onto the shared %s colour section', (status, state, colorsKey) => {
         const expected = (fakeTheme.colors as Record<string, unknown>)[colorsKey];
 
-        expect(ActivityStatusState.get(status)).toBe(state);
+        expect(ActivityStatusMapping.get(status)).toBe(state);
         expect(getThemeColorsForStatusState(fakeTheme, state)).toBe(expected);
     });
 
     it('maps the Ready status onto the idle section', () => {
-        expect(ActivityStatusState.get(ActivityStatus.Ready)).toBe(StatusState.Ready);
+        expect(ActivityStatusMapping.get(ActivityStatus.Ready)).toBe(StatusState.Ready);
     });
 });
 
@@ -38,12 +38,12 @@ describe('GlobalActivityBar helpers', () => {
 
 describe('GlobalActivityBar component', () => {
     // Declare `globalActivityStatus` at the top level for shared access
-    let globalActivityStatus: GlobalActivityStatus;
+    let globalActivityStatus: ActivityBarState;
 
     beforeEach(() => {
-        // Register a fresh instance so Container.get(GlobalActivityStatus) works in each test
-        Container.register(GlobalActivityStatus, () => new GlobalActivityStatus(), true);
-        globalActivityStatus = Container.get(GlobalActivityStatus) as GlobalActivityStatus;
+        // Register a fresh instance so Container.get(ActivityBarState) works in each test
+        Container.register(ActivityBarState, () => new ActivityBarState(), true);
+        globalActivityStatus = Container.get(ActivityBarState) as ActivityBarState;
     });
 
     it('renders hidden bar when store has no active status', () => {

@@ -1,6 +1,6 @@
-import { EncounterSummaryVerdict } from './EncounterSummaryVerdict';
+import { SummaryVerdict } from './SummaryVerdict';
 
 /** MissingSummary - no summary row landed for the encounter yet. */
 export class MissingSummary {
-    public readonly verdict = EncounterSummaryVerdict.Missing;
+    public readonly verdict = SummaryVerdict.Missing;
 }

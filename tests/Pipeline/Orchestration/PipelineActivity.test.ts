@@ -19,7 +19,7 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { ModelUnavailableException } from '@/Exception';
-import { Whisper } from '@/InferenceModel/Asr';
+import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import {
@@ -38,8 +38,8 @@ import {
     StrainSlowdown,
     Reserver,
     Scheduler,
-    SegmentingStep,
-    Settings,
+    AsrSegmentPlanningStep,
+    Preference,
     AudioDestroyer,
 } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
@@ -106,7 +106,7 @@ class TestModelLoader implements ModelLoader {
         if (capability === Vad.CAPABILITY) {
             return new StepTestVad(SPEC_PROBABILITIES).asVad();
         }
-        if (capability === Whisper.CAPABILITY) {
+        if (capability === InstalledWhisperEngine.CAPABILITY) {
             return engineRef.current;
         }
 
@@ -149,7 +149,7 @@ describe('PipelineActivity', () => {
 
     const buildRealSteps = (): Step[] => [
         new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, vadTrackRepository, makeLogger()),
-        new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
+        new AsrSegmentPlanningStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
     ];
 
@@ -160,7 +160,7 @@ describe('PipelineActivity', () => {
         clock: Clock = new ManualClock(),
         throttleParts: ThrottleParts = makeStepJobThrottlerParts(
             new FakeDeviceStateReader(nominalState()),
-            new Policy(new Settings(false), new StrainSlowdown()),
+            new Policy(new Preference(false), new StrainSlowdown()),
             clock,
             new Reserver(new ModelCache(loader), async () => false),
             makeLogger(),
@@ -316,7 +316,7 @@ describe('PipelineActivity', () => {
         const throwingParts: ThrottleParts = {
             ...makeStepJobThrottlerParts(
                 new FakeDeviceStateReader(nominalState()),
-                new Policy(new Settings(false), new StrainSlowdown()),
+                new Policy(new Preference(false), new StrainSlowdown()),
                 new ManualClock(),
                 new Reserver(new ModelCache(new TestModelLoader()), async () => false),
                 makeLogger(),

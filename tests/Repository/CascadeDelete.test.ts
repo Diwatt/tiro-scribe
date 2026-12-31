@@ -1,6 +1,5 @@
 import { Encounter } from '@/Entity/Encounter';
 import { Patient } from '@/Entity/Patient';
-import { ProsodyMetrics } from '@/Entity/ProsodyMetrics';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { createTestOrm } from '../helpers/mikroOrm';
@@ -13,14 +12,14 @@ describe('FK delete rules', () => {
     let orm: MikroORM;
 
     beforeAll(async () => {
-        orm = await createTestOrm([Therapist, Encounter, Patient, Transcription, ProsodyMetrics]);
+        orm = await createTestOrm([Therapist, Encounter, Patient, Transcription]);
     });
 
     afterAll(async () => {
         await orm.close(true);
     });
 
-    test('deleting an Encounter cascades to Transcription and ProsodyMetrics and leaves its patient alive', async () => {
+    test('deleting an Encounter cascades to its Transcription and leaves its patient alive', async () => {
         const em = orm.em.fork();
         const therapist = new Therapist();
         await em.upsert(therapist);
@@ -30,9 +29,7 @@ describe('FK delete rules', () => {
         await em.upsert(encounter);
 
         const transcription = new Transcription({ encounterId: encounter.uuid });
-        const prosody = new ProsodyMetrics({ encounterId: encounter.uuid });
         await em.upsert(transcription);
-        await em.upsert(prosody);
 
         await em.nativeDelete(Encounter, encounter.uuid);
         // clear the identity map: otherwise findOne by primary key serves the cache
@@ -40,7 +37,6 @@ describe('FK delete rules', () => {
 
         expect(await em.findOne(Patient, patient.uuid)).not.toBeNull();
         expect(await em.findOne(Transcription, transcription.uuid)).toBeNull();
-        expect(await em.findOne(ProsodyMetrics, prosody.uuid)).toBeNull();
     });
 
     test('deleting a Patient detaches its encounters instead of deleting them', async () => {

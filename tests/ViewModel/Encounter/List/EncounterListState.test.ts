@@ -6,7 +6,7 @@ jest.mock('@/Core/Container', () => ({
 }));
 
 import type { AppLogger } from '@/Core/AppLogger';
-import { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { EncounterListState } from '@/ViewModel/Encounter/List/EncounterListState';
 import type { EncounterPreviewFormatter } from '@/ViewModel/Encounter/List/EncounterPreviewFormatter';
 import type { EncounterPreviewLoader } from '@/ViewModel/Encounter/List/EncounterPreviewLoader';
@@ -15,8 +15,8 @@ const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
 const PREVIEWS = [
-    new EncounterPreview('enc-new', 'Subject 2', '2', 'Today', 'Words.'),
-    new EncounterPreview('enc-none', 'Subject', 'S', 'Yesterday', ''),
+    new EncounterPreviewView('enc-new', 'Subject 2', '2', 'Today', 'Words.'),
+    new EncounterPreviewView('enc-none', 'Subject', 'S', 'Yesterday', ''),
 ];
 
 const SOURCES = [{}, {}] as unknown as Awaited<ReturnType<EncounterPreviewLoader['loadAll']>>;

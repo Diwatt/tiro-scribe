@@ -6,7 +6,7 @@ import { PcmSampleConverter } from '@/Math';
 import { RecordingCutter } from '../Cut/RecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
 import type { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import { EncounterDiarizer } from './EncounterDiarizer';
 import { VoiceRecognizer } from './VoiceRecognizer';
 
@@ -27,7 +27,7 @@ export class EncounterDiarizerFactory {
     ) {}
 
     public async create(
-        models: ReservedModels,
+        models: ReservedModelCollection,
         probabilityTrack: VadProbabilityTrack | null,
     ): Promise<EncounterDiarizer> {
         const vad = models.get<Vad>(Vad.CAPABILITY);

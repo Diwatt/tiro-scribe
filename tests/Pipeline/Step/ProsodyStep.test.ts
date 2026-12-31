@@ -16,14 +16,14 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { PipelineException } from '@/Exception';
 import { Pitch, PitchConfig, PitchEstimate } from '@/InferenceModel/Pitch';
 import { Vad } from '@/InferenceModel/Vad';
 import type { ModelConfigResolver } from '@/InferenceModel';
 import { PcmSampleConverter } from '@/Math';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
-import { DeviceModelReader } from '@/Service';
+import { DeviceModelReader } from '@/Pipeline';
 import { EncounterAcousticQualityMeasurer } from '@/Pipeline/Prosody/Quality/EncounterAcousticQualityMeasurer';
 import { EncounterSignalToNoiseAnalyzer } from '@/Pipeline/Prosody/Quality/EncounterSignalToNoiseAnalyzer';
 import { VoiceActivityTraceBuilder } from '@/Pipeline/Prosody/Quality/VoiceActivityTraceBuilder';
@@ -39,11 +39,11 @@ import { ProsodyStep } from '@/Pipeline/Step/ProsodyStep';
 import { SpeechTurnProsodyAnalyzer } from '@/Pipeline/Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
 import { SpeechTurnProsodyMode } from '@/Pipeline/Prosody/SpeechTurn/Value/SpeechTurnProsodyMode';
 import { WordBreaker } from '@/Pipeline/Collation/WordBreaker';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
+import type { TurnProsodyRecordRepository } from '@/Repository/TurnProsodyRecordRepository';
 import type { AppLogger } from '@/Core/AppLogger';
 import { TiroDsp } from 'tiro-dsp';
 import { SecureRecorder } from 'secure-recorder';
@@ -139,8 +139,8 @@ class TonePitch {
         return new PitchEstimate(hz, hz > 0 ? 0.9 : 0);
     }
 
-    public getReservedModels(vad: Vad): ReservedModels {
-        return ReservedModels.create(
+    public getReservedModels(vad: Vad): ReservedModelCollection {
+        return ReservedModelCollection.create(
             new Map<string, unknown>([
                 [Pitch.CAPABILITY, this as unknown as Pitch],
                 [Vad.CAPABILITY, vad],
@@ -188,7 +188,7 @@ const makeModelConfigResolver = (
 describe('ProsodyStep', () => {
     let orm: InstanceType<typeof MikroORM>;
     let encounter: Encounter;
-    let metricsRepository: TurnProsodyMetricsRepository;
+    let metricsRepository: TurnProsodyRecordRepository;
     let acousticQualityRepository: EncounterAcousticQualityRepository;
     let encounterRepository: EncounterRepository;
     let pitch: TonePitch;
@@ -250,7 +250,7 @@ describe('ProsodyStep', () => {
         await orm.em.persist(encounter);
         await orm.em.flush();
 
-        metricsRepository = orm.em.getRepository(TurnProsodyMetrics) as unknown as TurnProsodyMetricsRepository;
+        metricsRepository = orm.em.getRepository(TurnProsodyRecord) as unknown as TurnProsodyRecordRepository;
         acousticQualityRepository = orm.em.getRepository(EncounterAcousticQuality) as unknown as EncounterAcousticQualityRepository;
         encounterRepository = orm.em.getRepository(Encounter) as unknown as EncounterRepository;
         pitch = new TonePitch();

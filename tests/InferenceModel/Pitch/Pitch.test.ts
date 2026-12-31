@@ -61,7 +61,7 @@ const createHarness = (options: {
 
     const executorch = {
         load: jest.fn().mockResolvedValue(program),
-        run: jest.fn().mockReturnValue([activations]),
+        run: jest.fn().mockResolvedValue([activations]),
     };
 
     const pitch = new Pitch(

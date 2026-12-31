@@ -9,7 +9,7 @@ import { VoiceChangeRow } from './VoiceChangeRow';
 import { VoiceHeadlineCard } from './VoiceHeadlineCard';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceMeasureList } from './VoiceMeasureList';
-import { VoiceSessionCurveList } from './VoiceSessionCurveList';
+import { VoiceCurveList } from './VoiceCurveList';
 import { VoiceUsualList } from './VoiceUsualList';
 
 interface Props {
@@ -43,7 +43,7 @@ export function VoiceComparedOverview({ view, onSelectChange, onOpenVoiceHistory
                     <VoiceUsualList aspects={view.usualAspects} />
                 </>
             ) : null}
-            <VoiceSessionCurveList curves={view.curves} />
+            <VoiceCurveList curves={view.curves} />
             <VoiceMeasureList measures={view.measures} />
             <Text style={STYLES.footnote}>{LL.voiceTab.footnote({ count: view.nbHabitEncounters })}</Text>
             <VoiceHistoryLink onPress={onOpenVoiceHistory} />

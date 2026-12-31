@@ -50,7 +50,11 @@ export class ExecuTorchBundle {
         return text;
     }
 
-    public runProgram(role: InferenceModelFileRole, inputs: readonly ExecuTorchRunInput[], methodName = 'forward'): readonly Float32Array[] {
+    public async runProgram(
+        role: InferenceModelFileRole,
+        inputs: readonly ExecuTorchRunInput[],
+        methodName = 'forward',
+    ): Promise<readonly Float32Array[]> {
         return this.executorch.run(this.getProgram(role), inputs, methodName);
     }
 

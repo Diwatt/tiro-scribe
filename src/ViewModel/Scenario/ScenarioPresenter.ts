@@ -2,9 +2,9 @@ import type { Dayjs } from 'dayjs';
 import { Container } from '@/Core/Container';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import type { ScenarioGuest, ScenarioIngestProgress, ScenarioPack, ScenarioSession } from '@/Scenario';
+import type { Guest, IngestProgress, Pack, Session } from '@/Scenario';
 import { ScenarioGuestView } from './Value/ScenarioGuestView';
-import { ScenarioLoaderView } from './Value/ScenarioLoaderView';
+import { ScenarioPackView } from './Value/ScenarioPackView';
 import { ScenarioProgressView } from './Value/ScenarioProgressView';
 import { ScenarioRunPhase } from './Value/ScenarioRunPhase';
 import { ScenarioTherapistView } from './Value/ScenarioTherapistView';
@@ -20,11 +20,11 @@ export class ScenarioPresenter {
 
     public constructor(private readonly localization: Localization) {}
 
-    public getMissingPackView(directory: string | null, failureMessage: string | null = null): ScenarioLoaderView {
+    public getMissingPackView(directory: string | null, failureMessage: string | null = null): ScenarioPackView {
         const Ll = this.localization.getLL();
         const directoryLabel = directory ?? '';
 
-        return new ScenarioLoaderView(
+        return new ScenarioPackView(
             Ll.scenario.title(),
             Ll.scenario.subtitle(),
             Ll.scenario.note(),
@@ -46,20 +46,20 @@ export class ScenarioPresenter {
 
     public getPackView(
         directory: string | null,
-        pack: ScenarioPack,
+        pack: Pack,
         ingestedSessionIds: ReadonlySet<string>,
         isTherapistEnrolled: boolean,
         phase: ScenarioRunPhase,
         progress: ScenarioProgressView | null,
         failureMessage: string | null,
-    ): ScenarioLoaderView {
+    ): ScenarioPackView {
         const Ll = this.localization.getLL();
         const isRunning = phase === ScenarioRunPhase.Running;
         const hasPendingSession = pack.guests.some((guest) =>
             guest.sessions.some((session) => !ingestedSessionIds.has(session.id)),
         );
 
-        return new ScenarioLoaderView(
+        return new ScenarioPackView(
             Ll.scenario.title(),
             Ll.scenario.subtitle(),
             Ll.scenario.note(),
@@ -79,7 +79,7 @@ export class ScenarioPresenter {
         );
     }
 
-    public getProgressView(progress: ScenarioIngestProgress): ScenarioProgressView {
+    public getProgressView(progress: IngestProgress): ScenarioProgressView {
         const Ll = this.localization.getLL();
 
         return new ScenarioProgressView(
@@ -92,7 +92,7 @@ export class ScenarioPresenter {
         );
     }
 
-    private static getOrderedSessions(guest: ScenarioGuest): readonly ScenarioSession[] {
+    private static getOrderedSessions(guest: Guest): readonly Session[] {
         return [...guest.sessions].sort((first, second) => first.recordedAt.valueOf() - second.recordedAt.valueOf());
     }
 
@@ -111,10 +111,10 @@ export class ScenarioPresenter {
         )}`;
     }
 
-    private getGuestDetail(guest: ScenarioGuest, Ll: TranslationFunctions): string {
+    private getGuestDetail(guest: Guest, Ll: TranslationFunctions): string {
         const sessions = ScenarioPresenter.getOrderedSessions(guest);
-        const first = sessions[0] as ScenarioSession;
-        const last = sessions[sessions.length - 1] as ScenarioSession;
+        const first = sessions[0] as Session;
+        const last = sessions[sessions.length - 1] as Session;
         if (sessions.length === 1) {
             return Ll.scenario.guestSessionsOne({ date: this.getDateLabel(first.recordedAt) });
         }
@@ -127,7 +127,7 @@ export class ScenarioPresenter {
     }
 
     private getGuestView(
-        guest: ScenarioGuest,
+        guest: Guest,
         ingestedSessionIds: ReadonlySet<string>,
         Ll: TranslationFunctions,
     ): ScenarioGuestView {
@@ -172,7 +172,7 @@ export class ScenarioPresenter {
     }
 
     private getTherapistView(
-        pack: ScenarioPack,
+        pack: Pack,
         isTherapistEnrolled: boolean,
         Ll: TranslationFunctions,
     ): ScenarioTherapistView | null {

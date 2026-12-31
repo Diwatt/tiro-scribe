@@ -1,6 +1,6 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '../Primitives/Text';
+import { Text } from '../Primitive/Text';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 

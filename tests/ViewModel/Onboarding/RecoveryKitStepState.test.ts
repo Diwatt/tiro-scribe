@@ -16,7 +16,7 @@ jest.mock('@/Database/Database', () => ({
 }));
 
 import type { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore, RecoveryKitExporter } from '@/Security';
-import type { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
+import type { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import type { AppStartup } from '@/ViewModel/Start/AppStartup';
 import { RecoveryKitStepState } from '@/ViewModel/Onboarding/RecoveryKitStepState';
 
@@ -44,7 +44,7 @@ const makeState = () => {
         wrap: jest.fn(async () => 'native-ciphertext'),
         delete: jest.fn(async () => undefined),
     };
-    const globalActivityStatus = { setStatus: jest.fn(), reset: jest.fn() } as unknown as GlobalActivityStatus;
+    const globalActivityStatus = { setStatus: jest.fn(), reset: jest.fn() } as unknown as ActivityBarState;
     const localization = {
         getLL: () => ({
             onboarding: {

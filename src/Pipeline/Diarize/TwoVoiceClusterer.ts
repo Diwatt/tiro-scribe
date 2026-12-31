@@ -1,6 +1,6 @@
 import { TiroDsp, TiroDspUnavailableException } from 'tiro-dsp';
 import { PipelineException } from '@/Exception';
-import { TwoVoiceClustering } from './TwoVoiceClustering';
+import { ClusterMergePass } from './ClusterMergePass';
 import type { VoiceprintVector } from './Value/PhraseVoiceprint';
 
 /**
@@ -64,7 +64,7 @@ export class TwoVoiceClusterer {
     }
 
     private static getClusterSidesWithTypeScript(vectors: readonly VoiceprintVector[]): number[] {
-        return TwoVoiceClustering.fromVectors(vectors, TwoVoiceClusterer.VOICE_COUNT).clusterSides();
+        return ClusterMergePass.fromVectors(vectors, TwoVoiceClusterer.VOICE_COUNT).clusterSides();
     }
 
     private static getFlattenedVectors(vectors: readonly VoiceprintVector[], dimension: number): Float64Array {

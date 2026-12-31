@@ -9,18 +9,18 @@ import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
-import { EncounterProgress, EncounterReadiness, WaitReason } from '@/Pipeline';
+import { EncounterProgress, EncounterProgressInput, EncounterReadiness, WaitReason } from '@/Pipeline';
 import type { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { QueueScreenPresenter } from '@/ViewModel/Queue/QueueScreenPresenter';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
-import { QueuedEncounter } from '@/ViewModel/Queue/Value/QueuedEncounter';
+import { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
 import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
-import { QueueStatus, QueueStatusKind } from '@/ViewModel/Queue/Value/QueueStatus';
-import { RunningEncounter } from '@/ViewModel/Queue/Value/RunningEncounter';
+import { QueueBannerView, QueueStatusKind } from '@/ViewModel/Queue/Value/QueueBannerView';
+import { RunningEncounterView } from '@/ViewModel/Queue/Value/RunningEncounterView';
 
-const STATUS = new QueueStatus(QueueStatusKind.Queued, 'Queued', 'detail');
-const RUNNING = RunningEncounter.create('4 Nov · 10:30', '52 min', 'Text · 50 %', [], 0.5, true, null);
-const WAITING = new QueuedEncounter('enc-b', '4 Nov · 10:30', '52 min · pending');
+const STATUS = new QueueBannerView(QueueStatusKind.Queued, 'Queued', 'detail');
+const RUNNING = RunningEncounterView.create('4 Nov · 10:30', '52 min', 'Text · 50 %', [], 0.5, true, null);
+const WAITING = new QueuedEncounterView('enc-b', '4 Nov · 10:30', '52 min · pending');
 
 const pendingItems = (encounterId: string): QueueItem[] => [
     new QueueItem({ encounterId, step: StepKey.Asr, status: QueueItemStatus.Pending }),
@@ -29,7 +29,7 @@ const pendingItems = (encounterId: string): QueueItem[] => [
 const makeQueued = (encounterId: string, runningStep: StepKey | null = null): QueuedEncounterProgress =>
     new QueuedEncounterProgress(
         new Encounter({ therapistId: 'therapist-1', uuid: encounterId, totalDuration: 60_000 }),
-        EncounterProgress.fromQueueItems(pendingItems(encounterId), 60_000, 0),
+        EncounterProgress.fromQueueItems(pendingItems(encounterId), new EncounterProgressInput(60_000, 0)),
         runningStep,
         EncounterReadiness.fromQueueItems(pendingItems(encounterId)),
     );

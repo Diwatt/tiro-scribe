@@ -3,11 +3,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ButtonKind, PillButton, ProgressBar, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import type { RunningEncounter } from '@/ViewModel/Queue/Value/RunningEncounter';
+import type { RunningEncounterView } from '@/ViewModel/Queue/Value/RunningEncounterView';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 
 interface Props {
-    encounter: RunningEncounter;
+    encounter: RunningEncounterView;
     onPress?: () => void;
     onReadTranscript?: () => void;
 }

@@ -4,22 +4,29 @@ jest.mock('@/Components', () => {
 
     return {
         ...actual,
-        PatientRow: ({ patient, onPress }: { patient: { id: string; name: string }; onPress?: (id: string) => void }) =>
-            React.createElement('mock-patient-row', { patient, onPress: () => onPress?.(patient.id) }, patient.name),
+        PatientRow: ({
+            patientId,
+            name,
+            onPress,
+        }: {
+            patientId: string;
+            name: string;
+            onPress?: (id: string) => void;
+        }) => React.createElement('mock-patient-row', { patientId, onPress: () => onPress?.(patientId) }, name),
     };
 });
 
 import { Localization } from '@/Localization';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { VoiceIdentificationScreen } from '@/Screen/Encounter/Identify/VoiceIdentificationScreen';
 import { collectText, expandTree, findElementsByProp, findElementsOfType } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();
 
 const PATIENTS = [
-    new PatientSummary('patient-a', 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
-    new PatientSummary('patient-b', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
+    new PatientRowView('patient-a', 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
+    new PatientRowView('patient-b', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
 ];
 
 type ScreenProps = Parameters<typeof VoiceIdentificationScreen>[0];
@@ -185,10 +192,11 @@ describe('VoiceIdentificationScreen', () => {
         expect(findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())).toHaveLength(0);
     });
 
-    it('falls back to the free field when no name could be proposed', () => {
+    it('falls back to the free field when no name could be proposed and still offers a regeneration', () => {
         const element = renderScreen({ isNameZoneOpen: true, proposals: [] });
 
         expect(collectText(element)).toContain(LL.voiceIdentification.noProposal());
+        expect(findElementsByProp(element, 'label', LL.voiceIdentification.regenerate())).toHaveLength(1);
     });
 
     it('opens the confirmed-subject selector with its search field', () => {

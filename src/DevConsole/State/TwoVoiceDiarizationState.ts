@@ -8,15 +8,14 @@ import type { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Biocode, SpeakerVector, SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
-import { PipelineActivity, PipelineLifecycle } from '@/Pipeline';
+import { EncounterRecorder, PipelineActivity, PipelineLifecycle, TherapistVoiceReferenceLoader } from '@/Pipeline';
 import { DiarizationCalibration } from '@/Pipeline/Diarize/Value/DiarizationCalibration';
 import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { EncounterRepository } from '@/Repository';
-import { EncounterRecorder, TherapistVoiceReferenceLoader } from '@/Service';
-import { EncounterTranscriptFormatter } from '@/ViewModel/Encounter/Sheet/EncounterTranscriptFormatter';
+import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptFormatter';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
-import { E2eEncounterPurge } from '../E2e/E2eEncounterPurge';
+import { E2eEncounterPurger } from '../E2e/E2eEncounterPurger';
 import { ScenarioRunDirectory } from '../E2e/ScenarioRunDirectory';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
@@ -96,7 +95,7 @@ export class TwoVoiceDiarizationState {
         private readonly therapistSeeder: TherapistSeeder,
         private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly encounterRepository: EncounterRepository,
-        private readonly encounterPurge: E2eEncounterPurge,
+        private readonly encounterPurge: E2eEncounterPurger,
         private readonly audioFileDecoder: AudioFileDecoder,
         private readonly speakerVectorExtractor: SpeakerVectorExtractor,
     ) {}
@@ -291,7 +290,7 @@ export class TwoVoiceDiarizationState {
             }
             if (
                 turn.speakerConfidence !== null &&
-                turn.speakerConfidence < EncounterTranscriptFormatter.UNCERTAIN_SPEAKER_BELOW
+                turn.speakerConfidence < TranscriptFormatter.UNCERTAIN_SPEAKER_BELOW
             ) {
                 nbUncertainTurns += 1;
             }
@@ -685,7 +684,7 @@ Container.register(
             Container.get(TherapistSeeder),
             Container.get(TherapistVoiceReferenceLoader),
             Container.get(EncounterRepository),
-            Container.get(E2eEncounterPurge),
+            Container.get(E2eEncounterPurger),
             Container.get(AudioFileDecoder),
             Container.get(SpeakerVectorExtractor),
         ),

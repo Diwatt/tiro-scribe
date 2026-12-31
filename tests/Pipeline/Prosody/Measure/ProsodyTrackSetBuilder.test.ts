@@ -7,7 +7,7 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationSample,
     ArticulationSelection,
@@ -19,8 +19,8 @@ import {
 const turnOf = (id: string, startTime: number, endTime: number): SpeechTurn =>
     new SpeechTurn(id, startTime, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0);
 
-const rowOf = (turnId: string, overrides: Partial<TurnProsodyMetrics> = {}): TurnProsodyMetrics =>
-    new TurnProsodyMetrics({
+const rowOf = (turnId: string, overrides: Partial<TurnProsodyRecord> = {}): TurnProsodyRecord =>
+    new TurnProsodyRecord({
         encounterId: 'encounter-1',
         turnId,
         medianPitchHz: 200,
@@ -34,7 +34,7 @@ const prosodyTurnOf = (
     id: string,
     startTime: number,
     endTime: number,
-    overrides: Partial<TurnProsodyMetrics> = {},
+    overrides: Partial<TurnProsodyRecord> = {},
 ): ProsodyTurn => new ProsodyTurn(turnOf(id, startTime, endTime), rowOf(id, overrides));
 
 const noArticulation = (): ArticulationSelection => new ArticulationSelection([], []);

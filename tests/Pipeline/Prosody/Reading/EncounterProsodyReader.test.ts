@@ -9,7 +9,7 @@
 
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationRateAnalyzer,
     EncounterProsodyReader,
@@ -21,7 +21,7 @@ import {
     ProsodyStep,
     ProsodyTrackSetBuilder,
     ProsodyTurnMatcher,
-    VoiceRegistryClassifier,
+    VoiceRegisterClassifier,
     ProsodyTurnSelector,
     RejectedMeasureFinder,
     RejectedMeasureKind,
@@ -50,8 +50,8 @@ const histogramOf = (...entries: readonly [number, number][]): number[] => {
     return counts;
 };
 
-const rowOf = (turnId: string, overrides: Partial<TurnProsodyMetrics> = {}): TurnProsodyMetrics =>
-    new TurnProsodyMetrics({
+const rowOf = (turnId: string, overrides: Partial<TurnProsodyRecord> = {}): TurnProsodyRecord =>
+    new TurnProsodyRecord({
         encounterId: 'encounter-1',
         turnId,
         segmentIndex: 0,
@@ -93,7 +93,7 @@ const analyzer = (): EncounterProsodyReader => {
         new ProsodyMeasureAggregator(policy),
         new RejectedMeasureFinder(policy),
         new ProsodyTrackSetBuilder(policy),
-        new VoiceRegistryClassifier(policy),
+        new VoiceRegisterClassifier(policy),
     );
 };
 

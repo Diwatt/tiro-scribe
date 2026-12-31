@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { NamedSubject } from '@/Entity';
+import { NamedPatient } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
     EncounterComparabilityIssue,
@@ -30,7 +30,7 @@ const localization = new Localization();
 const LL = localization.getLL();
 const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
 const display = new VoiceHistoryPresenter(localization, patientFormatter);
-const SUBJECT = new NamedSubject('patient-2', 'Sujet 2');
+const SUBJECT = new NamedPatient('patient-2', 'Sujet 2');
 
 const pointOf = (
     encounterId: string,

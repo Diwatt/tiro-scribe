@@ -8,11 +8,11 @@ import { EncounterHeadingFormatter } from '../Wording/EncounterHeadingFormatter'
 import { AnalysisStageBuilder } from './AnalysisStageBuilder';
 import type { AnalysisStage } from './Value/AnalysisStage';
 import { AnalysisStageStatus } from './Value/AnalysisStageStatus';
-import { QueuedEncounter } from './Value/QueuedEncounter';
-import { QueueStatus, QueueStatusKind } from './Value/QueueStatus';
-import { RunningEncounter } from './Value/RunningEncounter';
+import { QueuedEncounterView } from './Value/QueuedEncounterView';
+import { QueueBannerView, QueueStatusKind } from './Value/QueueBannerView';
+import { RunningEncounterView } from './Value/RunningEncounterView';
 import { WaitReasonCategory } from './Value/WaitReasonCategory';
-import { WaitReasonCategoryReader } from './WaitReasonCategoryReader';
+import { WaitReasonClassifier } from './WaitReasonClassifier';
 
 /**
  * QueueFormatter – the transcription queue's presentation: it translates the
@@ -21,8 +21,8 @@ import { WaitReasonCategoryReader } from './WaitReasonCategoryReader';
  * therapist reads: voice detection and its segment plan read as one stage.
  */
 export class QueueFormatter {
-    public static readonly CHARGER_REASONS: readonly WaitReason[] = WaitReasonCategoryReader.CHARGER_REASONS;
-    public static readonly COOLING_REASONS: readonly WaitReason[] = WaitReasonCategoryReader.COOLING_REASONS;
+    public static readonly CHARGER_REASONS: readonly WaitReason[] = WaitReasonClassifier.CHARGER_REASONS;
+    public static readonly COOLING_REASONS: readonly WaitReason[] = WaitReasonClassifier.COOLING_REASONS;
 
     /** The stages in pipeline order, each one the steps it folds. */
     public static readonly STAGE_STEPS: ReadonlyArray<readonly StepKey[]> = AnalysisStageBuilder.STAGE_STEPS;
@@ -43,7 +43,7 @@ export class QueueFormatter {
         return this.stageBuilder.getStageTitle(queuedEncounter.runningStep);
     }
 
-    public getRunningEncounter(queuedEncounter: QueuedEncounterProgress, isWaitingForRetry: boolean): RunningEncounter {
+    public getRunningEncounter(queuedEncounter: QueuedEncounterProgress, isWaitingForRetry: boolean): RunningEncounterView {
         const stages = this.stageBuilder.getStages(queuedEncounter.progress, queuedEncounter.runningStep);
         const runningStageSteps = QueueFormatter.STAGE_STEPS.find(
             (steps) => queuedEncounter.runningStep !== null && steps.includes(queuedEncounter.runningStep),
@@ -54,7 +54,7 @@ export class QueueFormatter {
                 : (this.stageBuilder.getStageRatio(queuedEncounter.progress, runningStageSteps) ?? 0);
         const readiness = queuedEncounter.readiness;
 
-        return RunningEncounter.create(
+        return RunningEncounterView.create(
             this.headingFormatter.getTitle(queuedEncounter.encounter.getCreatedAt()),
             this.headingFormatter.getDuration(queuedEncounter.encounter.getTotalDuration()),
             this.getRunningEncounterDetail(stages, runningProgress, isWaitingForRetry),
@@ -82,38 +82,38 @@ export class QueueFormatter {
     }
 
     /** Why the queue runs or holds, null when it is empty. */
-    public getStatus(queueContent: QueueContent, isCharging: boolean): QueueStatus | null {
+    public getStatus(queueContent: QueueContent, isCharging: boolean): QueueBannerView | null {
         if (queueContent.getNbQueuedEncounters() === 0) {
             return null;
         }
         const queue = this.localization.getLL().queue;
-        const category = WaitReasonCategoryReader.getCategory(queueContent.waitReason, isCharging);
+        const category = WaitReasonClassifier.getCategory(queueContent.waitReason, isCharging);
         if (category === WaitReasonCategory.Retrying) {
-            return new QueueStatus(QueueStatusKind.Retrying, queue.retrying(), queue.retryingDetail());
+            return new QueueBannerView(QueueStatusKind.Retrying, queue.retrying(), queue.retryingDetail());
         }
         if (category === WaitReasonCategory.CoolingDown) {
-            return new QueueStatus(QueueStatusKind.CoolingDown, queue.coolingDown(), queue.coolingDownDetail());
+            return new QueueBannerView(QueueStatusKind.CoolingDown, queue.coolingDown(), queue.coolingDownDetail());
         }
         if (category === WaitReasonCategory.WaitingForCharge) {
-            return new QueueStatus(
+            return new QueueBannerView(
                 QueueStatusKind.WaitingForCharge,
                 queue.waitingForCharge(),
                 queue.waitingForChargeDetail(),
             );
         }
         if (queueContent.waitReason !== null || queueContent.running === null) {
-            return new QueueStatus(QueueStatusKind.Queued, queue.queued(), queue.queuedDetail());
+            return new QueueBannerView(QueueStatusKind.Queued, queue.queued(), queue.queuedDetail());
         }
 
         return isCharging
-            ? new QueueStatus(QueueStatusKind.ActiveOnCharge, queue.charging())
-            : new QueueStatus(QueueStatusKind.ActiveOnBattery, queue.activeOnBattery());
+            ? new QueueBannerView(QueueStatusKind.ActiveOnCharge, queue.charging())
+            : new QueueBannerView(QueueStatusKind.ActiveOnBattery, queue.activeOnBattery());
     }
 
-    public getWaitingEncounters(queuedEncounters: readonly QueuedEncounterProgress[]): QueuedEncounter[] {
+    public getWaitingEncounters(queuedEncounters: readonly QueuedEncounterProgress[]): QueuedEncounterView[] {
         return queuedEncounters.map(
             (queuedEncounter) =>
-                new QueuedEncounter(
+                new QueuedEncounterView(
                     queuedEncounter.encounter.getUuid(),
                     this.headingFormatter.getTitle(queuedEncounter.encounter.getCreatedAt()),
                     this.getWaitingDetail(

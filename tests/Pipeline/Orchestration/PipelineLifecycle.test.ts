@@ -17,35 +17,37 @@ import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import type { DecryptedStreamReader, RecordedAudio } from 'secure-recorder';
 import { SecureRecorder } from 'secure-recorder';
+import { File } from 'expo-file-system';
 import type { MikroORM } from '@mikro-orm/sql';
 import { Event } from '@/Core/Event';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
-import { EncounterRecorder } from '@/Service/EncounterRecorder';
+import { EncounterRecorder } from '@/Pipeline/Recording/EncounterRecorder';
 import { ActiveRecordingTracker } from '@/Pipeline';
-import type { LivePcmPump } from '@/Pipeline';
+import type { PcmPump } from '@/Pipeline';
 import {
     AsrDecodeJournal,
     AsrStep,
     AudioCutterPolicy,    Policy,
-    Settings,
+    Preference,
     PipelineActivity,
     PipelineLifecycle,
     ProcessingProfile,
     RecordingReaderCache,
     StepGraph,
     StepInvalidator,
+    EncryptedAudioPresence,
     StepQueue,
     StrainSlowdown,
     WaitReason,
-    SegmentingStep,
+    AsrSegmentPlanningStep,
     AudioDestroyer,
     BootTuningReporter,
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
 import { Localization } from '@/Localization';
 import { ModelInstallationAnnouncer } from '@/InferenceModel';
-import { Whisper } from '@/InferenceModel/Asr';
+import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
 import { AppStateObserver } from '@/Pipeline';
@@ -115,7 +117,7 @@ class TestModelLoader implements ModelLoader {
         if (capability === Vad.CAPABILITY) {
             return vad.asVad();
         }
-        if (capability === Whisper.CAPABILITY) {
+        if (capability === InstalledWhisperEngine.CAPABILITY) {
             if (this.isAsrUnavailable) {
                 throw new ModelUnavailableException('the asr model is not installed yet');
             }
@@ -263,7 +265,7 @@ describe('PipelineLifecycle', () => {
     ): void => {
         const steps = [
             new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, vadTrackRepository, makeLogger()),
-            new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
+            new AsrSegmentPlanningStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
             new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         ];
         const registry = new StepGraph(steps);
@@ -271,7 +273,7 @@ describe('PipelineLifecycle', () => {
         modelLoader = new TestModelLoader();
         activity = new PipelineActivity();
         const throttleParts = makeStepJobThrottlerParts(deviceStateReader,
-                new Policy(new Settings(false), new StrainSlowdown()),
+                new Policy(new Preference(false), new StrainSlowdown()),
                 clock,
                 new Reserver(new ModelCache(modelLoader), async () => false),
                 makeLogger(),);
@@ -294,7 +296,13 @@ describe('PipelineLifecycle', () => {
         const boot = new PipelineBootstrapper(
             recordingRecovery as unknown as InterruptedRecordingRecoverer,
             queue,
-            new StepInvalidator(registry, queueItemRepository),
+            new StepInvalidator(
+                registry,
+                queueItemRepository,
+                encounterRepository,
+                new EncryptedAudioPresence(makeLogger(), registry),
+                makeLogger(),
+            ),
             { destroy: jest.fn(async (): Promise<void> => {}) } as unknown as AbandonedAudioDestroyer,
             makeLogger(),
             new BootTuningReporter(makeLogger(), { read: jest.fn(async () => ({ memory: null })) } as never),
@@ -331,6 +339,7 @@ describe('PipelineLifecycle', () => {
         await em.persist(therapist);
         encounters = [];
         for (const path of PATHS) {
+            new File(`file://${path}`).create({ intermediates: true, overwrite: true });
             const encounter = new Encounter({ encryptedAudioPaths: [path], therapistId: therapist.uuid, languageTag: 'fr' });
             encounter.setTotalDuration(STREAM_DURATION_MS);
             await em.persist(encounter);
@@ -482,7 +491,7 @@ describe('PipelineLifecycle', () => {
                 prepare: jest.fn(async (): Promise<void> => {}),
                 startFor: jest.fn(async (): Promise<void> => {}),
                 finish: jest.fn(async (): Promise<void> => {}),
-            } as unknown as LivePcmPump,
+            } as unknown as PcmPump,
             makeLogger(),
         );
 

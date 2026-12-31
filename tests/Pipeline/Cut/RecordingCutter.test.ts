@@ -16,7 +16,7 @@ import type { CutPhrase } from '../../../src/Pipeline/Cut/Value/CutPhrase';
 import type { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
-import { PipelinePhase, PipelineTimings } from '../../../src/Pipeline/Value/PipelineTimings';
+import { PipelinePhase, PipelineStopwatch } from '../../../src/Pipeline/Value/PipelineStopwatch';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
 import { VadProbabilityTrack } from '../../../src/Entity/Value/VadProbabilityTrack';
 
@@ -70,7 +70,7 @@ const makeSource = (
 
 const collect = async (source: RecordingCutter, stopAfter?: number): Promise<CutPhrase[]> => {
     const inputs: CutPhrase[] = [];
-    for await (const input of source.cutAll('/fixtures/session.dat', new PipelineTimings())) {
+    for await (const input of source.cutAll('/fixtures/session.dat', new PipelineStopwatch())) {
         inputs.push(input);
         if (stopAfter !== undefined && inputs.length >= stopAfter) {
             break;
@@ -119,7 +119,7 @@ describe('RecordingCutter', () => {
         const reader = new FakeReader([makeChunk({ amplitude: 1000, probability: VOICED_PROBABILITY }, 100)]);
         const probabilities = new Array(100).fill(VOICED_PROBABILITY);
         const { source } = makeSource(reader, probabilities);
-        const timings = new PipelineTimings();
+        const timings = new PipelineStopwatch();
 
         const inputs: CutPhrase[] = [];
         for await (const input of source.cutAll('/fixtures/timed.dat', timings)) {

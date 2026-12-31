@@ -1,6 +1,6 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '../Primitives/Text';
+import { Text } from '../Primitive/Text';
 import { FontFamily } from '@/theme/FontFamily';
 import { PaperInk } from '@/theme/PaperInk';
 import { TiroMark } from './TiroMark';

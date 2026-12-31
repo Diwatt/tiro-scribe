@@ -2,7 +2,7 @@ import type { NativeBackgroundExecution, NotificationPermissionResponse } from '
 import { requireNativeModule } from 'expo-modules-core';
 import { Platform } from 'react-native';
 import { Container } from '@/Core/Container';
-import { NotificationPermissionAnswer } from './NotificationPermissionAnswer';
+import { NotificationPermissionAnswer } from './Value/NotificationPermissionAnswer';
 import type { NotificationPermissionRequester } from './NotificationPermissionRequester';
 
 /**

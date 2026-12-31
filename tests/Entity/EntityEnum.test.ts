@@ -1,5 +1,4 @@
 import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
-import { EntityType } from '@/Entity/Value/EntityType';
 import { PipelineStage } from '@/Entity/Value/PipelineStage';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
@@ -34,14 +33,4 @@ describe('Entity enums', () => {
         });
     });
 
-    describe('EntityType', () => {
-        it('has expected values', () => {
-            expect(EntityType.Person).toBe('person');
-            expect(EntityType.Location).toBe('location');
-            expect(EntityType.FamilyRelation).toBe('family_relation');
-            expect(EntityType.WorkRelation).toBe('work_relation');
-            expect(EntityType.Date).toBe('date');
-            expect(EntityType.Time).toBe('time');
-        });
-    });
 });

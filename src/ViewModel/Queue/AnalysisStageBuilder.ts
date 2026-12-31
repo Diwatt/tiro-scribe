@@ -10,7 +10,7 @@ import { AnalysisStageStatus } from './Value/AnalysisStageStatus';
  * use to turn an encounter's step progress into the stages the therapist reads.
  */
 export class AnalysisStageBuilder {
-    public static readonly VOICE_STEPS: readonly StepKey[] = [StepKey.Vad, StepKey.Segmenting];
+    public static readonly VOICE_STEPS: readonly StepKey[] = [StepKey.Vad, StepKey.AsrSegmentPlanning];
     public static readonly TEXT_STEPS: readonly StepKey[] = [StepKey.Asr];
     public static readonly SPEAKER_STEPS: readonly StepKey[] = [StepKey.SpeakerAttribution];
     /** The voice measurement follows the speakers and reads the same audio. */

@@ -100,7 +100,7 @@ describe('Installer', () => {
         expect(collection.isDownloading$.get()).toBe(true);
     });
 
-    /** The shape ModelDownloadProgress subscribes to: real Legend observables,
+    /** The shape ModelDownloadTracker subscribes to: real Legend observables,
      * a downloading state. */
     const makeDownloadingDownload = (): ModelDownload =>
         ({

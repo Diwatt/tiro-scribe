@@ -23,16 +23,16 @@ import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import { EventLoop } from '@/Core/EventLoop';
-import { Whisper } from '@/InferenceModel/Asr';
+import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, SegmentingStep, Settings, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity } from '@/Pipeline';
+import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, AsrSegmentPlanningStep, Preference, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity, EncryptedAudioPresence } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Permission } from '@/Pipeline/Throttle/Value/Permission';
 import { RefusedReason } from '@/Pipeline/Throttle/Value/RefusedReason';
 import { Refusal } from '@/Pipeline/Throttle/Value/Refusal';
-import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
@@ -43,6 +43,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
+import { File } from 'expo-file-system';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -51,7 +52,7 @@ import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
-import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
+import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeSilentStepDurationCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TestPolicyVadStep, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
@@ -115,7 +116,7 @@ class CountingStepJobThrottler extends StepJobThrottler {
     public nbAsks = 0;
     public readonly nbFinishedReportsPerStep = new Map<StepKey, number>();
 
-    public async askPermission(requirements: StepRequirements, mode: ExecutionMode): Promise<Permission> {
+    public async askPermission(requirements: StepDemand, mode: ExecutionMode): Promise<Permission> {
         this.nbAsks += 1;
 
         return super.askPermission(requirements, mode);
@@ -142,7 +143,7 @@ class TestModelLoader implements ModelLoader {
         if (capability === Vad.CAPABILITY) {
             return new StepTestVad(SPEC_PROBABILITIES).asVad();
         }
-        if (capability === Whisper.CAPABILITY) {
+        if (capability === InstalledWhisperEngine.CAPABILITY) {
             this.nbAsrLoads += 1;
 
             return engineRef.current;
@@ -152,7 +153,7 @@ class TestModelLoader implements ModelLoader {
     }
 
     public async unload(capability: string): Promise<void> {
-        if (capability === Whisper.CAPABILITY) {
+        if (capability === InstalledWhisperEngine.CAPABILITY) {
             this.nbAsrUnloads += 1;
         }
     }
@@ -163,7 +164,7 @@ class FlakyAsrLoader extends TestModelLoader {
     public isAsrAvailable = false;
 
     public async load(capability: string): Promise<unknown> {
-        if (capability === Whisper.CAPABILITY && !this.isAsrAvailable) {
+        if (capability === InstalledWhisperEngine.CAPABILITY && !this.isAsrAvailable) {
             throw new ModelUnavailableException('The model asr-model is not available: no wiring loads it');
         }
 
@@ -205,9 +206,18 @@ describe('PipelineWorker', () => {
 
     const buildRealSteps = (): Step[] => [
         new TestPolicyVadStep(new PcmSampleConverter(), spokenPhraseRepository, encounterRepository, vadTrackRepository, makeLogger()),
-        new SegmentingStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
+        new AsrSegmentPlanningStep(spokenPhraseRepository, asrSegmentRepository, makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
         new AsrStep(new RecordingReaderCache(new PcmSampleConverter()), asrSegmentRepository, encounterRepository, new AsrDecodeJournal(), makeLogger(), new StubAsrEngineSetting().asAsrEngineSetting()),
     ];
+
+    const makeInvalidator = (graph: StepGraph): StepInvalidator =>
+        new StepInvalidator(
+            graph,
+            queueItemRepository,
+            encounterRepository,
+            new EncryptedAudioPresence(makeLogger(), graph),
+            makeLogger(),
+        );
 
     const buildWorker = (
         extraSteps: readonly Step[] = [],
@@ -220,7 +230,7 @@ describe('PipelineWorker', () => {
         const destroyer = new AudioDestroyerSpy(queueItemRepository, encounterRepository);
 
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(deviceState),
-                    new Policy(new Settings(false), new StrainSlowdown()),
+                    new Policy(new Preference(false), new StrainSlowdown()),
                     clock,
                     new Reserver(new ModelCache(new TestModelLoader()), async () => false),
                     makeLogger(),);
@@ -254,7 +264,7 @@ describe('PipelineWorker', () => {
         await orm.em.nativeDelete(SpokenPhrase, {});
         await orm.em.nativeDelete(AsrSegment, {});
         await orm.em.nativeDelete(Transcription, {});
-        for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
+        for (const step of [StepKey.Vad, StepKey.AsrSegmentPlanning, StepKey.Asr]) {
             const item = await itemOf(step);
             item.setStatus(QueueItemStatus.Pending);
             item.setProcessingOffset(0);
@@ -273,6 +283,7 @@ describe('PipelineWorker', () => {
         encounter.setTotalDuration(STREAM_DURATION_MS);
         await em.persist(encounter);
         await em.flush();
+        new File('file:///audio/session.dat').create({ intermediates: true, overwrite: true });
 
         queueItemRepository = em.getRepository(QueueItem) as unknown as QueueItemRepository;
         encounterRepository = em.getRepository(Encounter) as unknown as EncounterRepository;
@@ -371,7 +382,7 @@ describe('PipelineWorker', () => {
             'stale@1',
             undefined,
             undefined,
-            new StepRequirements({ capabilities: [Whisper.CAPABILITY], estimatedRamBytes: 0, canUseAccelerator: false }),
+            new StepDemand({ capabilities: [InstalledWhisperEngine.CAPABILITY], estimatedRamBytes: 0, canUseAccelerator: false }),
         );
         await new StepQueue(
             new StepGraph([...buildRealSteps(), staleStep]),
@@ -386,7 +397,7 @@ describe('PipelineWorker', () => {
         const loader = new TestModelLoader();
         const logger = makeLogger();
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
-                new Policy(new Settings(false), new StrainSlowdown()),
+                new Policy(new Preference(false), new StrainSlowdown()),
                 clock,
                 new Reserver(new ModelCache(loader), async () => false),
                 makeLogger(),);
@@ -428,7 +439,7 @@ describe('PipelineWorker', () => {
         const vad = await itemOf(StepKey.Vad);
         expect(vad.getStatus()).toBe(QueueItemStatus.Completed);
         expect(vad.getProcessingOffset()).toBe(STREAM_DURATION_MS);
-        expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await itemOf(StepKey.AsrSegmentPlanning)).getStatus()).toBe(QueueItemStatus.Completed);
         expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
         expect((await persistedTurns()).length).toBeGreaterThan(0);
         runJobSpy.mockRestore();
@@ -461,10 +472,7 @@ describe('PipelineWorker', () => {
         encounter.setLiveVadCoveredMs(STREAM_DURATION_MS);
         await orm.em.flush();
 
-        await new StepInvalidator(new StepGraph(buildRealSteps()), queueItemRepository).invalidateStep(
-            encounter.getUuid(),
-            StepKey.Vad,
-        );
+        await makeInvalidator(new StepGraph(buildRealSteps())).invalidateStep(encounter.getUuid(), StepKey.Vad);
 
         const reloaded = await encounterRepository.findOne({ uuid: encounter.getUuid() });
         expect(reloaded?.getLiveVadCoveredMs()).toBe(0);
@@ -477,7 +485,7 @@ describe('PipelineWorker', () => {
         const steps = buildRealSteps();
         const registry = new StepGraph(steps);
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
-                new Policy(new Settings(false), new StrainSlowdown()),
+                new Policy(new Preference(false), new StrainSlowdown()),
                 clock,
                 new Reserver(new ModelCache(loader), async () => false),
                 makeLogger(),);
@@ -515,7 +523,7 @@ describe('PipelineWorker', () => {
         const clock = new ManualClock();
         const registry = new StepGraph(buildRealSteps());
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
-                new Policy(new Settings(false), new StrainSlowdown()),
+                new Policy(new Preference(false), new StrainSlowdown()),
                 clock,
                 new Reserver(new ModelCache(loader), async () => false),
                 makeLogger(),);
@@ -555,13 +563,13 @@ describe('PipelineWorker', () => {
 
         expect(nbJobs).toBe(3); // 1 vad slice job (the stream fits one slice) + 1 segmenting job (all fixed segments, packed) + 1 asr window
         const vad = await itemOf(StepKey.Vad);
-        const plan = await itemOf(StepKey.Segmenting);
+        const plan = await itemOf(StepKey.AsrSegmentPlanning);
         const asr = await itemOf(StepKey.Asr);
         expect(vad.getStatus()).toBe(QueueItemStatus.Completed);
         expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(vad.getModelVersion()).toBe(VadStep.MODEL_VERSION);
-        expect(plan.getModelVersion()).toBe(SegmentingStep.MODEL_VERSION);
+        expect(plan.getModelVersion()).toBe(AsrSegmentPlanningStep.MODEL_VERSION);
         expect(asr.getModelVersion()).toBe(AsrStep.MODEL_VERSION);
 
         const segments = await asrSegmentRepository.findByEncounter(encounter.getUuid());
@@ -630,7 +638,7 @@ describe('PipelineWorker', () => {
             async endPass(): Promise<void> {},
         } as unknown as StepJobThrottler;
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
-                new Policy(new Settings(false), new StrainSlowdown()),
+                new Policy(new Preference(false), new StrainSlowdown()),
                 new ManualClock(),
                 new Reserver(new ModelCache(new TestModelLoader()), async () => false),
                 makeLogger(),);
@@ -671,7 +679,7 @@ describe('PipelineWorker', () => {
         // vad produced no phrase and never will), then the asr ran on its segment
         // and closed on the same pass - the truncated chain ends fully done
         expect(nbJobs).toBe(1);
-        const plan = await itemOf(StepKey.Segmenting);
+        const plan = await itemOf(StepKey.AsrSegmentPlanning);
         const asr = await itemOf(StepKey.Asr);
         expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
@@ -690,7 +698,7 @@ describe('PipelineWorker', () => {
         const vadItem = await itemOf(StepKey.Vad);
         vadItem.setStatus(QueueItemStatus.Completed);
         vadItem.setProcessingOffset(STREAM_DURATION_MS);
-        const planItem = await itemOf(StepKey.Segmenting);
+        const planItem = await itemOf(StepKey.AsrSegmentPlanning);
         planItem.setStatus(QueueItemStatus.Completed);
         planItem.setProcessingOffset(segmentsMs.length);
         await orm.em.flush();
@@ -706,12 +714,13 @@ describe('PipelineWorker', () => {
         const logger = makeLogger();
         const stepJobThrottler = new CountingStepJobThrottler(
             signals,
-            new Policy(new Settings(false), new StrainSlowdown()),
+            new Policy(new Preference(false), new StrainSlowdown()),
             new Scheduler(signals, clock),
             new Reserver(new ModelCache(new TestModelLoader()), async () => false),
             new Calculator(),
             new RatioAdjuster(new BrakeDetector()),
             makeSilentAdaptiveDutyCycleCalibrationRepository(),
+            makeSilentStepDurationCalibrationRepository(),
             new Telemetry(logger),
             clock,
             new PipelineActivity(),
@@ -771,7 +780,7 @@ describe('PipelineWorker', () => {
 
         await buildWorker().worker.processPending();
 
-        expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await itemOf(StepKey.AsrSegmentPlanning)).getStatus()).toBe(QueueItemStatus.Completed);
         const asr = await itemOf(StepKey.Asr);
         expect(asr.getStatus()).toBe(QueueItemStatus.Completed);
         expect(asr.getProcessingOffset()).toBe(1);
@@ -789,7 +798,7 @@ describe('PipelineWorker', () => {
         const nbJobs = await buildWorker().worker.processPending();
 
         expect(nbJobs).toBe(0);
-        expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Completed);
+        expect((await itemOf(StepKey.AsrSegmentPlanning)).getStatus()).toBe(QueueItemStatus.Completed);
         expect((await itemOf(StepKey.Asr)).getStatus()).toBe(QueueItemStatus.Completed);
         expect(await persistedTurns()).toHaveLength(0);
         expect(await queueItemRepository.countEncountersWithUnfinishedWork()).toBe(0);
@@ -807,7 +816,7 @@ describe('PipelineWorker', () => {
         const nbJobs = await buildWorker().worker.processPending();
 
         expect(nbJobs).toBe(2);
-        const plan = await itemOf(StepKey.Segmenting);
+        const plan = await itemOf(StepKey.AsrSegmentPlanning);
         expect(plan.getStatus()).toBe(QueueItemStatus.Completed);
         expect(plan.getProcessingOffset()).toBe(1);
         const asr = await itemOf(StepKey.Asr);
@@ -817,7 +826,7 @@ describe('PipelineWorker', () => {
     });
 
     it('keeps a downstream item pending while its upstream step has not completed', async () => {
-        const planItem = await itemOf(StepKey.Segmenting);
+        const planItem = await itemOf(StepKey.AsrSegmentPlanning);
         planItem.setPriority(QueueItem.DEFAULT_PRIORITY + 1); // picked before its still-pending vad upstream
         await orm.em.flush();
         const refusingThrottle = {
@@ -829,7 +838,7 @@ describe('PipelineWorker', () => {
         };
         const throttleParts = makeStepJobThrottlerParts(
             new FakeDeviceStateReader(nominalState()),
-            new Policy(new Settings(false), new StrainSlowdown()),
+            new Policy(new Preference(false), new StrainSlowdown()),
             new ManualClock(),
             new Reserver(new ModelCache(new TestModelLoader()), async () => false),
             makeLogger(),
@@ -848,7 +857,7 @@ describe('PipelineWorker', () => {
 
         // the starved-closure guard held: segmenting stayed pending behind its
         // upstream, and the refused vad reservation went back to pending
-        expect((await itemOf(StepKey.Segmenting)).getStatus()).toBe(QueueItemStatus.Pending);
+        expect((await itemOf(StepKey.AsrSegmentPlanning)).getStatus()).toBe(QueueItemStatus.Pending);
         expect((await itemOf(StepKey.Vad)).getStatus()).toBe(QueueItemStatus.Pending);
     });
 
@@ -934,13 +943,13 @@ describe('PipelineWorker', () => {
         const steps = buildRealSteps();
         const throttleParts = makeStepJobThrottlerParts(
             new FakeDeviceStateReader(nominalState()),
-            new Policy(new Settings(false), new StrainSlowdown()),
+            new Policy(new Preference(false), new StrainSlowdown()),
             new ManualClock(),
             new Reserver(new ModelCache(new TestModelLoader()), async () => false),
             makeLogger(),
         );
         const killed = new PipelineWorker(
-            new StepGraph([steps[0] as VadStep, steps[1] as SegmentingStep]),
+            new StepGraph([steps[0] as VadStep, steps[1] as AsrSegmentPlanningStep]),
             queueItemRepository,
             encounterRepository,
             throttleParts.stepJobThrottler,
@@ -960,7 +969,7 @@ describe('PipelineWorker', () => {
                 encounter.getUuid(),
                 asr.getProcessingOffset(),
                 new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS),
-                ReservedModels.create(new Map([[Whisper.CAPABILITY, killedEngine]])),
+                ReservedModelCollection.create(new Map([[InstalledWhisperEngine.CAPABILITY, killedEngine]])),
                 new AbortController().signal,
             ),
         ).rejects.toThrow('engine killed mid-segment');
@@ -1014,7 +1023,7 @@ describe('PipelineWorker', () => {
 
             await new StepQueue(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default()).ensureQueueForEncounter(encounter);
 
-            for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
+            for (const step of [StepKey.Vad, StepKey.AsrSegmentPlanning, StepKey.Asr]) {
                 const item = await itemOf(step);
                 expect(item.getStatus()).toBe(QueueItemStatus.Completed);
                 expect(item.getModelVersion()).toBe('whisper-large-v3-turbo-int8@8da8w-v2');
@@ -1033,11 +1042,11 @@ describe('PipelineWorker', () => {
             const queue = new StepQueue(graph, queueItemRepository, encounterRepository, therapistRepository, ProcessingProfile.default());
             await queue.ensureQueueForEncounter(encounter);
 
-            await new StepInvalidator(graph, queueItemRepository).invalidateStep(encounter.getUuid(), StepKey.Asr);
+            await makeInvalidator(graph).invalidateStep(encounter.getUuid(), StepKey.Asr);
 
             // The chain produced nothing: the whole chain is rewound, the existing
             // transcript row is gone (the asr clearOutput), the steps re-run from zero.
-            for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
+            for (const step of [StepKey.Vad, StepKey.AsrSegmentPlanning, StepKey.Asr]) {
                 const item = await itemOf(step);
                 expect(item.getStatus()).toBe(QueueItemStatus.Pending);
                 expect(item.getProcessingOffset()).toBe(0);

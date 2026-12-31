@@ -4,20 +4,19 @@ jest.mock('@/Components', () => {
 
     return {
         ...actual,
-        PatientRow: ({ patient }: { patient: { name: string } }) =>
-            React.createElement('mock-patient-row', null, patient.name),
+        PatientRow: (props: { name: string }) => React.createElement('mock-patient-row', props, props.name),
     };
 });
 
 import { ButtonKind } from '@/Components';
 import { Localization } from '@/Localization';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { AnalysisStatus, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatus';
-import { AnalysisScreen } from '@/Screen/Encounter/Detail/AnalysisScreen';
-import { EncounterAnalysisConfirmation } from '@/ViewModel/Encounter/Analysis/Value/EncounterAnalysisConfirmation';
+import { AnalysisScreen } from '@/Screen/Encounter/Analysis/AnalysisScreen';
+import { AnalysisConfirmation } from '@/ViewModel/Encounter/Analysis/Value/AnalysisConfirmation';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();
@@ -30,7 +29,7 @@ const hasPatientNamed = (node: unknown, name: string): boolean =>
     findElements(
         node,
         (props) =>
-            (props.patient as { name?: string } | undefined)?.name === name && typeof props.onPress === 'function',
+            props.name === name && typeof props.onPress === 'function',
     ).length > 0;
 
 const hasProp = (node: unknown, prop: string, expected: string): boolean =>
@@ -46,8 +45,8 @@ const STAGES = [
 ];
 
 const PATIENTS = [
-    new PatientSummary('patient-a', 'Sujet 2', '2', '', '1 séance', PatientStatus.None, ''),
-    new PatientSummary('patient-b', 'Sujet 3', '3', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
+    new PatientRowView('patient-a', 'Sujet 2', '2', '', '1 séance', PatientStatus.None, ''),
+    new PatientRowView('patient-b', 'Sujet 3', '3', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
 ];
 
 describe('AnalysisScreen read transcript action', () => {
@@ -69,7 +68,7 @@ describe('AnalysisScreen read transcript action', () => {
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
             isReadable: true,
-            subjectConfirmation: new EncounterAnalysisConfirmation('Sujet 2'),
+            patientConfirmation: new AnalysisConfirmation('Sujet 2'),
             onReadTranscript: jest.fn(),
         });
         const buttons = findElementsByProp(element, 'label', LL.analysis.readTranscript());
@@ -100,7 +99,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation('Sujet 2'),
+            patientConfirmation: new AnalysisConfirmation('Sujet 2'),
         });
         const texts = collectText(element);
 
@@ -118,7 +117,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation('Sujet 2'),
+            patientConfirmation: new AnalysisConfirmation('Sujet 2'),
             onIdentify,
         });
 
@@ -129,7 +128,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation('Sujet 2'),
+            patientConfirmation: new AnalysisConfirmation('Sujet 2'),
         });
 
         expect(hasProp(element, 'label', LL.analysis.identify())).toBe(false);
@@ -139,7 +138,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation(null),
+            patientConfirmation: new AnalysisConfirmation(null),
         });
         const texts = collectText(element);
 
@@ -166,7 +165,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            subjectConfirmation: new EncounterAnalysisConfirmation(null),
+            patientConfirmation: new AnalysisConfirmation(null),
             isSelectorOpen: true,
             query: '',
             patients: PATIENTS,

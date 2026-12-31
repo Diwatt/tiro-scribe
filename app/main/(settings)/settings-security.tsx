@@ -1,7 +1,7 @@
 import { observer } from '@legendapp/state/react';
 import type React from 'react';
 import { Container } from '@/Core/Container';
-import { SecurityPageScreen } from '@/Screen/Settings/SecurityPageScreen';
+import { SecurityScreen } from '@/Screen/Settings/SecurityScreen';
 import { SettingsState } from '@/ViewModel/Settings/SettingsState';
 
 /** Settings security route: the unlock methods the vault keyfile carries. The biometry
@@ -12,7 +12,7 @@ export const SettingsSecurityRoute = observer(function SettingsSecurityRoute(): 
     const view = settings.securityView$.get();
 
     return (
-        <SecurityPageScreen
+        <SecurityScreen
             error={view.error}
             isBiometricOn={view.isBiometricOn}
             onBack={() => settings.goBack()}

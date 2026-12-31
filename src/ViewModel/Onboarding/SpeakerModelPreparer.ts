@@ -6,7 +6,7 @@ import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState
 import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/Value/ModelDownloadFailureMessage';
 import { Localization } from '@/Localization';
 import { ActivityStatus } from '@/Entity';
-import { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
+import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 
 /**
  * SpeakerModelPreparer - downloads the speaker-id model the voice
@@ -21,7 +21,7 @@ export class SpeakerModelPreparer {
 
     public constructor(
         private readonly downloader: Downloader,
-        private readonly globalActivityStatus: GlobalActivityStatus,
+        private readonly globalActivityStatus: ActivityBarState,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
     ) {}
@@ -101,7 +101,7 @@ Container.register(
     () =>
         new SpeakerModelPreparer(
             Container.get(Downloader),
-            Container.get(GlobalActivityStatus),
+            Container.get(ActivityBarState),
             Container.get(Localization),
             Container.get(AppLogger),
         ),

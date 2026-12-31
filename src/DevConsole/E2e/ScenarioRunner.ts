@@ -10,7 +10,7 @@ import type { AsrSegment } from '@/Entity/AsrSegment';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { ModelInstallationAnnouncer } from '@/InferenceModel';
-import { Whisper } from '@/InferenceModel/Asr';
+import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { Clock, PipelineActivityReading } from '@/Pipeline';
 import {
@@ -18,6 +18,7 @@ import {
     BackgroundLeaseCoordinator,
     BackgroundLeaseJournal,
     EncounterProcessingStatus,
+    EncounterRecorder,
     PipelineActivity,
     PipelineLifecycle,
     SystemClock,
@@ -27,13 +28,12 @@ import {
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
-import { EncounterRecorder } from '@/Service';
 import { QueueState } from '@/ViewModel/Queue/QueueState';
 import { Timer } from '@/Core/Timer';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
 import { CaptureAssertion } from './CaptureAssertion';
-import { E2eEncounterPurge } from './E2eEncounterPurge';
+import { E2eEncounterPurger } from './E2eEncounterPurger';
 import { E2eScenario } from './E2eScenario';
 import { EncoderFileHider } from './EncoderFileHider';
 import { FakeDeviceStateInstaller } from './FakeDeviceStateInstaller';
@@ -90,7 +90,7 @@ export class ScenarioRunner {
         private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
-        private readonly purge: E2eEncounterPurge,
+        private readonly purge: E2eEncounterPurger,
         private readonly decodeJournal: AsrDecodeJournal,
         private readonly backgroundLeaseJournal: BackgroundLeaseJournal,
         private readonly clock: Clock,
@@ -663,7 +663,7 @@ export class ScenarioRunner {
     /** The installed encoder artifact the loader reads: hiding it is what the
      * production absence path sees (the pushed Documents files are dev-only). */
     private static async getEncoderPath(): Promise<string> {
-        const artifact = await Container.get(Downloader).getArtifact(Whisper.CAPABILITY, 'encoder');
+        const artifact = await Container.get(Downloader).getArtifact(InstalledWhisperEngine.CAPABILITY, 'encoder');
 
         return artifact.getUri().replace(/^file:\/\//, '');
     }
@@ -730,7 +730,7 @@ Container.register(
             Container.get(AsrSegmentRepository),
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
-            Container.get(E2eEncounterPurge),
+            Container.get(E2eEncounterPurger),
             Container.get(AsrDecodeJournal),
             Container.get(BackgroundLeaseJournal),
             Container.get(SystemClock),

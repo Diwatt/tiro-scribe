@@ -409,6 +409,19 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
+    /** Stores the subject-name proposals derived from the completed summary. */
+    public async persistSummaryPseudonymProposals(encounterId: string, proposals: readonly string[]): Promise<void> {
+        await this.runWrite(async (entityManager) => {
+            const summary = await entityManager.findOne(EncounterSummary, { encounterId });
+            if (summary == null) {
+                throw new PipelineException(`The session summary found no summary row for encounter ${encounterId}`);
+            }
+            summary.setPseudonymProposals(proposals);
+            entityManager.persist(summary);
+            await entityManager.flush();
+        });
+    }
+
     /** Deletes the summary of the encounter: an invalidation replay starts from
      * an empty summary, so stale blocks never survive a model change. */
     public async deleteEncounterSummary(encounterId: string): Promise<void> {

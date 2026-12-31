@@ -3,7 +3,7 @@ import { LlmBundle } from '@/InferenceModel';
 /** Where the bench found the LLM bundle: the hand-pushed local folder, or the
  * catalogue download path. */
 export enum LlmBenchBundleSource {
-    Catalog = 'catalog',
+    Catalogue = 'catalogue',
     Local = 'local',
 }
 

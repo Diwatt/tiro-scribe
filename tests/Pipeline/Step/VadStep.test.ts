@@ -22,7 +22,7 @@ import { PcmSampleConverter } from '@/Math';
 import { AsrEngineKind } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { VadStep } from '@/Pipeline/Step/VadStep';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import { TestPolicyVadStep, StepTestReader, StepTestVad, TWO_RUN_SCRIPT, SEGMENT_MS, VOICE_PROBABILITY, SILENCE_PROBABILITY, WINDOW_SAMPLES, makeStreamChunks } from './StepTestHarness';
@@ -103,7 +103,7 @@ describe('VadStep', () => {
     };
 
     const runSlot = async (vadStep: VadStep, testVad: StepTestVad, enc: Encounter, cursor: number, signal?: AbortSignal): Promise<number> => {
-        const models = ReservedModels.create(new Map([[Vad.CAPABILITY, testVad.asVad()]]));
+        const models = ReservedModelCollection.create(new Map([[Vad.CAPABILITY, testVad.asVad()]]));
 
         return vadStep.runJob(
             enc.getUuid(),

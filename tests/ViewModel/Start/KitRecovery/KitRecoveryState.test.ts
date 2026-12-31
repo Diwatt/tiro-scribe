@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { Localization } from '@/Localization';
@@ -17,7 +17,7 @@ import { KitPasswordResult } from '@/ViewModel/Start/KitRecovery/Value/KitPasswo
 import { KitRecoveryPresenter } from '@/ViewModel/Start/KitRecovery/KitRecoveryPresenter';
 import { KitRecoveryState } from '@/ViewModel/Start/KitRecovery/KitRecoveryState';
 import { PasswordStrengthFormatter } from '@/ViewModel/Start/PasswordStrengthFormatter';
-import { OrphanVaultResetState } from '@/ViewModel/Start/Recovery/OrphanVaultResetState';
+import { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryState';
 
 jest.mock('@legendapp/state', () => jest.requireActual('../../../stubs/LegendAppStateStub'));
 
@@ -105,7 +105,7 @@ const createHarness = (options: HarnessOptions = {}) => {
     const orphanVaultReset = {
         markBootAsFailed: jest.fn(),
         proposeResetFromMissingKit: jest.fn(),
-    } as unknown as OrphanVaultResetState;
+    } as unknown as VaultRecoveryState;
     const presenter = new KitRecoveryPresenter(localization, new PasswordStrengthFormatter(localization));
     const state = new KitRecoveryState(
         logger as unknown as AppLogger,
@@ -159,7 +159,7 @@ describe(KitRecoveryState, () => {
             expect(harness.state.isCodeVerified$.get()).toBe(true);
             expect(harness.state.code$.get()).toBe('');
             expect(harness.state.codeResult$.get()).toBe(KitCodeResult.Idle);
-            expect(harness.router.replace).toHaveBeenCalledWith(Routes.KIT_NEW_PASSWORD);
+            expect(harness.router.replace).toHaveBeenCalledWith(RoutePath.KIT_NEW_PASSWORD);
         });
 
         it('ignores an incomplete code without reading the keyfile', async () => {
@@ -279,7 +279,7 @@ describe(KitRecoveryState, () => {
             const orphanVaultReset = {
                 markBootAsFailed: jest.fn(),
                 proposeResetFromMissingKit: jest.fn(),
-            } as unknown as OrphanVaultResetState;
+            } as unknown as VaultRecoveryState;
             const logger = makeLogger();
             const state = new KitRecoveryState(
                 logger as unknown as AppLogger,
@@ -303,7 +303,7 @@ describe(KitRecoveryState, () => {
             expect(storedContent.slots.biometry).toEqual({ alias: 'scribe_biometry_1', encrypted: 'native-ciphertext' });
             expect(Database.initialize).toHaveBeenCalledWith(expect.objectContaining({ dbKey }));
             expect(appStartup.run).toHaveBeenCalledTimes(1);
-            expect(router.replace).toHaveBeenLastCalledWith(Routes.HOME);
+            expect(router.replace).toHaveBeenLastCalledWith(RoutePath.HOME);
             expect(state.code$.get()).toBe('');
             expect(state.password$.get()).toBe('');
             expect(state.confirmation$.get()).toBe('');
@@ -354,7 +354,7 @@ describe(KitRecoveryState, () => {
 
             await harness.state.saveNewPassword();
 
-            expect(harness.router.replace).toHaveBeenCalledWith(Routes.KIT_CODE);
+            expect(harness.router.replace).toHaveBeenCalledWith(RoutePath.KIT_CODE);
             expect(harness.read).not.toHaveBeenCalled();
         });
 
@@ -368,7 +368,7 @@ describe(KitRecoveryState, () => {
 
             expect(harness.state.passwordResult$.get()).toBe(KitPasswordResult.Failed);
             expect(harness.state.password$.get()).toBe(NEW_PASSWORD);
-            expect(harness.router.replace).not.toHaveBeenCalledWith(Routes.HOME);
+            expect(harness.router.replace).not.toHaveBeenCalledWith(RoutePath.HOME);
             expect(loggedTextOf(harness.logger)).not.toContain(NEW_PASSWORD);
         });
 
@@ -404,7 +404,7 @@ describe(KitRecoveryState, () => {
             expect(harness.state.passwordResult$.get()).toBe(KitPasswordResult.Failed);
             expect(harness.state.password$.get()).toBe(NEW_PASSWORD);
             expect((harness.state as unknown as { dbKey: string | null }).dbKey).toBe(DB_KEY);
-            expect(harness.router.replace).not.toHaveBeenCalledWith(Routes.HOME);
+            expect(harness.router.replace).not.toHaveBeenCalledWith(RoutePath.HOME);
             expect(loggedTextOf(harness.logger)).not.toContain(NEW_PASSWORD);
         });
 
@@ -421,7 +421,7 @@ describe(KitRecoveryState, () => {
             await harness.state.saveNewPassword();
 
             expect(write).toHaveBeenCalledTimes(2);
-            expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.HOME);
+            expect(harness.router.replace).toHaveBeenLastCalledWith(RoutePath.HOME);
         });
 
         it('falls back to the recovery screen when the vault fails to open', async () => {
@@ -433,7 +433,7 @@ describe(KitRecoveryState, () => {
             await harness.state.saveNewPassword();
 
             expect(harness.orphanVaultReset.markBootAsFailed).toHaveBeenCalledWith('database locked');
-            expect(harness.router.replace).toHaveBeenCalledWith(Routes.RECOVERY);
+            expect(harness.router.replace).toHaveBeenCalledWith(RoutePath.RECOVERY);
             expect(harness.state.password$.get()).toBe('');
             expect((harness.state as unknown as { dbKey: string | null }).dbKey).toBeNull();
         });
@@ -445,7 +445,7 @@ describe(KitRecoveryState, () => {
 
             await harness.state.saveNewPassword();
 
-            expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.RECOVERY);
+            expect(harness.router.replace).toHaveBeenLastCalledWith(RoutePath.RECOVERY);
             expect(harness.orphanVaultReset.markBootAsFailed).not.toHaveBeenCalled();
         });
 
@@ -566,7 +566,7 @@ describe(KitRecoveryState, () => {
 
             harness.state.openCodeEntry();
 
-            expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.KIT_CODE);
+            expect(harness.router.replace).toHaveBeenLastCalledWith(RoutePath.KIT_CODE);
             expect(harness.state.password$.get()).toBe('');
             expect(harness.state.isCodeVerified$.get()).toBe(false);
             expect((harness.state as unknown as { dbKey: string | null }).dbKey).toBeNull();
@@ -579,7 +579,7 @@ describe(KitRecoveryState, () => {
 
             harness.state.openMissing();
 
-            expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.KIT_MISSING);
+            expect(harness.router.replace).toHaveBeenLastCalledWith(RoutePath.KIT_MISSING);
             expect(harness.state.code$.get()).toBe('');
             expect(harness.state.password$.get()).toBe('');
         });
@@ -590,7 +590,7 @@ describe(KitRecoveryState, () => {
 
             harness.state.retryPassword();
 
-            expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.UNLOCK);
+            expect(harness.router.replace).toHaveBeenLastCalledWith(RoutePath.UNLOCK);
             expect(harness.state.code$.get()).toBe('');
         });
 
@@ -601,7 +601,7 @@ describe(KitRecoveryState, () => {
             harness.state.openResetConfirmation();
 
             expect(harness.orphanVaultReset.proposeResetFromMissingKit).toHaveBeenCalledTimes(1);
-            expect(harness.router.replace).toHaveBeenLastCalledWith(Routes.RECOVERY);
+            expect(harness.router.replace).toHaveBeenLastCalledWith(RoutePath.RECOVERY);
             expect(harness.state.password$.get()).toBe('');
         });
     });

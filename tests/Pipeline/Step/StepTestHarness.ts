@@ -6,16 +6,16 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
-import type { AsrEngine, AsrEngineSpec, AsrTranscriptionOptions } from '@/InferenceModel/Asr';
+import type { AsrEngine, AsrEngineSpec, AsrTranscriptionRequest } from '@/InferenceModel/Asr';
 import { AsrEngineIdentity, AsrTranscriptionReport, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
 import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/Value/StepKey';
 import type { Therapist } from '@/Entity/Therapist';
-import type { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import type { ComputeTarget } from '@/Pipeline/Throttle/Value/ComputeTarget';
-import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
+import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
 import type { Step } from '@/Pipeline/Step';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 
@@ -135,7 +135,7 @@ export class StepTestEngine implements AsrEngine {
     ) {
         this.identity = new AsrEngineIdentity(identityName, '9.9');
         this.profile = { identity: this.identity, maxAudioMs, hasTimestamps: false } as AsrEngineSpec;
-        this.transcribeMock = jest.fn(async (audio: Float32Array, _options: AsrTranscriptionOptions): Promise<AsrTranscription> => {
+        this.transcribeMock = jest.fn(async (audio: Float32Array, _options: AsrTranscriptionRequest): Promise<AsrTranscription> => {
             const callIndex = this.transcribeMock.mock.calls.length;
             if (this.failAtCall === callIndex || (this.failFromCall >= 0 && callIndex >= this.failFromCall)) {
                 throw new Error('engine killed mid-segment');
@@ -166,7 +166,7 @@ export class StepTestEngine implements AsrEngine {
 
     public async dispose(): Promise<void> {}
 
-    public async transcribe(audio: Float32Array, options: AsrTranscriptionOptions): Promise<AsrTranscription> {
+    public async transcribe(audio: Float32Array, options: AsrTranscriptionRequest): Promise<AsrTranscription> {
         return this.transcribeMock(audio, options);
     }
 }
@@ -199,7 +199,7 @@ export class FakeStep implements Step {
     public readonly isCoveredByExistingTranscription = false;
     public supersededVersions: readonly string[] = [];
     public isAudioRequired = false;
-    public readonly requirements: StepRequirements;
+    public readonly requirements: StepDemand;
 
     public constructor(
         public readonly key: StepKey,
@@ -208,7 +208,7 @@ export class FakeStep implements Step {
         public readonly modelVersion = 'fake@1',
         private readonly isReady: (encounterId: string, cursor: number) => Promise<boolean> = async (_encounterId, cursor) => cursor < 1,
         private readonly hasProducedOutput: (encounterId: string) => Promise<boolean> = async () => false,
-        requirements: StepRequirements = new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false }),
+        requirements: StepDemand = new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false }),
     ) {
         this.requirements = requirements;
     }
@@ -234,7 +234,7 @@ export class FakeStep implements Step {
         _encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        _models: ReservedModels,
+        _models: ReservedModelCollection,
         _signal: AbortSignal,
     ): Promise<number> {
         this.nbRunCalls += 1;

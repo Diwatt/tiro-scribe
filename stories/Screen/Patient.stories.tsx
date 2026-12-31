@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
-import { PatientListScreen } from '../../src/Screen/Patient/PatientListScreen';
+import { PatientListLayout } from '../../src/Screen/Patient/PatientListLayout';
 import { StoryFixture } from '../Fixture/StoryFixture';
 
-const meta: Meta<typeof PatientListScreen> = {
+const meta: Meta<typeof PatientListLayout> = {
     title: 'Screen/Patient',
-    component: PatientListScreen,
+    component: PatientListLayout,
 };
 
 export default meta;
-type Story = StoryObj<typeof PatientListScreen>;
+type Story = StoryObj<typeof PatientListLayout>;
 
-export const List: Story = { render: () => <PatientListScreen patients={StoryFixture.PATIENTS} /> };
+export const List: Story = { render: () => <PatientListLayout patients={StoryFixture.PATIENTS} /> };
 
-export const ListEmpty: Story = { render: () => <PatientListScreen patients={[]} /> };
+export const ListEmpty: Story = { render: () => <PatientListLayout patients={[]} /> };

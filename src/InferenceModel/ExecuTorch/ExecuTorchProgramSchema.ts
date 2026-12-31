@@ -83,7 +83,7 @@ export class ExecuTorchProgramSchema {
         return new Map(Object.entries(result.data));
     }
 
-    public static parseMethods(raw: unknown): ExecuTorchProgramSchemas {
+    public static parseMethods(raw: unknown): ExecuTorchProgramSchemaCollection {
         const result = ExecuTorchProgramSchema.METHODS.safeParse(raw);
         if (!result.success) {
             throw new ExecuTorchException(`Invalid ExecuTorch program schema: ${result.error.message}`);
@@ -92,7 +92,7 @@ export class ExecuTorchProgramSchema {
         return ExecuTorchProgramSchema.buildSchemas(result.data);
     }
 
-    private static buildSchemas(parsed: RawMethodMap): ExecuTorchProgramSchemas {
+    private static buildSchemas(parsed: RawMethodMap): ExecuTorchProgramSchemaCollection {
         const buildMap = (direction: 'inputs' | 'outputs'): ReadonlyMap<string, readonly ExecuTorchParameter[]> =>
             new Map(
                 Object.entries(parsed).map(([methodName, method]): [string, readonly ExecuTorchParameter[]] => [
@@ -101,7 +101,7 @@ export class ExecuTorchProgramSchema {
                 ]),
             );
 
-        return new ExecuTorchProgramSchemas(buildMap('inputs'), buildMap('outputs'));
+        return new ExecuTorchProgramSchemaCollection(buildMap('inputs'), buildMap('outputs'));
     }
 
     private static buildParameter(raw: RawParameter): ExecuTorchParameter {
@@ -129,11 +129,11 @@ export type ExecuTorchTag = z.infer<typeof ExecuTorchProgramSchema.TAG>;
 export type ExecuTorchNonTensorTag = Exclude<ExecuTorchTag, 'Tensor'>;
 
 /**
- * ExecuTorchProgramSchemas – Validated method schemas of one program, split
+ * ExecuTorchProgramSchemaCollection – Validated method schemas of one program, split
  * by direction: `inputSchema` (method -> input parameters) and `outputSchema`
  * (method -> output parameters). Nothing else is kept from the raw payload.
  */
-export class ExecuTorchProgramSchemas {
+export class ExecuTorchProgramSchemaCollection {
     public constructor(
         public readonly inputSchema: ReadonlyMap<string, readonly ExecuTorchParameter[]>,
         public readonly outputSchema: ReadonlyMap<string, readonly ExecuTorchParameter[]>,

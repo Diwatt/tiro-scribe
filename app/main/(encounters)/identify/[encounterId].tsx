@@ -15,6 +15,17 @@ function VoiceIdentificationRoute(): React.JSX.Element {
     const { encounterId } = useLocalSearchParams<{ encounterId?: string }>();
     const state = Container.get(VoiceIdentificationState);
     const load = state.view$.get();
+    const isSelectorOpen = state.isSelectorOpen$.get();
+    const query = state.query$.get();
+    const patients = state.getAssignablePatients();
+    const isNameZoneOpen = state.isNameZoneOpen$.get();
+    const proposals = state.proposals$.get();
+    const isGenerating = state.isGenerating$.get();
+    const selectedProposal = state.selectedProposal$.get();
+    const freeName = state.freeName$.get();
+    const chosenName = state.getChosenName();
+    const isBusy = state.isBusy$.get();
+    const error = state.error$.get();
 
     useEffect(() => {
         if (encounterId === undefined) {
@@ -35,17 +46,17 @@ function VoiceIdentificationRoute(): React.JSX.Element {
                     closestPatientName={view.closestPatientName}
                     pseudonym={view.pseudonym}
                     isProvisional={view.isProvisional}
-                    isSelectorOpen={state.isSelectorOpen$.get()}
-                    query={state.query$.get()}
-                    patients={state.getAssignablePatients()}
-                    isNameZoneOpen={state.isNameZoneOpen$.get()}
-                    proposals={state.proposals$.get()}
-                    isGenerating={state.isGenerating$.get()}
-                    selectedProposal={state.selectedProposal$.get()}
-                    freeName={state.freeName$.get()}
-                    chosenName={state.getChosenName()}
-                    isBusy={state.isBusy$.get()}
-                    error={state.error$.get()}
+                    isSelectorOpen={isSelectorOpen}
+                    query={query}
+                    patients={patients}
+                    isNameZoneOpen={isNameZoneOpen}
+                    proposals={proposals}
+                    isGenerating={isGenerating}
+                    selectedProposal={selectedProposal}
+                    freeName={freeName}
+                    chosenName={chosenName}
+                    isBusy={isBusy}
+                    error={error}
                     onBack={() => state.goBack()}
                     onAssignToClosest={() => void state.assignToClosest()}
                     onChooseOtherSubject={() => void state.openSelector()}

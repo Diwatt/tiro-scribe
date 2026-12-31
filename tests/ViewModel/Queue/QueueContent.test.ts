@@ -3,7 +3,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
-import { EncounterProgress, EncounterReadiness, WaitReason } from '@/Pipeline';
+import { EncounterProgress, EncounterProgressInput, EncounterReadiness, WaitReason } from '@/Pipeline';
 import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 
@@ -19,7 +19,7 @@ const makeQueued = (isVadDone: boolean, runningStep: StepKey | null = null): Que
 
     return new QueuedEncounterProgress(
         new Encounter({ therapistId: 'therapist-1', totalDuration: 60_000 }),
-        EncounterProgress.fromQueueItems(items, 60_000, 0),
+        EncounterProgress.fromQueueItems(items, new EncounterProgressInput(60_000, 0)),
         runningStep,
         EncounterReadiness.fromQueueItems(items),
     );

@@ -2,6 +2,7 @@ import { Container } from '@/Core/Container';
 import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
 import type { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import { StepDurationCalibrationRepository } from '@/Repository/StepDurationCalibrationRepository';
 import type { Clock } from '../Clock';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
 import { DeviceState } from '../DeviceState/Value/DeviceState';
@@ -34,7 +35,7 @@ import { JobSlot } from './Value/JobSlot';
 import { PassReport } from './Value/PassReport';
 import type { Permission } from './Value/Permission';
 import { Refusal } from './Value/Refusal';
-import type { StepRequirements } from './Value/StepRequirements';
+import type { StepDemand } from './Value/StepDemand';
 import { Verdict } from './Value/Verdict';
 
 /**
@@ -61,6 +62,7 @@ export class StepJobThrottler {
         private readonly cooldownCalculator: Calculator,
         private readonly cooldownRatioAdjuster: RatioAdjuster,
         private readonly calibrationRepository: AdaptiveDutyCycleCalibrationRepository,
+        private readonly stepDurationRepository: StepDurationCalibrationRepository,
         private readonly telemetry: Telemetry,
         private readonly clock: Clock,
         private readonly activity: PipelineActivity,
@@ -71,7 +73,7 @@ export class StepJobThrottler {
 
     /** @throws {PipelineException} When a job is already in flight: the
      * worker asks one job at a time, a second request is a bug. */
-    public async askPermission(requirements: StepRequirements, mode: ExecutionMode): Promise<Permission> {
+    public async askPermission(requirements: StepDemand, mode: ExecutionMode): Promise<Permission> {
         this.jobSlot.assertFree();
         const deviceState = await this.deviceStateReader.read();
         this.activity.setLastDeviceState(deviceState);
@@ -127,6 +129,9 @@ export class StepJobThrottler {
             adjustment,
             this.passAccumulator,
         );
+        if (finishedStepJob.succeeded) {
+            await this.recordStepDuration(finishedStepJob);
+        }
     }
 
     /** Unloads the listed capabilities after a stale-session failure; a failed
@@ -203,7 +208,7 @@ export class StepJobThrottler {
     /** The permission of a decided request: refusal, wait on the resume
      * condition or remaining cooldown, else resource reservation. */
     private async decidePermission(
-        requirements: StepRequirements,
+        requirements: StepDemand,
         decision: PaceDecision,
         deviceState: DeviceState,
         remainingCooldownMs: number,
@@ -267,8 +272,18 @@ export class StepJobThrottler {
     /** Reserves the granted job: the slot holds the reservation while the
      * reserver readies the models, and only a reservation marks the job
      * running. A shortage or a failure leaves no phantom job. */
+    /** Feeds the progress forecast with the job's duration: a cache write, a
+     * failure never breaks the job's closing. */
+    private async recordStepDuration(finishedStepJob: FinishedStepJob): Promise<void> {
+        try {
+            await this.stepDurationRepository.recordFinishedJob(finishedStepJob.step, finishedStepJob.durationMs);
+        } catch (error: unknown) {
+            this.telemetry.logCalibrationSaveFailure(error);
+        }
+    }
+
     private async reserveGranted(
-        requirements: StepRequirements,
+        requirements: StepDemand,
         decision: GrantedPace,
         deviceState: DeviceState,
     ): Promise<Permission> {
@@ -308,6 +323,7 @@ Container.register(
             Container.get(Calculator),
             Container.get(RatioAdjuster),
             Container.get(AdaptiveDutyCycleCalibrationRepository),
+            Container.get(StepDurationCalibrationRepository),
             Container.get(Telemetry),
             Container.get(SystemClock),
             Container.get(PipelineActivity),

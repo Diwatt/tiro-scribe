@@ -6,7 +6,7 @@ import type { DeviceState } from '@/Pipeline';
 import { SystemDeviceStateReader } from '@/Pipeline';
 import { FakeDeviceStateInstaller } from '@/DevConsole/E2e/FakeDeviceStateInstaller';
 import { FakeDeviceStateReader } from '@/DevConsole/E2e/FakeDeviceStateReader';
-import { EncounterRecorder } from '@/Service';
+import { EncounterRecorder } from '@/Pipeline';
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import type { AppLogger } from '@/Core/AppLogger';
 

@@ -11,7 +11,7 @@ import { EncounterStatus } from './Value/EncounterStatus';
 import { RecoveryStatus } from './Value/RecoveryStatus';
 
 /**
- * Encounter entity: metadata only. Transcript and prosody live in Transcription / ProsodyMetrics.
+ * Encounter entity: metadata only. Transcript and prosody live in Transcription / TurnProsodyRecord.
  * The attached patient lives in Patient entity (patientId, set by the diarization matching):
  * biocode identity shared across sessions. No names.
  * isIncognito (Bunker): when true, transcript is stored encrypted on the server.

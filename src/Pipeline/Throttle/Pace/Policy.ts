@@ -12,7 +12,7 @@ import { Pace } from './Value/Pace';
 import type { PaceDecision } from './Value/PaceDecision';
 import { RefusedPace } from './Value/RefusedPace';
 import { Ruling } from './Value/Ruling';
-import { Settings } from './Value/Settings';
+import { Preference } from './Value/Preference';
 import type { StrainLatch } from './Value/StrainLatch';
 import { WaitingPace } from './Value/WaitingPace';
 
@@ -31,7 +31,7 @@ export class Policy {
     public static readonly BATTERY_CRITICAL_LEVEL = 0.1;
 
     public constructor(
-        private readonly settings: Settings,
+        private readonly preference: Preference,
         private readonly strainSlowdown: StrainSlowdown,
     ) {}
 
@@ -106,7 +106,7 @@ export class Policy {
                 strainLatch,
             );
         }
-        if (!this.settings.isGentleDuringRecordingEnabled) {
+        if (!this.preference.isGentleDuringRecordingEnabled) {
             return new Ruling(new RefusedPace(RefusedReason.GentleDuringRecordingDisabled), strainLatch);
         }
 
@@ -178,4 +178,4 @@ export class Policy {
     }
 }
 
-Container.register(Policy, () => new Policy(Container.get(Settings), Container.get(StrainSlowdown)));
+Container.register(Policy, () => new Policy(Container.get(Preference), Container.get(StrainSlowdown)));

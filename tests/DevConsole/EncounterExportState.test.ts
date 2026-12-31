@@ -1,5 +1,5 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import type { EncounterExport } from '@/DevConsole/Export/EncounterExport';
+import type { EncounterExporter } from '@/DevConsole/Export/EncounterExporter';
 import { EncounterExportResult } from '@/DevConsole/Export/Value/EncounterExportResult';
 import { EncounterExportState } from '@/DevConsole/State/EncounterExportState';
 import { NotificationKind } from '@/DevConsole/Value/ConsoleNotification';
@@ -16,7 +16,7 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 const makeEncounter = (uuid: string): Encounter => ({ getUuid: () => uuid }) as unknown as Encounter;
 
 const makeState = (encounterRepository: unknown, exporter: unknown): EncounterExportState =>
-    new EncounterExportState(encounterRepository as EncounterRepository, exporter as EncounterExport, makeLogger());
+    new EncounterExportState(encounterRepository as EncounterRepository, exporter as EncounterExporter, makeLogger());
 
 describe(EncounterExportState, () => {
     it('exports the latest encounter and reports the written file', async () => {

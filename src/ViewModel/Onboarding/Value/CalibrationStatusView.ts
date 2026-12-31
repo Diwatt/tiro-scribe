@@ -1,5 +1,5 @@
 import type { TranslationFunctions } from '@/Localization';
-import { CalibrationStatus } from '@/ViewModel/Onboarding/CalibrationStatus';
+import { CalibrationStatus } from '@/ViewModel/Onboarding/Value/CalibrationStatus';
 
 type Wording = (Ll: TranslationFunctions) => string;
 

@@ -1,4 +1,4 @@
-import { ButtonKind } from '@/Components/Primitives/ButtonKind';
+import { ButtonKind } from '@/Components/Primitive/ButtonKind';
 import { Localization } from '@/Localization';
 import { KitMissingScreen } from '@/Screen/Start/KitMissingScreen';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';

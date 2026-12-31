@@ -24,7 +24,7 @@ const ALLOWED_DOMAINS: Readonly<Record<string, readonly string[]>> = {
     Localization: ['Core', 'Exception'],
     Math: ['Core', 'Exception', 'Security'],
     Navigation: ['Exception'],
-    Pipeline: ['Api', 'Core', 'Entity', 'Exception', 'InferenceModel', 'Localization', 'Math', 'Repository'],
+    Pipeline: ['Api', 'Core', 'Entity', 'Exception', 'InferenceModel', 'Localization', 'Math', 'Repository', 'Security'],
     Repository: ['Core', 'Database', 'Entity', 'Exception', 'InferenceModel', 'Math', 'Search'],
     Retrieval: ['Core', 'Entity', 'Exception', 'InferenceModel', 'Pipeline', 'Repository', 'Search', 'Service'],
     Scenario: [
@@ -74,14 +74,8 @@ const ALLOWED_DOMAINS: Readonly<Record<string, readonly string[]>> = {
     theme: ['Components'],
 };
 
-/** Current reverse dependencies, as `file -> domain`. Shrink this list, never grow it. */
-const LAYER_EXCEPTIONS: readonly string[] = [
-    'src/Components/Patient/PatientRow.tsx -> ViewModel',
-    'src/Pipeline/Step/ProsodyStep.ts -> Service',
-    'src/Pipeline/Step/SpeakerAttributionStep.ts -> Service',
-    'src/Service/EncounterRecorder.ts -> Pipeline',
-    'src/Service/PseudonymSuggester.ts -> Pipeline',
-];
+/** Current reverse dependencies, as `file -> domain`. Empty since lot 18: never grow it. */
+const LAYER_EXCEPTIONS: readonly string[] = [];
 
 interface FileStat {
     path: string;

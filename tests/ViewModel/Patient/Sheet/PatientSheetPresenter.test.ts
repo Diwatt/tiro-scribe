@@ -7,7 +7,7 @@ jest.mock('@/Core/Container', () => ({
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { Encounter, EncounterSummary, NumberedSubject } from '@/Entity';
+import { Encounter, EncounterSummary, NumberedPatient } from '@/Entity';
 import { Localization } from '@/Localization';
 import type { Clock } from '@/Pipeline';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
@@ -43,7 +43,7 @@ const loadedOf = (options: {
 } = {}): LoadedPatientSheet =>
     new LoadedPatientSheet(
         'patient-b',
-        new NumberedSubject('patient-b', 2),
+        new NumberedPatient('patient-b', 2),
         true,
         options.memorableLabel ?? null,
         options.encounters ?? [
@@ -94,7 +94,7 @@ describe('PatientSheetPresenter', () => {
     });
 
     it('leaves the last encounter blank for a patient without encounters', () => {
-        const view = presenter.getView(new LoadedPatientSheet('patient-b', new NumberedSubject('patient-b', 2), true, null, [], null));
+        const view = presenter.getView(new LoadedPatientSheet('patient-b', new NumberedPatient('patient-b', 2), true, null, [], null));
 
         expect(view.hasLastEncounter()).toBe(false);
         expect(view.hasEncounters()).toBe(false);

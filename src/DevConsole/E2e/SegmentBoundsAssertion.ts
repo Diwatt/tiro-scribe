@@ -1,11 +1,11 @@
 import type { AsrSegment } from '@/Entity/AsrSegment';
 import { AssertionResult } from './AssertionResult';
-import type { ExpectedSegmentBounds } from './ExpectedSegmentBounds';
+import type { ExpectedSegmentRange } from './ExpectedSegmentRange';
 
 /** Asserts the persisted ASR segments of one encounter match the golden bounds exactly. */
 export class SegmentBoundsAssertion {
     public constructor(
-        private readonly expected: readonly ExpectedSegmentBounds[],
+        private readonly expected: readonly ExpectedSegmentRange[],
         private readonly actual: readonly AsrSegment[],
     ) {}
 

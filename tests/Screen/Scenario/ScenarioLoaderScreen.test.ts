@@ -3,7 +3,7 @@ jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 import { Localization } from '@/Localization';
 import { ScenarioLoaderScreen } from '@/Scenario/Screen/ScenarioLoaderScreen';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
-import { ScenarioLoaderView } from '@/ViewModel/Scenario/Value/ScenarioLoaderView';
+import { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
 import { ScenarioGuestView } from '@/ViewModel/Scenario/Value/ScenarioGuestView';
 import { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
 import { ScenarioTherapistView } from '@/ViewModel/Scenario/Value/ScenarioTherapistView';
@@ -12,8 +12,8 @@ const localization = new Localization();
 const LL = localization.getLL();
 const formatter = new ScenarioPresenter(localization);
 
-const makePackView = (options: { isRunning?: boolean; pauseLabel?: string | null } = {}): ScenarioLoaderView =>
-    new ScenarioLoaderView(
+const makePackView = (options: { isRunning?: boolean; pauseLabel?: string | null } = {}): ScenarioPackView =>
+    new ScenarioPackView(
         'Pack loader',
         'Loads a local pack.',
         'Sessions go through the real pipeline.',

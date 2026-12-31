@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import type { EncounterSubject } from '@/Entity';
+import type { EncounterPatient } from '@/Entity';
 import { TiroScribeException } from '@/Exception';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
@@ -13,8 +13,8 @@ import {
 } from '@/Pipeline';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { DecimalLabel } from '@/Localization';
-import { VoiceHistoryMeasureView } from './Value/VoiceHistoryMeasureView';
-import { VoiceHistoryPointView } from './Value/VoiceHistoryPointView';
+import { MeasureView } from './Value/MeasureView';
+import { PointView } from './Value/PointView';
 import { VoiceHistoryView } from './Value/VoiceHistoryView';
 
 type Wording = (Ll: TranslationFunctions) => string;
@@ -75,7 +75,7 @@ export class VoiceHistoryPresenter {
         return this.localization.getLL().voiceHistory.loadFailed();
     }
 
-    public getView(subject: EncounterSubject | null, history: VoiceHistory): VoiceHistoryView {
+    public getView(subject: EncounterPatient | null, history: VoiceHistory): VoiceHistoryView {
         const patientName = this.patientFormatter.getSubjectName(subject);
         const Ll = this.localization.getLL();
         const locale = this.localization.getLocale();
@@ -97,7 +97,7 @@ export class VoiceHistoryPresenter {
 
     private getHeadline(
         history: VoiceHistory,
-        measures: readonly VoiceHistoryMeasureView[],
+        measures: readonly MeasureView[],
         Ll: TranslationFunctions,
     ): string {
         if (!history.habitStatus.hasHabit()) {
@@ -133,7 +133,7 @@ export class VoiceHistoryPresenter {
         series: VoiceHistorySeries,
         Ll: TranslationFunctions,
         locale: string,
-    ): VoiceHistoryMeasureView {
+    ): MeasureView {
         const unit = VoiceHistoryPresenter.getRequired(VoiceHistoryPresenter.UNITS, series.kind)(Ll);
         const band = series.habit;
         const points = series.points.map((point) => this.getPoint(point, series.kind, band, unit, Ll, locale));
@@ -141,7 +141,7 @@ export class VoiceHistoryPresenter {
         const firstPoint = points[0];
         const lastPoint = points[points.length - 1];
 
-        return new VoiceHistoryMeasureView(
+        return new MeasureView(
             series.kind,
             VoiceHistoryPresenter.getRequired(VoiceHistoryPresenter.NAMES, series.kind)(Ll),
             unit,
@@ -207,12 +207,12 @@ export class VoiceHistoryPresenter {
         unit: string,
         Ll: TranslationFunctions,
         locale: string,
-    ): VoiceHistoryPointView {
+    ): PointView {
         const value = point.value;
         const valueLabel = value === null ? '—' : `${VoiceHistoryPresenter.getFormattedValue(kind, value, locale)} ${unit}`;
         const isOutOfHabit = VoiceHistoryPresenter.isOutOfHabit(point, band);
 
-        return new VoiceHistoryPointView(
+        return new PointView(
             point.encounterId,
             point.date.local().format(Ll.patientList.dateFormat()),
             value,

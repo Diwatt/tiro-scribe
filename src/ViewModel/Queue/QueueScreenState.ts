@@ -2,7 +2,7 @@ import type { Observable } from '@legendapp/state';
 import { observable } from '@legendapp/state';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import { QueueScreenPresenter } from '@/ViewModel/Queue/QueueScreenPresenter';
 import { QueueState } from '@/ViewModel/Queue/QueueState';
@@ -37,11 +37,11 @@ export class QueueScreenState {
     public openEncounter(encounterUuid: string): void {
         const queued = QueueScreenState.getQueued(this.queueState.queue$.get(), encounterUuid);
         if (queued?.readiness.isReadable === true) {
-            this.appRouter.open(Routes.ENCOUNTER, { encounterUuid });
+            this.appRouter.open(RoutePath.ENCOUNTER, { encounterUuid });
 
             return;
         }
-        this.appRouter.open(Routes.ANALYSIS, { encounterUuid });
+        this.appRouter.open(RoutePath.ANALYSIS, { encounterUuid });
     }
 
     public openCurrent(): void {

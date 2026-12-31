@@ -2,16 +2,16 @@ import type { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { StepKey } from '@/Entity/Value/StepKey';
 import type { Therapist } from '@/Entity/Therapist';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
-import type { StepRequirements } from '../Throttle/Value/StepRequirements';
+import type { StepDemand } from '../Throttle/Value/StepDemand';
 import type { StepJobTiming } from './Value/StepJobTiming';
 
 /**
  * Step - the contract one pipeline step implements (docs/plan-pipeline-
  * live-differe.md § 1). A step is self-describing: its key, its upstream
  * dependencies (graph keys), its cursor job, its model version and its
- * StepRequirements, so the worker and the queue never hard-code a step name - adding
+ * StepDemand, so the worker and the queue never hard-code a step name - adding
  * a step means adding it to the StepGraph, nothing else. The step persists its
  * own output; the worker checkpoints the cursor on the queue item, and a
  * replay is idempotent per segment/range.
@@ -28,7 +28,7 @@ export interface Step {
      * bump. */
     readonly supersededVersions: readonly string[];
     /** What one job demands from the device: the throttle decides, the step only states. */
-    readonly requirements: StepRequirements;
+    readonly requirements: StepDemand;
     /** Whether the step reads the decrypted recording: the audio is released once
      * every audio step of the graph completed, and the boot sweep keeps a file
      * one of them may still re-read. */
@@ -70,7 +70,7 @@ export interface Step {
         encounterId: string,
         cursor: number,
         target: ComputeTarget,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number>;
     /** The timing of the last job this step ran, when it measures one (the

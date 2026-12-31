@@ -1,9 +1,9 @@
 export { EmbeddingIndexPreparer } from './EmbeddingIndexPreparer';
 export { TranscriptSearch } from './TranscriptSearch';
 export { EncounterThemePresence } from './Value/EncounterThemePresence';
-export { EvolutionSearchOptions } from './Value/EvolutionSearchOptions';
+export { EvolutionSearchRequest } from './Value/EvolutionSearchRequest';
 export { EvolutionSearchResult } from './Value/EvolutionSearchResult';
-export { SubjectIndexPreparation } from './Value/SubjectIndexPreparation';
+export { PatientIndexPreparation } from './Value/PatientIndexPreparation';
 export { TranscriptSearchHit } from './Value/TranscriptSearchHit';
-export { TranscriptSearchOptions } from './Value/TranscriptSearchOptions';
+export { TranscriptSearchRequest } from './Value/TranscriptSearchRequest';
 export { TranscriptSearchResult } from './Value/TranscriptSearchResult';

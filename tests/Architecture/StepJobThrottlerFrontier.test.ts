@@ -4,8 +4,8 @@ import { readdirSync } from 'node:fs';
 /**
  * StepJobThrottler frontier - the pipeline and the steps import from the throttle
  * folders only the admission desk class and its contract types:
- * StepJobThrottler, StepRequirements, Permission, Grant, Refusal, Postponement,
- * PassReport, ComputeTarget and ReservedModels. Every device decision (signals, pace policy,
+ * StepJobThrottler, StepDemand, Permission, Grant, Refusal, Postponement,
+ * PassReport, ComputeTarget and ReservedModelCollection. Every device decision (signals, pace policy,
  * model cache, clocks) lives behind the throttler and never crosses. The vocabulary
  * guard keeps the folder's naming clean too: no pacing or choice survives in
  * it - the pace policy decides, the throttle carries the decision.
@@ -18,12 +18,12 @@ const PIPELINE_SOURCES = [
     'src/Pipeline/Step/Step.ts',
     'src/Pipeline/Step/AsrStep.ts',
     'src/Pipeline/Step/VadStep.ts',
-    'src/Pipeline/Step/SegmentingStep.ts',
+    'src/Pipeline/Step/AsrSegmentPlanningStep.ts',
 ] as const;
 
 const ALLOWED_THROTTLE_IMPORTS = [
     'Throttle/StepJobThrottler',
-    'Throttle/Value/StepRequirements',
+    'Throttle/Value/StepDemand',
     'Throttle/Value/Permission',
     'Throttle/Value/Grant',
     'Throttle/Value/Refusal',
@@ -31,7 +31,7 @@ const ALLOWED_THROTTLE_IMPORTS = [
     'Throttle/Value/PassReport',
     'Throttle/Value/ComputeTarget',
     'Throttle/Postponement/Value/Postponement',
-    'ModelLoading/Value/ReservedModels',
+    'ModelLoading/Value/ReservedModelCollection',
 ] as const;
 
 const violationsOf = (content: string): string[] => {
@@ -92,7 +92,7 @@ describe('throttle frontier', () => {
         for (const source of offending) {
             expect(violationsOf(source)).not.toEqual([]);
         }
-        expect(violationsOf("import { StepRequirements } from '../Throttle/Value/StepRequirements';")).toEqual([]);
-        expect(violationsOf("import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';")).toEqual([]);
+        expect(violationsOf("import { StepDemand } from '../Throttle/Value/StepDemand';")).toEqual([]);
+        expect(violationsOf("import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';")).toEqual([]);
     });
 });

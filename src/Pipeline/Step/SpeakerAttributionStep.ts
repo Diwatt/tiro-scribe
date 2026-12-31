@@ -11,16 +11,16 @@ import { SpeakerId, SpeakerModelContract, type TherapistVoiceReference } from '@
 import { Vad } from '@/InferenceModel/Vad';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
-import { PatientMatcher } from '@/Service/PatientMatcher';
-import { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
 import type { EncounterDiarizer } from '../Diarize/EncounterDiarizer';
 import { EncounterDiarizerFactory } from '../Diarize/EncounterDiarizerFactory';
-import { HybridSpeakerPass } from '../Diarize/HybridSpeakerPass';
+import { PatientMatcher } from '../Diarize/PatientMatcher';
+import { TherapistVoiceReferenceLoader } from '../Diarize/TherapistVoiceReferenceLoader';
+import { TurnSpeakerReviser } from '../Diarize/TurnSpeakerReviser';
 import { DiarizationResult } from '../Diarize/Value/DiarizationResult';
 import { VoiceLabel } from '../Diarize/Value/VoiceLabel';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
-import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { StepDemand } from '../Throttle/Value/StepDemand';
 import type { Step } from './Step';
 import { VadStep } from './VadStep';
 
@@ -55,7 +55,7 @@ export class SpeakerAttributionStep implements Step {
     public readonly isCoveredByExistingTranscription = false;
     public readonly isAudioRequired = true;
     public readonly supersededVersions: readonly string[] = ['speaker-campp@1.1.0'];
-    public readonly requirements: StepRequirements = new StepRequirements({
+    public readonly requirements: StepDemand = new StepDemand({
         capabilities: [Vad.CAPABILITY, SpeakerId.CAPABILITY],
         estimatedRamBytes: SpeakerAttributionStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
@@ -67,7 +67,7 @@ export class SpeakerAttributionStep implements Step {
         private readonly encounterRepository: EncounterRepository,
         private readonly vadTrackRepository: EncounterVadTrackRepository,
         private readonly patientMatcher: PatientMatcher,
-        private readonly hybridSpeakerPass: HybridSpeakerPass,
+        private readonly hybridSpeakerPass: TurnSpeakerReviser,
         private readonly logger: AppLogger,
     ) {}
 
@@ -99,7 +99,7 @@ export class SpeakerAttributionStep implements Step {
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted) {
@@ -240,9 +240,9 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(EncounterVadTrackRepository),
             Container.get(PatientMatcher),
-            Container.get(HybridSpeakerPass),
+            Container.get(TurnSpeakerReviser),
             Container.get(AppLogger),
         ),
 );
 
-Container.register(HybridSpeakerPass, () => new HybridSpeakerPass(Container.get(AppLogger)));
+Container.register(TurnSpeakerReviser, () => new TurnSpeakerReviser(Container.get(AppLogger)));

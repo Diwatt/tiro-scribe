@@ -5,9 +5,9 @@ import { useCallback, useEffect } from 'react';
 import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { Container } from '@/Core/Container';
-import { ModelInstallState } from '@/ViewModel/Models/ModelInstallState';
+import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
 import { HomeState } from '@/ViewModel/Home/HomeState';
-import { EncountersHomeScreen } from './Encounter/Home/EncountersHomeScreen';
+import { HomeLayout } from './Encounter/Home/HomeLayout';
 
 export const HomeScreen = observer((): React.JSX.Element => {
     const homeState = Container.get(HomeState);
@@ -26,10 +26,10 @@ export const HomeScreen = observer((): React.JSX.Element => {
 
     return (
         <View style={{ flex: 1 }}>
-            <EncountersHomeScreen
+            <HomeLayout
                 dateLabel={view.dateLabel}
                 recent={view.recent}
-                subjectCard={view.subjectCard}
+                patientCard={view.patientCard}
                 runningPercent={view.runningPercent}
                 runningTitle={view.runningTitle}
                 runningDetail={view.runningDetail}

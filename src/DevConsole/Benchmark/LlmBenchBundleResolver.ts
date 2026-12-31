@@ -51,7 +51,7 @@ export class LlmBenchBundleResolver {
             this.artifactStorage.getArtifact(download.config, 'model').getUri(),
             this.getTokenizerPath(download.config),
             this.artifactStorage.getArtifact(download.config, 'tokenizer_config').getUri(),
-            LlmBenchBundleSource.Catalog,
+            LlmBenchBundleSource.Catalogue,
         );
     }
 

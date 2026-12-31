@@ -1,4 +1,3 @@
-import { AsrBenchmarkResult } from '@/DevConsole/Value/AsrBenchmarkResult';
 import { EncryptionRoundTripTiming } from '@/DevConsole/Value/EncryptionRoundTripTiming';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
 import { BenchCheckReading } from '@/DevConsole/Value/BenchCheckReading';
@@ -50,21 +49,6 @@ describe('BenchCheckReading.getVerdict', () => {
         expect(new BenchCheckReading().getVerdict()).toBe(SmokeCheckStatus.Pending);
     });
 });
-
-describe('AsrBenchmarkResult.create', () => {
-    it('derives the real-time factor from the transcription time', () => {
-        const result = AsrBenchmarkResult.create('hello', 2000, 300, 500);
-
-        expect(result.realTimeFactor).toBe(0.25);
-        expect(result.loadMs).toBe(300);
-        expect(result.transcribeMs).toBe(500);
-    });
-
-    it('reports a zero real-time factor for zero-length audio', () => {
-        expect(AsrBenchmarkResult.create('', 0, 300, 500).realTimeFactor).toBe(0);
-    });
-});
-
 
 describe('WhisperFreeDecodeSegmentResult.fromTranscription', () => {
     it('joins the non-blank segment texts and copies the report counters', () => {

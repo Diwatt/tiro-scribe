@@ -17,7 +17,7 @@ import { router } from 'expo-router';
 import type { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { RouteParameterMissingException } from '@/Exception';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
@@ -25,38 +25,38 @@ const makeLogger = (): AppLogger =>
 const makeRouter = (): AppRouter => new AppRouter(makeLogger());
 
 const OPEN_CASES: readonly { name: string; route: Parameters<AppRouter['open']>[0]; params?: Parameters<AppRouter['open']>[1]; expected: string }[] = [
-    { name: 'a fixed route', route: Routes.QUEUE, expected: '/main/queue' },
+    { name: 'a fixed route', route: RoutePath.QUEUE, expected: '/main/queue' },
     {
         name: 'a path parameter',
-        route: Routes.ENCOUNTER,
+        route: RoutePath.ENCOUNTER,
         params: { encounterUuid: 'enc-1' },
         expected: '/main/encounter/enc-1',
     },
     {
         name: 'path and query parameters',
-        route: Routes.ENCOUNTER,
+        route: RoutePath.ENCOUNTER,
         params: { encounterUuid: 'enc-1', focusStartMs: 1_200 },
         expected: '/main/encounter/enc-1?focusStartMs=1200',
     },
 ];
 
 const REPLACE_CASES: readonly { name: string; route: Parameters<AppRouter['replace']>[0]; params?: Parameters<AppRouter['replace']>[1]; expected: string }[] = [
-    { name: 'a fixed route', route: Routes.HOME, expected: '/main' },
+    { name: 'a fixed route', route: RoutePath.HOME, expected: '/main' },
     {
         name: 'a boolean query parameter',
-        route: Routes.RECORDING,
+        route: RoutePath.RECORDING,
         params: { autoStart: true },
         expected: '/main/recording?autoStart=true',
     },
     {
         name: 'an encoded query parameter',
-        route: Routes.RECORDING,
+        route: RoutePath.RECORDING,
         params: { autoStart: true, patientId: 'patient/1' },
         expected: '/main/recording?autoStart=true&patientId=patient%2F1',
     },
     {
         name: 'several encoded query parameters',
-        route: Routes.ENCOUNTER_SAVED,
+        route: RoutePath.ENCOUNTER_SAVED,
         params: { duration: '1:02', range: '10:00 -> 10:02' },
         expected: '/main/encounter-saved?duration=1%3A02&range=10%3A00%20-%3E%2010%3A02',
     },
@@ -134,7 +134,7 @@ describe('AppRouter', () => {
         });
 
         it('throws instead of pushing when a path parameter is missing', () => {
-            expect(() => makeRouter().open(Routes.ENCOUNTER)).toThrow(RouteParameterMissingException);
+            expect(() => makeRouter().open(RoutePath.ENCOUNTER)).toThrow(RouteParameterMissingException);
             expect(router.push).not.toHaveBeenCalled();
         });
 
@@ -144,7 +144,7 @@ describe('AppRouter', () => {
             });
             const logger = makeLogger();
 
-            new AppRouter(logger).open(Routes.QUEUE);
+            new AppRouter(logger).open(RoutePath.QUEUE);
 
             expect(logger.error).toHaveBeenCalledWith(
                 '[AppRouter] Failed to push path: /main/queue',
@@ -166,7 +166,7 @@ describe('AppRouter', () => {
             });
             const logger = makeLogger();
 
-            new AppRouter(logger).replace(Routes.HOME);
+            new AppRouter(logger).replace(RoutePath.HOME);
 
             expect(logger.error).toHaveBeenCalledWith(
                 '[AppRouter] Failed to replace path: /main',

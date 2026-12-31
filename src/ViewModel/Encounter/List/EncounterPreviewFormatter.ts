@@ -3,8 +3,8 @@ import dayjs from 'dayjs';
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { PatientFormatter } from '../../Wording/PatientFormatter';
-import { EncounterPreview } from './Value/EncounterPreview';
-import type { EncounterPreviewSource } from './Value/EncounterPreviewSource';
+import { EncounterPreviewView } from './Value/EncounterPreviewView';
+import type { LoadedEncounterPreview } from './Value/LoadedEncounterPreview';
 
 /**
  * EncounterPreviewFormatter - the home's recent encounter rows: the displayed
@@ -29,10 +29,10 @@ export class EncounterPreviewFormatter {
     /** One row of the home's recent list: the subject's displayed name (label
      * or pseudonym, generic without a patient), the date and the transcript's
      * opening words as the excerpt. */
-    public getPreview(source: EncounterPreviewSource, now: Dayjs = dayjs()): EncounterPreview {
+    public getPreview(source: LoadedEncounterPreview, now: Dayjs = dayjs()): EncounterPreviewView {
         const patientName = this.patientFormatter.getSubjectName(source.subject);
 
-        return EncounterPreview.fromSource(
+        return EncounterPreviewView.fromSource(
             source,
             patientName,
             this.patientFormatter.getInitial(patientName),
@@ -40,7 +40,7 @@ export class EncounterPreviewFormatter {
         );
     }
 
-    public getPreviews(sources: readonly EncounterPreviewSource[]): EncounterPreview[] {
+    public getPreviews(sources: readonly LoadedEncounterPreview[]): EncounterPreviewView[] {
         return sources.map((source) => this.getPreview(source));
     }
 }

@@ -2,13 +2,13 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { Container } from '@/Core/Container';
-import type { Encounter, EncounterSubject } from '@/Entity';
-import { EncounterSubjectVerdict } from '@/Entity';
+import type { Encounter, EncounterPatient } from '@/Entity';
+import { EncounterPatientVerdict } from '@/Entity';
 import { Localization } from '@/Localization';
 import { Fact } from '@/ViewModel/Patient/Value/Fact';
 import { EncounterRow } from '../Patient/Sheet/Value/EncounterRow';
 import { PatientStatus } from '../Patient/Value/PatientStatus';
-import { PatientSummary } from '../Patient/Value/PatientSummary';
+import { PatientRowView } from '../Patient/Value/PatientRowView';
 import { EncounterHeadingFormatter } from './EncounterHeadingFormatter';
 
 dayjs.extend(relativeTime);
@@ -60,11 +60,11 @@ export class PatientFormatter {
     /** The name a loaded encounter's subject reads by: the label the therapist gave
      * its patient, the patient's numbered pseudonym, or the generic subject label
      * while no patient is attached. */
-    public getSubjectName(subject: EncounterSubject | null): string {
+    public getSubjectName(subject: EncounterPatient | null): string {
         if (subject === null) {
             return this.localization.getLL().encounterScreen.defaultPatientName();
         }
-        if (subject.verdict === EncounterSubjectVerdict.Named) {
+        if (subject.verdict === EncounterPatientVerdict.Named) {
             return subject.label;
         }
 
@@ -104,11 +104,11 @@ export class PatientFormatter {
      * otherwise a patient whose encounters still wait for their passes reads as analysing. */
     public getSummary(
         patientUuid: string,
-        subject: EncounterSubject | null,
+        subject: EncounterPatient | null,
         encountersNewestFirst: readonly Encounter[],
         isAnalysing: boolean,
         isNewVoice = false,
-    ): PatientSummary {
+    ): PatientRowView {
         const patientList = this.localization.getLL().patientList;
         const lastEncounter = encountersNewestFirst[0];
         const displayName = this.getSubjectName(subject);
@@ -125,7 +125,7 @@ export class PatientFormatter {
             statusLabel = patientList.analysing();
         }
 
-        return new PatientSummary(
+        return new PatientRowView(
             patientUuid,
             displayName,
             this.getInitial(displayName),

@@ -1,13 +1,12 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Therapist } from '@/Entity/Therapist';
-import type { CreateTherapistInput } from '@/Security/TherapistAccount';
-import { TherapistAccount } from '@/Security/TherapistAccount';
+import type { CreateTherapistInput } from '@/Security/TherapistAccountCreator';
+import { TherapistAccountCreator } from '@/Security/TherapistAccountCreator';
 import { PasswordStrengthFormatter } from '@/ViewModel/Start/PasswordStrengthFormatter';
 import type { PasswordStrengthView } from '@/ViewModel/Start/Value/PasswordStrengthView';
-import { AbstractState } from './AbstractState';
+import { AbstractStepState } from './AbstractStepState';
 import type { OnboardingFormInput } from './OnboardingSchema';
-import type { AccountSuccessCallback } from './OnboardingStep';
 
 export interface AccountCreationResult {
     therapist: Therapist;
@@ -15,12 +14,15 @@ export interface AccountCreationResult {
     password: string;
 }
 
-export class AccountState extends AbstractState {
+/** Handles the account creation result: called once the account exists, to move on. */
+export type AccountSuccessCallback = (result: AccountCreationResult) => void;
+
+export class AccountState extends AbstractStepState {
     private onSuccess?: AccountSuccessCallback;
 
     public constructor(
         logger: AppLogger,
-        private readonly therapistAccount: TherapistAccount,
+        private readonly therapistAccount: TherapistAccountCreator,
         private readonly passwordStrengthFormatter: PasswordStrengthFormatter,
     ) {
         super(logger);
@@ -62,6 +64,6 @@ export class AccountState extends AbstractState {
 // configuration next to the implementation.  callers just `Container.get`.
 Container.register(AccountState, () => {
     const logger = Container.get(AppLogger);
-    const therapistAccount = Container.get(TherapistAccount);
+    const therapistAccount = Container.get(TherapistAccountCreator);
     return new AccountState(logger, therapistAccount, Container.get(PasswordStrengthFormatter));
 });

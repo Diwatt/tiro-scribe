@@ -4,7 +4,7 @@ import type { RouteName } from './RouteName';
 export type RouteParameterValue = string | number | boolean | null | undefined;
 
 /** Parameters a route accepts: `:name` slots fill the path, the rest become the query string. */
-export interface RouteParams {
+export interface RouteParameterMap {
     readonly [name: string]: RouteParameterValue;
 }
 
@@ -18,7 +18,7 @@ export class Route {
     ) {}
 
     /** Builds the URL: path parameters replace their `:name` slot, extra parameters become query parameters. */
-    public getPath(params: RouteParams = {}): string {
+    public getPath(params: RouteParameterMap = {}): string {
         const remaining = new Map(Object.entries(params));
         const path = this.pattern.replace(Route.PARAMETER_PATTERN, (_match: string, parameter: string) => {
             const value = remaining.get(parameter);

@@ -64,7 +64,7 @@ const createHarness = (options: {
 
     const executorch = {
         load: jest.fn().mockResolvedValue(program),
-        run: jest.fn().mockReturnValue(runOutput),
+        run: jest.fn().mockResolvedValue(runOutput),
     };
 
     const vad = new Vad(

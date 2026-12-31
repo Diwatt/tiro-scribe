@@ -3,13 +3,13 @@ import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
-import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { EncounterPreviewFormatter } from './EncounterPreviewFormatter';
 import { EncounterPreviewLoader } from './EncounterPreviewLoader';
 
 /** EncounterListState - every encounter, newest first, with or without an attributed subject. */
 export class EncounterListState {
-    public readonly previews$: Observable<EncounterPreview[]> = observable<EncounterPreview[]>([]);
+    public readonly previews$: Observable<EncounterPreviewView[]> = observable<EncounterPreviewView[]>([]);
 
     public constructor(
         private readonly previewLoader: EncounterPreviewLoader,

@@ -34,16 +34,16 @@ describe('StepGraph', () => {
     });
 
     it('rejects a dependency on a step no step declares', () => {
-        const steps = graphOf([[StepKey.Segmenting, [StepKey.Vad]]]);
+        const steps = graphOf([[StepKey.AsrSegmentPlanning, [StepKey.Vad]]]);
 
         expect(() => new StepGraph(steps)).toThrow(PipelineException);
-        expect(() => new StepGraph(steps)).toThrow('Step segmenting depends on vad, which no step in the graph declares');
+        expect(() => new StepGraph(steps)).toThrow('Step asr-segment-planning depends on vad, which no step in the graph declares');
     });
 
     it('rejects a cycle with an explicit error naming the stuck steps', () => {
         const steps = graphOf([
-            [StepKey.Vad, [StepKey.Segmenting]],
-            [StepKey.Segmenting, [StepKey.Asr]],
+            [StepKey.Vad, [StepKey.AsrSegmentPlanning]],
+            [StepKey.AsrSegmentPlanning, [StepKey.Asr]],
             [StepKey.Asr, [StepKey.Vad]],
         ]);
 
@@ -60,27 +60,27 @@ describe('StepGraph', () => {
     it('returns the steps in dependency order whatever the declaration order', () => {
         const graph = new StepGraph(
             graphOf([
-                [StepKey.Asr, [StepKey.Segmenting]],
+                [StepKey.Asr, [StepKey.AsrSegmentPlanning]],
                 [StepKey.Vad, []],
-                [StepKey.Segmenting, [StepKey.Vad]],
+                [StepKey.AsrSegmentPlanning, [StepKey.Vad]],
             ]),
         );
 
-        expect(graph.getSteps().map((step) => step.key)).toEqual([StepKey.Vad, StepKey.Segmenting, StepKey.Asr]);
+        expect(graph.getSteps().map((step) => step.key)).toEqual([StepKey.Vad, StepKey.AsrSegmentPlanning, StepKey.Asr]);
     });
 
     it('computes the steps to reset from the declared dependencies', () => {
         const graph = new StepGraph(
             graphOf([
                 [StepKey.Vad, []],
-                [StepKey.Segmenting, [StepKey.Vad]],
-                [StepKey.Asr, [StepKey.Segmenting]],
+                [StepKey.AsrSegmentPlanning, [StepKey.Vad]],
+                [StepKey.Asr, [StepKey.AsrSegmentPlanning]],
                 [StepKey.Prosody, []],
             ]),
         );
 
-        expect(graph.computeStepsToReset(StepKey.Vad)).toEqual([StepKey.Vad, StepKey.Segmenting, StepKey.Asr]);
-        expect(graph.computeStepsToReset(StepKey.Segmenting)).toEqual([StepKey.Segmenting, StepKey.Asr]);
+        expect(graph.computeStepsToReset(StepKey.Vad)).toEqual([StepKey.Vad, StepKey.AsrSegmentPlanning, StepKey.Asr]);
+        expect(graph.computeStepsToReset(StepKey.AsrSegmentPlanning)).toEqual([StepKey.AsrSegmentPlanning, StepKey.Asr]);
         expect(graph.computeStepsToReset(StepKey.Asr)).toEqual([StepKey.Asr]);
         expect(graph.computeStepsToReset(StepKey.Prosody)).toEqual([StepKey.Prosody]);
     });
@@ -125,7 +125,7 @@ describe('StepGraph', () => {
     });
 
     it('releases the audio at once when the graph declares no audio step', () => {
-        expect(new StepGraph(graphOf([[StepKey.Segmenting, []]])).isAudioConsumed([])).toBe(true);
+        expect(new StepGraph(graphOf([[StepKey.AsrSegmentPlanning, []]])).isAudioConsumed([])).toBe(true);
     });
 
     describe('the shipped graph', () => {
@@ -133,8 +133,8 @@ describe('StepGraph', () => {
             new StepGraph(
                 graphOf([
                     [StepKey.Vad, []],
-                    [StepKey.Segmenting, [StepKey.Vad]],
-                    [StepKey.Asr, [StepKey.Segmenting]],
+                    [StepKey.AsrSegmentPlanning, [StepKey.Vad]],
+                    [StepKey.Asr, [StepKey.AsrSegmentPlanning]],
                     [StepKey.SpeakerAttribution, [StepKey.Asr]],
                 ]),
             );
@@ -144,14 +144,14 @@ describe('StepGraph', () => {
                 graphOf([
                     [StepKey.SpeakerAttribution, [StepKey.Asr]],
                     [StepKey.Vad, []],
-                    [StepKey.Asr, [StepKey.Segmenting]],
-                    [StepKey.Segmenting, [StepKey.Vad]],
+                    [StepKey.Asr, [StepKey.AsrSegmentPlanning]],
+                    [StepKey.AsrSegmentPlanning, [StepKey.Vad]],
                 ]),
             );
 
             expect(graph.getSteps().map((step) => step.key)).toEqual([
                 StepKey.Vad,
-                StepKey.Segmenting,
+                StepKey.AsrSegmentPlanning,
                 StepKey.Asr,
                 StepKey.SpeakerAttribution,
             ]);
@@ -170,7 +170,7 @@ describe('StepGraph', () => {
         it('a vad change rewinds every downstream step', () => {
             expect(shippedGraph().computeStepsToReset(StepKey.Vad)).toEqual([
                 StepKey.Vad,
-                StepKey.Segmenting,
+                StepKey.AsrSegmentPlanning,
                 StepKey.Asr,
                 StepKey.SpeakerAttribution,
             ]);

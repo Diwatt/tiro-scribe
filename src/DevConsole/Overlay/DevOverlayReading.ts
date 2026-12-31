@@ -1,7 +1,7 @@
 import { StepKey } from '@/Entity';
 import { ActivityPhase, PipelineActivityReading, WaitReason } from '@/Pipeline';
 import { PhoneReading } from './PhoneReading';
-import type { QueueCounts } from './QueueCounts';
+import type { QueueOccupancy } from './QueueOccupancy';
 
 /**
  * DevOverlayReading - one display-ready reading for the dev overlay: the
@@ -16,7 +16,7 @@ export class DevOverlayReading {
         public readonly activity: PipelineActivityReading,
         public readonly nbAsrSegments: number | null,
         public readonly device: PhoneReading,
-        public readonly queue: QueueCounts | null,
+        public readonly queue: QueueOccupancy | null,
     ) {}
 
     /** The state before the pipeline ran and the pushes answered. */
@@ -44,7 +44,7 @@ export class DevOverlayReading {
         if (job.step === StepKey.SpeakerAttribution) {
             return `Speaker attribution · ${elapsed}`;
         }
-        if (job.step === StepKey.Segmenting) {
+        if (job.step === StepKey.AsrSegmentPlanning) {
             return `Segmenting · ${elapsed}`;
         }
 

@@ -9,13 +9,13 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
-import { Encounter, EncounterSubject, NamedSubject, NumberedSubject, Patient } from '@/Entity';
+import { Encounter, EncounterPatient, NamedPatient, NumberedPatient, Patient } from '@/Entity';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
@@ -43,30 +43,31 @@ const ENCOUNTER = new Encounter({
 });
 
 const SUMMARY_PATIENT_SUMMARIES = [
-    new PatientSummary(CONFIRMED_UUID, 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
-    new PatientSummary(PROVISIONAL_UUID, 'Subject 2', '2', '', '1 encounter', PatientStatus.NewVoice, 'New voice'),
-    new PatientSummary('patient-other', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
+    new PatientRowView(CONFIRMED_UUID, 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
+    new PatientRowView(PROVISIONAL_UUID, 'Subject 2', '2', '', '1 encounter', PatientStatus.NewVoice, 'New voice'),
+    new PatientRowView('patient-other', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
 ];
 
 interface StateOptions {
     loaded?: LoadedVoiceIdentification | null;
     proposedNames?: readonly string[];
-    suggestionFailure?: boolean;
 }
 
 const loadedOf = (options: {
     isProvisional?: boolean;
-    closest?: EncounterSubject | null;
+    closest?: EncounterPatient | null;
     summaryParagraphs?: readonly string[];
+    pseudonymProposals?: readonly string[];
     patientUuid?: string;
 } = {}): LoadedVoiceIdentification =>
     new LoadedVoiceIdentification(
         ENCOUNTER,
         options.patientUuid ?? PROVISIONAL_UUID,
-        new NumberedSubject(options.patientUuid ?? PROVISIONAL_UUID, 2),
+        new NumberedPatient(options.patientUuid ?? PROVISIONAL_UUID, 2),
         options.isProvisional ?? true,
         options.summaryParagraphs ?? ['First paragraph.', 'Second paragraph.'],
-        options.closest === undefined ? new NamedSubject(CONFIRMED_UUID, 'The wolf man') : options.closest,
+        options.pseudonymProposals ?? ['The open door', 'The long winter', 'The quiet shore'],
+        options.closest === undefined ? new NamedPatient(CONFIRMED_UUID, 'The wolf man') : options.closest,
     );
 
 const makeLogger = (): AppLogger =>
@@ -82,16 +83,12 @@ const makeState = (options: StateOptions = {}) => {
     const patientRepository = { setMemorableLabel: jest.fn(async () => {}) };
     const patientListState = {
         load: jest.fn(async () => {}),
-        patients$: { get: (): readonly PatientSummary[] => SUMMARY_PATIENT_SUMMARIES },
+        patients$: { get: (): readonly PatientRowView[] => SUMMARY_PATIENT_SUMMARIES },
     };
-    const suggest = options.suggestionFailure
-        ? jest.fn(async (): Promise<readonly string[]> => {
-              throw new Error('suggestion failed');
-          })
-        : jest.fn(
-              async (): Promise<readonly string[]> =>
-                  options.proposedNames ?? ['The open door', 'The long winter', 'The wolf man'],
-          );
+    const suggest = jest.fn(
+        async (): Promise<readonly string[]> =>
+            options.proposedNames ?? ['The open door', 'The long winter', 'The wolf man'],
+    );
     const loaded = 'loaded' in options ? options.loaded : loadedOf();
     const loader = { load: jest.fn().mockResolvedValue(loaded ?? null) };
     const state = new VoiceIdentificationState(
@@ -124,7 +121,7 @@ describe('VoiceIdentificationState', () => {
 
             await state.load('enc-1');
 
-            expect(appRouter.replace).toHaveBeenCalledWith(Routes.HOME);
+            expect(appRouter.replace).toHaveBeenCalledWith(RoutePath.HOME);
             expect(state.view$.get().verdict).toBe(ScreenLoadVerdict.Loading);
         });
 
@@ -160,23 +157,26 @@ describe('VoiceIdentificationState', () => {
             });
         });
 
-        it('suggests symbolic names right away for a confirmed unnamed first subject', async () => {
+        it('exposes the summary-time proposals for a confirmed unnamed first subject without calling the model', async () => {
             const { state, suggest } = makeState({
-                loaded: loadedOf({ isProvisional: false, patientUuid: 'patient-first', closest: null }),
-                proposedNames: ['The open door', 'The long winter', 'The wolf man'],
+                loaded: loadedOf({
+                    isProvisional: false,
+                    patientUuid: 'patient-first',
+                    closest: null,
+                    pseudonymProposals: ['The open door', 'The long winter', 'The wolf man'],
+                }),
             });
 
             await state.load('enc-1');
 
             expect(viewOf(state).isProvisional).toBe(false);
-            expect(suggest).toHaveBeenCalledWith('First paragraph.\n\nSecond paragraph.');
+            expect(suggest).not.toHaveBeenCalled();
             expect(state.proposals$.get()).toEqual(['The open door', 'The long winter', 'The wolf man']);
         });
 
-        it('keeps the proposals empty when the suggester fails during load', async () => {
+        it('keeps the proposals empty when the summary carries none', async () => {
             const { state } = makeState({
-                loaded: loadedOf({ isProvisional: false, patientUuid: 'patient-first', closest: null }),
-                suggestionFailure: true,
+                loaded: loadedOf({ isProvisional: false, patientUuid: 'patient-first', closest: null, pseudonymProposals: [] }),
             });
 
             await state.load('enc-1');
@@ -215,7 +215,7 @@ describe('VoiceIdentificationState', () => {
                 'enc-1',
                 CONFIRMED_UUID,
             );
-            expect(appRouter.replace).toHaveBeenCalledWith(Routes.PATIENT, { patientUuid: CONFIRMED_UUID });
+            expect(appRouter.replace).toHaveBeenCalledWith(RoutePath.PATIENT, { patientUuid: CONFIRMED_UUID });
         });
 
         it('does nothing without a closest subject', async () => {
@@ -242,7 +242,7 @@ describe('VoiceIdentificationState', () => {
                 'enc-1',
                 'patient-other',
             );
-            expect(appRouter.replace).toHaveBeenCalledWith(Routes.PATIENT, { patientUuid: 'patient-other' });
+            expect(appRouter.replace).toHaveBeenCalledWith(RoutePath.PATIENT, { patientUuid: 'patient-other' });
             expect(state.isSelectorOpen$.get()).toBe(false);
             expect(state.query$.get()).toBe('');
         });
@@ -308,17 +308,16 @@ describe('VoiceIdentificationState', () => {
     });
 
     describe('naming zone', () => {
-        it('confirms a provisional subject once, then asks for names', async () => {
+        it('confirms a provisional subject once, then exposes the summary-time names without loading the model', async () => {
             const { state, encounterRepository, suggest } = makeState();
             await state.load('enc-1');
-            suggest.mockClear();
 
             await state.openNameZone();
 
             expect(encounterRepository.confirmProvisionalPatient).toHaveBeenCalledWith('enc-1');
             expect(state.isNameZoneOpen$.get()).toBe(true);
-            expect(suggest).toHaveBeenCalledTimes(1);
-            expect(state.proposals$.get()).toHaveLength(3);
+            expect(suggest).not.toHaveBeenCalled();
+            expect(state.proposals$.get()).toEqual(['The open door', 'The long winter', 'The quiet shore']);
         });
 
         it('never confirms twice when the zone is opened again', async () => {
@@ -336,13 +335,13 @@ describe('VoiceIdentificationState', () => {
                 loaded: loadedOf({ isProvisional: false, patientUuid: 'patient-first', closest: null }),
             });
             await state.load('enc-1');
-            suggest.mockClear();
 
             await state.openNameZone();
 
             expect(encounterRepository.confirmProvisionalPatient).not.toHaveBeenCalled();
             expect(state.isNameZoneOpen$.get()).toBe(true);
-            expect(suggest).toHaveBeenCalledTimes(1);
+            expect(suggest).not.toHaveBeenCalled();
+            expect(state.proposals$.get()).toHaveLength(3);
         });
 
         it('keeps the zone closed and surfaces the error when the confirmation fails', async () => {
@@ -384,6 +383,18 @@ describe('VoiceIdentificationState', () => {
 
             expect(suggest).not.toHaveBeenCalled();
             expect(state.proposals$.get()).toEqual([]);
+        });
+
+        it('replaces the proposals with the regenerated names', async () => {
+            const { state, suggest } = makeState({
+                proposedNames: ['The quiet shore', 'The open door', 'The long winter'],
+            });
+            await state.load('enc-1');
+
+            await state.suggestNames();
+
+            expect(suggest).toHaveBeenCalledWith('First paragraph.\n\nSecond paragraph.', 'fr');
+            expect(state.proposals$.get()).toEqual(['The quiet shore', 'The open door', 'The long winter']);
         });
 
         it('keeps the proposals empty when a regeneration fails', async () => {

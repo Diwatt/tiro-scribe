@@ -1,6 +1,6 @@
 import { TiroDsp } from 'tiro-dsp';
 import { SpectrogramException } from '@/Exception';
-import { LogMelSpectrogramOptions, MelFilterBankOptions, MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
+import { LogMelSpectrogramGeometry, MelFilterBankGeometry, MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
 
 let mockDsp: { computeLogMelSpectrogram: jest.Mock; computeMelFilterBank: jest.Mock };
 
@@ -31,7 +31,7 @@ describe('MelSpectrogramExtractor', () => {
             computeLogMelSpectrogram: jest.fn().mockResolvedValue(createFloat32Buffer([0.5, 0.25, 0.75, 1.25])),
             computeMelFilterBank: jest.fn(),
         };
-        const options = new LogMelSpectrogramOptions(16000, 2, 10, 25, 0.97);
+        const options = new LogMelSpectrogramGeometry(16000, 2, 10, 25, 0.97);
 
         const spectrogram = await createExtractor().extractLogMelSpectrogram(Int16Array.from([1, 256]), options);
 
@@ -54,7 +54,7 @@ describe('MelSpectrogramExtractor', () => {
             computeLogMelSpectrogram: jest.fn(),
             computeMelFilterBank: jest.fn().mockResolvedValue(createFloat32Buffer([1, 2, 3, 4])),
         };
-        const options = new MelFilterBankOptions(16000, 4, 10, 25);
+        const options = new MelFilterBankGeometry(16000, 4, 10, 25);
 
         const spectrogram = await createExtractor().extractMelFilterBank(Int16Array.from([-1, 512]), options);
 
@@ -75,7 +75,7 @@ describe('MelSpectrogramExtractor', () => {
             computeLogMelSpectrogram: jest.fn(),
             computeMelFilterBank: jest.fn(),
         };
-        const options = new LogMelSpectrogramOptions(16000, 2, 10, 25, 0.97);
+        const options = new LogMelSpectrogramGeometry(16000, 2, 10, 25, 0.97);
 
         await expect(createExtractor().extractLogMelSpectrogram(new Int16Array(0), options)).rejects.toThrow(
             SpectrogramException,
@@ -88,7 +88,7 @@ describe('MelSpectrogramExtractor', () => {
             computeLogMelSpectrogram: jest.fn(),
             computeMelFilterBank: jest.fn(),
         };
-        const options = new MelFilterBankOptions(16000, 4, 10, 25);
+        const options = new MelFilterBankGeometry(16000, 4, 10, 25);
 
         await expect(createExtractor().extractMelFilterBank(new Int16Array(0), options)).rejects.toThrow(
             SpectrogramException,
@@ -101,7 +101,7 @@ describe('MelSpectrogramExtractor', () => {
             computeLogMelSpectrogram: jest.fn().mockRejectedValue(new Error('NATIVE_DSP_FAILED')),
             computeMelFilterBank: jest.fn(),
         };
-        const options = new LogMelSpectrogramOptions(16000, 2, 10, 25, 0.97);
+        const options = new LogMelSpectrogramGeometry(16000, 2, 10, 25, 0.97);
 
         await expect(createExtractor().extractLogMelSpectrogram(Int16Array.from([1, 256]), options)).rejects.toThrow(
             'NATIVE_DSP_FAILED',

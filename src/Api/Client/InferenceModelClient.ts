@@ -3,20 +3,20 @@
  * To remove client-side triage entirely, add optional ?language= to GET /inference-models and have the server return one variant per capability.
  */
 
-import type { SystemVerifier } from '@/Service/SystemVerifier';
+import type { ModelRequirementEvaluator } from '@/Service/ModelRequirementEvaluator';
 import type { Client } from '../generated/client/Index';
 import { getInferenceModels } from '../generated/Sdk';
 import type { InferenceModel, InferenceModelVariant } from '../generated/Types';
 import { AbstractClient } from './AbstractClient';
 
 /** Extended variant type with optional requirements for system capability checks. */
-export type InferenceModelVariantWithRequirements = InferenceModelVariant & {
+export type InferenceModelVariantWithDemand = InferenceModelVariant & {
     requirements?: Record<string, string>;
 };
 
 /** Configuration for a model including files, version, and capability. Derived from generated InferenceModelVariant. */
 export type ModelConfig = Pick<
-    InferenceModelVariantWithRequirements,
+    InferenceModelVariantWithDemand,
     'id' | 'version' | 'files' | 'minAppVersion' | 'requirements'
 > & {
     capability: string;
@@ -28,14 +28,14 @@ export type InferenceModelMap = Record<string, InferenceModel>;
 export class InferenceModelClient extends AbstractClient {
     public constructor(
         protected readonly client: Client,
-        private readonly systemVerifier: SystemVerifier,
+        private readonly systemVerifier: ModelRequirementEvaluator,
     ) {
         super(client);
     }
 
     /** Resolves one config per capability; preferredVariantId forces one variant by id. */
     public async getInferenceModels(appLanguage?: string, preferredVariantId?: string): Promise<Record<string, ModelConfig>> {
-        const list = await this.fetchWithCachedData<InferenceModel[]>(
+        const list = await this.fetchSharedData<InferenceModel[]>(
             () => getInferenceModels({ client: this.client, throwOnError: true }),
             'inference-models',
         );
@@ -43,7 +43,7 @@ export class InferenceModelClient extends AbstractClient {
 
         for (const model of list) {
             const variant = await this.resolveVariant(
-                model.variants as InferenceModelVariantWithRequirements[],
+                model.variants as InferenceModelVariantWithDemand[],
                 appLanguage,
                 preferredVariantId,
             );
@@ -72,12 +72,12 @@ export class InferenceModelClient extends AbstractClient {
     }
 
     private async resolveVariant(
-        variants: InferenceModelVariantWithRequirements[],
+        variants: InferenceModelVariantWithDemand[],
         appLanguage?: string,
         preferredVariantId?: string,
-    ): Promise<InferenceModelVariantWithRequirements | null> {
+    ): Promise<InferenceModelVariantWithDemand | null> {
         // Filter variants asynchronously to keep only those supported by the system
-        const validVariants: InferenceModelVariantWithRequirements[] = [];
+        const validVariants: InferenceModelVariantWithDemand[] = [];
         for (const variant of variants) {
             if (await this.systemVerifier.isSupported(variant.requirements)) {
                 validVariants.push(variant);

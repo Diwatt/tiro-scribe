@@ -7,7 +7,7 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationRateAnalyzer,
     ProsodyMeasurePolicy,
@@ -20,8 +20,8 @@ import {
 const turnOf = (id: string, startTime = 0, endTime = 1_000): SpeechTurn =>
     new SpeechTurn(id, startTime, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0);
 
-const rowOf = (turnId: string, nbSyllables: number | null): TurnProsodyMetrics =>
-    new TurnProsodyMetrics({ encounterId: 'encounter-1', turnId, nbSyllables });
+const rowOf = (turnId: string, nbSyllables: number | null): TurnProsodyRecord =>
+    new TurnProsodyRecord({ encounterId: 'encounter-1', turnId, nbSyllables });
 
 const traceOf = (...intervals: readonly [number, number][]): VoiceActivityTrace =>
     new VoiceActivityTrace(intervals.map(([startMs, endMs]) => new VoicedInterval(startMs, endMs)));

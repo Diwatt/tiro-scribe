@@ -5,13 +5,13 @@ import { PillButton, SegmentedControl, SwitchRow, Tag, TagSize, Text } from '@/C
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PreEncounterPatientRecap } from './PreEncounterPatientRecap';
 
 interface Props {
     isManual: boolean;
     hasPatients: boolean;
-    patient?: PatientSummary;
+    patient?: PatientRowView;
     lastSummary?: string;
     checks: readonly string[];
     isDoNotDisturb?: boolean;

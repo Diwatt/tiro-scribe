@@ -8,7 +8,7 @@ import type { TextEmbedderRunner } from '@/InferenceModel';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TranscriptChunkRepository, TranscriptChunkMatch } from '@/Repository';
 import type { LexicalSearchScope } from '@/Repository/Value/LexicalSearchScope';
-import { EvolutionSearchOptions, TranscriptSearch, TranscriptSearchOptions } from '@/Retrieval';
+import { EvolutionSearchRequest, TranscriptSearch, TranscriptSearchRequest } from '@/Retrieval';
 import { ChunkVector, PatientChunkVectorLoader } from '@/Service';
 
 dayjs.extend(utc);
@@ -131,7 +131,7 @@ describe(TranscriptSearch, () => {
             harness.chunkRepository.chunks = [denseLeader, lexicalLeader, fusedOnly];
             harness.chunkRepository.lexicalMatches = [matchOf(lexicalLeader, true), matchOf(fusedOnly, false)];
 
-            const result = await harness.service.searchTopK('mere', new TranscriptSearchOptions(5));
+            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
 
             expect(harness.chunkRepository.findByFilter).toHaveBeenCalledTimes(1);
             expect(result.hits.map((hit) => hit.chunkId)).toEqual(['chunk-b', 'chunk-c', 'chunk-a']);
@@ -165,7 +165,7 @@ describe(TranscriptSearch, () => {
             harness.chunkRepository.chunks = [firstChunk, secondChunk];
             harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf([firstChunk]));
 
-            const allPatients = await harness.service.searchTopK('mere', new TranscriptSearchOptions(5));
+            const allPatients = await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
             expect(allPatients.hits.map((hit) => hit.chunkId)).toEqual(['chunk-first', 'chunk-second']);
             expect(harness.vectorLoader.getVectors).not.toHaveBeenCalled();
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.patientId).toBeNull();
@@ -174,7 +174,7 @@ describe(TranscriptSearch, () => {
             harness.chunkRepository.searchLexical.mockClear();
             const onePatient = await harness.service.searchTopK(
                 'mere',
-                new TranscriptSearchOptions(5, 'patient-1'),
+                new TranscriptSearchRequest(5, 'patient-1'),
             );
             expect(harness.vectorLoader.getVectors).toHaveBeenCalledWith('patient-1');
             expect(harness.chunkRepository.findByFilter).not.toHaveBeenCalled();
@@ -196,14 +196,14 @@ describe(TranscriptSearch, () => {
             });
             harness.chunkRepository.chunks = [patientChunk, therapistChunk];
 
-            const everySpeaker = await harness.service.searchTopK('mere', new TranscriptSearchOptions(5));
+            const everySpeaker = await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
             expect(everySpeaker.hits.map((hit) => hit.chunkId)).toEqual(['chunk-therapist', 'chunk-patient']);
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.speakerLabel).toBeNull();
 
             harness.chunkRepository.searchLexical.mockClear();
             const patientsOnly = await harness.service.searchTopK(
                 'mere',
-                new TranscriptSearchOptions(5, null, null, 'patient'),
+                new TranscriptSearchRequest(5, null, null, 'patient'),
             );
             expect(patientsOnly.hits.map((hit) => hit.chunkId)).toEqual(['chunk-patient']);
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.speakerLabel).toBe('patient');
@@ -221,7 +221,7 @@ describe(TranscriptSearch, () => {
                 matchOf(exactChunk, true),
             ];
 
-            const result = await harness.service.searchTopK('mere', new TranscriptSearchOptions(5));
+            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
             const hitsByChunkId = new Map(result.hits.map((hit) => [hit.chunkId, hit]));
 
             expect(hitsByChunkId.get('chunk-exact')?.isExactMatch).toBe(true);
@@ -239,7 +239,7 @@ describe(TranscriptSearch, () => {
                 makeChunk('chunk-c', 'encounter-1', { similarity: 0.7 }),
             ];
 
-            const result = await harness.service.searchTopK('mere', new TranscriptSearchOptions(2));
+            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest(2));
 
             expect(result.hits).toHaveLength(2);
             expect(result.totalPassageCount).toBe(3);
@@ -258,7 +258,7 @@ describe(TranscriptSearch, () => {
 
             const result = await harness.service.searchTopK(
                 'mere',
-                new TranscriptSearchOptions(5, null, ['encounter-1']),
+                new TranscriptSearchRequest(5, null, ['encounter-1']),
             );
 
             expect(result.hits.map((hit) => hit.chunkId)).toEqual(['chunk-first']);
@@ -275,19 +275,19 @@ describe(TranscriptSearch, () => {
 
             await harness.service.searchTopK(
                 'mere',
-                new TranscriptSearchOptions(5, null, null, null, 'en'),
+                new TranscriptSearchRequest(5, null, null, null, 'en'),
             );
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.languageTag).toBe('en');
 
             harness.chunkRepository.searchLexical.mockClear();
             await harness.service.searchTopK(
                 'mere',
-                new TranscriptSearchOptions(5, null, ['encounter-1']),
+                new TranscriptSearchRequest(5, null, ['encounter-1']),
             );
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.languageTag).toBe('en');
 
             harness.chunkRepository.searchLexical.mockClear();
-            await harness.service.searchTopK('mere', new TranscriptSearchOptions(5));
+            await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.languageTag).toBe('fr');
         });
     });
@@ -307,7 +307,7 @@ describe(TranscriptSearch, () => {
                 vectorsOf([absentChunk, bestChunk, otherChunk]),
             );
 
-            const result = await harness.service.searchEvolution('mere', new EvolutionSearchOptions('patient-1'));
+            const result = await harness.service.searchEvolution('mere', new EvolutionSearchRequest('patient-1'));
 
             expect(harness.chunkRepository.searchLexical).not.toHaveBeenCalled();
             expect(result.encounters.map((presence) => presence.encounterId)).toEqual([
@@ -356,9 +356,9 @@ describe(TranscriptSearch, () => {
                 ]),
             );
 
-            const result = await harness.service.searchEvolution('mere', new EvolutionSearchOptions('patient-1'));
+            const result = await harness.service.searchEvolution('mere', new EvolutionSearchRequest('patient-1'));
 
-            expect(EvolutionSearchOptions.DEFAULT_MIN_SIMILARITY).toBe(0.42);
+            expect(EvolutionSearchRequest.DEFAULT_MIN_SIMILARITY).toBe(0.42);
             expect(result.encounters[0]?.isPresent).toBe(true);
             expect(result.encounters[1]?.isPresent).toBe(false);
         });
@@ -373,7 +373,7 @@ describe(TranscriptSearch, () => {
 
             const result = await harness.service.searchEvolution(
                 'mere',
-                new EvolutionSearchOptions('patient-1', null, 0.85),
+                new EvolutionSearchRequest('patient-1', null, 0.85),
             );
 
             expect(result.encounters[0]?.isPresent).toBe(false);
@@ -394,14 +394,14 @@ describe(TranscriptSearch, () => {
 
             const everySpeaker = await harness.service.searchEvolution(
                 'mere',
-                new EvolutionSearchOptions('patient-1'),
+                new EvolutionSearchRequest('patient-1'),
             );
             expect(everySpeaker.encounters[0]?.isPresent).toBe(true);
             expect(everySpeaker.encounters[0]?.bestHit?.speakerLabel).toBe('therapist');
 
             const patientsOnly = await harness.service.searchEvolution(
                 'mere',
-                new EvolutionSearchOptions('patient-1', 'patient'),
+                new EvolutionSearchRequest('patient-1', 'patient'),
             );
             expect(patientsOnly.encounters[0]?.isPresent).toBe(false);
             expect(patientsOnly.encounters[0]?.isIndexed).toBe(true);

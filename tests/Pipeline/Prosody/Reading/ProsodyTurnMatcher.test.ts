@@ -4,14 +4,14 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { ProsodyTurnMatcher } from '@/Pipeline';
 
 const turnOf = (id: string, startTime: number): SpeechTurn =>
     new SpeechTurn(id, startTime, startTime + 1_000, 'texte', 'patient', 0.9, 'fr', 1, 0);
 
-const rowOf = (turnId: string): TurnProsodyMetrics =>
-    new TurnProsodyMetrics({ encounterId: 'encounter-1', turnId, medianPitchHz: 200 });
+const rowOf = (turnId: string): TurnProsodyRecord =>
+    new TurnProsodyRecord({ encounterId: 'encounter-1', turnId, medianPitchHz: 200 });
 
 describe('ProsodyTurnMatcher', () => {
     const matcher = (): ProsodyTurnMatcher => new ProsodyTurnMatcher();

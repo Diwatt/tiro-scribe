@@ -5,11 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Surface, useTheme } from 'react-native-paper';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text } from '@/Components/Primitives';
+import { Text } from '@/Components/Primitive';
 import { ActivityStatus } from '@/Entity';
 import type { ExtendedTheme } from '@/theme/AppTheme';
 import { getThemeColorsForStatusState } from '@/theme/AppTheme';
-import { ActivityStatusState } from '../Status/ActivityStatusState';
+import { ActivityStatusMapping } from '../Status/ActivityStatusMapping';
 
 // layout/constants for the bar. grouped into one object to keep the
 // top of the file tidy and make it easier to tweak values together.
@@ -68,7 +68,7 @@ export function GlobalActivityBar(props: GlobalActivityBarProps): React.JSX.Elem
     const statusColors =
         status === ActivityStatus.Ready
             ? null
-            : getThemeColorsForStatusState(theme, ActivityStatusState.get(status));
+            : getThemeColorsForStatusState(theme, ActivityStatusMapping.get(status));
     const displayMessage = message || '';
 
     const getStatusIcon = () => {

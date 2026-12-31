@@ -3,7 +3,7 @@ import { StepKey } from '@/Entity/Value/StepKey';
 import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
 import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
 import { Adjustment } from '@/Pipeline/Throttle/Cooldown/Value/Adjustment';
@@ -44,7 +44,7 @@ const finishedJobOf = (timing: StepJobTiming | null = null): FinishedStepJob =>
     new FinishedStepJob(StepKey.Asr, 1000, true, timing);
 
 const grantOf = (): Grant =>
-    new Grant(new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS), ReservedModels.create(new Map()));
+    new Grant(new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS), ReservedModelCollection.create(new Map()));
 
 describe('Telemetry', () => {
     it('logs the asked job with the device context, the decision, the reason and the pace', () => {

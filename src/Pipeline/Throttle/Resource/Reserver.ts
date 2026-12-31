@@ -4,7 +4,7 @@ import type { DeviceState } from '../../DeviceState/Value/DeviceState';
 import { ModelCache } from '../../ModelLoading/ModelCache';
 import { WaitReason } from '../Postponement/Value/WaitReason';
 import { ComputeTarget, ExecutionBackend } from '../Value/ComputeTarget';
-import type { StepRequirements } from '../Value/StepRequirements';
+import type { StepDemand } from '../Value/StepDemand';
 import { Reservation } from './Value/Reservation';
 import type { ReservationAttempt } from './Value/ReservationAttempt';
 import { Shortage } from './Value/Shortage';
@@ -26,7 +26,7 @@ export class Reserver {
 
     /** @throws {Error} When the compute-target probe fails - the reservation
      * it would leave locked is released first. */
-    public async reserve(requirements: StepRequirements, deviceState: DeviceState): Promise<ReservationAttempt> {
+    public async reserve(requirements: StepDemand, deviceState: DeviceState): Promise<ReservationAttempt> {
         try {
             await this.models.freeExcept(requirements.capabilities);
             await this.models.load(requirements, deviceState.memory);
@@ -68,7 +68,7 @@ export class Reserver {
 
     /** The compute target of a job whose models are already reserved: a
      * failing probe releases the reservation before the error propagates. */
-    private async getTargetOfReserved(requirements: StepRequirements): Promise<ComputeTarget> {
+    private async getTargetOfReserved(requirements: StepDemand): Promise<ComputeTarget> {
         try {
             return await this.getTarget(requirements);
         } catch (error) {
@@ -78,7 +78,7 @@ export class Reserver {
         }
     }
 
-    private async getTarget(requirements: StepRequirements): Promise<ComputeTarget> {
+    private async getTarget(requirements: StepDemand): Promise<ComputeTarget> {
         if (!requirements.canUseAccelerator || !(await this.isAcceleratorAvailable())) {
             return new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS);
         }

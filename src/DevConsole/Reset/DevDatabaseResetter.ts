@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { ModelCache, PipelineActivity, PipelineLifecycle, PipelineWorker, StepJobThrottler } from '@/Pipeline';
 import { AppStartup } from '@/ViewModel/Start/AppStartup';
-import { VaultLifecycle } from '@/ViewModel/Start/VaultLifecycle';
+import { VaultFileStore } from '@/ViewModel/Start/VaultFileStore';
 import { DevResetException } from '../Exception/DevResetException';
 import { E2eScenarioState } from '../State/E2eScenarioState';
 import { StepRunState } from '../State/StepRunState';
@@ -22,7 +22,7 @@ export class DevDatabaseResetter {
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly syntheticMicrophone: SyntheticMicrophoneState,
         private readonly e2eScenarioState: E2eScenarioState,
-        private readonly vaultLifecycle: VaultLifecycle,
+        private readonly vaultLifecycle: VaultFileStore,
         private readonly filePurger: DevResetFilePurger,
         private readonly logger: AppLogger,
         private readonly reloadApp: () => void,
@@ -69,7 +69,7 @@ Container.register(
             Container.get(PipelineLifecycle),
             Container.get(SyntheticMicrophoneState),
             Container.get(E2eScenarioState),
-            Container.get(VaultLifecycle),
+            Container.get(VaultFileStore),
             Container.get(DevResetFilePurger),
             Container.get(AppLogger),
             // SAFETY: DevSettings.reload is a no-op outside __DEV__ and this

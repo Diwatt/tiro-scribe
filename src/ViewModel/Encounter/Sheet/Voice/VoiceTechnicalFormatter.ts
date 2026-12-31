@@ -3,7 +3,7 @@ import { DecimalLabel } from '@/Localization';
 import type { EncounterProsodyComparison } from '@/Pipeline';
 import type { VoiceChange } from './Value/VoiceChange';
 import { VoiceTechnicalRow } from './Value/VoiceTechnicalRow';
-import { VoiceWording } from './VoiceWording';
+import { VoiceFormatter } from './VoiceFormatter';
 
 /** VoiceTechnicalFormatter - the exact figures behind one change, the rows of the folded technical card. */
 export class VoiceTechnicalFormatter {
@@ -14,18 +14,18 @@ export class VoiceTechnicalFormatter {
         report: EncounterProsodyComparison,
     ): readonly VoiceTechnicalRow[] {
         const voiceTab = Ll.voiceTab;
-        const unit = VoiceWording.getUnit(Ll, change.kind);
+        const unit = VoiceFormatter.getUnit(Ll, change.kind);
 
         return [
             new VoiceTechnicalRow(
                 voiceTab.technicalValue(),
-                `${VoiceWording.formatValue(change.kind, change.value, locale)} ${unit}`,
+                `${VoiceFormatter.formatValue(change.kind, change.value, locale)} ${unit}`,
             ),
             new VoiceTechnicalRow(
                 voiceTab.technicalHabit(),
                 voiceTab.range({
-                    low: VoiceWording.formatValue(change.kind, change.habitLow, locale),
-                    high: VoiceWording.formatValue(change.kind, change.habitHigh, locale),
+                    low: VoiceFormatter.formatValue(change.kind, change.habitLow, locale),
+                    high: VoiceFormatter.formatValue(change.kind, change.habitHigh, locale),
                     unit,
                 }),
             ),

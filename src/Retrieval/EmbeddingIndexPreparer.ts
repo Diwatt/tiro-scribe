@@ -6,11 +6,11 @@ import { Float32VectorCodec } from '@/Entity/Value/Float32VectorCodec';
 import { ErrorMessage } from '@/Exception';
 import { type EmbeddingConfig, EmbeddingModel, ModelConfigResolver } from '@/InferenceModel';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { EmbeddingIndexStep, ModelCache, StepRequirements, SystemDeviceStateReader, TranscriptChunker } from '@/Pipeline';
+import { EmbeddingIndexStep, ModelCache, StepDemand, SystemDeviceStateReader, TranscriptChunker } from '@/Pipeline';
 import type { TranscriptChunkDraft } from '@/Pipeline/Chunking/Value/TranscriptChunkDraft';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TranscriptChunkRepository } from '@/Repository/TranscriptChunkRepository';
-import { SubjectIndexPreparation } from './Value/SubjectIndexPreparation';
+import { PatientIndexPreparation } from './Value/PatientIndexPreparation';
 
 /**
  * EmbeddingIndexPreparer - the on-demand subject search preparation outside
@@ -19,7 +19,7 @@ import { SubjectIndexPreparation } from './Value/SubjectIndexPreparation';
  * missing model reports unavailable instead of crashing the screen.
  */
 export class EmbeddingIndexPreparer {
-    public static readonly RESERVATION_OWNER = 'subject-search';
+    public static readonly RESERVATION_OWNER = 'patient-search';
     public static readonly ESTIMATED_RAM_BYTES = EmbeddingIndexStep.ESTIMATED_RAM_BYTES;
 
     public constructor(
@@ -33,7 +33,7 @@ export class EmbeddingIndexPreparer {
         private readonly logger: AppLogger,
     ) {}
 
-    public async prepare(patientId: string): Promise<SubjectIndexPreparation> {
+    public async prepare(patientId: string): Promise<PatientIndexPreparation> {
         const encounters = await this.encounterRepository.findByPatient(patientId);
         let hasReservation = false;
         try {
@@ -52,7 +52,7 @@ export class EmbeddingIndexPreparer {
             const model = models.get<EmbeddingModel>(EmbeddingModel.CAPABILITY);
             const nbIndexedEncounters = await this.indexMissingEncounters(encounters, model);
 
-            return new SubjectIndexPreparation(true, nbIndexedEncounters, encounters.length);
+            return new PatientIndexPreparation(true, nbIndexedEncounters, encounters.length);
         } catch (error: unknown) {
             if (hasReservation) {
                 this.modelCache.releaseReservations(EmbeddingIndexPreparer.RESERVATION_OWNER);
@@ -63,7 +63,7 @@ export class EmbeddingIndexPreparer {
                 message: ErrorMessage.describe(error),
             });
 
-            return new SubjectIndexPreparation(false, 0, encounters.length);
+            return new PatientIndexPreparation(false, 0, encounters.length);
         }
     }
 
@@ -72,8 +72,8 @@ export class EmbeddingIndexPreparer {
         await this.modelCache.freeUnreserved();
     }
 
-    private static createRequirements(): StepRequirements {
-        return new StepRequirements({
+    private static createRequirements(): StepDemand {
+        return new StepDemand({
             capabilities: [EmbeddingModel.CAPABILITY],
             estimatedRamBytes: EmbeddingIndexPreparer.ESTIMATED_RAM_BYTES,
             canUseAccelerator: false,

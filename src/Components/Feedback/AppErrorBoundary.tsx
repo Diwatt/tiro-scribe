@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/Components/Primitives';
+import { Text } from '@/Components/Primitive';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { PaperInk } from '@/theme/PaperInk';

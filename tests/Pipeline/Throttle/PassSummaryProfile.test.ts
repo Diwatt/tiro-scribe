@@ -9,9 +9,9 @@ import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
 import { Policy } from '@/Pipeline/Throttle/Pace/Policy';
 import { StrainSlowdown } from '@/Pipeline/Throttle/Pace/StrainSlowdown';
-import { Settings } from '@/Pipeline/Throttle/Pace/Value/Settings';
+import { Preference } from '@/Pipeline/Throttle/Pace/Value/Preference';
 import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
-import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
+import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
 import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
 import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
 import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
@@ -45,7 +45,7 @@ describe('PassSummaryProfile', () => {
         const { repository, saveCalibration } = makeCapturingRepository();
         const stepJobThrottler = makeStepJobThrottlerParts(
             new FakeDeviceStateReader(chargingState()),
-            new Policy(new Settings(false), new StrainSlowdown()),
+            new Policy(new Preference(false), new StrainSlowdown()),
             clock,
             new Reserver(new ModelCache({ load: jest.fn(), unload: jest.fn() } as never), async () => false),
             makeLogger(),
@@ -55,7 +55,7 @@ describe('PassSummaryProfile', () => {
         const passSummaryBuilder = new AsrPassSummaryBuilder();
         passSummaryBuilder.add(new StepJobTiming('enc-1', 0, 1, true, false, 20_000, 16_000, 0.8));
         passSummaryBuilder.markEncounterCompleted('enc-1');
-        const requirements = new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
+        const requirements = new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
 
         await stepJobThrottler.askPermission(requirements, ExecutionMode.Background);
         await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Asr, 16_000, true, null));

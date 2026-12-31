@@ -8,12 +8,12 @@ import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
-import { ExportSheet } from '@/Screen/Encounter/Detail/ExportSheet';
-import { EncounterExportState } from '@/ViewModel/Encounter/Export/EncounterExportState';
+import { ExportSheet } from '@/Screen/Encounter/Export/ExportSheet';
+import { ExportState } from '@/ViewModel/Encounter/Export/ExportState';
 
 const EncounterExportRoute = observer(function EncounterExportRoute(): React.JSX.Element {
     const { id } = useLocalSearchParams<{ id?: string }>();
-    const state = Container.get(EncounterExportState);
+    const state = Container.get(ExportState);
     // Route-level navigation IO (not business logic): load the routed encounter once.
     const loadedIdRef = useRef<string | null>(null);
 

@@ -15,8 +15,8 @@ import {
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
-import type { ModelGroupKey } from '@/ViewModel/Models/Value/ModelGroupKey';
-import { type ModelRow, ModelRowState } from '@/ViewModel/Models/Value/ModelRow';
+import type { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
+import { type ModelRow, ModelRowState } from '@/ViewModel/Model/Value/ModelRow';
 
 interface Props {
     rows: readonly ModelRow[];

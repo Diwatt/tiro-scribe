@@ -16,7 +16,9 @@ import type { Clock } from '@/Pipeline/Clock';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { ThermalStatusMapper } from '@/Pipeline/DeviceState/ThermalStatusMapper';
 import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import type { StepDurationCalibrationRepository } from '@/Repository/StepDurationCalibrationRepository';
 import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { StepKey } from '@/Entity/Value/StepKey';
 
 /**
  * ThrottleTestHarness - fakes shared by the throttle suites: one manual
@@ -265,6 +267,13 @@ export const makeSilentAdaptiveDutyCycleCalibrationRepository = (): AdaptiveDuty
         deleteCalibration: jest.fn(async (): Promise<void> => undefined),
     }) as unknown as AdaptiveDutyCycleCalibrationRepository;
 
+/** A duration store that never persists: medians stay empty, records vanish. */
+export const makeSilentStepDurationCalibrationRepository = (): StepDurationCalibrationRepository =>
+    ({
+        recordFinishedJob: jest.fn(async (): Promise<void> => undefined),
+        getMedians: jest.fn(async (): Promise<ReadonlyMap<StepKey, number>> => new Map()),
+    }) as unknown as StepDurationCalibrationRepository;
+
 /** One throttle over real collaborators, with the silent repository by default. */
 export interface ThrottleParts {
     stepJobThrottler: StepJobThrottler;
@@ -278,6 +287,7 @@ export const makeStepJobThrottlerParts = (
     logger: AppLogger,
     activity?: PipelineActivity,
     repository: AdaptiveDutyCycleCalibrationRepository = makeSilentAdaptiveDutyCycleCalibrationRepository(),
+    stepDurationRepository: StepDurationCalibrationRepository = makeSilentStepDurationCalibrationRepository(),
 ): ThrottleParts => {
     const stepJobThrottler = new StepJobThrottler(
         signals,
@@ -287,6 +297,7 @@ export const makeStepJobThrottlerParts = (
         new Calculator(),
         new RatioAdjuster(new BrakeDetector()),
         repository,
+        stepDurationRepository,
         new Telemetry(logger),
         clock,
         activity ?? new PipelineActivity(),

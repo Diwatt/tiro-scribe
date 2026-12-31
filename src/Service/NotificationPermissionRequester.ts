@@ -1,4 +1,4 @@
-import type { NotificationPermissionAnswer } from './NotificationPermissionAnswer';
+import type { NotificationPermissionAnswer } from './Value/NotificationPermissionAnswer';
 
 /** The platform side of the posting-notification permission: eligibility
  * plus one system-dialog request. Metro resolves the implementation

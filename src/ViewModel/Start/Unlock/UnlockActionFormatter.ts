@@ -13,12 +13,12 @@ export class UnlockActionFormatter {
     public constructor(private readonly localization: Localization) {}
 
     public getView(
-        hasBiometricSlot: boolean,
+        hasBiometrySlot: boolean,
         biometricKind: BiometricKind,
         isPasswordRevealed: boolean,
     ): UnlockActionView {
         const Ll = this.localization.getLL();
-        if (!hasBiometricSlot || isPasswordRevealed) {
+        if (!hasBiometrySlot || isPasswordRevealed) {
             return new UnlockActionView(true, false, Ll.unlockVault.submit(), false);
         }
 

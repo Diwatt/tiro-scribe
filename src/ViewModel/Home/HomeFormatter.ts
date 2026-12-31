@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
-import { ModelInstallStatus } from '../Models/Value/ModelInstallStatus';
-import type { ModelInstallSummary } from '../Models/Value/ModelInstallSummary';
+import { ModelInstallStatus } from '../Model/Value/ModelInstallStatus';
+import type { ModelInstallSummary } from '../Model/Value/ModelInstallSummary';
 import { SettingsFormatter } from '../Settings/SettingsFormatter';
 import { DownloadPanelAction } from './Value/DownloadPanelAction';
 import { DownloadPanelView } from './Value/DownloadPanelView';

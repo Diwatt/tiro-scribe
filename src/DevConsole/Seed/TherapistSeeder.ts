@@ -6,8 +6,8 @@ import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import type { Therapist } from '@/Entity/Therapist';
 import { type Biocode, ReferenceDistance, SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition';
 import { EncounterRepository, TherapistRepository } from '@/Repository';
-import type { CreateTherapistInput } from '@/Security/TherapistAccount';
-import { TherapistAccount } from '@/Security/TherapistAccount';
+import type { CreateTherapistInput } from '@/Security/TherapistAccountCreator';
+import { TherapistAccountCreator } from '@/Security/TherapistAccountCreator';
 import { VoiceCalibrator } from '@/Service';
 import { AudioIngestException } from '../Exception/AudioIngestException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
@@ -24,7 +24,7 @@ export class TherapistSeeder {
     private seedInFlight: Promise<Therapist> | null = null;
 
     public constructor(
-        private readonly therapistAccount: TherapistAccount,
+        private readonly therapistAccount: TherapistAccountCreator,
         private readonly voiceCalibrator: VoiceCalibrator,
         private readonly audioFileDecoder: AudioFileDecoder,
         private readonly logger: AppLogger,
@@ -121,7 +121,7 @@ Container.register(
     TherapistSeeder,
     () =>
         new TherapistSeeder(
-            Container.get(TherapistAccount),
+            Container.get(TherapistAccountCreator),
             Container.get(VoiceCalibrator),
             Container.get(AudioFileDecoder),
             Container.get(AppLogger),

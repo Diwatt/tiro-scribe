@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
-import type { CalibrationStatus } from '@/ViewModel/Onboarding/CalibrationStatus';
+import type { CalibrationStatus } from '@/ViewModel/Onboarding/Value/CalibrationStatus';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
-import { SettingsVoiceView } from './Value/SettingsVoiceView';
+import { VoiceView } from './Value/VoiceView';
 
 /** SettingsVoicePresenter - the wording of the voice settings page: the
  * speaker model progress label and ratio from the raw percent. */
@@ -14,8 +14,8 @@ export class SettingsVoicePresenter {
         isDone: boolean,
         isMicrophoneOnBluetooth: boolean,
         error: string | undefined,
-    ): SettingsVoiceView {
-        return new SettingsVoiceView(
+    ): VoiceView {
+        return new VoiceView(
             status,
             this.settingsFormatter.getPercentLabel(speakerModelProgress),
             this.settingsFormatter.getProgressRatio(speakerModelProgress),

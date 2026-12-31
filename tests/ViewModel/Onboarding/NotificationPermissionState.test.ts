@@ -1,5 +1,5 @@
 import { NativeNotificationPermissionRequester } from '@/Service/NativeNotificationPermissionRequester';
-import { NotificationPermissionAnswer } from '@/Service/NotificationPermissionAnswer';
+import { NotificationPermissionAnswer } from '@/Service/Value/NotificationPermissionAnswer';
 import { NotificationPermissionState } from '@/ViewModel/Onboarding/NotificationPermissionState';
 
 describe('NotificationPermissionState', () => {

@@ -14,19 +14,19 @@ import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
-import type { TherapistVoiceReferenceLoader } from '@/Service/TherapistVoiceReferenceLoader';
+import type { TherapistVoiceReferenceLoader } from '@/Pipeline/Diarize/TherapistVoiceReferenceLoader';
 import { Vad } from '@/InferenceModel/Vad';
 import { Biocode, SpeakerId, TherapistVoiceReference } from '@/InferenceModel/SpeakerRecognition';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { EncounterDiarizerFactory } from '@/Pipeline/Diarize/EncounterDiarizerFactory';
-import { HybridSpeakerPass } from '@/Pipeline/Diarize/HybridSpeakerPass';
+import { TurnSpeakerReviser } from '@/Pipeline/Diarize/TurnSpeakerReviser';
 import { EncounterDiarizer } from '@/Pipeline/Diarize/EncounterDiarizer';
 import { DiarizationResult } from '@/Pipeline/Diarize/Value/DiarizationResult';
 import { TextAttribution } from '@/Pipeline/Diarize/Value/TextAttribution';
 import { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import { SpeakerAttributionStep } from '@/Pipeline/Step/SpeakerAttributionStep';
-import type { PatientMatcher } from '@/Service/PatientMatcher';
+import type { PatientMatcher } from '@/Pipeline/Diarize/PatientMatcher';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { TimedText } from '@/InferenceModel/Asr';
 
@@ -87,8 +87,8 @@ const makeVadTrackRepository = (track: VadProbabilityTrack | null = null): Encou
         findTrack: jest.fn(async (): Promise<VadProbabilityTrack | null> => track),
     }) as unknown as EncounterVadTrackRepository;
 
-const makeModels = (): ReservedModels =>
-    ReservedModels.create(
+const makeModels = (): ReservedModelCollection =>
+    ReservedModelCollection.create(
         new Map([
             [Vad.CAPABILITY, { name: 'fake-vad' }],
             [SpeakerId.CAPABILITY, { name: 'fake-campp' }],
@@ -111,7 +111,7 @@ describe('SpeakerAttributionStep', () => {
             repository,
             vadTrackRepository,
             patientMatcher,
-            new HybridSpeakerPass(makeLogger()),
+            new TurnSpeakerReviser(makeLogger()),
             makeLogger(),
         );
 

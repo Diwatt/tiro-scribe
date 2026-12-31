@@ -1,4 +1,4 @@
-import { ButtonKind } from '@/Components/Primitives/ButtonKind';
+import { ButtonKind } from '@/Components/Primitive/ButtonKind';
 import { Localization } from '@/Localization';
 import { VaultRecoveryScreen } from '@/Screen/Start/VaultRecoveryScreen';
 import { VaultRecoveryCause } from '@/ViewModel/Start/Recovery/Value/VaultRecoveryCause';

@@ -12,7 +12,7 @@ import { TranscriptTurnSplitter } from '@/Pipeline/Chunking/TranscriptTurnSplitt
 import type { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import type { SystemDeviceStateReader } from '@/Pipeline';
 import { EmbeddingIndexPreparer } from '@/Retrieval';
-import { SubjectIndexPreparation } from '@/Retrieval';
+import { PatientIndexPreparation } from '@/Retrieval';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TranscriptChunkRepository } from '@/Repository/TranscriptChunkRepository';
 
@@ -173,7 +173,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(true, 2, 2));
+        expect(preparation).toEqual(new PatientIndexPreparation(true, 2, 2));
         expect(harness.downloader.ensureDownloaded).toHaveBeenCalledWith(EmbeddingModel.CAPABILITY);
         expect(harness.modelCache.freeExcept).toHaveBeenCalledWith([EmbeddingModel.CAPABILITY]);
         expect(harness.modelCache.load).toHaveBeenCalledWith(
@@ -198,7 +198,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(true, 2, 2));
+        expect(preparation).toEqual(new PatientIndexPreparation(true, 2, 2));
         expect(harness.downloader.ensureDownloaded).not.toHaveBeenCalled();
         expect(harness.fakeModel.embedBatch).not.toHaveBeenCalled();
         expect(harness.transcriptChunkRepository.persistBatch).not.toHaveBeenCalled();
@@ -211,7 +211,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(true, 1, 2));
+        expect(preparation).toEqual(new PatientIndexPreparation(true, 1, 2));
         expect(harness.transcriptChunkRepository.persistBatch).toHaveBeenCalledTimes(1);
     });
 
@@ -227,7 +227,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(true, 0, 1));
+        expect(preparation).toEqual(new PatientIndexPreparation(true, 0, 1));
         expect(harness.transcriptChunkRepository.persistBatch).not.toHaveBeenCalled();
     });
 
@@ -236,7 +236,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(true, 1, 2));
+        expect(preparation).toEqual(new PatientIndexPreparation(true, 1, 2));
         expect(harness.logger.warn).toHaveBeenCalledWith('[EmbeddingIndexPreparer] encounter indexing failed', {
             encounterUuid: 'enc-1',
             message: 'write failed',
@@ -248,7 +248,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(true, 1, 2));
+        expect(preparation).toEqual(new PatientIndexPreparation(true, 1, 2));
         expect(harness.logger.warn).toHaveBeenCalledWith('[EmbeddingIndexPreparer] encounter indexing failed', {
             encounterUuid: 'enc-1',
             message: 'read failed',
@@ -268,7 +268,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(false, 0, 2));
+        expect(preparation).toEqual(new PatientIndexPreparation(false, 0, 2));
         expect(harness.modelCache.load).not.toHaveBeenCalled();
         expect(harness.modelCache.reserve).not.toHaveBeenCalled();
     });
@@ -278,7 +278,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(false, 0, 2));
+        expect(preparation).toEqual(new PatientIndexPreparation(false, 0, 2));
         expect(harness.modelCache.reserve).not.toHaveBeenCalled();
     });
 
@@ -287,7 +287,7 @@ describe('EmbeddingIndexPreparer', () => {
 
         const preparation = await harness.preparer.prepare('patient-1');
 
-        expect(preparation).toEqual(new SubjectIndexPreparation(false, 0, 2));
+        expect(preparation).toEqual(new PatientIndexPreparation(false, 0, 2));
         expect(harness.modelCache.releaseReservations).toHaveBeenCalledWith(
             EmbeddingIndexPreparer.RESERVATION_OWNER,
         );

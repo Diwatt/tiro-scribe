@@ -7,18 +7,18 @@ import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PreEncounterPatientSelector } from './PreEncounterPatientSelector';
 import { PreEncounterStartForm } from './PreEncounterStartForm';
 
 interface Props {
     isManual: boolean;
     hasPatients: boolean;
-    patient?: PatientSummary;
+    patient?: PatientRowView;
     lastSummary?: string;
     checks: readonly string[];
     isSelectorOpen?: boolean;
-    patients?: readonly PatientSummary[];
+    patients?: readonly PatientRowView[];
     query?: string;
     isDoNotDisturb?: boolean;
     onModeChange?: (isManual: boolean) => void;

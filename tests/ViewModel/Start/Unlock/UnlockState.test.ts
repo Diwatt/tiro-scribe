@@ -1,13 +1,13 @@
 import { Database } from '@/Database/Database';
 import { AppRouter } from '@/Core/AppRouter';
 import { AppLogger } from '@/Core/AppLogger';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { Localization } from '@/Localization';
 import { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import type { BiometricKindReader } from '@/Service/BiometricKindReader';
 import { BiometricKind } from '@/Service/Value/BiometricKind';
 import { AppStartup, StartupState } from '@/ViewModel/Start/AppStartup';
-import { OrphanVaultResetState } from '@/ViewModel/Start/Recovery/OrphanVaultResetState';
+import { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryState';
 import { UnlockPresenter } from '@/ViewModel/Start/Unlock/UnlockPresenter';
 import { UnlockActionFormatter } from '@/ViewModel/Start/Unlock/UnlockActionFormatter';
 import { UnlockState } from '@/ViewModel/Start/Unlock/UnlockState';
@@ -51,7 +51,7 @@ describe('UnlockState', () => {
     const mockRouter = { open, replace } as unknown as AppRouter;
     const mockVaultRecovery = {
         markBootAsFailed: jest.fn(),
-    } as unknown as OrphanVaultResetState;
+    } as unknown as VaultRecoveryState;
 
     const content = { version: 1, slots: { password: {}, recovery: {} } };
     const contentWithBiometry = {
@@ -85,7 +85,7 @@ describe('UnlockState', () => {
                 expect.objectContaining({ entities: expect.anything(), dbKey: 'db-key' }),
             );
             expect(mockOrchestrator.run).toHaveBeenCalledTimes(1);
-            expect(mockRouter.replace).toHaveBeenCalledWith(Routes.HOME);
+            expect(mockRouter.replace).toHaveBeenCalledWith(RoutePath.HOME);
             expect(unlockState.error$.get()).toBeUndefined();
             expect(unlockState.isRecoveryOffered$.get()).toBe(false);
         });
@@ -192,7 +192,7 @@ describe('UnlockState', () => {
             unlockState.openVaultRecovery();
 
             expect(mockVaultRecovery.markBootAsFailed).toHaveBeenCalledWith('file is not a database');
-            expect(mockRouter.replace).toHaveBeenCalledWith(Routes.RECOVERY);
+            expect(mockRouter.replace).toHaveBeenCalledWith(RoutePath.RECOVERY);
         });
 
         it('clears the recovery offer when the vault opens on a retry', async () => {
@@ -208,7 +208,7 @@ describe('UnlockState', () => {
 
             expect(unlockState.isRecoveryOffered$.get()).toBe(false);
             expect(unlockState.error$.get()).toBeUndefined();
-            expect(mockRouter.replace).toHaveBeenCalledWith(Routes.HOME);
+            expect(mockRouter.replace).toHaveBeenCalledWith(RoutePath.HOME);
         });
 
         it('routes to recovery when the unlocked vault carries no therapist, never a second onboarding', async () => {
@@ -220,18 +220,18 @@ describe('UnlockState', () => {
 
             await unlockState.unlock();
 
-            expect(mockRouter.replace).toHaveBeenCalledWith(Routes.RECOVERY);
+            expect(mockRouter.replace).toHaveBeenCalledWith(RoutePath.RECOVERY);
         });
 
         it('routes to the requested post-unlock route instead of the startup route', async () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
             mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
-            unlockState.postUnlockRoute$.set(Routes.DEV_CONSOLE);
+            unlockState.postUnlockRoute$.set(RoutePath.DEV_CONSOLE);
 
             await unlockState.unlock();
 
-            expect(mockRouter.replace).toHaveBeenCalledWith(Routes.DEV_CONSOLE);
-            expect(mockRouter.replace).not.toHaveBeenCalledWith(Routes.HOME);
+            expect(mockRouter.replace).toHaveBeenCalledWith(RoutePath.DEV_CONSOLE);
+            expect(mockRouter.replace).not.toHaveBeenCalledWith(RoutePath.HOME);
         });
 
         it('consumes the requested post-unlock route once: a later unlock routes normally', async () => {
@@ -240,12 +240,12 @@ describe('UnlockState', () => {
             // a prior suite step left run()/state on another scenario: re-arm both
             mockOrchestrator.state$.get = jest.fn(() => StartupState.Ready);
             mockOrchestrator.run = jest.fn().mockResolvedValue(undefined);
-            unlockState.postUnlockRoute$.set(Routes.DEV_CONSOLE);
+            unlockState.postUnlockRoute$.set(RoutePath.DEV_CONSOLE);
             await unlockState.unlock();
 
             await unlockState.unlock();
 
-            expect(mockRouter.replace).toHaveBeenLastCalledWith(Routes.HOME);
+            expect(mockRouter.replace).toHaveBeenLastCalledWith(RoutePath.HOME);
             expect(unlockState.postUnlockRoute$.get()).toBeNull();
         });
 
@@ -253,7 +253,7 @@ describe('UnlockState', () => {
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
             mockKeyWrap.decryptWithPassword = jest.fn().mockReturnValue('db-key');
             (Database.initialize as jest.Mock).mockRejectedValueOnce(new Error('file is not a database'));
-            unlockState.postUnlockRoute$.set(Routes.DEV_CONSOLE);
+            unlockState.postUnlockRoute$.set(RoutePath.DEV_CONSOLE);
             await unlockState.unlock();
 
             unlockState.openVaultRecovery();
@@ -296,7 +296,7 @@ describe('UnlockState', () => {
         });
 
         it('clears the requested post-unlock route', () => {
-            unlockState.postUnlockRoute$.set(Routes.DEV_CONSOLE);
+            unlockState.postUnlockRoute$.set(RoutePath.DEV_CONSOLE);
 
             unlockState.reset();
 
@@ -329,11 +329,11 @@ describe('UnlockState', () => {
             unlockState.error$.set('wrong password');
             unlockState.isRecoveryOffered$.set(true);
             unlockState.technicalMessage$.set('boom');
-            unlockState.postUnlockRoute$.set(Routes.DEV_CONSOLE);
+            unlockState.postUnlockRoute$.set(RoutePath.DEV_CONSOLE);
 
             unlockState.openForgotPassword();
 
-            expect(open).toHaveBeenCalledWith(Routes.KIT_CODE);
+            expect(open).toHaveBeenCalledWith(RoutePath.KIT_CODE);
             expect(unlockState.password$.get()).toBe('');
             expect(unlockState.error$.get()).toBeUndefined();
             expect(unlockState.isRecoveryOffered$.get()).toBe(false);
@@ -358,7 +358,7 @@ describe('UnlockState', () => {
             expect(Database.initialize).toHaveBeenCalledWith(
                 expect.objectContaining({ entities: expect.anything(), dbKey: 'db-key' }),
             );
-            expect(mockRouter.replace).toHaveBeenCalledWith(Routes.HOME);
+            expect(mockRouter.replace).toHaveBeenCalledWith(RoutePath.HOME);
             expect(unlockState.error$.get()).toBeUndefined();
         });
 
@@ -401,34 +401,34 @@ describe('UnlockState', () => {
             await unlockState.unlockWithBiometry();
 
             expect(mockBiometricVault.decrypt).not.toHaveBeenCalled();
-            expect(unlockState.hasBiometricSlot$.get()).toBe(false);
+            expect(unlockState.hasBiometrySlot$.get()).toBe(false);
             expect(unlockState.error$.get()).toBeUndefined();
             expect(Database.initialize).not.toHaveBeenCalled();
         });
     });
 
-    describe('refreshBiometricSlot', () => {
+    describe('refreshBiometrySlot', () => {
         it('exposes a present biometry slot', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
             mockKeyfile.read = jest.fn().mockResolvedValue(contentWithBiometry);
 
-            await unlockState.refreshBiometricSlot();
-            expect(unlockState.hasBiometricSlot$.get()).toBe(true);
+            await unlockState.refreshBiometrySlot();
+            expect(unlockState.hasBiometrySlot$.get()).toBe(true);
         });
 
         it('reports no slot when the keyfile carries none', async () => {
             mockKeyfile.exists = jest.fn().mockResolvedValue(true);
             mockKeyfile.read = jest.fn().mockResolvedValue(content);
 
-            await unlockState.refreshBiometricSlot();
-            expect(unlockState.hasBiometricSlot$.get()).toBe(false);
+            await unlockState.refreshBiometrySlot();
+            expect(unlockState.hasBiometrySlot$.get()).toBe(false);
         });
 
         it('reports no slot instead of throwing when the keyfile is unreadable', async () => {
             mockKeyfile.exists = jest.fn().mockRejectedValue(new Error('io error'));
 
-            await unlockState.refreshBiometricSlot();
-            expect(unlockState.hasBiometricSlot$.get()).toBe(false);
+            await unlockState.refreshBiometrySlot();
+            expect(unlockState.hasBiometrySlot$.get()).toBe(false);
         });
     });
 
@@ -477,7 +477,7 @@ describe('UnlockState', () => {
         });
 
         it('publishes the biometric action once a biometric slot is present', () => {
-            unlockState.hasBiometricSlot$.set(true);
+            unlockState.hasBiometrySlot$.set(true);
 
             const view = unlockState.view$.get();
 

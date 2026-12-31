@@ -3,17 +3,17 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
 import {
-    ScenarioIngestJournal,
-    ScenarioIngestor,
-    type ScenarioIngestProgress,
-    type ScenarioPack,
-    ScenarioPackLocation,
-    ScenarioPackReader,
-    ScenarioRunEraser,
-    ScenarioTherapistEnroller,
+    IngestJournal,
+    Ingestor,
+    type IngestProgress,
+    type Pack,
+    PackLocation,
+    PackReader,
+    RunEraser,
+    TherapistEnroller,
 } from '@/Scenario';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
-import type { ScenarioLoaderView } from '@/ViewModel/Scenario/Value/ScenarioLoaderView';
+import type { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
 import type { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
 import { ScenarioRunPhase } from '@/ViewModel/Scenario/Value/ScenarioRunPhase';
 import type { ScreenLoad } from '../ScreenLoad/ScreenLoad';
@@ -21,16 +21,16 @@ import { ScreenLoadState } from '../ScreenLoad/ScreenLoadState';
 
 /**
  * ScenarioState - the pack loader screen: reads the pushed pack and the
- * ingestion journal, runs the guest-batch ingestion through ScenarioIngestor
+ * ingestion journal, runs the guest-batch ingestion through Ingestor
  * (one session at a time, pausing at the next session boundary) and publishes
  * the progress of the session being encrypted.
  */
 export class ScenarioState {
-    public readonly view$: ObservableObject<ScreenLoad<ScenarioLoaderView>>;
+    public readonly view$: ObservableObject<ScreenLoad<ScenarioPackView>>;
 
-    private readonly loadState = new ScreenLoadState<ScenarioLoaderView>();
+    private readonly loadState = new ScreenLoadState<ScenarioPackView>();
 
-    private pack: ScenarioPack | null = null;
+    private pack: Pack | null = null;
     private ingestedSessionIds: ReadonlySet<string> = new Set();
     private isTherapistEnrolled = false;
     private phase = ScenarioRunPhase.Idle;
@@ -39,13 +39,13 @@ export class ScenarioState {
     private lastGuestId: string | null = null;
 
     public constructor(
-        private readonly packReader: ScenarioPackReader,
-        private readonly packLocation: ScenarioPackLocation,
-        private readonly journal: ScenarioIngestJournal,
-        private readonly ingestor: ScenarioIngestor,
-        private readonly therapistEnroller: ScenarioTherapistEnroller,
+        private readonly packReader: PackReader,
+        private readonly packLocation: PackLocation,
+        private readonly journal: IngestJournal,
+        private readonly ingestor: Ingestor,
+        private readonly therapistEnroller: TherapistEnroller,
         private readonly presenter: ScenarioPresenter,
-        private readonly runEraser: ScenarioRunEraser,
+        private readonly runEraser: RunEraser,
         private readonly logger: AppLogger,
     ) {
         this.view$ = this.loadState.load$;
@@ -147,7 +147,7 @@ export class ScenarioState {
         this.progress = null;
         this.publishView();
         try {
-            const onProgress = (progress: ScenarioIngestProgress): void => {
+            const onProgress = (progress: IngestProgress): void => {
                 this.progress = this.presenter.getProgressView(progress);
                 this.publishView();
             };
@@ -192,7 +192,7 @@ export class ScenarioState {
         }
     }
 
-    private getView(): ScenarioLoaderView {
+    private getView(): ScenarioPackView {
         const directory = this.packLocation.getDirectoryPath();
         if (this.pack === null) {
             return this.presenter.getMissingPackView(directory, this.failureMessage);
@@ -218,13 +218,13 @@ Container.register(
     ScenarioState,
     () =>
         new ScenarioState(
-            Container.get(ScenarioPackReader),
-            Container.get(ScenarioPackLocation),
-            Container.get(ScenarioIngestJournal),
-            Container.get(ScenarioIngestor),
-            Container.get(ScenarioTherapistEnroller),
+            Container.get(PackReader),
+            Container.get(PackLocation),
+            Container.get(IngestJournal),
+            Container.get(Ingestor),
+            Container.get(TherapistEnroller),
             Container.get(ScenarioPresenter),
-            Container.get(ScenarioRunEraser),
+            Container.get(RunEraser),
             Container.get(AppLogger),
         ),
 );

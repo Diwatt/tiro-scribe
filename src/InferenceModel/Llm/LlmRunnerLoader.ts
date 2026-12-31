@@ -12,10 +12,10 @@ export class LlmRunnerLoader {
     public async load(bundle: LlmBundle): Promise<LlmTextRunner> {
         const executorch = await import('react-native-executorch');
         const { LlmTextRunner } = await import('./LlmTextRunner');
-        const model = executorch.loadModel(bundle.modelPath);
+        const model = await executorch.wrapAsync(executorch.loadModel)(bundle.modelPath);
         let tokenizer: ReturnType<typeof executorch.nlp.loadTokenizer>;
         try {
-            tokenizer = executorch.nlp.loadTokenizer(bundle.tokenizerPath);
+            tokenizer = await executorch.wrapAsync(executorch.nlp.loadTokenizer)(bundle.tokenizerPath);
         } catch (error: unknown) {
             model.dispose();
             throw error;

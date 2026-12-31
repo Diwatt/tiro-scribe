@@ -8,11 +8,11 @@ import { Container } from '@/Core/Container';
 import { useLocalization } from '@/Localization/Localization';
 import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
 import { type OnboardingFormInput, OnboardingSchema } from '@/ViewModel/Onboarding/OnboardingSchema';
-import { OnboardingStep } from '@/ViewModel/Onboarding/OnboardingStep';
+import { OnboardingStep } from '@/ViewModel/Onboarding/Value/OnboardingStep';
 import { PaperInk } from '@/theme/PaperInk';
-import { StepRecovery } from './StepRecovery';
-import { StepVault } from './StepVault';
-import { StepVoice } from './StepVoice';
+import { RecoveryKitStepScreen } from './RecoveryKitStepScreen';
+import { VaultStepScreen } from './VaultStepScreen';
+import { VoiceStepScreen } from './VoiceStepScreen';
 
 export interface OnboardingScreenProps {
     onComplete?: () => void;
@@ -43,11 +43,11 @@ export const OnboardingScreen = observer((_props: OnboardingScreenProps): React.
         <FormProvider {...methods}>
             <KeyboardAvoidingView style={STYLES.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
                 {step === OnboardingStep.Voice ? (
-                    <StepVoice step={stepPosition} total={total} />
+                    <VoiceStepScreen step={stepPosition} total={total} />
                 ) : step === OnboardingStep.Recovery ? (
-                    <StepRecovery step={stepPosition} total={total} />
+                    <RecoveryKitStepScreen step={stepPosition} total={total} />
                 ) : (
-                    <StepVault step={stepPosition} total={total} />
+                    <VaultStepScreen step={stepPosition} total={total} />
                 )}
             </KeyboardAvoidingView>
         </FormProvider>

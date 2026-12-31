@@ -139,7 +139,7 @@ const makeLoader = (
         findByPatient,
         findMostRecentComparableDeviceModel,
     } as unknown as EncounterRepository;
-    const readingLoader = { read } as unknown as EncounterProsodyReadingLoader;
+    const readingLoader = { load: read } as unknown as EncounterProsodyReadingLoader;
     const comparability = new EncounterComparability();
     const habitHistoryLoader = new PatientHabitHistoryLoader(encounterRepository, readingLoader, comparability);
 

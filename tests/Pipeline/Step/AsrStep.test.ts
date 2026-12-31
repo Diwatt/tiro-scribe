@@ -17,7 +17,7 @@ import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
-import { AsrEngineKind, Whisper } from '@/InferenceModel/Asr';
+import { AsrEngineKind, InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import type { AsrEngine } from '@/InferenceModel/Asr';
 import { AsrEngineIdentity, AsrEngineSpec, AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -29,7 +29,7 @@ import { PcmSampleConverter } from '@/Math';
 import { AsrDecodeJournal } from '@/Pipeline/AsrDecodeJournal';
 import { AsrStep } from '@/Pipeline/Step/AsrStep';
 import { RecordingReaderCache } from '@/Pipeline/Recording/RecordingReaderCache';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { MikroORM } from '@mikro-orm/sql';
@@ -157,7 +157,7 @@ describe('AsrStep', () => {
         );
 
     const runSlot = async (step: AsrStep, engine: AsrEngine, cursor: number): Promise<number> => {
-        const models = ReservedModels.create(new Map([[Whisper.CAPABILITY, engine]]));
+        const models = ReservedModelCollection.create(new Map([[InstalledWhisperEngine.CAPABILITY, engine]]));
 
         return step.runJob(
             encounter.getUuid(),
@@ -468,7 +468,7 @@ describe('AsrStep', () => {
     it('reads each encounter from its own recording: alternating jobs never cross the audio', async () => {
         const engine = new StepTestEngine(['a-one', 'b-one', 'a-two']);
         const step = makeStep();
-        const models = ReservedModels.create(new Map([[Whisper.CAPABILITY, engine]]));
+        const models = ReservedModelCollection.create(new Map([[InstalledWhisperEngine.CAPABILITY, engine]]));
         const runJob = (enc: Encounter, cursor: number): Promise<number> =>
             step.runJob(
                 enc.getUuid(),
@@ -503,7 +503,7 @@ describe('AsrStep', () => {
     it('declares its model requirements to the throttle', () => {
         const step = makeStep();
 
-        expect(step.requirements.capabilities).toEqual([Whisper.CAPABILITY]);
+        expect(step.requirements.capabilities).toEqual([InstalledWhisperEngine.CAPABILITY]);
         expect(step.requirements.canUseAccelerator).toBe(false);
     });
 

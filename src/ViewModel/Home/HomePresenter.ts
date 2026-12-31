@@ -1,14 +1,14 @@
 import { Container } from '@/Core/Container';
 import { EncounterPreviewFormatter } from '@/ViewModel/Encounter/List/EncounterPreviewFormatter';
-import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
-import type { EncounterPreviewSource } from '@/ViewModel/Encounter/List/Value/EncounterPreviewSource';
+import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
+import type { LoadedEncounterPreview } from '@/ViewModel/Encounter/List/Value/LoadedEncounterPreview';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
 import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { HomeScreenView } from './Value/HomeScreenView';
-import { HomeSubjectCard } from './Value/HomeSubjectCard';
+import { HomePatientCard } from './Value/HomePatientCard';
 import type { LoadedHome } from './Value/LoadedHome';
-import type { LoadedHomeSubjectCard } from './Value/LoadedHomeSubjectCard';
+import type { LoadedHomePatientCard } from './Value/LoadedHomePatientCard';
 
 /** HomePresenter - the home screen's wording: it assembles the formatter output
  * and the loaded facts into the one view the screen renders. */
@@ -20,16 +20,16 @@ export class HomePresenter {
         private readonly patientFormatter: PatientFormatter,
     ) {}
 
-    public getPreviews(sources: readonly EncounterPreviewSource[]): EncounterPreview[] {
+    public getPreviews(sources: readonly LoadedEncounterPreview[]): EncounterPreviewView[] {
         return this.previewFormatter.getPreviews(sources);
     }
 
-    public getSubjectCard(loaded: LoadedHomeSubjectCard | null): HomeSubjectCard | null {
+    public getSubjectCard(loaded: LoadedHomePatientCard | null): HomePatientCard | null {
         if (loaded === null) {
             return null;
         }
 
-        return new HomeSubjectCard(
+        return new HomePatientCard(
             loaded.kind,
             loaded.encounter.getUuid(),
             this.previewFormatter.getPreviewDate(loaded.encounter.getCreatedAt()),
@@ -55,7 +55,7 @@ export class HomePresenter {
         return new HomeScreenView(
             this.homeFormatter.getDateLabel(loaded.nowMs),
             loaded.recent,
-            this.getSubjectCard(loaded.subjectCard),
+            this.getSubjectCard(loaded.patientCard),
             runningPercent,
             this.queueFormatter.getRunningTitle(queueContent, loaded.isCharging),
             runningDetail,

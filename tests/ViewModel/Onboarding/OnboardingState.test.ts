@@ -20,9 +20,9 @@ import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { Localization } from '@/Localization';
 import { ActivityStatus } from '@/Entity';
-import { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
+import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import { OnboardingState } from '@/ViewModel/Onboarding/OnboardingState';
-import { OnboardingStep } from '@/ViewModel/Onboarding/OnboardingStep';
+import { OnboardingStep } from '@/ViewModel/Onboarding/Value/OnboardingStep';
 
 describe('OnboardingState', () => {
     beforeEach(() => {
@@ -36,7 +36,7 @@ describe('OnboardingState', () => {
         });
 
         jest.useFakeTimers();
-        Container.get(GlobalActivityStatus).reset();
+        Container.get(ActivityBarState).reset();
 
         // ensure we start with a fresh state
         Container.get(OnboardingState).reset();
@@ -72,7 +72,7 @@ describe('OnboardingState', () => {
         await Promise.resolve();
 
         expect(state.voice.isSpeakerModelDownloading$.get()).toBe(true);
-        expect(Container.get(GlobalActivityStatus).getStatus()).toBe(ActivityStatus.Pending);
+        expect(Container.get(ActivityBarState).getStatus()).toBe(ActivityStatus.Pending);
     });
 
     it('checks the microphone permission when entering the voice step', () => {

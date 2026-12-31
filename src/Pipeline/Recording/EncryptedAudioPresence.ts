@@ -36,6 +36,22 @@ export class EncryptedAudioPresence {
         return false;
     }
 
+    /** Whether every encrypted audio file of the encounter is present and readable:
+     * a replay that reads the recording needs them all; an unreadable probe answers false. */
+    public hasReadableAudio(encounter: Encounter): boolean {
+        const encryptedPaths = encounter.getEncryptedAudioPaths();
+        if (encryptedPaths.length === 0) {
+            return false;
+        }
+        for (const encryptedPath of encryptedPaths) {
+            if (!this.isReadable(encryptedPath)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** Audio destroyed: every audio step consumed and no encrypted file left on disk. */
     public isAudioDestroyed(encounter: Encounter, queueItems: readonly QueueItem[]): boolean {
         return this.stepGraph.isAudioConsumed(queueItems) && !this.hasAudioOnDisk(encounter);
@@ -45,6 +61,17 @@ export class EncryptedAudioPresence {
         return path.startsWith(EncryptedAudioPresence.FILE_SCHEME)
             ? path
             : `${EncryptedAudioPresence.FILE_SCHEME}${path}`;
+    }
+
+    private isReadable(encryptedPath: string): boolean {
+        try {
+            return new File(EncryptedAudioPresence.toFileUri(encryptedPath)).exists;
+        } catch (error: unknown) {
+            const message = ErrorMessage.describe(error);
+            this.logger.warn('[EncryptedAudioPresence] audio presence unreadable', { message });
+
+            return false;
+        }
     }
 }
 

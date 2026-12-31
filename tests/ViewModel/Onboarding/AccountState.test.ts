@@ -7,14 +7,14 @@ jest.mock('@/Core/Container', () => ({
 
 import type { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import type { TherapistAccount } from '@/Security/TherapistAccount';
+import type { TherapistAccountCreator } from '@/Security/TherapistAccountCreator';
 import { AccountState } from '@/ViewModel/Onboarding/AccountState';
 import { PasswordStrengthFormatter } from '@/ViewModel/Start/PasswordStrengthFormatter';
 
 const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
 
 const makeState = (localization: Localization): AccountState =>
-    new AccountState(logger, {} as unknown as TherapistAccount, new PasswordStrengthFormatter(localization));
+    new AccountState(logger, {} as unknown as TherapistAccountCreator, new PasswordStrengthFormatter(localization));
 
 describe('AccountState.getPasswordStrengthView', () => {
     it('returns an empty gauge while no password is typed', () => {

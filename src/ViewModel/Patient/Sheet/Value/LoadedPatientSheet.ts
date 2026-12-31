@@ -1,4 +1,4 @@
-import type { EncounterSubject, EncounterSummary } from '@/Entity';
+import type { EncounterPatient, EncounterSummary } from '@/Entity';
 import type { LoadedPatientEncounter } from './LoadedPatientEncounter';
 
 /** The patient sheet's facts: the subject reading, its encounters newest first
@@ -6,7 +6,7 @@ import type { LoadedPatientEncounter } from './LoadedPatientEncounter';
 export class LoadedPatientSheet {
     public constructor(
         public readonly patientUuid: string,
-        public readonly subject: EncounterSubject | null,
+        public readonly subject: EncounterPatient | null,
         public readonly isConfirmed: boolean,
         public readonly memorableLabel: string | null,
         public readonly encounters: readonly LoadedPatientEncounter[],

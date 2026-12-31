@@ -9,15 +9,15 @@ import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription, AsrTranscriptionReport } from '@/InferenceModel/Asr';
-import { AsrEngineProfile, AsrEngineSetting, AsrTranscriptionOptions } from '@/InferenceModel/Asr';
+import { AsrEngineProfile, AsrEngineSetting, AsrTranscriptionRequest } from '@/InferenceModel/Asr';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { AsrDecodeJournal } from '../AsrDecodeJournal';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import { RecordingReaderCache } from '../Recording/RecordingReaderCache';
 import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
-import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { StepDemand } from '../Throttle/Value/StepDemand';
 import { AsrSegmentDecodeReport } from '../Value/AsrSegmentDecodeReport';
 import type { Step } from './Step';
 import { StepJobTiming } from './Value/StepJobTiming';
@@ -50,7 +50,7 @@ export class AsrStep implements Step {
     public static readonly SHORT_INTERIOR_THRESHOLD_MS = 8_000;
 
     public readonly key = StepKey.Asr;
-    public readonly dependsOn: readonly StepKey[] = [StepKey.Segmenting];
+    public readonly dependsOn: readonly StepKey[] = [StepKey.AsrSegmentPlanning];
     public readonly cursorUnit = CursorUnit.SegmentIndex;
     public readonly isCoveredByExistingTranscription = true;
     public readonly isAudioRequired = true;
@@ -73,8 +73,8 @@ export class AsrStep implements Step {
     }
 
     /** The memory floor follows the active engine profile. */
-    public get requirements(): StepRequirements {
-        return new StepRequirements({
+    public get requirements(): StepDemand {
+        return new StepDemand({
             capabilities: [AsrEngineProfile.CAPABILITY],
             estimatedRamBytes: this.getProfile().estimatedRamBytes,
             canUseAccelerator: false,
@@ -105,7 +105,7 @@ export class AsrStep implements Step {
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted) {
@@ -193,7 +193,7 @@ export class AsrStep implements Step {
         const startedAt = Date.now();
         const endSample = Math.round(AudioFormat.getNbSamples(segment.getEndMs()));
         const samples = await reader.read(startSample, endSample);
-        const transcription = await engine.transcribe(samples, new AsrTranscriptionOptions(language));
+        const transcription = await engine.transcribe(samples, new AsrTranscriptionRequest(language));
         const turns = this.buildSegmentTurns(segment, transcription);
         const retriedTurns = await this.retryAfterLoopBreak(
             encounter,
@@ -309,7 +309,7 @@ export class AsrStep implements Step {
         if (fromSample >= samples.length) {
             return []; // the cut sits past the slice: no progress possible
         }
-        const retry = await engine.transcribe(samples.subarray(fromSample), new AsrTranscriptionOptions(language));
+        const retry = await engine.transcribe(samples.subarray(fromSample), new AsrTranscriptionRequest(language));
         this.logger.debug('[AsrStep] truncated segment retried once from the last reliable timestamp', {
             encounterUuid: encounter.getUuid(),
             segmentIndex: segment.getSegmentIndex(),

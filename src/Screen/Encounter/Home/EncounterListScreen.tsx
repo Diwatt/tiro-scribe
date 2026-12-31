@@ -2,12 +2,12 @@ import type React from 'react';
 import { StyleSheet } from 'react-native';
 import { LargeTitle, NavigationBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { PaperInk } from '@/theme/PaperInk';
 import { EncounterRowList } from './EncounterRowList';
 
 interface Props {
-    previews: readonly EncounterPreview[];
+    previews: readonly EncounterPreviewView[];
     onBack?: () => void;
     onOpenEncounter: (id: string) => void;
 }

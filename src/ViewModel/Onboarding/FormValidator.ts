@@ -6,7 +6,11 @@ import type { ZodType } from 'zod';
 import { Container } from '@/Core/Container';
 import type { OnboardingFormInput } from './OnboardingSchema';
 import { OnboardingSchema } from './OnboardingSchema';
-import type { ValidationResult } from './OnboardingStep';
+
+/** The outcome of one schema validation: success, or the form and field errors. */
+export type ValidationResult =
+    | { success: true }
+    | { success: false; errors: { formErrors: string[]; fieldErrors: Record<string, string[] | undefined> } };
 
 export type ProfileStepInput = Pick<OnboardingFormInput, 'language' | 'qualifications' | 'experience' | 'methods'>;
 

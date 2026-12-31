@@ -890,13 +890,13 @@ type RootTranslation = {
         loadFailed: string;
         /** The mini summary has not been requested for this encounter yet. */
         summaryMissing: string;
-        /** Whose voice is this? */
+        /** Who does this voice belong to? */
         associationTitle: string;
         /** It is {name} */
         itIs: RequiredParams<'name'>;
-        /** Choose another subject… */
+        /** Attach to an existing subject… */
         chooseOther: string;
-        /** None of these voices */
+        /** It is a new subject */
         noneOfThem: string;
         /** Subjects */
         selectorTitle: string;
@@ -904,9 +904,9 @@ type RootTranslation = {
         searchPlaceholder: string;
         /** The association failed. Try again. */
         associateFailed: string;
-        /** Name a new subject */
+        /** Name this new subject */
         nameTitle: string;
-        /** A 2 to 4 word motif drawn from the first encounter, never an identity. */
+        /** A short name (2 to 4 words) drawn from the encounter, never an identity. */
         nameHint: string;
         /** Preparing names… */
         namesLoading: string;
@@ -1266,6 +1266,30 @@ type RootTranslation = {
         progressRemainingSummary: string;
         /** voice remains */
         progressRemainingVoice: string;
+        /**
+         * Transcription · {percent} %
+         *
+         * @param {unknown} percent
+         */
+        progressTranscriptionPhase: RequiredParams<'percent'>;
+        /**
+         * lisible dans environ {minutes} min
+         *
+         * @param {unknown} minutes
+         */
+        progressReadableIn: RequiredParams<'minutes'>;
+        /**
+         * Séance lisible · résumé en cours · {percent} %
+         *
+         * @param {unknown} percent
+         */
+        progressSummaryPhase: RequiredParams<'percent'>;
+        /**
+         * encore environ {minutes} min
+         *
+         * @param {unknown} minutes
+         */
+        progressMinutesLeft: RequiredParams<'minutes'>;
         /** not ready yet */
         tabNotReady: string;
         recoveredRecordingNotice: string;
@@ -2592,13 +2616,13 @@ export type TranslationFunctions = {
         loadFailed: () => LocalizedString;
         /** The mini summary has not been requested for this encounter yet. */
         summaryMissing: () => LocalizedString;
-        /** Whose voice is this? */
+        /** Who does this voice belong to? */
         associationTitle: () => LocalizedString;
         /** It is {name} */
         itIs: (arg: { name: unknown }) => LocalizedString;
-        /** Choose another subject… */
+        /** Attach to an existing subject… */
         chooseOther: () => LocalizedString;
-        /** None of these voices */
+        /** It is a new subject */
         noneOfThem: () => LocalizedString;
         /** Subjects */
         selectorTitle: () => LocalizedString;
@@ -2606,9 +2630,9 @@ export type TranslationFunctions = {
         searchPlaceholder: () => LocalizedString;
         /** The association failed. Try again. */
         associateFailed: () => LocalizedString;
-        /** Name a new subject */
+        /** Name this new subject */
         nameTitle: () => LocalizedString;
-        /** A 2 to 4 word motif drawn from the first encounter, never an identity. */
+        /** A short name (2 to 4 words) drawn from the encounter, never an identity. */
         nameHint: () => LocalizedString;
         /** Preparing names… */
         namesLoading: () => LocalizedString;
@@ -2932,6 +2956,10 @@ export type TranslationFunctions = {
         progressPaused: () => LocalizedString;
         /** resumes automatically */
         progressPausedDetail: () => LocalizedString;
+        progressTranscriptionPhase: (arg: { percent: unknown }) => LocalizedString;
+        progressReadableIn: (arg: { minutes: unknown }) => LocalizedString;
+        progressSummaryPhase: (arg: { percent: unknown }) => LocalizedString;
+        progressMinutesLeft: (arg: { minutes: unknown }) => LocalizedString;
         /** voice and summary remain */
         progressRemainingBoth: () => LocalizedString;
         /** summary remains */

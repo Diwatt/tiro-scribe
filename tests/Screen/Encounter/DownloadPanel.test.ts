@@ -3,8 +3,8 @@ import { DownloadPanel } from '@/Screen/Encounter/Home/DownloadPanel';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
 import { DownloadPanelAction } from '@/ViewModel/Home/Value/DownloadPanelAction';
 import { DownloadPanelView } from '@/ViewModel/Home/Value/DownloadPanelView';
-import { ModelInstallStatus } from '@/ViewModel/Models/Value/ModelInstallStatus';
-import { ModelInstallSummary } from '@/ViewModel/Models/Value/ModelInstallSummary';
+import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
 

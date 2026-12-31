@@ -5,7 +5,7 @@ import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
 import { SettingsState } from '@/ViewModel/Settings/SettingsState';
-import { SettingsHomeScreen } from './Settings/SettingsHomeScreen';
+import { SettingsLayout } from './Settings/SettingsLayout';
 
 /** Settings tab, read from the device on every focus. Tapping "About" five times opens the developer console. */
 export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Element {
@@ -19,7 +19,7 @@ export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Elem
     );
 
     return (
-        <SettingsHomeScreen
+        <SettingsLayout
             initials={view.initials}
             profileDetail={view.profileDetail}
             securityValue={view.securityValue}

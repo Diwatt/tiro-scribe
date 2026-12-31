@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
-import { AsrTranscriptionOptions, type WhisperEngine } from '@/InferenceModel/Asr';
+import { AsrTranscriptionRequest, type WhisperEngine } from '@/InferenceModel/Asr';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { DocumentsWhisperEngineFactory } from '../Benchmark/DocumentsWhisperEngineFactory';
 import { EncryptionRoundTripTimer } from '../Benchmark/EncryptionRoundTripTimer';
@@ -132,7 +132,7 @@ export class WhisperFreeDecodeState {
         const startedAtMs = Date.now();
         const transcription = await engine.transcribe(
             waveform,
-            new AsrTranscriptionOptions(WhisperFreeDecodeState.LANGUAGE_TAG),
+            new AsrTranscriptionRequest(WhisperFreeDecodeState.LANGUAGE_TAG),
         );
 
         return WhisperFreeDecodeSegmentResult.fromTranscription(

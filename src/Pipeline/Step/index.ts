@@ -1,6 +1,6 @@
 export { AsrStep } from './AsrStep';
 export { EmbeddingIndexStep } from './EmbeddingIndexStep';
-export { SegmentingStep } from './SegmentingStep';
+export { AsrSegmentPlanningStep } from './AsrSegmentPlanningStep';
 export { EncounterSummaryStep } from './EncounterSummaryStep';
 export { ProsodyStep } from './ProsodyStep';
 export { SpeakerAttributionStep } from './SpeakerAttributionStep';

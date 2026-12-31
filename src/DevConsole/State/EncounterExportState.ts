@@ -3,7 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { EncounterExport } from '../Export/EncounterExport';
+import { EncounterExporter } from '../Export/EncounterExporter';
 import type { EncounterExportResult } from '../Export/Value/EncounterExportResult';
 import { EncounterExportReading } from '../Export/Value/EncounterExportReading';
 import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
@@ -15,7 +15,7 @@ export class EncounterExportState {
 
     public constructor(
         private readonly encounterRepository: EncounterRepository,
-        private readonly exporter: EncounterExport,
+        private readonly exporter: EncounterExporter,
         private readonly logger: AppLogger,
     ) {}
 
@@ -70,7 +70,7 @@ Container.register(
     () =>
         new EncounterExportState(
             Container.get(EncounterRepository),
-            Container.get(EncounterExport),
+            Container.get(EncounterExporter),
             Container.get(AppLogger),
         ),
 );

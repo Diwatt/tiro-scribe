@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import type { Encounter } from '@/Entity';
+import type { Encounter, EncounterSummary } from '@/Entity';
 import { EncounterRepository, PatientRepository } from '@/Repository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
@@ -32,20 +32,24 @@ export class VoiceIdentificationLoader {
         }
         const closest = await this.confirmationReader.findClosestConfirmedPatient(encounter, patientId);
         const subject = await this.identityReader.readFor(patient);
+        const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
 
         return new LoadedVoiceIdentification(
             encounter,
             patientId,
             subject,
             !patient.getIsConfirmed(),
-            await this.getSummaryParagraphs(encounter),
+            await this.getSummaryParagraphs(encounter, summary),
+            summary?.getPseudonymProposals() ?? [],
             closest,
         );
     }
 
     /** The complete summary's paragraphs, else a single transcript excerpt. */
-    private async getSummaryParagraphs(encounter: Encounter): Promise<readonly string[]> {
-        const summary = await this.encounterRepository.findEncounterSummary(encounter.getUuid());
+    private async getSummaryParagraphs(
+        encounter: Encounter,
+        summary: EncounterSummary | null,
+    ): Promise<readonly string[]> {
         if (summary?.isSummarized()) {
             const paragraphs = summary.getParagraphs();
             if (paragraphs.length > 0) {

@@ -1,12 +1,12 @@
 import { AsrSegment } from '@/Entity/AsrSegment';
 import { AssertionResult } from '@/DevConsole/E2e/AssertionResult';
 import { SegmentBoundsAssertion } from '@/DevConsole/E2e/SegmentBoundsAssertion';
-import { ExpectedSegmentBounds } from '@/DevConsole/E2e/ExpectedSegmentBounds';
+import { ExpectedSegmentRange } from '@/DevConsole/E2e/ExpectedSegmentRange';
 
 const EXPECTATIONS = [
-    new ExpectedSegmentBounds(1, 664, 14152),
-    new ExpectedSegmentBounds(2, 14264, 44224),
-    new ExpectedSegmentBounds(3, 44224, 64552),
+    new ExpectedSegmentRange(1, 664, 14152),
+    new ExpectedSegmentRange(2, 14264, 44224),
+    new ExpectedSegmentRange(3, 44224, 64552),
 ];
 
 const segmentAt = (segmentIndex: number, startMs: number, endMs: number): AsrSegment =>

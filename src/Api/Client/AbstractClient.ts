@@ -5,24 +5,29 @@
 import type { Client } from '../generated/client/Index';
 
 export abstract class AbstractClient {
-    private static readonly pendingRequests = new Map<string, Promise<unknown>>();
+    private static readonly requestsByCacheKey = new Map<string, Promise<unknown>>();
 
     public constructor(protected readonly client: Client) {}
 
-    protected fetchWithCachedData<T>(fetcher: () => Promise<{ data: T }>, cacheKey?: string): Promise<T> {
-        const promise = fetcher().then((res) => res.data);
-
+    protected async fetchSharedData<T>(fetcher: () => Promise<{ data: T }>, cacheKey?: string): Promise<T> {
         if (cacheKey == null) {
-            return promise;
+            const response = await fetcher();
+
+            return response.data;
         }
 
-        const existingPromise = AbstractClient.pendingRequests.get(cacheKey) as Promise<T> | undefined;
+        const existingPromise = AbstractClient.requestsByCacheKey.get(cacheKey) as Promise<T> | undefined;
         if (existingPromise != null) {
             return existingPromise;
         }
 
-        AbstractClient.pendingRequests.set(cacheKey, promise);
-        promise.catch(() => AbstractClient.pendingRequests.delete(cacheKey));
+        const promise = fetcher().then((res) => res.data);
+        AbstractClient.requestsByCacheKey.set(cacheKey, promise);
+        promise.catch(() => {
+            if (AbstractClient.requestsByCacheKey.get(cacheKey) === promise) {
+                AbstractClient.requestsByCacheKey.delete(cacheKey);
+            }
+        });
 
         return promise;
     }

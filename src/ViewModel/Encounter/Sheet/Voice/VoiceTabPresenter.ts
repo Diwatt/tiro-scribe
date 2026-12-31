@@ -24,10 +24,10 @@ import { VoiceGapLevel } from './Value/VoiceGapLevel';
 import { VoiceGapView } from './Value/VoiceGapView';
 import { VoiceIssueView } from './Value/VoiceIssueView';
 import { VoiceMeasureValue } from './Value/VoiceMeasureValue';
-import { VoiceSessionCurves } from './Value/VoiceSessionCurves';
+import { VoiceCurveSet } from './Value/VoiceCurveSet';
 import { VoiceUsualAspectView } from './Value/VoiceUsualAspectView';
 import { VoiceTechnicalFormatter } from './VoiceTechnicalFormatter';
-import { VoiceWording } from './VoiceWording';
+import { VoiceFormatter } from './VoiceFormatter';
 
 /**
  * VoiceTabPresenter - turns the encounter's prosody report into what the
@@ -62,7 +62,7 @@ export class VoiceTabPresenter {
         return VoiceTabPresenter.ASPECTS[kind] ?? null;
     }
 
-    public build(report: EncounterProsodyComparison | null, isProcessing = false): VoiceComparisonView {
+    public getView(report: EncounterProsodyComparison | null, isProcessing = false): VoiceComparisonView {
         if (report === null || report.measures.length === 0) {
             return isProcessing ? new ProcessingVoiceView() : new UnavailableVoiceView();
         }
@@ -95,7 +95,7 @@ export class VoiceTabPresenter {
         return new ComparedVoiceView(
             changes.map((change) => this.getChangeView(change, report, Ll, locale)),
             this.getUsualAspectViews(report.measures, changes, Ll),
-            VoiceWording.getHeadline(Ll, changes),
+            VoiceFormatter.getHeadline(Ll, changes),
             report.status.nbComparableEncounters,
             report.status.spokenMinutes,
             report.nbExcludedTurns,
@@ -153,20 +153,20 @@ export class VoiceTabPresenter {
         Ll: TranslationFunctions,
         locale: string,
     ): VoiceChangeView {
-        const unit = VoiceWording.getUnit(Ll, change.kind);
-        const usual = VoiceWording.formatValue(change.kind, change.usualValue, locale);
-        const value = VoiceWording.formatValue(change.kind, change.value, locale);
+        const unit = VoiceFormatter.getUnit(Ll, change.kind);
+        const usual = VoiceFormatter.formatValue(change.kind, change.usualValue, locale);
+        const value = VoiceFormatter.formatValue(change.kind, change.value, locale);
 
         return new VoiceChangeView(
             change.kind,
-            VoiceWording.getTitle(Ll, change.kind, change.direction),
-            VoiceWording.getSince(Ll, change.nbEncounters),
+            VoiceFormatter.getTitle(Ll, change.kind, change.direction),
+            VoiceFormatter.getSince(Ll, change.nbEncounters),
             new VoiceFigureView(usual, value, unit),
-            new VoiceGapView(change.level, VoiceWording.getLevelName(Ll, change.level)),
-            VoiceWording.getDefinition(Ll, change.kind),
+            new VoiceGapView(change.level, VoiceFormatter.getLevelName(Ll, change.level)),
+            VoiceFormatter.getDefinition(Ll, change.kind),
             Ll.voiceTab.detailToday({ value, usual, unit }),
             change.recent,
-            VoiceWording.getRecentSince(Ll, change.nbEncounters),
+            VoiceFormatter.getRecentSince(Ll, change.nbEncounters),
             Ll.voiceTab.recentLabel({ count: change.getNbRecentOut(), total: change.recent.length }),
             VoiceTechnicalFormatter.getRows(Ll, locale, change, report),
         );
@@ -179,8 +179,8 @@ export class VoiceTabPresenter {
         locale: string,
     ): string {
         return Ll.voiceTab.curveMedian({
-            value: VoiceWording.formatValue(kind, track.getMedian(), locale),
-            unit: VoiceWording.getUnit(Ll, kind),
+            value: VoiceFormatter.formatValue(kind, track.getMedian(), locale),
+            unit: VoiceFormatter.getUnit(Ll, kind),
         });
     }
 
@@ -188,8 +188,8 @@ export class VoiceTabPresenter {
         report: EncounterProsodyComparison,
         Ll: TranslationFunctions,
         locale: string,
-    ): VoiceSessionCurves {
-        return new VoiceSessionCurves(
+    ): VoiceCurveSet {
+        return new VoiceCurveSet(
             report.pitch,
             report.articulation,
             report.intensity,
@@ -203,7 +203,7 @@ export class VoiceTabPresenter {
         issues: readonly EncounterComparabilityIssue[],
         Ll: TranslationFunctions,
     ): readonly VoiceIssueView[] {
-        return issues.map((issue) => new VoiceIssueView(issue, VoiceWording.getIssue(Ll, issue)));
+        return issues.map((issue) => new VoiceIssueView(issue, VoiceFormatter.getIssue(Ll, issue)));
     }
 
     private getMeasureValue(
@@ -217,8 +217,8 @@ export class VoiceTabPresenter {
             kind,
             aspect,
             value,
-            VoiceWording.getMeasureName(Ll, kind),
-            `${VoiceWording.formatValue(kind, value, locale)} ${VoiceWording.getUnit(Ll, kind)}`,
+            VoiceFormatter.getMeasureName(Ll, kind),
+            `${VoiceFormatter.formatValue(kind, value, locale)} ${VoiceFormatter.getUnit(Ll, kind)}`,
         );
     }
 
@@ -236,7 +236,7 @@ export class VoiceTabPresenter {
 
         return VoiceTabPresenter.ASPECT_ORDER.filter(
             (aspect) => measuredAspects.has(aspect) && !changedAspects.has(aspect),
-        ).map((aspect) => new VoiceUsualAspectView(aspect, VoiceWording.getAspectName(Ll, aspect)));
+        ).map((aspect) => new VoiceUsualAspectView(aspect, VoiceFormatter.getAspectName(Ll, aspect)));
     }
 
     /** The monitored measures grouped by aspect in reading order, then the talk-time context last. */

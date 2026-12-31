@@ -9,7 +9,7 @@
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationRateAnalyzer,
     EncounterProsodyReader,
@@ -26,12 +26,12 @@ import {
     RejectedMeasureFinder,
     ResponseDelayAnalyzer,
     SpeechTurnMerger,
-    VoiceRegistryClassifier,
+    VoiceRegisterClassifier,
     VoicedCoverageMeasurer,
 } from '@/Pipeline';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
-import type { TurnProsodyMetricsRepository } from '@/Repository/TurnProsodyMetricsRepository';
+import type { TurnProsodyRecordRepository } from '@/Repository/TurnProsodyRecordRepository';
 
 const encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', patientId: 'patient-1', totalDuration: 5_000 });
 
@@ -45,7 +45,7 @@ const makeLoader = (
     findQuality: jest.Mock;
 } => {
     const rows = [
-        new TurnProsodyMetrics({
+        new TurnProsodyRecord({
             encounterId: 'encounter-1',
             turnId: 'patient-1',
             startTime: 0,
@@ -77,7 +77,7 @@ const makeLoader = (
     return {
         loader: new EncounterProsodyReadingLoader(
             { findTranscription } as unknown as EncounterRepository,
-            { findByEncounter } as unknown as TurnProsodyMetricsRepository,
+            { findByEncounter } as unknown as TurnProsodyRecordRepository,
             { findByEncounter: findQuality } as unknown as EncounterAcousticQualityRepository,
             (() => {
                 const policy = ProsodyMeasurePolicy.default();
@@ -94,7 +94,7 @@ const makeLoader = (
                     new ProsodyMeasureAggregator(policy),
                     new RejectedMeasureFinder(policy),
                     new ProsodyTrackSetBuilder(policy),
-                    new VoiceRegistryClassifier(policy),
+                    new VoiceRegisterClassifier(policy),
                 );
             })(),
         ),
@@ -109,7 +109,7 @@ describe('EncounterProsodyReadingLoader', () => {
         const turns = [new SpeechTurn('patient-1', 0, 5_000, 'texte', 'patient', 0.9, 'fr', 1)];
         const { loader, findByEncounter, findTranscription, findQuality } = makeLoader(turns);
 
-        const reading = await loader.read(encounter);
+        const reading = await loader.load(encounter);
 
         expect(findByEncounter).toHaveBeenCalledWith('encounter-1');
         expect(findTranscription).toHaveBeenCalledWith(encounter);
@@ -126,7 +126,7 @@ describe('EncounterProsodyReadingLoader', () => {
         const turns = [new SpeechTurn('patient-1', 0, 5_000, 'texte', 'patient', 0.9, 'fr', 1)];
         const { loader } = makeLoader(turns, null);
 
-        const reading = await loader.read(encounter);
+        const reading = await loader.load(encounter);
 
         expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBe(200);
         expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBeNull();
@@ -137,7 +137,7 @@ describe('EncounterProsodyReadingLoader', () => {
     it('reads an encounter without transcription as a reading without patient turn', async () => {
         const { loader } = makeLoader(null);
 
-        const reading = await loader.read(encounter);
+        const reading = await loader.load(encounter);
 
         expect(reading.nbPatientTurns).toBe(0);
         expect(reading.values.size).toBe(0);

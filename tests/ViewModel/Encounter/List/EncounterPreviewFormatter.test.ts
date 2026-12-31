@@ -1,10 +1,10 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { NamedSubject, NumberedSubject } from '@/Entity';
+import { NamedPatient, NumberedPatient } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { EncounterPreviewFormatter } from '@/ViewModel/Encounter/List/EncounterPreviewFormatter';
-import { EncounterPreviewSource } from '@/ViewModel/Encounter/List/Value/EncounterPreviewSource';
+import { LoadedEncounterPreview } from '@/ViewModel/Encounter/List/Value/LoadedEncounterPreview';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 
@@ -24,7 +24,7 @@ const localized = (label: (translation: TranslationFunctions) => string): string
 describe('EncounterPreviewFormatter', () => {
     it('shows the recent list date with the time so same-day benchs tell apart', () => {
         const preview = display.getPreview(
-            new EncounterPreviewSource('uuid-1', dayjs('2026-11-04T10:30:00'), 'Opening words.'),
+            new LoadedEncounterPreview('uuid-1', dayjs('2026-11-04T10:30:00'), 'Opening words.'),
             dayjs('2026-12-27T12:00:00'),
         );
 
@@ -33,7 +33,7 @@ describe('EncounterPreviewFormatter', () => {
 
     it('reads the recent list date as day and month, never the repeated weekday', () => {
         const preview = display.getPreview(
-            new EncounterPreviewSource('uuid-1', dayjs('2026-11-04T10:30:00'), 'Opening words.'),
+            new LoadedEncounterPreview('uuid-1', dayjs('2026-11-04T10:30:00'), 'Opening words.'),
             dayjs('2026-12-27T12:00:00'),
         );
 
@@ -42,7 +42,7 @@ describe('EncounterPreviewFormatter', () => {
 
     it('adds the year when the encounter is not from the current year', () => {
         const preview = display.getPreview(
-            new EncounterPreviewSource('uuid-1', dayjs('2025-11-04T10:30:00'), 'Older encounter.'),
+            new LoadedEncounterPreview('uuid-1', dayjs('2025-11-04T10:30:00'), 'Older encounter.'),
             dayjs('2026-12-27T12:00:00'),
         );
 
@@ -59,7 +59,7 @@ describe('EncounterPreviewFormatter', () => {
 
     it('builds a home preview row from the encounter identity, date and excerpt', () => {
         const preview = display.getPreview(
-            new EncounterPreviewSource('uuid-1', dayjs('2026-11-04T10:30:00'), 'Back on the week'),
+            new LoadedEncounterPreview('uuid-1', dayjs('2026-11-04T10:30:00'), 'Back on the week'),
             dayjs('2026-12-27T12:00:00'),
         );
 
@@ -72,7 +72,7 @@ describe('EncounterPreviewFormatter', () => {
 
     it('names the preview subject from its creation rank', () => {
         const preview = display.getPreview(
-            new EncounterPreviewSource('uuid-1', dayjs.utc('2026-11-04T10:30:00.000Z'), 'Words.', new NumberedSubject('patient-3', 3)),
+            new LoadedEncounterPreview('uuid-1', dayjs.utc('2026-11-04T10:30:00.000Z'), 'Words.', new NumberedPatient('patient-3', 3)),
             dayjs('2026-12-27T12:00:00'),
         );
 
@@ -85,11 +85,11 @@ describe('EncounterPreviewFormatter', () => {
 
     it('prefers the memorable label on a preview row and keeps the stable colour key', () => {
         const preview = display.getPreview(
-            new EncounterPreviewSource(
+            new LoadedEncounterPreview(
                 'uuid-1',
                 dayjs.utc('2026-11-04T10:30:00.000Z'),
                 'Words.',
-                new NamedSubject('patient-3', 'The Wolf Man'),
+                new NamedPatient('patient-3', 'The Wolf Man'),
             ),
             dayjs('2026-12-27T12:00:00'),
         );

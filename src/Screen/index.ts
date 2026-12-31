@@ -6,7 +6,7 @@ export { DeviceIncompatibleScreen } from './DeviceIncompatibleScreen';
 export { HomeScreen } from './HomeScreen';
 export type { OnboardingScreenProps } from './Onboarding';
 export { OnboardingScreen } from './Onboarding';
-export { PatientTabScreen } from './PatientTabScreen';
+export { PatientListScreen } from './PatientListScreen';
 export { RecordingScreen } from './RecordingScreen';
 export { SettingsScreen } from './SettingsScreen';
 export { KitCodeScreen } from './Start/KitCodeScreen';

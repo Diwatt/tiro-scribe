@@ -1,7 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { type Route, type RouteParams, Routes } from '@/Navigation';
+import { type Route, type RouteParameterMap, RoutePath } from '@/Navigation';
 
 /** The app's only navigation surface: named routes with parameters, never a hand-built path. */
 export class AppRouter {
@@ -26,19 +26,19 @@ export class AppRouter {
                 router.back();
                 return;
             }
-            this.replace(Routes.HOME);
+            this.replace(RoutePath.HOME);
         } catch (error) {
             this.logger.error('[AppRouter] Failed to leave the screen', error);
         }
     }
 
     /** Pushes a named route with its parameters onto the stack. */
-    public open(route: Route, params: RouteParams = {}): void {
+    public open(route: Route, params: RouteParameterMap = {}): void {
         this.pushPath(route.getPath(params));
     }
 
     /** Replaces the current screen with a named route. */
-    public replace(route: Route, params: RouteParams = {}): void {
+    public replace(route: Route, params: RouteParameterMap = {}): void {
         this.replacePath(route.getPath(params));
     }
 

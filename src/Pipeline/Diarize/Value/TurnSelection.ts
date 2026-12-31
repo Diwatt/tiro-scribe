@@ -1,5 +1,5 @@
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import type { TurnVoiceprints } from './TurnVoiceprints';
+import type { TurnVoiceprintCollection } from './TurnVoiceprintCollection';
 import type { VoiceCentroidPair, VoiceCluster } from './VoiceCentroidPair';
 import { VoiceLabel } from './VoiceLabel';
 import type { VoiceVector } from './VoiceVector';
@@ -19,7 +19,7 @@ export class TurnSelection {
 
     public static of(
         turns: readonly SpeechTurn[],
-        voiceprints: TurnVoiceprints,
+        voiceprints: TurnVoiceprintCollection,
         minTurnMs: number,
     ): TurnSelection {
         const indexes: number[] = [];

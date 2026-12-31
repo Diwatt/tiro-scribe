@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 import { Localization } from '@/Localization';
-import type { StorageFootprint } from '@/Service/StorageFootprint';
+import type { StorageFootprint } from '@/Service/Value/StorageFootprint';
 import { PaperInk } from '@/theme/PaperInk';
 import { PracticeLanguage, type PracticeLanguageCode } from '../Onboarding/Value/PracticeLanguage';
 import { DecimalLabel } from '@/Localization';

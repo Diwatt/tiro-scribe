@@ -121,16 +121,16 @@ export class InferenceModelRegistry {
             }
             case 'asr': {
                 if (this.asrEngineSetting.getKind() === AsrEngineKind.ParakeetUltra) {
-                    const { ParakeetUltra } = await import('./Asr/Parakeet/ParakeetUltra');
-                    return new ParakeetUltra(
+                    const { InstalledParakeetEngine } = await import('./Asr/Parakeet/InstalledParakeetEngine');
+                    return new InstalledParakeetEngine(
                         this.downloader,
                         this.configResolver,
                         await this.createExecuTorchRuntime(),
                         this.logger,
                     );
                 }
-                const { Whisper } = await import('./Asr/Whisper/Whisper');
-                return new Whisper(
+                const { InstalledWhisperEngine } = await import('./Asr/Whisper/InstalledWhisperEngine');
+                return new InstalledWhisperEngine(
                     this.downloader,
                     this.configResolver,
                     await this.createExecuTorchRuntime(),

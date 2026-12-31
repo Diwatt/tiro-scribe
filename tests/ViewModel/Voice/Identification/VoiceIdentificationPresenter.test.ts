@@ -7,7 +7,7 @@ jest.mock('@/Core/Container', () => ({
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { Encounter, NamedSubject, NumberedSubject } from '@/Entity';
+import { Encounter, NamedPatient, NumberedPatient } from '@/Entity';
 import { Localization } from '@/Localization';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
@@ -33,10 +33,11 @@ const loadedOf = (options: { isProvisional?: boolean; closest?: LoadedVoiceIdent
     new LoadedVoiceIdentification(
         ENCOUNTER,
         'patient-provisional',
-        new NumberedSubject('patient-provisional', 2),
+        new NumberedPatient('patient-provisional', 2),
         options.isProvisional ?? true,
         ['First paragraph.', 'Second paragraph.'],
-        options.closest === undefined ? new NamedSubject('patient-confirmed', 'The wolf man') : options.closest,
+        [],
+        options.closest === undefined ? new NamedPatient('patient-confirmed', 'The wolf man') : options.closest,
     );
 
 describe('VoiceIdentificationPresenter', () => {
@@ -58,7 +59,7 @@ describe('VoiceIdentificationPresenter', () => {
     });
 
     it('falls back to the generic subject label without a subject identity', () => {
-        const loaded = new LoadedVoiceIdentification(ENCOUNTER, 'patient-provisional', null, true, [], null);
+        const loaded = new LoadedVoiceIdentification(ENCOUNTER, 'patient-provisional', null, true, [], [], null);
 
         const view = presenter.getView(loaded);
 

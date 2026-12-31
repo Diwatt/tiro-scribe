@@ -25,11 +25,11 @@ import type { VoiceCalibrator } from '@/Service';
 import type { Therapist } from '@/Entity/Therapist';
 import type { TherapistRepository } from '@/Repository';
 import { ScenarioException } from '@/Scenario/Exception/ScenarioException';
-import { ScenarioAudioEncryptor } from '@/Scenario/ScenarioAudioEncryptor';
-import { ScenarioTherapistEnroller } from '@/Scenario/ScenarioTherapistEnroller';
-import type { ScenarioPackLocation } from '@/Scenario/ScenarioPackLocation';
-import type { ScenarioWavReader } from '@/Scenario/ScenarioWavReader';
-import { ScenarioWavHeader } from '@/Scenario/Value/ScenarioWavHeader';
+import { AudioEncryptor } from '@/Scenario/AudioEncryptor';
+import { TherapistEnroller } from '@/Scenario/TherapistEnroller';
+import type { PackLocation } from '@/Scenario/PackLocation';
+import type { WavReader } from '@/Scenario/WavReader';
+import { WavHeader } from '@/Scenario/Value/WavHeader';
 
 const makeWavBytes = (nbDataBytes: number): Uint8Array => {
     const bytes = new Uint8Array(44 + nbDataBytes);
@@ -56,10 +56,10 @@ const makeWavBytes = (nbDataBytes: number): Uint8Array => {
     return bytes;
 };
 
-describe('ScenarioAudioEncryptor', () => {
+describe('AudioEncryptor', () => {
     const mockEncryptFile = jest.mocked(SecureRecorder.encryptFile);
     const SOURCE_PATH = '/storage/emulated/0/scenario/guest-1/s1.wav';
-    const HEADER = ScenarioWavHeader.fromBytes(makeWavBytes(32_000));
+    const HEADER = WavHeader.fromBytes(makeWavBytes(32_000));
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -70,9 +70,9 @@ describe('ScenarioAudioEncryptor', () => {
 
     it('seals the WAV from the PCM offset into the vault format and measures its duration', async () => {
         mockEncryptFile.mockResolvedValue('/documents/encounter-abc.dat');
-        const encryptor = new ScenarioAudioEncryptor({
+        const encryptor = new AudioEncryptor({
             readHeader: jest.fn(async () => HEADER),
-        } as unknown as ScenarioWavReader);
+        } as unknown as WavReader);
 
         const encrypted = await encryptor.encrypt(SOURCE_PATH, 'encounter-abc');
 
@@ -83,15 +83,15 @@ describe('ScenarioAudioEncryptor', () => {
 
     it('wraps a native encryption failure in a ScenarioException', async () => {
         mockEncryptFile.mockRejectedValue(new Error('native failed'));
-        const encryptor = new ScenarioAudioEncryptor({
+        const encryptor = new AudioEncryptor({
             readHeader: jest.fn(async () => HEADER),
-        } as unknown as ScenarioWavReader);
+        } as unknown as WavReader);
 
         await expect(encryptor.encrypt(SOURCE_PATH, 'encounter-abc')).rejects.toThrow(ScenarioException);
     });
 });
 
-describe('ScenarioTherapistEnroller', () => {
+describe('TherapistEnroller', () => {
     const makeEnroller = (options: {
         therapist: {
             getBiocode: () => number[];
@@ -113,11 +113,11 @@ describe('ScenarioTherapistEnroller', () => {
             wavReader,
             voiceCalibrator,
             packLocation,
-            enroller: new ScenarioTherapistEnroller(
+            enroller: new TherapistEnroller(
                 therapistRepository as unknown as TherapistRepository,
-                wavReader as unknown as ScenarioWavReader,
+                wavReader as unknown as WavReader,
                 voiceCalibrator as unknown as VoiceCalibrator,
-                packLocation as unknown as ScenarioPackLocation,
+                packLocation as unknown as PackLocation,
             ),
         };
     };

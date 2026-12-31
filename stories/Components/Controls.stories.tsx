@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import { Lock, Share, TriangleAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { PillButton, SearchField, SegmentedControl, SlideToConfirm } from '../../src/Components/Controls';
+import { PillButton, SearchField, SegmentedControl, SlideToConfirm } from '../../src/Components/Control';
 import { ProgressBar, StepProgress } from '../../src/Components/DataDisplay';
-import { ButtonKind, Notice, Tag } from '../../src/Components/Primitives';
+import { ButtonKind, Notice, Tag } from '../../src/Components/Primitive';
 import { PaperInk } from '../../src/theme/PaperInk';
 import { Tone } from '../../src/theme/Tone';
 

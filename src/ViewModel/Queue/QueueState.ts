@@ -1,15 +1,24 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import type { QueueItem } from '@/Entity/QueueItem';
+import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
+import type { Encounter, Transcription } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
 import {
     ActivityPhase,
     type ActivityStepJob,
+    type Clock,
+    EncounterDurationBasis,
     EncounterProgress,
+    EncounterProgressInput,
     EncounterReadiness,
+    EncounterSummaryPlanner,
     PipelineActivity,
     type PipelineActivityReading,
     PipelineLifecycle,
+    StepDurationEstimator,
+    SystemClock,
     WaitReason,
 } from '@/Pipeline';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -19,29 +28,38 @@ import { QueueContent } from './Value/QueueContent';
 import { QueuedEncounterProgress } from './Value/QueuedEncounterProgress';
 
 /**
- * QueueState – ViewModel of the background transcription queue, shared by the
- * home tiles and the queue screen: it reads the encounters whose queue still
- * holds work and their progress from the database, and follows the pipeline
- * activity to know which one the worker processes. A new job reservation or a
- * finished pass rereads the queue; no reading ever happens per audio frame.
+ * QueueState - reads the queued encounters and their progress, and follows the
+ * pipeline activity: a reservation, a finished pass or a tick rereads the queue.
  */
 export class QueueState {
+    /** How often the running job's share of the progress advances between two
+     * pipeline events. */
+    public static readonly PROGRESS_TICK_MS = 5_000;
+
     public readonly queue$ = observable(QueueContent.EMPTY);
 
     private isRefreshing = false;
     private isRefreshRequested = false;
     private runningJob: ActivityStepJob | null = null;
     private waitReason: WaitReason | null = null;
+    private isProgressTickScheduled = false;
+    private readonly percentHighWaterByEncounter = new Map<string, number>();
 
     public constructor(
         private readonly logger: AppLogger,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly encounterRepository: EncounterRepository,
         private readonly asrSegmentRepository: AsrSegmentRepository,
+        private readonly clock: Clock,
+        private readonly summaryPlanner: EncounterSummaryPlanner,
+        private readonly durationEstimator: StepDurationEstimator,
         private readonly activity: PipelineActivity,
         pipelineLifecycle: PipelineLifecycle,
     ) {
-        this.waitReason = QueueState.getWaitReason(this.activity.getReading());
+        const initialReading = this.activity.getReading();
+        this.waitReason = QueueState.getWaitReason(initialReading);
+        this.runningJob = QueueState.getRunningJob(initialReading, null);
+        this.scheduleProgressTick();
         this.activity.subscribe((reading) => this.followActivity(reading));
         pipelineLifecycle.onProcessingFinished(() => {
             void this.refresh();
@@ -72,15 +90,32 @@ export class QueueState {
      * only once the pass stops (idle or paused); a new reservation or a new
      * wait reason rereads the queue. */
     private followActivity(reading: PipelineActivityReading): void {
-        const isPassAlive = reading.phase === ActivityPhase.Processing || reading.phase === ActivityPhase.Waiting;
-        const runningJob = isPassAlive ? (reading.currentStepJob ?? this.runningJob) : null;
+        const runningJob = QueueState.getRunningJob(reading, this.runningJob);
         const waitReason = QueueState.getWaitReason(reading);
         if (runningJob === this.runningJob && waitReason === this.waitReason) {
             return;
         }
         this.runningJob = runningJob;
         this.waitReason = waitReason;
+        this.scheduleProgressTick();
         void this.refresh();
+    }
+
+    /** While a job runs, the progress advances every tick between the pipeline
+     * events; the loop stops by itself once no job runs. */
+    private scheduleProgressTick(): void {
+        if (this.runningJob === null || this.isProgressTickScheduled) {
+            return;
+        }
+        this.isProgressTickScheduled = true;
+        void this.clock.sleep(QueueState.PROGRESS_TICK_MS).then(() => {
+            this.isProgressTickScheduled = false;
+            if (this.runningJob === null) {
+                return;
+            }
+            void this.refresh();
+            this.scheduleProgressTick();
+        });
     }
 
     private async readQueue(): Promise<void> {
@@ -93,6 +128,7 @@ export class QueueState {
                     queued.push(queuedEncounter);
                 }
             }
+            this.forgetFinishedEncounters(encounterIds);
             const running = queued.find((queuedEncounter) => queuedEncounter.isRunning()) ?? null;
             const waiting = queued.filter((queuedEncounter) => queuedEncounter !== running);
             this.queue$.set(new QueueContent(running, waiting, this.waitReason));
@@ -108,15 +144,86 @@ export class QueueState {
         }
         const queueItems = await this.queueItemRepository.findByEncounter(encounterId);
         const nbPlannedSegments = await this.asrSegmentRepository.countForEncounter(encounterId);
-        const progress = EncounterProgress.fromQueueItems(queueItems, encounter.getTotalDuration(), nbPlannedSegments);
-        const runningStep = this.runningJob?.encounterId === encounterId ? this.runningJob.step : null;
+        const runningJob = this.runningJob?.encounterId === encounterId ? this.runningJob : null;
+        const progress = await this.readProgress(encounter, queueItems, nbPlannedSegments, runningJob);
 
         return new QueuedEncounterProgress(
             encounter,
             progress,
-            runningStep,
+            runningJob?.step ?? null,
             EncounterReadiness.fromQueueItems(queueItems),
         );
+    }
+
+    /** The progress reading of one queued encounter: forecasted durations from
+     * the live speech counts, the running job's elapsed share and the floor the
+     * previous reading reached. */
+    private async readProgress(
+        encounter: Encounter,
+        queueItems: readonly QueueItem[],
+        nbPlannedSegments: number,
+        runningJob: ActivityStepJob | null,
+    ): Promise<EncounterProgress> {
+        const transcription = await this.encounterRepository.findTranscription(encounter);
+        const nbSpeechTurns = this.countSpeechTurns(transcription);
+        const nbSummaryBlocks = this.countSummaryBlocks(transcription);
+        const estimate = await this.durationEstimator.estimate(
+            new EncounterDurationBasis(encounter.getTotalDuration(), nbPlannedSegments, nbSpeechTurns, nbSummaryBlocks),
+        );
+        const encounterId = encounter.getUuid();
+        const minimumPercent = QueueState.getMinimumPercent(
+            queueItems,
+            this.percentHighWaterByEncounter.get(encounterId) ?? 0,
+        );
+        const input = new EncounterProgressInput(encounter.getTotalDuration(), nbPlannedSegments)
+            .withCounts(nbSpeechTurns ?? 0, nbSummaryBlocks ?? 0)
+            .withExpectedMsByStep(estimate.expectedMsByStep)
+            .withRunningJob(runningJob, this.clock.now())
+            .withMinimumPercent(minimumPercent);
+        const progress = EncounterProgress.fromQueueItems(queueItems, input);
+        this.percentHighWaterByEncounter.set(encounterId, Math.max(minimumPercent, progress.getPercent()));
+
+        return progress;
+    }
+
+    private countSpeechTurns(transcription: Transcription | null): number | null {
+        return transcription === null ? null : transcription.getSpeechTurns().length;
+    }
+
+    private countSummaryBlocks(transcription: Transcription | null): number | null {
+        if (transcription === null) {
+            return null;
+        }
+
+        return this.summaryPlanner.plan(transcription.getSpeechTurns()).length;
+    }
+
+    private forgetFinishedEncounters(encounterIds: readonly string[]): void {
+        const queuedIds = new Set(encounterIds);
+        for (const encounterId of this.percentHighWaterByEncounter.keys()) {
+            if (!queuedIds.has(encounterId)) {
+                this.percentHighWaterByEncounter.delete(encounterId);
+            }
+        }
+    }
+
+    /** A relaunched analysis (every item pending at cursor zero) starts its
+     * percentage over; any other reading keeps the previous high water. */
+    private static getMinimumPercent(queueItems: readonly QueueItem[], previousPercent: number): number {
+        const isRelaunched =
+            queueItems.length > 0 &&
+            queueItems.every((item) => item.getStatus() === QueueItemStatus.Pending && item.getProcessingOffset() === 0);
+
+        return isRelaunched ? 0 : previousPercent;
+    }
+
+    private static getRunningJob(
+        reading: PipelineActivityReading,
+        currentJob: ActivityStepJob | null,
+    ): ActivityStepJob | null {
+        const isPassAlive = reading.phase === ActivityPhase.Processing || reading.phase === ActivityPhase.Waiting;
+
+        return isPassAlive ? (reading.currentStepJob ?? currentJob) : null;
     }
 
     /** The cooldown pause is the normal breath between two jobs, not a wait to explain. */
@@ -137,6 +244,9 @@ Container.register(
             Container.get(QueueItemRepository),
             Container.get(EncounterRepository),
             Container.get(AsrSegmentRepository),
+            Container.get(SystemClock),
+            Container.get(EncounterSummaryPlanner),
+            Container.get(StepDurationEstimator),
             Container.get(PipelineActivity),
             Container.get(PipelineLifecycle),
         ),

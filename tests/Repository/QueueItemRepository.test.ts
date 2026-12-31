@@ -60,7 +60,7 @@ describe('QueueItemRepository', () => {
 
     it('findProcessable keeps pending and failed items under the retry budget', async () => {
         const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
-        const failedRetryLeft = makeItem(StepKey.Segmenting, '2026-01-02T00:00:00Z');
+        const failedRetryLeft = makeItem(StepKey.AsrSegmentPlanning, '2026-01-02T00:00:00Z');
         failedRetryLeft.setStatus(QueueItemStatus.Failed);
         failedRetryLeft.setNbRetries(1);
         const failedExhausted = makeItem(StepKey.Asr, '2026-01-03T00:00:00Z');
@@ -74,12 +74,12 @@ describe('QueueItemRepository', () => {
 
         const steps = (await repository.findProcessable()).map((item) => item.getStep());
 
-        expect(steps).toEqual([StepKey.Vad, StepKey.Segmenting]);
+        expect(steps).toEqual([StepKey.Vad, StepKey.AsrSegmentPlanning]);
     });
 
     it('orders by priority first, then creation order', async () => {
         const lowPriority = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z', 1);
-        const highPriorityLate = makeItem(StepKey.Segmenting, '2026-02-01T00:00:00Z', 5);
+        const highPriorityLate = makeItem(StepKey.AsrSegmentPlanning, '2026-02-01T00:00:00Z', 5);
         const highPriorityEarly = makeItem(StepKey.Asr, '2026-01-05T00:00:00Z', 5);
         await repository.persist(lowPriority);
         await repository.persist(highPriorityLate);
@@ -87,12 +87,12 @@ describe('QueueItemRepository', () => {
 
         const steps = (await repository.findProcessable()).map((item) => item.getStep());
 
-        expect(steps).toEqual([StepKey.Asr, StepKey.Segmenting, StepKey.Vad]);
+        expect(steps).toEqual([StepKey.Asr, StepKey.AsrSegmentPlanning, StepKey.Vad]);
     });
 
     it('countUnfinishedItems counts the processable items and the reserved job', async () => {
         const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
-        const running = makeItem(StepKey.Segmenting, '2026-01-02T00:00:00Z');
+        const running = makeItem(StepKey.AsrSegmentPlanning, '2026-01-02T00:00:00Z');
         running.setStatus(QueueItemStatus.Running);
         const failedRetryLeft = makeItem(StepKey.Asr, '2026-01-03T00:00:00Z');
         failedRetryLeft.setStatus(QueueItemStatus.Failed);
@@ -111,13 +111,13 @@ describe('QueueItemRepository', () => {
 
     it('isProcessable covers pending and failed items under the retry budget', async () => {
         const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
-        const running = makeItem(StepKey.Segmenting, '2026-01-02T00:00:00Z');
+        const running = makeItem(StepKey.AsrSegmentPlanning, '2026-01-02T00:00:00Z');
         running.setStatus(QueueItemStatus.Running);
         await repository.persist(pending);
         await repository.persist(running);
 
         expect((await stepOf(StepKey.Vad))?.isProcessable).toBe(true);
-        expect((await stepOf(StepKey.Segmenting))?.isProcessable).toBe(false);
+        expect((await stepOf(StepKey.AsrSegmentPlanning))?.isProcessable).toBe(false);
     });
 
     it('countEncountersWithUnfinishedWork counts each encounter once and skips completed queues', async () => {
@@ -128,11 +128,11 @@ describe('QueueItemRepository', () => {
         await orm.em.flush();
 
         const pending = makeItem(StepKey.Vad, '2026-01-01T00:00:00Z');
-        const running = makeItem(StepKey.Segmenting, '2026-01-02T00:00:00Z');
+        const running = makeItem(StepKey.AsrSegmentPlanning, '2026-01-02T00:00:00Z');
         running.setStatus(QueueItemStatus.Running);
         await repository.persist(pending);
         await repository.persist(running);
-        for (const step of [StepKey.Vad, StepKey.Segmenting, StepKey.Asr]) {
+        for (const step of [StepKey.Vad, StepKey.AsrSegmentPlanning, StepKey.Asr]) {
             const item = QueueItem.createForStep(
                 doneEncounter.getUuid(),
                 '/audio/done.dat',

@@ -1,0 +1,245 @@
+import { File, Paths } from 'expo-file-system';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import { AppLogger } from '@/Core/AppLogger';
+import { Container } from '@/Core/Container';
+import { FileEraser } from '@/Core/FileEraser';
+import type { Encounter, EncounterSummary, Transcription } from '@/Entity';
+import { ErrorMessage, SharingUnavailableException } from '@/Exception';
+import { Localization } from '@/Localization';
+import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptFormatter';
+import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
+import { DocumentSection } from './Value/DocumentSection';
+import { ExportFormat, type ExportRequest } from './Value/ExportRequest';
+
+/**
+ * DocumentExporter - writes one encounter as plain text or PDF and
+ * opens the system share sheet. The temporary file carries the date only, is
+ * erased as soon as the share returns, and leftovers from a killed run are
+ * swept at the next boot.
+ */
+export class DocumentExporter {
+    public static readonly FILE_PREFIX = 'seance';
+    public static readonly FILE_DATE_FORMAT = 'YYYY-MM-DD';
+
+    public constructor(
+        private readonly localization: Localization,
+        private readonly headingFormatter: EncounterHeadingFormatter,
+        private readonly transcriptFormatter: TranscriptFormatter,
+        private readonly logger: AppLogger,
+    ) {}
+
+    public getDocumentHtml(
+        encounter: Encounter,
+        transcription: Transcription | null,
+        summary: EncounterSummary | null,
+        options: ExportRequest,
+    ): string {
+        const body = this.getSections(encounter, transcription, summary, options)
+            .map(
+                (section) =>
+                    `<section><h1>${this.escapeHtml(section.title)}</h1><div class="body">${this.escapeHtml(section.body)}</div></section>`,
+            )
+            .join('');
+
+        return `<!DOCTYPE html><html><head><meta charset="utf-8" /><style>body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#2B2E32;font-size:13pt;line-height:1.5;margin:32px}h1{font-size:15pt;margin:0 0 10px}.body{white-space:pre-wrap;margin-bottom:26px}</style></head><body>${body}</body></html>`;
+    }
+
+    public getDocumentText(
+        encounter: Encounter,
+        transcription: Transcription | null,
+        summary: EncounterSummary | null,
+        options: ExportRequest,
+    ): string {
+        const sections = this.getSections(encounter, transcription, summary, options);
+        if (sections.length === 0) {
+            return '';
+        }
+
+        return `${sections.map((section) => `${section.title}\n\n${section.body}`).join('\n\n\n')}\n`;
+    }
+
+    public getFileName(encounter: Encounter, options: ExportRequest): string {
+        const date = encounter.getCreatedAt().local().format(DocumentExporter.FILE_DATE_FORMAT);
+
+        return `${DocumentExporter.FILE_PREFIX}-${date}.${options.getFileExtension()}`;
+    }
+
+    public async share(
+        encounter: Encounter,
+        transcription: Transcription | null,
+        summary: EncounterSummary | null,
+        options: ExportRequest,
+    ): Promise<void> {
+        const isSharingAvailable = await Sharing.isAvailableAsync();
+        if (!isSharingAvailable) {
+            throw new SharingUnavailableException();
+        }
+        const file = await this.writeFile(encounter, transcription, summary, options);
+        try {
+            await Sharing.shareAsync(file.uri, this.getSharingOptions(options.format));
+        } finally {
+            FileEraser.eraseIfPresent(file);
+        }
+    }
+
+    /** Erases every export file a previous run left in the cache. */
+    public sweepCache(): void {
+        try {
+            for (const entry of Paths.cache.list()) {
+                if (entry instanceof File && this.isExportFileName(entry.name)) {
+                    FileEraser.eraseIfPresent(entry);
+                }
+            }
+        } catch (error: unknown) {
+            const message = ErrorMessage.describe(error);
+            this.logger.warn('[DocumentExporter] cache sweep failed', { message });
+        }
+    }
+
+    private escapeHtml(value: string): string {
+        return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    private getMetadataBody(encounter: Encounter, transcription: Transcription | null): string {
+        const translation = this.localization.getLL();
+        const lines = [
+            translation.exportDocument.date({
+                value: encounter.getCreatedAt().local().format(translation.exportDocument.dateFormat()),
+            }),
+            translation.exportDocument.duration({
+                value: this.headingFormatter.getDuration(encounter.getTotalDuration()),
+            }),
+        ];
+        const model = this.getModelLabel(transcription);
+        if (model !== null) {
+            lines.push(translation.exportDocument.model({ value: model }));
+        }
+
+        return lines.join('\n');
+    }
+
+    private getModelLabel(transcription: Transcription | null): string | null {
+        if (transcription === null) {
+            return null;
+        }
+        const name = transcription.getModelName().trim();
+        if (name.length === 0) {
+            return null;
+        }
+        const version = transcription.getModelVersion().trim();
+
+        return version.length === 0 ? name : `${name} ${version}`;
+    }
+
+    private getSections(
+        encounter: Encounter,
+        transcription: Transcription | null,
+        summary: EncounterSummary | null,
+        options: ExportRequest,
+    ): DocumentSection[] {
+        const translation = this.localization.getLL();
+        const sections: DocumentSection[] = [];
+        if (options.hasTranscript) {
+            const body = this.getTranscriptBody(transcription);
+            if (body !== null) {
+                sections.push(new DocumentSection(translation.exportDocument.transcript(), body));
+            }
+        }
+        if (options.hasSummary) {
+            const body = this.getSummaryBody(summary);
+            if (body !== null) {
+                sections.push(new DocumentSection(translation.exportDocument.summary(), body));
+            }
+        }
+        if (options.hasMetadata) {
+            sections.push(
+                new DocumentSection(
+                    translation.exportDocument.metadata(),
+                    this.getMetadataBody(encounter, transcription),
+                ),
+            );
+        }
+
+        return sections;
+    }
+
+    private getSharingOptions(format: ExportFormat): Sharing.SharingOptions {
+        if (format === ExportFormat.Pdf) {
+            return {
+                // biome-ignore lint/style/useNamingConvention: <third party>
+                UTI: '.pdf',
+                mimeType: 'application/pdf',
+            };
+        }
+
+        return {
+            // biome-ignore lint/style/useNamingConvention: <third party>
+            UTI: 'public.plain-text',
+            mimeType: 'text/plain',
+        };
+    }
+
+    private getSummaryBody(summary: EncounterSummary | null): string | null {
+        if (summary === null || !summary.isComplete) {
+            return null;
+        }
+        const text = summary.getText().trim();
+
+        return text.length === 0 ? null : text;
+    }
+
+    private getTranscriptBody(transcription: Transcription | null): string | null {
+        if (transcription === null) {
+            return null;
+        }
+        const lines = this.transcriptFormatter.getLines(transcription.getSpeechTurns());
+        if (lines.length === 0) {
+            return null;
+        }
+
+        return lines.map((line) => `${line.time} · ${line.speakerLabel}\n${line.text}`).join('\n\n');
+    }
+
+    private isExportFileName(name: string): boolean {
+        const hasPrefix = name.startsWith(`${DocumentExporter.FILE_PREFIX}-`);
+
+        return hasPrefix && (name.endsWith('.txt') || name.endsWith('.pdf'));
+    }
+
+    private async writeFile(
+        encounter: Encounter,
+        transcription: Transcription | null,
+        summary: EncounterSummary | null,
+        options: ExportRequest,
+    ): Promise<File> {
+        const fileName = this.getFileName(encounter, options);
+        if (options.format === ExportFormat.Text) {
+            const file = new File(Paths.cache, fileName);
+            file.create({ overwrite: true });
+            await file.write(this.getDocumentText(encounter, transcription, summary, options));
+
+            return file;
+        }
+        const printed = await Print.printToFileAsync({
+            html: this.getDocumentHtml(encounter, transcription, summary, options),
+        });
+        const printedFile = new File(printed.uri);
+        const target = new File(Paths.cache, fileName);
+        FileEraser.eraseIfPresent(target);
+        await printedFile.move(target);
+
+        return printedFile;
+    }
+}
+
+Container.register(
+    DocumentExporter,
+    () =>
+        new DocumentExporter(
+            Container.get(Localization),
+            Container.get(EncounterHeadingFormatter),
+            Container.get(TranscriptFormatter),
+            Container.get(AppLogger),
+        ),
+);

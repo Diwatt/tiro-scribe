@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import type { Fact } from '@/ViewModel/Patient/Value/Fact';
-import { Text } from '../../Components/Primitives/Text';
+import { Text } from '../../Components/Primitive/Text';
 
 interface Props {
     facts: readonly Fact[];

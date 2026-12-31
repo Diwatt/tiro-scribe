@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
-import type { EncounterSubject, Patient } from '@/Entity';
-import { NamedSubject, NumberedSubject } from '@/Entity';
+import type { EncounterPatient, Patient } from '@/Entity';
+import { NamedPatient, NumberedPatient } from '@/Entity';
 import { PatientRepository } from '@/Repository/PatientRepository';
 
 /**
@@ -12,7 +12,7 @@ export class PatientIdentityReader {
     public constructor(private readonly patientRepository: PatientRepository) {}
 
     /** The identity of a patient read by uuid, null when the row is gone. */
-    public async read(patientId: string): Promise<EncounterSubject | null> {
+    public async read(patientId: string): Promise<EncounterPatient | null> {
         const patient = await this.patientRepository.findOne({ uuid: patientId });
         if (patient === null) {
             return null;
@@ -22,7 +22,7 @@ export class PatientIdentityReader {
     }
 
     /** The identity of one loaded patient: its label, else its creation rank. */
-    public async readFor(patient: Patient): Promise<EncounterSubject | null> {
+    public async readFor(patient: Patient): Promise<EncounterPatient | null> {
         if (PatientIdentityReader.hasLabel(patient)) {
             return PatientIdentityReader.build(patient, null);
         }
@@ -32,9 +32,9 @@ export class PatientIdentityReader {
     }
 
     /** The identity of every loaded patient, keyed by uuid. */
-    public readAll(patients: readonly Patient[]): ReadonlyMap<string, EncounterSubject> {
+    public readAll(patients: readonly Patient[]): ReadonlyMap<string, EncounterPatient> {
         const ranks = PatientRepository.getCreationRanks(patients);
-        const identities = new Map<string, EncounterSubject>();
+        const identities = new Map<string, EncounterPatient>();
         for (const patient of patients) {
             const identity = PatientIdentityReader.build(patient, ranks.get(patient.getUuid()) ?? null);
             if (identity !== null) {
@@ -45,16 +45,16 @@ export class PatientIdentityReader {
         return identities;
     }
 
-    private static build(patient: Patient, patientRank: number | null): EncounterSubject | null {
+    private static build(patient: Patient, patientRank: number | null): EncounterPatient | null {
         const label = patient.getMemorableLabel();
         if (label !== null) {
-            return new NamedSubject(patient.getUuid(), label);
+            return new NamedPatient(patient.getUuid(), label);
         }
         if (patientRank === null) {
             return null;
         }
 
-        return new NumberedSubject(patient.getUuid(), patientRank);
+        return new NumberedPatient(patient.getUuid(), patientRank);
     }
 
     private static hasLabel(patient: Patient): boolean {

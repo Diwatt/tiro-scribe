@@ -8,7 +8,7 @@ jest.mock('@/Core/Container', () => ({
 import type { AppConfig } from '@/Core/AppConfig';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { Therapist } from '@/Entity';
 import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { StepKey } from '@/Entity/Value/StepKey';
@@ -22,7 +22,7 @@ jest.mock('@/Database/Database', () => ({
 
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import type { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
-import { StorageFootprint } from '@/Service/StorageFootprint';
+import { StorageFootprint } from '@/Service/Value/StorageFootprint';
 import type { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { SettingsPresenter } from '@/ViewModel/Settings/SettingsPresenter';
 import { SettingsState } from '@/ViewModel/Settings/SettingsState';
@@ -200,12 +200,12 @@ describe('SettingsState navigation', () => {
         state.openScenario();
         state.goBack();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.SETTINGS_PROFILE);
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.SETTINGS_SECURITY);
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.SETTINGS_STORAGE);
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.SETTINGS_PROCESSING);
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.SETTINGS_VOICE);
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.SCENARIO_LOADER);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.SETTINGS_PROFILE);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.SETTINGS_SECURITY);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.SETTINGS_STORAGE);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.SETTINGS_PROCESSING);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.SETTINGS_VOICE);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.SCENARIO_LOADER);
         expect((appRouter as unknown as { back: jest.Mock }).back).toHaveBeenCalledTimes(1);
     });
 
@@ -235,7 +235,7 @@ describe('SettingsState.registerAboutTap', () => {
         }
 
         expect(appRouter.open).toHaveBeenCalledTimes(2);
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.DEV_CONSOLE);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.DEV_CONSOLE);
     });
 });
 

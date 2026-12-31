@@ -9,9 +9,9 @@ import { PipelineActivity, ThermalStatusMapper } from '@/Pipeline';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { DevOverlayReading } from './DevOverlayReading';
-import { LiveSignals } from './LiveSignals';
+import { LivePhoneStatus } from './LivePhoneStatus';
 import { PhoneReading } from './PhoneReading';
-import { QueueCounts } from './QueueCounts';
+import { QueueOccupancy } from './QueueOccupancy';
 import { ErrorMessage } from '@/Exception';
 
 /** Where the floating dev-console button sits, in window points. */
@@ -38,8 +38,8 @@ export class DevOverlayState {
     public readonly launcherPosition$: Observable<LauncherPosition | null> = observable(null);
 
     private lastQueueReadAtMs = 0;
-    private liveSignals$ = observable(LiveSignals.unread());
-    private queue: QueueCounts | null = null;
+    private liveSignals$ = observable(LivePhoneStatus.unread());
+    private queue: QueueOccupancy | null = null;
 
     public constructor(
         private readonly activity: PipelineActivity,
@@ -106,7 +106,7 @@ export class DevOverlayState {
 
     /** The counters refresh at most once a second: the pipeline notifies per
      * write and the panel needs no more. */
-    private async getQueueCounts(): Promise<QueueCounts | null> {
+    private async getQueueCounts(): Promise<QueueOccupancy | null> {
         const nowMs = Date.now();
         if (this.queue != null && nowMs - this.lastQueueReadAtMs < DevOverlayState.QUEUE_READ_MIN_INTERVAL_MS) {
             return this.queue;
@@ -117,7 +117,7 @@ export class DevOverlayState {
                 this.count(QueueItemStatus.Running),
                 this.count(QueueItemStatus.Failed),
             ]);
-            const counts = new QueueCounts(nbPending, nbRunning, nbFailed);
+            const counts = new QueueOccupancy(nbPending, nbRunning, nbFailed);
             this.queue = counts;
             this.lastQueueReadAtMs = nowMs;
 

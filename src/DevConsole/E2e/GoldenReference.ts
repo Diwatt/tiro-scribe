@@ -3,7 +3,7 @@ import { File } from 'expo-file-system';
 import { z } from 'zod';
 import { E2eScenarioException } from '../Exception/E2eScenarioException';
 import { AssertionResult } from './AssertionResult';
-import { ExpectedSegmentBounds } from './ExpectedSegmentBounds';
+import { ExpectedSegmentRange } from './ExpectedSegmentRange';
 
 type GoldenReferencePayload = z.infer<typeof GoldenReference.SCHEMA>;
 
@@ -20,13 +20,13 @@ export class GoldenReference {
     });
 
     public readonly extractAudioMs: number;
-    public readonly expectedBounds: readonly ExpectedSegmentBounds[];
+    public readonly expectedBounds: readonly ExpectedSegmentRange[];
     public readonly sha256: string;
 
     private constructor(payload: GoldenReferencePayload, sha256: string) {
         this.extractAudioMs = payload.extractAudioMs;
         this.sha256 = sha256;
-        this.expectedBounds = payload.segments.map((row) => new ExpectedSegmentBounds(row.segment, row.startMs, row.endMs));
+        this.expectedBounds = payload.segments.map((row) => new ExpectedSegmentRange(row.segment, row.startMs, row.endMs));
     }
 
     /** @throws {ZodError} When the JSON does not match the schema. */

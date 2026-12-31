@@ -25,7 +25,7 @@ export class EncounterProsodyComparator {
     ) {}
 
     public async compare(encounter: Encounter): Promise<EncounterProsodyComparison> {
-        const current = await this.readingLoader.read(encounter);
+        const current = await this.readingLoader.load(encounter);
         const previous = await this.habitHistoryLoader.load(encounter, current);
         const status = new HabitStatus(
             previous.length,

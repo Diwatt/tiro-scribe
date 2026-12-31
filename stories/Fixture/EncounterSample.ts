@@ -13,7 +13,7 @@ import {
     ProsodyTrack,
     RecentMark,
 } from '@/Pipeline';
-import { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { PaceKind, PaceNote } from '@/ViewModel/Encounter/Sheet/Value/PaceNote';
 import { SpeakerTalk } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalk';
 import { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
@@ -32,7 +32,7 @@ export class EncounterSample {
     public static readonly PATIENT_NAME = 'Subject Lotus';
     public static readonly TITLE = 'Wednesday 4 Nov. · 10:30';
 
-    public static readonly PREVIEW: EncounterPreview = new EncounterPreview(
+    public static readonly PREVIEW: EncounterPreviewView = new EncounterPreviewView(
         EncounterSample.ID,
         EncounterSample.PATIENT_NAME,
         'L',
@@ -128,8 +128,8 @@ export class EncounterSample {
         false,
         [EncounterComparabilityIssue.NotEnoughSpeech],
     );
-    public static readonly VOICE_UNAVAILABLE: VoiceComparisonView = Container.get(VoiceTabPresenter).build(null);
-    public static readonly VOICE_PROCESSING: VoiceComparisonView = Container.get(VoiceTabPresenter).build(null, true);
+    public static readonly VOICE_UNAVAILABLE: VoiceComparisonView = Container.get(VoiceTabPresenter).getView(null);
+    public static readonly VOICE_PROCESSING: VoiceComparisonView = Container.get(VoiceTabPresenter).getView(null, true);
 
     private static readVoice(
         status: HabitStatus,
@@ -184,6 +184,6 @@ export class EncounterSample {
             comparabilityIssues,
         );
 
-        return Container.get(VoiceTabPresenter).build(report);
+        return Container.get(VoiceTabPresenter).getView(report);
     }
 }

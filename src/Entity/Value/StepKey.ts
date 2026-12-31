@@ -8,7 +8,7 @@ export enum StepKey {
     Record = 'record',
     Vad = 'vad',
     Prosody = 'prosody',
-    Segmenting = 'segmenting',
+    AsrSegmentPlanning = 'asr-segment-planning',
     Asr = 'asr',
     /** The legacy keys of the pre-step diarization passes: never queued, kept
      * because the values are persisted (freeze-free rule). */

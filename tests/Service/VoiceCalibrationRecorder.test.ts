@@ -88,7 +88,7 @@ describe('VoiceCalibrationRecorder', () => {
 
     it('throws RecordingPermissionException when permission denied (no request)', async () => {
         // After the permission gate refactor, ensureRecordingPermission only checks,
-        // it never requests permission. requestPermission() is now called from VoiceState.
+        // it never requests permission. requestPermission() is now called from VoiceCalibrationState.
         jest.spyOn(SecureRecorder, 'hasPermission').mockResolvedValue(false);
 
         const fakeRecorder = createFakeRecorder();

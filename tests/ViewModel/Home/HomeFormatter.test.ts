@@ -1,8 +1,8 @@
 import { Localization } from '@/Localization';
 import { DownloadPanelAction } from '@/ViewModel/Home/Value/DownloadPanelAction';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
-import { ModelInstallStatus } from '@/ViewModel/Models/Value/ModelInstallStatus';
-import { ModelInstallSummary } from '@/ViewModel/Models/Value/ModelInstallSummary';
+import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 
 const localization = new Localization();

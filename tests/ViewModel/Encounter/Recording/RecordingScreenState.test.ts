@@ -20,12 +20,12 @@ import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
 import type { Event } from '@/Core/Event';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import type { Clock } from '@/Pipeline';
 import type { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
-import { AudioRecording } from '@/ViewModel/Encounter/Recording/AudioRecording';
+import { AudioRecordingState } from '@/ViewModel/Encounter/Recording/AudioRecordingState';
 import { RecordingScreenState } from '@/ViewModel/Encounter/Recording/RecordingScreenState';
-import type { RecordingReadiness } from '@/ViewModel/Models/RecordingReadiness';
+import type { RecordingReadiness } from '@/ViewModel/Model/RecordingReadiness';
 import type { VoiceLevelFormatter } from '@/ViewModel/Encounter/Recording/VoiceLevelFormatter';
 
 const NOW_MS = new Date('2026-11-04T10:30:00Z').getTime();
@@ -61,7 +61,7 @@ const makeState = (options: {
     const state = new RecordingScreenState(
         makeLogger(),
         appRouter as unknown as AppRouter,
-        audioRecording as unknown as AudioRecording,
+        audioRecording as unknown as AudioRecordingState,
         recordingReadiness as unknown as RecordingReadiness,
         { getView: jest.fn() } as unknown as VoiceLevelFormatter,
         deviceSettingsOpener as unknown as DeviceSettingsOpener,
@@ -88,7 +88,7 @@ describe('RecordingScreenState.prepare', () => {
 
         await state.prepare('true', undefined);
 
-        expect(appRouter.replace).toHaveBeenCalledWith(Routes.MODELS);
+        expect(appRouter.replace).toHaveBeenCalledWith(RoutePath.MODELS);
         expect(audioRecording.start).not.toHaveBeenCalled();
     });
 
@@ -169,7 +169,7 @@ describe('RecordingScreenState.stop', () => {
         await state.stop();
 
         expect(audioRecording.stop).toHaveBeenCalledTimes(1);
-        expect(appRouter.replace).toHaveBeenCalledWith(Routes.ENCOUNTER_SAVED, {
+        expect(appRouter.replace).toHaveBeenCalledWith(RoutePath.ENCOUNTER_SAVED, {
             duration: '01:12',
             range: `${state.startedAt$.get()} → ${state.startedAt$.get()}`,
         });

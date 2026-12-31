@@ -10,19 +10,19 @@ import { StepKey } from '@/Entity/Value/StepKey';
 import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 import { ErrorMessage } from '@/Exception';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
 import { QueueItemRepository, TherapistRepository } from '@/Repository';
 import { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
-import type { StorageFootprint } from '@/Service/StorageFootprint';
+import type { StorageFootprint } from '@/Service/Value/StorageFootprint';
 import { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { SettingsPresenter } from './SettingsPresenter';
 import { LoadedSettingsProfile } from './Value/LoadedSettingsProfile';
-import type { SettingsHomeView } from './Value/SettingsHomeView';
-import type { SettingsProfileView } from './Value/SettingsProfileView';
+import type { HomeView } from './Value/HomeView';
+import type { ProfileView } from './Value/ProfileView';
 import { LoadedSettings } from './Value/LoadedSettings';
-import type { SettingsSecurityView } from './Value/SettingsSecurityView';
-import type { SettingsStorageView } from './Value/SettingsStorageView';
+import type { SecurityView } from './Value/SecurityView';
+import type { StorageView } from './Value/StorageView';
 
 /**
  * SettingsState - the settings tab and its pages, read from the device: the
@@ -44,10 +44,10 @@ export class SettingsState {
     public readonly isSummaryPrepared$: Observable<boolean> = observable(true);
     public readonly isNotifyWhenReady$: Observable<boolean> = observable(false);
 
-    public readonly homeView$: ObservableComputed<SettingsHomeView>;
-    public readonly profileView$: ObservableComputed<SettingsProfileView>;
-    public readonly securityView$: ObservableComputed<SettingsSecurityView>;
-    public readonly storageView$: ObservableComputed<SettingsStorageView>;
+    public readonly homeView$: ObservableComputed<HomeView>;
+    public readonly profileView$: ObservableComputed<ProfileView>;
+    public readonly securityView$: ObservableComputed<SecurityView>;
+    public readonly storageView$: ObservableComputed<StorageView>;
 
     private nbAboutTaps = 0;
 
@@ -81,27 +81,27 @@ export class SettingsState {
     }
 
     public openProcessing(): void {
-        this.appRouter.open(Routes.SETTINGS_PROCESSING);
+        this.appRouter.open(RoutePath.SETTINGS_PROCESSING);
     }
 
     public openProfile(): void {
-        this.appRouter.open(Routes.SETTINGS_PROFILE);
+        this.appRouter.open(RoutePath.SETTINGS_PROFILE);
     }
 
     public openScenario(): void {
-        this.appRouter.open(Routes.SCENARIO_LOADER);
+        this.appRouter.open(RoutePath.SCENARIO_LOADER);
     }
 
     public openSecurity(): void {
-        this.appRouter.open(Routes.SETTINGS_SECURITY);
+        this.appRouter.open(RoutePath.SETTINGS_SECURITY);
     }
 
     public openStorage(): void {
-        this.appRouter.open(Routes.SETTINGS_STORAGE);
+        this.appRouter.open(RoutePath.SETTINGS_STORAGE);
     }
 
     public openVoice(): void {
-        this.appRouter.open(Routes.SETTINGS_VOICE);
+        this.appRouter.open(RoutePath.SETTINGS_VOICE);
     }
 
     /** The fifth consecutive tap on "About" opens the developer console. */
@@ -111,7 +111,7 @@ export class SettingsState {
             return;
         }
         this.nbAboutTaps = 0;
-        this.appRouter.open(Routes.DEV_CONSOLE);
+        this.appRouter.open(RoutePath.DEV_CONSOLE);
     }
 
     /** Persists the summary preference; turning it off drops the summary items

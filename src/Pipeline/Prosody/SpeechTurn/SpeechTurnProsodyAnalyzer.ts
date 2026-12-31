@@ -12,7 +12,7 @@ import { IntensitySummary } from './Value/IntensitySummary';
 import { SpeechTurnIntensityAnalysis } from './Value/SpeechTurnIntensityAnalysis';
 import { SpeechTurnProsody } from './Value/SpeechTurnProsody';
 import { SpeechTurnProsodyAnalysis } from './Value/SpeechTurnProsodyAnalysis';
-import { SpeechTurnSyllables } from './Value/SpeechTurnSyllables';
+import { SyllableAnalysis } from './Value/SyllableAnalysis';
 import type { SyllableFrameSequence } from './Value/SyllableFrameSequence';
 import { VoicePeriodicityMeasurer } from './VoicePeriodicityMeasurer';
 
@@ -85,12 +85,12 @@ export class SpeechTurnProsodyAnalyzer {
         samples: Float32Array,
         estimates: readonly PitchEstimate[],
         frameSamples: number,
-    ): SpeechTurnSyllables {
+    ): SyllableAnalysis {
         const voicedFrames = estimates.map((estimate) => estimate.hz > 0);
         const frames = this.syllableFrameSequenceBuilder.build(samples, voicedFrames, frameSamples);
         const nbSyllables = this.syllableCounter.count(frames.levelsDbfs, frames.voicedFrames, frames.hopMs);
 
-        return new SpeechTurnSyllables(frames, nbSyllables);
+        return new SyllableAnalysis(frames, nbSyllables);
     }
 
     private async runPitchOnFrames(

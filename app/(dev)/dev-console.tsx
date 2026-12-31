@@ -7,7 +7,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { ENTITY_CLASSES } from '@/Entity';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { Cryptography, DatabaseKeyfileStore } from '@/Security';
 import { UnlockState } from '@/ViewModel/Start/Unlock/UnlockState';
 import { PaperInk } from '@/theme/PaperInk';
@@ -36,8 +36,8 @@ function DevConsoleLoader(): React.JSX.Element {
             } catch {
                 if (await Container.get(DatabaseKeyfileStore).exists()) {
                     // cold deep link skipped the boot gate: unlock there, then land back here
-                    Container.get(UnlockState).postUnlockRoute$.set(Routes.DEV_CONSOLE);
-                    Container.get(AppRouter).replace(Routes.ROOT);
+                    Container.get(UnlockState).postUnlockRoute$.set(RoutePath.DEV_CONSOLE);
+                    Container.get(AppRouter).replace(RoutePath.ROOT);
                     return;
                 }
                 databaseKey = Container.get(Cryptography).randomKey(32);

@@ -11,9 +11,9 @@ import { TranscriptChunkRepository } from '@/Repository/TranscriptChunkRepositor
 import { TranscriptChunker } from '../Chunking/TranscriptChunker';
 import type { TranscriptChunkDraft } from '../Chunking/Value/TranscriptChunkDraft';
 import { ModelCache } from '../ModelLoading/ModelCache';
-import type { ReservedModels } from '../ModelLoading/Value/ReservedModels';
+import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
-import { StepRequirements } from '../Throttle/Value/StepRequirements';
+import { StepDemand } from '../Throttle/Value/StepDemand';
 import type { Step } from './Step';
 
 /**
@@ -34,7 +34,7 @@ export class EmbeddingIndexStep implements Step {
     public readonly isCoveredByExistingTranscription = false;
     public readonly isAudioRequired = false;
     public readonly supersededVersions: readonly string[] = [];
-    public readonly requirements: StepRequirements = new StepRequirements({
+    public readonly requirements: StepDemand = new StepDemand({
         capabilities: [EmbeddingModel.CAPABILITY],
         estimatedRamBytes: EmbeddingIndexStep.ESTIMATED_RAM_BYTES,
         canUseAccelerator: false,
@@ -70,8 +70,8 @@ export class EmbeddingIndexStep implements Step {
         return this.repository.hasCurrentModelChunks(encounterId, config.id, config.version);
     }
 
-    /** One job per encounter, ready at cursor zero once the attributed turns
-     * exist and the embedding model is installed on the device. */
+    /** One job per encounter, ready at cursor zero; the model check reads the
+     * local entry only, the queue never waits on the network. */
     public async isJobReady(encounterId: string, cursor: number): Promise<boolean> {
         if (cursor !== 0) {
             return false;
@@ -85,14 +85,14 @@ export class EmbeddingIndexStep implements Step {
             return false;
         }
 
-        return this.modelConfigResolver.isInstalled(EmbeddingModel.CAPABILITY);
+        return (await this.modelConfigResolver.findInstalled(EmbeddingModel.CAPABILITY)) !== null;
     }
 
     public async runJob(
         encounterId: string,
         cursor: number,
         _target: ComputeTarget,
-        models: ReservedModels,
+        models: ReservedModelCollection,
         signal: AbortSignal,
     ): Promise<number> {
         if (signal.aborted || cursor !== 0) {

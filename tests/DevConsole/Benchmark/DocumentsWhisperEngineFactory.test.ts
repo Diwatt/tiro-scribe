@@ -9,6 +9,7 @@ const mockTensor = jest.fn();
 jest.mock('react-native-executorch', () => ({
     loadModel: (...args: unknown[]) => mockLoadModel(...args),
     tensor: (...args: unknown[]) => mockTensor(...args),
+    wrapAsync: (fn: (...args: unknown[]) => unknown) => async (...args: unknown[]) => fn(...args),
 }));
 
 import { File, Paths } from 'expo-file-system';

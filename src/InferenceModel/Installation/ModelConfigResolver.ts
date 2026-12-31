@@ -6,7 +6,7 @@ import { Localization } from '@/Localization';
 import { AsrEngineSetting } from '../Asr/AsrEngineSetting';
 import { AsrEngineKind } from '../Asr/Contract/AsrEngineKind';
 import { AsrEngineProfile } from '../Asr/Contract/AsrEngineProfile';
-import { CatalogCache } from './CatalogCache';
+import { CatalogueCache } from './CatalogueCache';
 import { ConfigProvider } from './ConfigProvider';
 import { DownloadNetworkAuthorizer } from './DownloadNetworkAuthorizer';
 import { ModelArtifactStorage } from './ModelArtifactStorage';
@@ -27,7 +27,7 @@ export class ModelConfigResolver {
     public constructor(
         private readonly logger: AppLogger,
         private readonly artifactStorage: ModelArtifactStorage,
-        private readonly catalogCache: CatalogCache,
+        private readonly catalogueCache: CatalogueCache,
         private readonly configProvider: ConfigProvider,
         private readonly networkAuthorizer: DownloadNetworkAuthorizer,
         private readonly localization: Localization,
@@ -93,11 +93,11 @@ export class ModelConfigResolver {
         const language = this.getLanguage(appLanguage);
         const cacheKey = this.getCacheKeyOfConfig(config);
         if (cacheKey === config.capability) {
-            await this.catalogCache.write(config, language);
+            await this.catalogueCache.write(config, language);
 
             return;
         }
-        await this.catalogCache.write(config, language, cacheKey);
+        await this.catalogueCache.write(config, language, cacheKey);
     }
 
     /** Best-effort refresh of an installed capability: offline keeps the cache
@@ -187,7 +187,7 @@ export class ModelConfigResolver {
      * this build: an incompatible artifact is never handed to a model. */
     private async readContractEntry(capability: string, language: string): Promise<ModelConfig | null> {
         const cacheKey = this.getCacheKey(capability);
-        const cached = await this.catalogCache.read(cacheKey, language);
+        const cached = await this.catalogueCache.read(cacheKey, language);
         if (cached === null || ModelVariantContract.isCompatible(cached)) {
             return cached;
         }
@@ -196,7 +196,7 @@ export class ModelConfigResolver {
             cachedVariantId: cached.id,
             expectedVariantId: ModelVariantContract.getExpectedVariantId(capability) ?? '',
         });
-        this.catalogCache.invalidate(cacheKey, language);
+        this.catalogueCache.invalidate(cacheKey, language);
 
         return null;
     }
@@ -208,7 +208,7 @@ Container.register(
         new ModelConfigResolver(
             Container.get(AppLogger),
             Container.get(ModelArtifactStorage),
-            Container.get(CatalogCache),
+            Container.get(CatalogueCache),
             Container.get(ConfigProvider),
             Container.get(DownloadNetworkAuthorizer),
             Container.get(Localization),

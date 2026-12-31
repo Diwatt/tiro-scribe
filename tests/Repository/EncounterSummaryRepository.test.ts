@@ -85,6 +85,22 @@ describe('EncounterRepository encounter summary', () => {
         await expect(repository.completeEncounterSummary(encounter.getUuid(), '')).rejects.toThrow();
     });
 
+    it('persists the subject-name proposals on the completed summary', async () => {
+        await repository.persistSummaryBlock(encounter.getUuid(), blockOf(0, 'Le patient dort mal.'), 'm', 'v', '5');
+        await repository.completeEncounterSummary(encounter.getUuid(), 'Le patient dort mal.');
+
+        await repository.persistSummaryPseudonymProposals(encounter.getUuid(), ['The open door', 'The long winter', 'The quiet shore']);
+
+        const summary = await repository.findEncounterSummary(encounter.getUuid());
+        expect(summary?.getPseudonymProposals()).toEqual(['The open door', 'The long winter', 'The quiet shore']);
+    });
+
+    it('refuses to store the subject-name proposals without a summary row', async () => {
+        await expect(
+            repository.persistSummaryPseudonymProposals(encounter.getUuid(), ['The open door', 'The long winter', 'The quiet shore']),
+        ).rejects.toThrow();
+    });
+
     it('deletes the summary of the encounter', async () => {
         await repository.persistSummaryBlock(encounter.getUuid(), blockOf(0, 'premier'), 'm', 'v', '5');
 

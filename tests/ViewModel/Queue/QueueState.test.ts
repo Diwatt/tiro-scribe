@@ -8,8 +8,12 @@ import {
     ActivityStepJob,
     ActivityPhase,
     ActivityWait,
+    type Clock,
+    EncounterDurationEstimate,
+    EncounterSummaryPlanner,
     PipelineActivity,
     type PipelineLifecycle,
+    type StepDurationEstimator,
     WaitReason,
 } from '@/Pipeline';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -43,6 +47,7 @@ describe('QueueState', () => {
             async ({ uuid }: { uuid: string }): Promise<Encounter | null> =>
                 uuid === 'enc-gone' ? null : new Encounter({ therapistId: 'therapist-1', uuid, totalDuration: 60_000 }),
         ),
+        findTranscription: jest.fn(async (): Promise<null> => null),
     };
     const asrSegmentRepository = { countForEncounter: jest.fn(async (): Promise<number> => 0) };
     const buildState = (): QueueState =>
@@ -51,6 +56,9 @@ describe('QueueState', () => {
             queueItemRepository as unknown as QueueItemRepository,
             encounterRepository as unknown as EncounterRepository,
             asrSegmentRepository as unknown as AsrSegmentRepository,
+            { now: () => 0, sleep: () => new Promise<void>(() => {}) } as unknown as Clock,
+            new EncounterSummaryPlanner(),
+            { estimate: jest.fn(async () => new EncounterDurationEstimate(new Map())) } as unknown as StepDurationEstimator,
             activity,
             {
                 onProcessingFinished: jest.fn((listener: (nbJobs: number) => void): (() => void) => {
@@ -150,6 +158,33 @@ describe('QueueState', () => {
         await tick();
 
         expect(queueItemRepository.findEncounterIdsWithUnfinishedWork.mock.calls.length).toBe(nbReads);
+    });
+
+    it('keeps the percentage high water across a reading that fell back', async () => {
+        const state = buildState();
+        await tick();
+        expect(state.queue$.get().waiting[0].progress.getPercent()).toBe(50);
+
+        encounterIds = [ENCOUNTER_A];
+        queueItemRepository.findByEncounter.mockImplementationOnce(async (encounterId: string): Promise<QueueItem[]> => [
+            new QueueItem({ encounterId, step: StepKey.Vad, cursorUnit: CursorUnit.Ms, processingOffset: 10_000 }),
+        ]);
+        await state.refresh();
+
+        expect(state.queue$.get().waiting[0].progress.getPercent()).toBe(50);
+    });
+
+    it('starts the percentage over when the analysis is relaunched from scratch', async () => {
+        const state = buildState();
+        await tick();
+
+        encounterIds = [ENCOUNTER_A];
+        queueItemRepository.findByEncounter.mockImplementationOnce(async (encounterId: string): Promise<QueueItem[]> => [
+            new QueueItem({ encounterId, step: StepKey.Vad, cursorUnit: CursorUnit.Ms, processingOffset: 0 }),
+        ]);
+        await state.refresh();
+
+        expect(state.queue$.get().waiting[0].progress.getPercent()).toBe(0);
     });
 
     it('rereads the queue when a processing pass finishes', async () => {

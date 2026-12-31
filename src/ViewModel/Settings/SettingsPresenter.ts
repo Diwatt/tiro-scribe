@@ -1,13 +1,13 @@
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
-import type { StorageFootprint } from '@/Service/StorageFootprint';
+import type { StorageFootprint } from '@/Service/Value/StorageFootprint';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import type { LoadedSettingsProfile } from './Value/LoadedSettingsProfile';
-import { SettingsHomeView } from './Value/SettingsHomeView';
-import { SettingsProfileView } from './Value/SettingsProfileView';
+import { HomeView } from './Value/HomeView';
+import { ProfileView } from './Value/ProfileView';
 import type { LoadedSettings } from './Value/LoadedSettings';
-import { SettingsSecurityView } from './Value/SettingsSecurityView';
-import { SettingsStorageView } from './Value/SettingsStorageView';
+import { SecurityView } from './Value/SecurityView';
+import { StorageView } from './Value/StorageView';
 
 /** SettingsPresenter - the wording of the settings tab and its pages: the
  * therapist card, the row values, the profile, the security toggle and the
@@ -18,8 +18,8 @@ export class SettingsPresenter {
         private readonly settingsFormatter: SettingsFormatter,
     ) {}
 
-    public getHomeView(loaded: LoadedSettings): SettingsHomeView {
-        return new SettingsHomeView(
+    public getHomeView(loaded: LoadedSettings): HomeView {
+        return new HomeView(
             loaded.profile === null ? '' : this.settingsFormatter.getInitials(loaded.profile.name),
             loaded.profile === null
                 ? ''
@@ -33,22 +33,22 @@ export class SettingsPresenter {
         );
     }
 
-    public getProfileView(profile: LoadedSettingsProfile | null): SettingsProfileView {
-        return new SettingsProfileView(
+    public getProfileView(profile: LoadedSettingsProfile | null): ProfileView {
+        return new ProfileView(
             profile === null ? '' : this.settingsFormatter.getLanguageLabel(profile.languageTag),
             profile?.email ?? '',
         );
     }
 
-    public getSecurityView(isBiometricOn: boolean, hasSecurityError: boolean): SettingsSecurityView {
-        return new SettingsSecurityView(
+    public getSecurityView(isBiometricOn: boolean, hasSecurityError: boolean): SecurityView {
+        return new SecurityView(
             isBiometricOn,
             hasSecurityError ? this.localization.getLL().securityPage.errorBiometry() : null,
         );
     }
 
-    public getStorageView(storageFootprint: StorageFootprint | null): SettingsStorageView {
-        return new SettingsStorageView(
+    public getStorageView(storageFootprint: StorageFootprint | null): StorageView {
+        return new StorageView(
             this.getSizeLabel(storageFootprint),
             storageFootprint === null ? [] : this.settingsFormatter.getShares(storageFootprint),
         );

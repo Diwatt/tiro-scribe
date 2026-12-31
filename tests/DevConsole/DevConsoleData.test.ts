@@ -3,7 +3,6 @@ import { FileStat } from '@/DevConsole/Value/FileStat';
 import { ScannedAudioFile } from '@/DevConsole/Value/ScannedAudioFile';
 import { SeededEncounter } from '@/DevConsole/Value/SeededEncounter';
 import { TimeRange } from '@/DevConsole/Value/TimeRange';
-import { TimingStats } from '@/DevConsole/Value/TimingStats';
 import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
 import { WavHeader } from '@/DevConsole/Ingest/WavHeader';
 
@@ -106,12 +105,6 @@ describe('TimeRange', () => {
 
     it('is invalid when a bound is not a number', () => {
         expect(new TimeRange(Number.NaN, 1_000).isValid()).toBe(false);
-    });
-});
-
-describe('TimingStats.getSummary', () => {
-    it('formats median/p90 with one decimal and the sample count', () => {
-        expect(TimingStats.fromDurations([10, 20, 30]).getSummary()).toBe('20.0/30.0 (3)');
     });
 });
 

@@ -8,7 +8,7 @@ import type { ModelConfigResolver } from '@/InferenceModel';
 import { TranscriptChunker } from '@/Pipeline/Chunking/TranscriptChunker';
 import { TranscriptTurnSplitter } from '@/Pipeline/Chunking/TranscriptTurnSplitter';
 import type { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
-import { ReservedModels } from '@/Pipeline/ModelLoading/Value/ReservedModels';
+import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { EmbeddingIndexStep } from '@/Pipeline/Step/EmbeddingIndexStep';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -106,8 +106,8 @@ const makeStep = (
         logger,
     );
 
-const makeModels = (model: FakeEmbeddingModel): ReservedModels =>
-    ReservedModels.create(new Map([[EmbeddingModel.CAPABILITY, model]]));
+const makeModels = (model: FakeEmbeddingModel): ReservedModelCollection =>
+    ReservedModelCollection.create(new Map([[EmbeddingModel.CAPABILITY, model]]));
 
 describe(EmbeddingIndexStep, () => {
     it('declares no audio requirement and depends on the speaker attribution', () => {
@@ -121,6 +121,20 @@ describe(EmbeddingIndexStep, () => {
         expect(step.isAudioRequired).toBe(false);
         expect(step.dependsOn).toEqual(['speaker-attribution']);
         expect(step.requirements.capabilities).toEqual([EmbeddingModel.CAPABILITY]);
+    });
+
+    it('answers readiness from the local entry and never asks the network', async () => {
+        const resolver = makeResolver(true);
+        const step = makeStep(
+            new FakeChunkRepository(),
+            makeRepository(makeTranscription(makeTurns())),
+            resolver,
+            makeModelCache(),
+        );
+
+        expect(await step.isJobReady('encounter-1', 0)).toBe(true);
+        expect(resolver.isInstalled as unknown as jest.Mock).not.toHaveBeenCalled();
+        expect(resolver.findInstalled as unknown as jest.Mock).toHaveBeenCalledWith(EmbeddingModel.CAPABILITY);
     });
 
     it('is ready at cursor zero only when the turns exist and the embedding model is installed', async () => {

@@ -1,8 +1,8 @@
 import { TiroDsp } from 'tiro-dsp';
 import { Container } from '@/Core/Container';
 import { SpectrogramException } from '@/Exception';
-import type { LogMelSpectrogramOptions } from './LogMelSpectrogramOptions';
-import type { MelFilterBankOptions } from './MelFilterBankOptions';
+import type { LogMelSpectrogramGeometry } from './LogMelSpectrogramGeometry';
+import type { MelFilterBankGeometry } from './MelFilterBankGeometry';
 import { MelSpectrogram } from './MelSpectrogram';
 
 /**
@@ -15,7 +15,7 @@ export class MelSpectrogramExtractor {
 
     public async extractLogMelSpectrogram(
         pcm16Samples: Int16Array,
-        options: LogMelSpectrogramOptions,
+        options: LogMelSpectrogramGeometry,
     ): Promise<MelSpectrogram> {
         const pcm16Bytes = MelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
         const payload = await this.dsp.computeLogMelSpectrogram(
@@ -32,7 +32,7 @@ export class MelSpectrogramExtractor {
 
     public async extractMelFilterBank(
         pcm16Samples: Int16Array,
-        options: MelFilterBankOptions,
+        options: MelFilterBankGeometry,
     ): Promise<MelSpectrogram> {
         const pcm16Bytes = MelSpectrogramExtractor.toLittleEndianBytes(pcm16Samples);
         const payload = await this.dsp.computeMelFilterBank(

@@ -10,7 +10,7 @@ export { ModelConfigResolver } from './Installation/ModelConfigResolver';
 export { ModelInstallationAnnouncer } from './Installation/ModelInstallationAnnouncer';
 export { LlmChatTemplate } from './Llm/LlmChatTemplate';
 export { LlmChatTemplateReader } from './Llm/LlmChatTemplateReader';
-export { LlmJsonReplyReader } from './Llm/LlmJsonReplyReader';
+
 export { LlmModel } from './Llm/LlmModel';
 export { LlmRunner } from './Llm/LlmRunner';
 export { LlmRunnerLoader } from './Llm/LlmRunnerLoader';

@@ -19,7 +19,7 @@ import { PcmSampleConverter } from '@/Math';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { LiveRecordingCutter } from '../../../src/Pipeline/Cut/LiveRecordingCutter';
 import { RecordingCutter } from '../../../src/Pipeline/Cut/RecordingCutter';
-import { PipelineTimings } from '../../../src/Pipeline/Value/PipelineTimings';
+import { PipelineStopwatch } from '../../../src/Pipeline/Value/PipelineStopwatch';
 import { SecureRecorder } from 'secure-recorder';
 import type { DecryptedChunk, DecryptedStreamReader } from 'secure-recorder';
 
@@ -64,7 +64,7 @@ const collectOfflineCard = async (probabilities: number[]): Promise<CutPhrase[]>
     const source = new RecordingCutter(vad as unknown as Vad, new PcmSampleConverter(), CUTTER_POLICY);
 
     const card: CutPhrase[] = [];
-    for await (const phrase of source.cutAll('/fixtures/session.dat', new PipelineTimings())) {
+    for await (const phrase of source.cutAll('/fixtures/session.dat', new PipelineStopwatch())) {
         card.push(phrase);
     }
 

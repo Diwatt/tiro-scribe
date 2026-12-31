@@ -2,7 +2,7 @@ import { SpeakerModelPreparer } from '@/ViewModel/Onboarding/SpeakerModelPrepare
 import { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
-import { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
+import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
@@ -10,7 +10,7 @@ jest.mock('@/Core/Container', () => ({
 
 describe('SpeakerModelPreparer', () => {
     let downloader: Downloader;
-    let globalActivity: GlobalActivityStatus;
+    let globalActivity: ActivityBarState;
 
     const mockLogger = { error: jest.fn() } as unknown as AppLogger;
     const mockLocalization = {
@@ -56,7 +56,7 @@ describe('SpeakerModelPreparer', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         downloader = { getLocalPath: jest.fn(), download: jest.fn() } as unknown as Downloader;
-        globalActivity = { setStatus: jest.fn() } as unknown as GlobalActivityStatus;
+        globalActivity = { setStatus: jest.fn() } as unknown as ActivityBarState;
     });
 
     it('downloads the speaker model when it is not stored locally', async () => {

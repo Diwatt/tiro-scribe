@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { Container } from '@/Core/Container';
 import { ModelsScreen } from '@/Screen/ModelsScreen';
-import { ModelsScreenState } from '@/ViewModel/Models/ModelsScreenState';
+import { ModelsScreenState } from '@/ViewModel/Model/ModelsScreenState';
 
 const ModelsRoute = observer(function ModelsRoute(): React.JSX.Element {
     const state = Container.get(ModelsScreenState);

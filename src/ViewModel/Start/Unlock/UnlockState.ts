@@ -7,7 +7,7 @@ import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
-import { type Route, Routes } from '@/Navigation';
+import { type Route, RoutePath } from '@/Navigation';
 import {
     BiometricKeyVault,
     Cryptography,
@@ -15,9 +15,9 @@ import {
     type DatabaseKeyfileContent,
     DatabaseKeyfileStore,
 } from '@/Security';
-import { AbstractState } from '@/ViewModel/Onboarding/AbstractState';
+import { AbstractStepState } from '@/ViewModel/Onboarding/AbstractStepState';
 import { AppStartup, StartupState } from '../AppStartup';
-import { OrphanVaultResetState } from '../Recovery/OrphanVaultResetState';
+import { VaultRecoveryState } from '../Recovery/VaultRecoveryState';
 import { UnlockPresenter } from './UnlockPresenter';
 import type { UnlockView } from './Value/UnlockView';
 
@@ -29,7 +29,7 @@ import type { UnlockView } from './Value/UnlockView';
  * error is classified, shown, and the explicit recovery route is offered
  * (cf. docs/AUTH_GATED_BOOT.md).
  */
-export class UnlockState extends AbstractState {
+export class UnlockState extends AbstractStepState {
     public readonly password$ = observable<string>('');
     /** Whether the explicit vault-reset route is offered: set only when the
      * vault itself failed to open, never on a wrong password. */
@@ -44,7 +44,7 @@ export class UnlockState extends AbstractState {
     public readonly postUnlockRoute$ = observable<Route | null>(null);
     /** Whether the keyfile carries a biometry slot: the screen offers the
      * biometric prompt whenever this is true and auto-triggers it once. */
-    public readonly hasBiometricSlot$ = observable(false);
+    public readonly hasBiometrySlot$ = observable(false);
     /** Whether the unlock screen shows the master password field behind its link. */
     public readonly isPasswordRevealed$ = observable(false);
     public readonly view$: ObservableComputed<UnlockView>;
@@ -56,13 +56,13 @@ export class UnlockState extends AbstractState {
         private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
         private readonly presenter: UnlockPresenter,
-        private readonly vaultRecovery: OrphanVaultResetState,
+        private readonly vaultRecovery: VaultRecoveryState,
         private readonly biometricKeyVault: BiometricKeyVault,
     ) {
         super(logger);
         this.view$ = computed(() =>
             this.presenter.getView(
-                this.hasBiometricSlot$.get(),
+                this.hasBiometrySlot$.get(),
                 this.isPasswordRevealed$.get(),
                 this.password$.get(),
                 this.error$.get() ?? null,
@@ -84,14 +84,14 @@ export class UnlockState extends AbstractState {
 
     /** Reads the keyfile's biometry slot presence for the unlock screen; any
      * read failure just means "no biometric offer", never a blocked unlock. */
-    public async refreshBiometricSlot(): Promise<void> {
+    public async refreshBiometrySlot(): Promise<void> {
         try {
-            const hasBiometricSlot =
+            const hasBiometrySlot =
                 (await this.keyfile.exists()) && (await this.keyfile.read()).slots.biometry !== undefined;
-            this.hasBiometricSlot$.set(hasBiometricSlot);
+            this.hasBiometrySlot$.set(hasBiometrySlot);
         } catch (error: unknown) {
             this.logger.debug('[UnlockState] biometric slot refresh failed', { message: ErrorMessage.describe(error) });
-            this.hasBiometricSlot$.set(false);
+            this.hasBiometrySlot$.set(false);
         }
     }
 
@@ -100,7 +100,7 @@ export class UnlockState extends AbstractState {
      * or rejected slot surfaces a brief notice and leaves the password path untouched. */
     public async unlockWithBiometry(): Promise<void> {
         try {
-            await this.runAsyncAction(() => this.runBiometricUnlockSequence());
+            await this.runAsyncAction(() => this.runBiometryUnlockSequence());
         } catch (error: unknown) {
             this.reportVaultFailure(error, '[UnlockState] biometric unlock sequence failed');
         }
@@ -109,8 +109,8 @@ export class UnlockState extends AbstractState {
     /** The unlock screen entry point: refreshes the slot presence and, when
      * enrolled, attempts the biometric unlock. Never prompts without a slot. */
     public async unlockWithBiometryIfAvailable(): Promise<void> {
-        await this.refreshBiometricSlot();
-        if (this.hasBiometricSlot$.get()) {
+        await this.refreshBiometrySlot();
+        if (this.hasBiometrySlot$.get()) {
             await this.unlockWithBiometry();
         }
     }
@@ -122,7 +122,7 @@ export class UnlockState extends AbstractState {
         this.clearFailure();
         this.technicalMessage$.set('');
         this.postUnlockRoute$.set(null);
-        this.router.open(Routes.KIT_CODE);
+        this.router.open(RoutePath.KIT_CODE);
     }
 
     /** The explicit recovery route after a technical vault failure: the raw
@@ -131,7 +131,7 @@ export class UnlockState extends AbstractState {
     public openVaultRecovery(): void {
         this.postUnlockRoute$.set(null);
         this.vaultRecovery.markBootAsFailed(this.technicalMessage$.get());
-        this.router.replace(Routes.RECOVERY);
+        this.router.replace(RoutePath.RECOVERY);
     }
 
     /** Reveals the master password field from the biometric-first unlock screen. */
@@ -149,7 +149,7 @@ export class UnlockState extends AbstractState {
         this.isRecoveryOffered$.set(false);
         this.technicalMessage$.set('');
         this.postUnlockRoute$.set(null);
-        this.hasBiometricSlot$.set(false);
+        this.hasBiometrySlot$.set(false);
         this.isPasswordRevealed$.set(false);
     }
 
@@ -181,7 +181,7 @@ export class UnlockState extends AbstractState {
     }
 
     /** The biometric sequence: cancellation falls back silently to the password field. */
-    private async runBiometricUnlockSequence(): Promise<void> {
+    private async runBiometryUnlockSequence(): Promise<void> {
         this.clearFailure();
         const content = await this.readKeyfile();
         if (content === null) {
@@ -189,7 +189,7 @@ export class UnlockState extends AbstractState {
         }
         const slot = content.slots.biometry;
         if (slot === undefined) {
-            this.hasBiometricSlot$.set(false);
+            this.hasBiometrySlot$.set(false);
 
             return;
         }
@@ -304,7 +304,7 @@ export class UnlockState extends AbstractState {
         }
 
         const state = this.appStartup.state$.get();
-        const route = state === StartupState.Onboarding ? Routes.RECOVERY : AppStartup.routeFor(state);
+        const route = state === StartupState.Onboarding ? RoutePath.RECOVERY : AppStartup.routeFor(state);
         if (route !== null) {
             this.router.replace(route);
         }
@@ -325,7 +325,7 @@ Container.register(UnlockState, () => {
         appStartup,
         router,
         Container.get(UnlockPresenter),
-        Container.get(OrphanVaultResetState),
+        Container.get(VaultRecoveryState),
         Container.get(BiometricKeyVault),
     );
 });

@@ -11,7 +11,7 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '../../src/Pipeline';
-import { NamedSubject } from '../../src/Entity';
+import { NamedPatient } from '../../src/Entity';
 import { EncounterHeadingFormatter } from '../../src/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '../../src/ViewModel/Wording/PatientFormatter';
 import { VoiceHistoryPresenter } from '../../src/ViewModel/Voice/History/VoiceHistoryPresenter';
@@ -24,7 +24,7 @@ const localization = new Localization();
 const LL = localization.getLL();
 const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
 const display = new VoiceHistoryPresenter(localization, patientFormatter);
-const SUBJECT = new NamedSubject('patient-2', 'Subject 2');
+const SUBJECT = new NamedPatient('patient-2', 'Subject 2');
 
 const pointOf = (
     encounterId: string,

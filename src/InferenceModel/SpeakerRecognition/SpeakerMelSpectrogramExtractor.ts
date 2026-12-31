@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { SpectrogramException } from '@/Exception';
 import { PcmSampleConverter } from '@/Math';
-import { MelFilterBankOptions, MelSpectrogramExtractor } from '../Spectrogram';
+import { MelFilterBankGeometry, MelSpectrogramExtractor } from '../Spectrogram';
 import type { MelSpectrogram } from '../Spectrogram';
 
 /**
@@ -16,7 +16,7 @@ export class SpeakerMelSpectrogramExtractor {
     public constructor(
         private readonly melExtractor: MelSpectrogramExtractor,
         private readonly sampleConverter: PcmSampleConverter,
-        private readonly options: MelFilterBankOptions = new MelFilterBankOptions(),
+        private readonly options: MelFilterBankGeometry = new MelFilterBankGeometry(),
     ) {}
 
     public async extract(pcm: Float32Array): Promise<Float32Array> {

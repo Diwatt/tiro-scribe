@@ -7,7 +7,7 @@ import { RecentMark } from '@/Pipeline';
 import { VoiceHistoryChart } from '@/Screen/Voice/VoiceHistoryChart';
 import { PaperInk } from '@/theme/PaperInk';
 import type { VoiceChangeView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChangeView';
-import type { VoiceHistoryMeasureView } from '@/ViewModel/Voice/History/Value/VoiceHistoryMeasureView';
+import type { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
 import { VoiceFigure } from './VoiceFigure';
 import { VoiceGapScale } from './VoiceGapScale';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
@@ -15,7 +15,7 @@ import { VoiceTechnicalFigures } from './VoiceTechnicalFigures';
 
 interface Props {
     change: VoiceChangeView;
-    historyMeasure?: VoiceHistoryMeasureView | null;
+    historyMeasure?: MeasureView | null;
     onOpenHistory?: () => void;
     onBack?: () => void;
 }

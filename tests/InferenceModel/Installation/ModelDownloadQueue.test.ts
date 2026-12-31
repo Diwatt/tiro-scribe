@@ -5,7 +5,7 @@ import { ModelDownloadQueue } from '@/InferenceModel/Installation/ModelDownloadQ
 import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
 import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
-import type { DownloadQueueRepository } from '@/Repository/DownloadQueueRepository';
+import type { ModelDownloadTaskRepository } from '@/Repository/ModelDownloadTaskRepository';
 
 const makeConfig = (id: string, capability = 'asr'): ModelConfig => ({
     capability,
@@ -27,7 +27,7 @@ describe(ModelDownloadQueue, () => {
         repository = { persist: jest.fn(async () => undefined) };
         queue = new ModelDownloadQueue(
             makeLogger(),
-            () => repository as unknown as DownloadQueueRepository,
+            () => repository as unknown as ModelDownloadTaskRepository,
             { verify: jest.fn() } as unknown as ChecksumVerifier,
             { ensureDirectories: jest.fn() } as unknown as ModelArtifactStorage,
             { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationAnnouncer,

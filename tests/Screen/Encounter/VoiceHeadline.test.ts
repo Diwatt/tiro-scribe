@@ -3,7 +3,7 @@ import { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
-import { VoiceWording } from '@/ViewModel/Encounter/Sheet/Voice/VoiceWording';
+import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
 
 const LOCALIZATION = new Localization();
 const LL_FR = LOCALIZATION.getTranslationFunctions('fr');
@@ -16,9 +16,9 @@ const PITCH_UP = makeChange(ProsodyMeasureKind.MedianPitch, ShiftDirection.Up);
 const LONG_PAUSES_UP = makeChange(ProsodyMeasureKind.LongPauses, ShiftDirection.Up);
 const FASTER_RATE = makeChange(ProsodyMeasureKind.ArticulationRate, ShiftDirection.Up);
 
-describe('VoiceWording.getHeadline', () => {
+describe('VoiceFormatter.getHeadline', () => {
     it('shows the stable wording and its body without any change', () => {
-        const headline = VoiceWording.getHeadline(LL_FR, []);
+        const headline = VoiceFormatter.getHeadline(LL_FR, []);
 
         expect(headline.title).toBe(LL_FR.voiceTab.stableTitle());
         expect(headline.detail).toBe('Hauteur, pauses, volume et échanges dans son habitude.');
@@ -26,7 +26,7 @@ describe('VoiceWording.getHeadline', () => {
     });
 
     it('names the single change with no detail', () => {
-        const headline = VoiceWording.getHeadline(LL_FR, [PITCH_UP]);
+        const headline = VoiceFormatter.getHeadline(LL_FR, [PITCH_UP]);
 
         expect(headline.title).toBe('Voix plus aiguë');
         expect(headline.detail).toBeNull();
@@ -34,7 +34,7 @@ describe('VoiceWording.getHeadline', () => {
     });
 
     it('names both changes in one sentence when there are exactly two', () => {
-        const headline = VoiceWording.getHeadline(LL_FR, [PITCH_UP, LONG_PAUSES_UP]);
+        const headline = VoiceFormatter.getHeadline(LL_FR, [PITCH_UP, LONG_PAUSES_UP]);
 
         expect(headline.title).toBe('Une voix plus aiguë, et plus de longues pauses.');
         expect(headline.detail).toBeNull();
@@ -42,7 +42,7 @@ describe('VoiceWording.getHeadline', () => {
     });
 
     it('keeps the strongest change and counts the others from three changes', () => {
-        const headline = VoiceWording.getHeadline(LL_FR, [PITCH_UP, LONG_PAUSES_UP, FASTER_RATE]);
+        const headline = VoiceFormatter.getHeadline(LL_FR, [PITCH_UP, LONG_PAUSES_UP, FASTER_RATE]);
 
         expect(headline.title).toBe('Voix plus aiguë');
         expect(headline.detail).toBe('et 2 autres changements');
@@ -50,7 +50,7 @@ describe('VoiceWording.getHeadline', () => {
     });
 
     it('words the two-change sentence in English too', () => {
-        const headline = VoiceWording.getHeadline(LL_EN, [PITCH_UP, LONG_PAUSES_UP]);
+        const headline = VoiceFormatter.getHeadline(LL_EN, [PITCH_UP, LONG_PAUSES_UP]);
 
         expect(headline.title).toBe('A higher voice, and more long pauses.');
     });

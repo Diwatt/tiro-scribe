@@ -7,11 +7,11 @@ import { Database } from '@/Database/Database';
 import { DatabaseSurvivalProbe } from '@/Database/DatabaseSurvivalProbe';
 import { ENTITY_CLASSES } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { DatabaseKeyCipher, type DatabaseKeyfileContent, DatabaseKeyfileStore, RecoveryCode } from '@/Security';
 import { OnboardingSchema } from '@/ViewModel/Onboarding/OnboardingSchema';
 import { AppStartup, StartupState } from '../AppStartup';
-import { OrphanVaultResetState } from '../Recovery/OrphanVaultResetState';
+import { VaultRecoveryState } from '../Recovery/VaultRecoveryState';
 import { KitRecoveryPresenter } from './KitRecoveryPresenter';
 import { KitCodeResult } from './Value/KitCodeResult';
 import type { KitCodeView } from './Value/KitCodeView';
@@ -40,7 +40,7 @@ export class KitRecoveryState {
         private readonly keyEncryption: DatabaseKeyCipher,
         private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
-        private readonly orphanVaultReset: OrphanVaultResetState,
+        private readonly orphanVaultReset: VaultRecoveryState,
         private readonly presenter: KitRecoveryPresenter,
     ) {
         this.codeView$ = computed(() => this.presenter.getCodeView(this.code$.get(), this.codeResult$.get()));
@@ -63,20 +63,20 @@ export class KitRecoveryState {
     /** Returns to code entry from the missing-kit screen with a clean state. */
     public openCodeEntry(): void {
         this.reset();
-        this.router.replace(Routes.KIT_CODE);
+        this.router.replace(RoutePath.KIT_CODE);
     }
 
     /** Opens the missing-kit screen without keeping the typed code in memory. */
     public openMissing(): void {
         this.reset();
-        this.router.replace(Routes.KIT_MISSING);
+        this.router.replace(RoutePath.KIT_MISSING);
     }
 
-    /** Routes to the B3 vault-reset confirmation: only that screen owns the erase. */
+    /** RoutePath to the B3 vault-reset confirmation: only that screen owns the erase. */
     public openResetConfirmation(): void {
         this.reset();
         this.orphanVaultReset.proposeResetFromMissingKit();
-        this.router.replace(Routes.RECOVERY);
+        this.router.replace(RoutePath.RECOVERY);
     }
 
     /** Clears every secret held for the flow: code, passwords, results and dbKey. */
@@ -93,7 +93,7 @@ export class KitRecoveryState {
     /** Returns to the master-password unlock screen with a clean state. */
     public retryPassword(): void {
         this.reset();
-        this.router.replace(Routes.UNLOCK);
+        this.router.replace(RoutePath.UNLOCK);
     }
 
     /** Validates the new password, re-encrypts its slot, writes the keyfile and opens the vault. */
@@ -108,7 +108,7 @@ export class KitRecoveryState {
         }
         const dbKey = this.dbKey;
         if (dbKey === null) {
-            this.router.replace(Routes.KIT_CODE);
+            this.router.replace(RoutePath.KIT_CODE);
             return;
         }
         this.validationError$.set(null);
@@ -179,7 +179,7 @@ export class KitRecoveryState {
         this.dbKey = dbKey;
         this.isCodeVerified$.set(true);
         this.clearCodeEntry();
-        this.router.replace(Routes.KIT_NEW_PASSWORD);
+        this.router.replace(RoutePath.KIT_NEW_PASSWORD);
     }
 
     private getPasswordValidationError(): string | null {
@@ -205,11 +205,11 @@ export class KitRecoveryState {
             this.logger.error('[KitRecoveryState] vault failed to open', { message });
             this.orphanVaultReset.markBootAsFailed(message);
             this.reset();
-            this.router.replace(Routes.RECOVERY);
+            this.router.replace(RoutePath.RECOVERY);
             return;
         }
         const state = this.appStartup.state$.get();
-        const route = state === StartupState.Onboarding ? Routes.RECOVERY : AppStartup.routeFor(state);
+        const route = state === StartupState.Onboarding ? RoutePath.RECOVERY : AppStartup.routeFor(state);
         this.reset();
         if (route !== null) {
             this.router.replace(route);
@@ -257,7 +257,7 @@ Container.register(
             Container.get(DatabaseKeyCipher),
             Container.get(AppStartup),
             Container.get(AppRouter),
-            Container.get(OrphanVaultResetState),
+            Container.get(VaultRecoveryState),
             Container.get(KitRecoveryPresenter),
         ),
 );

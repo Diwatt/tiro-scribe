@@ -5,7 +5,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { AsrEngineKind } from '@/InferenceModel/Asr';
 import type { AsrEngineSetting } from '@/InferenceModel/Asr';
-import { CatalogCache } from '@/InferenceModel/Installation/CatalogCache';
+import { CatalogueCache } from '@/InferenceModel/Installation/CatalogueCache';
 import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
@@ -15,7 +15,7 @@ import { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigRe
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import type { ModelDownloadQueue } from '@/InferenceModel/Installation/ModelDownloadQueue';
 import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
-import type { ModelIntegrity } from '@/InferenceModel/Installation/ModelIntegrity';
+import type { IntegrityChecker } from '@/InferenceModel/Installation/IntegrityChecker';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import type { Localization } from '@/Localization';
 
@@ -39,18 +39,18 @@ const makeConfig = (): ModelConfig => ({
  * bundle on disk is a cache miss in airplane mode.
  */
 describe('offline catalogue round-trip', () => {
-    const catalogDirectory = (): Directory => new Directory(Paths.document, 'models/catalog');
+    const catalogueDirectory = (): Directory => new Directory(Paths.document, 'models/catalogue');
 
     beforeEach(() => {
-        if (catalogDirectory().exists) {
-            catalogDirectory().delete();
+        if (catalogueDirectory().exists) {
+            catalogueDirectory().delete();
         }
     });
 
     it('ensureDownloaded without a language reads the entry the Installer wrote for fr', async () => {
         const config = makeConfig();
         const logger = makeLogger();
-        const cache = new CatalogCache(logger);
+        const cache = new CatalogueCache(logger);
         let hasFiles = false;
         let isOnline = true;
 
@@ -113,7 +113,7 @@ describe('offline catalogue round-trip', () => {
             storage as unknown as ModelArtifactStorage,
             queueManager as unknown as ModelDownloadQueue,
             resolver,
-            { isBundleCorrupted: jest.fn(async () => false) } as unknown as ModelIntegrity,
+            { isBundleCorrupted: jest.fn(async () => false) } as unknown as IntegrityChecker,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
             { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationAnnouncer,
             { verify: jest.fn() } as unknown as ChecksumVerifier,

@@ -4,7 +4,7 @@ import {
     EncounterSummaryKind,
     SummaryContentView,
 } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
-import { EncounterSummaryTab } from '@/Screen/Encounter/Detail/EncounterSummaryTab';
+import { EncounterSummaryTab } from '@/Screen/Encounter/Sheet/EncounterSummaryTab';
 
 const LL = new Localization().getLL();
 

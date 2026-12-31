@@ -9,8 +9,8 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import {
     Encounter,
-    NamedSubject,
-    NumberedSubject,
+    NamedPatient,
+    NumberedPatient,
     Patient,
     QueueItem,
     QueueItemStatus,
@@ -131,7 +131,7 @@ describe('EncounterPreviewLoader.loadRecent', () => {
         ]);
         expect(previews.every((preview) => !preview.isAnalysisInProgress)).toBe(true);
         expect(previews.map((preview) => preview.uuid)).toEqual(['enc-assigned', 'enc-none', 'enc-unknown']);
-        expect(previews[0].subject).toEqual(new NumberedSubject('patient-new', 2));
+        expect(previews[0].subject).toEqual(new NumberedPatient('patient-new', 2));
         expect(previews[0].excerpt).toBe('Opening words.');
     });
 
@@ -208,7 +208,7 @@ describe('EncounterPreviewLoader display ranks', () => {
 
         const previews = await loader.loadRecent(1);
 
-        expect(previews[0].subject).toEqual(new NumberedSubject('patient-old', 3));
+        expect(previews[0].subject).toEqual(new NumberedPatient('patient-old', 3));
     });
 });
 
@@ -232,7 +232,7 @@ describe('EncounterPreviewLoader memorable labels', () => {
 
         const previews = await loader.loadRecent(1);
 
-        expect(previews[0].subject).toEqual(new NamedSubject('patient-new', 'The Wolf Man'));
+        expect(previews[0].subject).toEqual(new NamedPatient('patient-new', 'The Wolf Man'));
     });
 });
 

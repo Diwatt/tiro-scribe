@@ -12,7 +12,7 @@ import { InsufficientMemoryException } from '@/Exception';
 import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import type { ModelLoader } from '@/Pipeline/ModelLoading/ModelLoader';
-import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
+import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
 
 class FakeLoader implements ModelLoader {
     public readonly nbLoadsPerCapability = new Map<string, number>();
@@ -29,8 +29,8 @@ class FakeLoader implements ModelLoader {
     }
 }
 
-const requirementsOf = (capabilities: readonly string[], estimatedRamBytes: number): StepRequirements =>
-    new StepRequirements({ capabilities, estimatedRamBytes, canUseAccelerator: false });
+const requirementsOf = (capabilities: readonly string[], estimatedRamBytes: number): StepDemand =>
+    new StepDemand({ capabilities, estimatedRamBytes, canUseAccelerator: false });
 
 const quietMemory = (): DeviceMemory => new DeviceMemory(3_000_000_000, 8_000_000_000, false, false);
 
@@ -107,7 +107,7 @@ describe('ModelCache', () => {
         );
 
         expect(loader.nbUnloadsPerCapability.get('vad')).toBe(1);
-        expect(() => cache.reserve('pipeline-worker', []).get('vad')).toThrow('ReservedModels holds no vad model');
+        expect(() => cache.reserve('pipeline-worker', []).get('vad')).toThrow('ReservedModelCollection holds no vad model');
 
         await cache.load(requirementsOf(['vad'], 64_000_000), quietMemory());
         expect(loader.nbLoadsPerCapability.get('vad')).toBe(2);

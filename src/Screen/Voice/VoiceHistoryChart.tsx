@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceHistoryChartGeometry } from '@/ViewModel/Voice/History/Value/VoiceHistoryChartGeometry';
-import type { VoiceHistoryMeasureView } from '@/ViewModel/Voice/History/Value/VoiceHistoryMeasureView';
-import type { VoiceHistoryPointView } from '@/ViewModel/Voice/History/Value/VoiceHistoryPointView';
+import { ChartGeometry } from '@/ViewModel/Voice/History/Value/ChartGeometry';
+import type { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
+import type { PointView } from '@/ViewModel/Voice/History/Value/PointView';
 import { VoiceHistoryDot } from './VoiceHistoryDot';
 
 interface Props {
-    measure: VoiceHistoryMeasureView;
+    measure: MeasureView;
     label: string;
     height?: number;
 }
@@ -19,7 +19,7 @@ interface Props {
  * current encounter. Fills the available width. */
 export function VoiceHistoryChart({ measure, label, height = 150 }: Props): React.JSX.Element {
     const [width, setWidth] = useState(0);
-    const geometry = VoiceHistoryChartGeometry.of(measure);
+    const geometry = ChartGeometry.of(measure);
 
     return (
         <View
@@ -43,14 +43,14 @@ export function VoiceHistoryChart({ measure, label, height = 150 }: Props): Reac
                         />
                     ) : null}
                     <Line
-                        x1={VoiceHistoryChartGeometry.PADDING}
+                        x1={ChartGeometry.PADDING}
                         y1={geometry.getY(geometry.axisValue, height)}
-                        x2={width - VoiceHistoryChartGeometry.PADDING}
+                        x2={width - ChartGeometry.PADDING}
                         y2={geometry.getY(geometry.axisValue, height)}
                         stroke={PaperInk.LINE}
                         strokeWidth={1}
                     />
-                    {measure.points.map((point: VoiceHistoryPointView, index: number) => (
+                    {measure.points.map((point: PointView, index: number) => (
                         <VoiceHistoryDot
                             key={point.encounterId}
                             point={point}

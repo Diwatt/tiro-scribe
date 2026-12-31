@@ -10,8 +10,8 @@ import utc from 'dayjs/plugin/utc';
 import {
     Encounter,
     EncounterSummary,
-    NamedSubject,
-    NumberedSubject,
+    NamedPatient,
+    NumberedPatient,
     Patient,
     SpeechTurn,
     Transcription,
@@ -97,6 +97,7 @@ const FULL_SUMMARY = new EncounterSummary({
     encounterId: 'enc-1',
     text: 'First paragraph.\n\nSecond paragraph.',
     isComplete: true,
+    pseudonymProposals: ['The open door', 'The long winter', 'The quiet shore'],
 });
 
 describe('VoiceIdentificationLoader', () => {
@@ -129,10 +130,11 @@ describe('VoiceIdentificationLoader', () => {
 
         expect(loaded?.encounter).toBe(encounter);
         expect(loaded?.patientUuid).toBe(PROVISIONAL.uuid);
-        expect(loaded?.subject).toEqual(new NumberedSubject(PROVISIONAL.uuid, 2));
+        expect(loaded?.subject).toEqual(new NumberedPatient(PROVISIONAL.uuid, 2));
         expect(loaded?.isProvisional).toBe(true);
         expect(loaded?.summaryParagraphs).toEqual(['First paragraph.', 'Second paragraph.']);
-        expect(loaded?.closest).toEqual(new NamedSubject(CONFIRMED.uuid, 'The wolf man'));
+        expect(loaded?.pseudonymProposals).toEqual(['The open door', 'The long winter', 'The quiet shore']);
+        expect(loaded?.closest).toEqual(new NamedPatient(CONFIRMED.uuid, 'The wolf man'));
     });
 
     it('reads the closest confirmed subject by its pseudonym when it has no label', async () => {
@@ -143,7 +145,7 @@ describe('VoiceIdentificationLoader', () => {
 
         const loaded = await loader.load('enc-1');
 
-        expect(loaded?.closest).toEqual(new NumberedSubject(UNNAMED_CONFIRMED.uuid, 1));
+        expect(loaded?.closest).toEqual(new NumberedPatient(UNNAMED_CONFIRMED.uuid, 1));
     });
 
     it('leaves the subject null without a creation rank', async () => {
@@ -163,7 +165,9 @@ describe('VoiceIdentificationLoader', () => {
             }),
         });
 
-        expect((await loader.load('enc-1'))?.summaryParagraphs).toEqual(['Opening words.']);
+        expect(await loader.load('enc-1')).toEqual(
+            expect.objectContaining({ summaryParagraphs: ['Opening words.'], pseudonymProposals: [] }),
+        );
     });
 
     it('exposes no paragraph without summary or transcript', async () => {
@@ -204,6 +208,6 @@ describe('VoiceIdentificationLoader', () => {
 
         expect(loaded?.isProvisional).toBe(false);
         expect(loaded?.patientUuid).toBe(UNNAMED_CONFIRMED.uuid);
-        expect(loaded?.subject).toEqual(new NumberedSubject(UNNAMED_CONFIRMED.uuid, 1));
+        expect(loaded?.subject).toEqual(new NumberedPatient(UNNAMED_CONFIRMED.uuid, 1));
     });
 });

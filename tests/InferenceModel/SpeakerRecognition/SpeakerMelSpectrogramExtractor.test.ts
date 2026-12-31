@@ -10,7 +10,7 @@
  */
 
 import { SpectrogramException } from '@/Exception';
-import { MelFilterBankOptions, MelSpectrogram, MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
+import { MelFilterBankGeometry, MelSpectrogram, MelSpectrogramExtractor } from '@/InferenceModel/Spectrogram';
 import { SpeakerMelSpectrogramExtractor } from '@/InferenceModel/SpeakerRecognition/SpeakerMelSpectrogramExtractor';
 import { PcmSampleConverter } from '@/Math';
 
@@ -30,7 +30,7 @@ describe('SpeakerMelSpectrogramExtractor', () => {
         expect(melExtractor.extractMelFilterBank).toHaveBeenCalledTimes(1);
         const [pcm16, options] = jest.mocked(melExtractor.extractMelFilterBank).mock.calls[0];
         expect(Array.from(pcm16)).toEqual([32767, -32768, 16384]);
-        expect(options).toBeInstanceOf(MelFilterBankOptions);
+        expect(options).toBeInstanceOf(MelFilterBankGeometry);
         expect(options.nbBands).toBe(80);
     });
 

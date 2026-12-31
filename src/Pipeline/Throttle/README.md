@@ -49,8 +49,8 @@ Immutable data with their own small rules, no I/O, no orchestration.
 
 | Group | Classes |
 |---|---|
-| Request (`Value/`) | `Permission` (`Grant \| Postponement \| Refusal`), `JobSlot` (`JobSlotPhase`), `PassReport`, `Verdict`, `StepRequirements`, `ComputeTarget` (`ExecutionBackend`), `RefusedReason` |
-| Pace (`Pace/Value/`) | `Pace`, `PaceDecision` (`GrantedPace \| WaitingPace \| RefusedPace`), `Ruling`, `StrainLatch`, `GrantedThermalPace`, `Settings` |
+| Request (`Value/`) | `Permission` (`Grant \| Postponement \| Refusal`), `JobSlot` (`JobSlotPhase`), `PassReport`, `Verdict`, `StepDemand`, `ComputeTarget` (`ExecutionBackend`), `RefusedReason` |
+| Pace (`Pace/Value/`) | `Pace`, `PaceDecision` (`GrantedPace \| WaitingPace \| RefusedPace`), `Ruling`, `StrainLatch`, `GrantedThermalPace`, `Preference` |
 | Postponement (`Postponement/Value/`) | `Postponement`, `WaitReason`, `ResumeCondition`, `WaitTrigger`, `CoolingRecheck` |
 | Resource (`Resource/Value/`) | `ReservationAttempt` (`Reservation \| Shortage`) |
 | Cooldown (`Cooldown/Value/`) | `Cooldown`, `Debt`, `LearnedCalibration`, `LearnedRatio`, `RtfBaseline`, `Observation`, `Adjustment`, `RatioChange`, `RatioChangeReason` |

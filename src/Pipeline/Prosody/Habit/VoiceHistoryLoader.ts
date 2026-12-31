@@ -30,7 +30,7 @@ export class VoiceHistoryLoader {
     ) {}
 
     public async load(encounter: Encounter, kinds: readonly ProsodyMeasureKind[]): Promise<VoiceHistory> {
-        const currentReading = await this.readingLoader.read(encounter);
+        const currentReading = await this.readingLoader.load(encounter);
         const previous = await this.habitHistoryLoader.load(encounter, currentReading);
         const status = new HabitStatus(
             previous.length,
@@ -78,7 +78,7 @@ export class VoiceHistoryLoader {
         const entries: VoiceHistoryEntry[] = [];
         for (const candidate of encounters) {
             const isCurrentEncounter = candidate.getUuid() === encounter.getUuid();
-            const reading = isCurrentEncounter ? currentReading : await this.readingLoader.read(candidate);
+            const reading = isCurrentEncounter ? currentReading : await this.readingLoader.load(candidate);
             const exclusionReason = this.getExclusionReason(reading, currentReading, isCurrentEncounter, habitDeviceModel);
             entries.push(
                 new VoiceHistoryEntry(

@@ -4,10 +4,12 @@ import { StyleSheet, View } from 'react-native';
 import { GroupedList, PatientRow, RoundIconButton, SearchField, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import { Tone } from '@/theme/Tone';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 
 interface Props {
-    patients: readonly PatientSummary[];
+    patients: readonly PatientRowView[];
     query?: string;
     onQueryChange?: (query: string) => void;
     onSelectPatient?: (patientId: string) => void;
@@ -34,7 +36,17 @@ export function PreEncounterPatientSelector(props: Props): React.JSX.Element {
             ) : (
                 <GroupedList>
                     {props.patients.map((patient) => (
-                        <PatientRow key={patient.id} patient={patient} onPress={props.onSelectPatient} />
+                                                <PatientRow
+                            key={patient.id}
+                            patientId={patient.id}
+                            patientInitial={patient.patientInitial}
+                            name={patient.name}
+                            lastSeen={patient.lastSeen}
+                            meta={patient.meta}
+                            statusLabel={patient.hasStatus() ? patient.statusLabel : null}
+                            statusTone={patient.status === PatientStatus.NewVoice ? Tone.Ochre : Tone.Accent}
+                            onPress={props.onSelectPatient}
+                        />
                     ))}
                 </GroupedList>
             )}

@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { StorageFootprint } from './StorageFootprint';
+import { StorageFootprint } from './Value/StorageFootprint';
 
 /**
  * StorageFootprintReader - measures what Tiro keeps on disk: the encrypted audio still

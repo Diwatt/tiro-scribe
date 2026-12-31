@@ -5,22 +5,22 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import type { EncounterSummary } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import type { DiskSpaceAvailability } from '@/ViewModel/Device/DiskSpaceAvailability';
-import { ModelInstallState } from '@/ViewModel/Models/ModelInstallState';
-import type { RecordingReadiness } from '@/ViewModel/Models/RecordingReadiness';
+import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
+import type { RecordingReadiness } from '@/ViewModel/Model/RecordingReadiness';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PreEncounterPresenter } from './PreEncounterPresenter';
 import type { PreEncounterView } from './Value/PreEncounterView';
 
 /** PreEncounterState - the sheet shown before a capture: mode, chosen
  * subject with its last summary, real device checks and the recording start. */
 export class PreEncounterState {
-    public readonly patients$: Observable<PatientSummary[]>;
+    public readonly patients$: Observable<PatientRowView[]>;
     public readonly isManual$: Observable<boolean> = observable(false);
     public readonly isSelectorOpen$: Observable<boolean> = observable(false);
     public readonly selectedPatientId$: Observable<string | null> = observable<string | null>(null);
@@ -108,7 +108,7 @@ export class PreEncounterState {
             return;
         }
         const selectedPatient = this.view$.get().patient;
-        this.appRouter.replace(Routes.RECORDING, {
+        this.appRouter.replace(RoutePath.RECORDING, {
             autoStart: true,
             patientId: selectedPatient === null ? null : selectedPatient.id,
         });

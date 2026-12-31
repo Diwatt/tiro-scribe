@@ -5,11 +5,11 @@ import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Localization } from '@/Localization';
-import { EncounterProgress, EncounterReadiness, WaitReason } from '@/Pipeline';
+import { EncounterProgress, EncounterProgressInput, EncounterReadiness, WaitReason } from '@/Pipeline';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
-import { QueueStatusKind } from '@/ViewModel/Queue/Value/QueueStatus';
+import { QueueStatusKind } from '@/ViewModel/Queue/Value/QueueBannerView';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
@@ -30,21 +30,21 @@ const makeItem = (step: StepKey, cursorUnit: CursorUnit, processingOffset: numbe
 const makeQueued = (items: QueueItem[], runningStep: StepKey | null): QueuedEncounterProgress =>
     new QueuedEncounterProgress(
         new Encounter({ therapistId: 'therapist-1', uuid: 'enc-1', createdAt, totalDuration: 3_120_000 }),
-        EncounterProgress.fromQueueItems(items, 3_120_000, 4),
+        EncounterProgress.fromQueueItems(items, new EncounterProgressInput(3_120_000, 4)),
         runningStep,
         EncounterReadiness.fromQueueItems(items),
     );
 
 const fullQueue = (): QueueItem[] => [
     makeItem(StepKey.Vad, CursorUnit.Ms, 0, QueueItemStatus.Completed),
-    makeItem(StepKey.Segmenting, CursorUnit.SegmentIndex, 4, QueueItemStatus.Completed),
+    makeItem(StepKey.AsrSegmentPlanning, CursorUnit.SegmentIndex, 4, QueueItemStatus.Completed),
     makeItem(StepKey.Asr, CursorUnit.SegmentIndex, 1),
     makeItem(StepKey.SpeakerAttribution, CursorUnit.ClipIndex, 0),
 ];
 
 const queueWithText = (textOffset: number, status = QueueItemStatus.Pending): QueueItem[] => [
     makeItem(StepKey.Vad, CursorUnit.Ms, 0, QueueItemStatus.Completed),
-    makeItem(StepKey.Segmenting, CursorUnit.SegmentIndex, 4, QueueItemStatus.Completed),
+    makeItem(StepKey.AsrSegmentPlanning, CursorUnit.SegmentIndex, 4, QueueItemStatus.Completed),
     makeItem(StepKey.Asr, CursorUnit.SegmentIndex, textOffset, status),
     makeItem(StepKey.SpeakerAttribution, CursorUnit.ClipIndex, 0),
 ];
@@ -55,7 +55,7 @@ describe('QueueFormatter', () => {
     });
 
     it('folds the segment plan into the voice stage', () => {
-        expect(display.getRunningDetail(makeQueued(fullQueue(), StepKey.Segmenting))).toBe('Voice');
+        expect(display.getRunningDetail(makeQueued(fullQueue(), StepKey.AsrSegmentPlanning))).toBe('Voice');
     });
 
     it('names the speaker stage', () => {

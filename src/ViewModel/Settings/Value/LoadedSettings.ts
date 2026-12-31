@@ -1,5 +1,5 @@
 import type { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
-import type { StorageFootprint } from '@/Service/StorageFootprint';
+import type { StorageFootprint } from '@/Service/Value/StorageFootprint';
 import type { LoadedSettingsProfile } from './LoadedSettingsProfile';
 
 /** What the settings presenter reads to build the settings tab view. */

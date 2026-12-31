@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity';
-import { UnclaimedTrackWords } from './UnclaimedTrackWords';
+import { UnclaimedWordCollection } from './UnclaimedWordCollection';
 import { TurnAssembler } from './TurnAssembler';
 import type { CollationRequest } from './Value/CollationRequest';
 import { CollatedTranscript } from './Value/CollatedTranscript';
@@ -20,7 +20,7 @@ export class TranscriptCollator {
     ) {}
 
     public collate(request: CollationRequest): CollatedTranscript {
-        const unclaimedTrackWords = request.tracks.map((track) => UnclaimedTrackWords.forTrack(track));
+        const unclaimedTrackWords = request.tracks.map((track) => UnclaimedWordCollection.forTrack(track));
         const turns = TranscriptCollator.getSortedTurns(request.referenceTurns).map((referenceTurn) =>
             this.collateTurn(referenceTurn, request, unclaimedTrackWords),
         );
@@ -32,7 +32,7 @@ export class TranscriptCollator {
     private collateTurn(
         referenceTurn: SpeechTurn,
         request: CollationRequest,
-        unclaimedTrackWords: readonly UnclaimedTrackWords[],
+        unclaimedTrackWords: readonly UnclaimedWordCollection[],
     ): CollatedTurn {
         const referenceWords = this.wordBreaker.getWords(referenceTurn.text, request.referenceSourceId, null);
         const assembler = new TurnAssembler(referenceWords);

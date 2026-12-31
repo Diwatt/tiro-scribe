@@ -12,23 +12,23 @@ jest.mock('react-native-blob-util', () => ({
 
 import type { AppLogger } from '@/Core/AppLogger';
 import { Localization } from '@/Localization';
-import type { ScenarioIngestJournal } from '@/Scenario/ScenarioIngestJournal';
-import type { ScenarioIngestor } from '@/Scenario/ScenarioIngestor';
-import type { ScenarioPackLocation } from '@/Scenario/ScenarioPackLocation';
-import type { ScenarioPackReader } from '@/Scenario/ScenarioPackReader';
-import type { ScenarioRunEraser } from '@/Scenario/ScenarioRunEraser';
-import type { ScenarioTherapistEnroller } from '@/Scenario/ScenarioTherapistEnroller';
+import type { IngestJournal } from '@/Scenario/IngestJournal';
+import type { Ingestor } from '@/Scenario/Ingestor';
+import type { PackLocation } from '@/Scenario/PackLocation';
+import type { PackReader } from '@/Scenario/PackReader';
+import type { RunEraser } from '@/Scenario/RunEraser';
+import type { TherapistEnroller } from '@/Scenario/TherapistEnroller';
 import { ScenarioException } from '@/Scenario/Exception/ScenarioException';
-import { ScenarioIngestProgress } from '@/Scenario/Value/ScenarioIngestProgress';
-import { ScenarioIngestResult } from '@/Scenario/Value/ScenarioIngestResult';
-import { ScenarioPack } from '@/Scenario/Value/ScenarioPack';
+import { IngestProgress } from '@/Scenario/Value/IngestProgress';
+import { IngestResult } from '@/Scenario/Value/IngestResult';
+import { Pack } from '@/Scenario/Value/Pack';
 import { ScenarioState } from '@/ViewModel/Scenario/ScenarioState';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
-import type { ScenarioLoaderView } from '@/ViewModel/Scenario/Value/ScenarioLoaderView';
+import type { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
 import { type ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
 
-const viewOf = (state: ScenarioState): ScenarioLoaderView => {
+const viewOf = (state: ScenarioState): ScenarioPackView => {
     const load = state.view$.get();
     if (load.verdict !== ScreenLoadVerdict.Ready) {
         throw new Error(`expected a ready screen, got ${load.verdict}`);
@@ -41,8 +41,8 @@ const localization = new Localization();
 const LL = localization.getLL();
 const formatter = new ScenarioPresenter(localization);
 
-const makePack = (): ScenarioPack =>
-    ScenarioPack.fromJson({
+const makePack = (): Pack =>
+    Pack.fromJson({
         version: 1,
         packId: 'metamorphose',
         guests: [
@@ -60,12 +60,12 @@ const makePack = (): ScenarioPack =>
 
 const makeState = (
     options: {
-        pack?: ScenarioPack | null;
+        pack?: Pack | null;
         ingested?: string[];
         readError?: Error;
         resetError?: Error;
         enrolled?: boolean;
-        result?: ScenarioIngestResult;
+        result?: IngestResult;
     } = {},
 ) => {
     const packReader = {
@@ -84,16 +84,16 @@ const makeState = (
         resume: jest.fn(),
         ingestAll: jest.fn(
             async (
-                _pack: ScenarioPack,
-                _onProgress: (progress: ScenarioIngestProgress) => void,
-            ): Promise<ScenarioIngestResult> => options.result ?? new ScenarioIngestResult(false, 2),
+                _pack: Pack,
+                _onProgress: (progress: IngestProgress) => void,
+            ): Promise<IngestResult> => options.result ?? new IngestResult(false, 2),
         ),
         ingestGuest: jest.fn(
             async (
-                _pack: ScenarioPack,
+                _pack: Pack,
                 _guestId: string,
-                _onProgress: (progress: ScenarioIngestProgress) => void,
-            ): Promise<ScenarioIngestResult> => options.result ?? new ScenarioIngestResult(false, 1),
+                _onProgress: (progress: IngestProgress) => void,
+            ): Promise<IngestResult> => options.result ?? new IngestResult(false, 1),
         ),
     };
     const therapistEnroller = {
@@ -109,13 +109,13 @@ const makeState = (
     };
     const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
     const state = new ScenarioState(
-        packReader as unknown as ScenarioPackReader,
-        packLocation as unknown as ScenarioPackLocation,
-        journal as unknown as ScenarioIngestJournal,
-        ingestor as unknown as ScenarioIngestor,
-        therapistEnroller as unknown as ScenarioTherapistEnroller,
+        packReader as unknown as PackReader,
+        packLocation as unknown as PackLocation,
+        journal as unknown as IngestJournal,
+        ingestor as unknown as Ingestor,
+        therapistEnroller as unknown as TherapistEnroller,
         formatter,
-        runEraser as unknown as ScenarioRunEraser,
+        runEraser as unknown as RunEraser,
         logger,
     );
 
@@ -163,7 +163,7 @@ describe('ScenarioState', () => {
     });
 
     it('does not enroll when the pack carries no practitioner sample', async () => {
-        const pack = ScenarioPack.fromJson({
+        const pack = Pack.fromJson({
             version: 1,
             packId: 'metamorphose',
             guests: [
@@ -189,10 +189,10 @@ describe('ScenarioState', () => {
         const guest = pack.guests[0];
         const progressReadings: (ScenarioProgressView | null | undefined)[] = [];
         harness.ingestor.ingestAll.mockImplementation(async (_pack, onProgress) => {
-            onProgress(new ScenarioIngestProgress(guest!, guest!.sessions[0]!, 1, 2, 5_000));
+            onProgress(new IngestProgress(guest!, guest!.sessions[0]!, 1, 2, 5_000));
             progressReadings.push(viewOf(harness.state).progress);
 
-            return new ScenarioIngestResult(false, 2);
+            return new IngestResult(false, 2);
         });
 
         await harness.state.load();
@@ -231,7 +231,7 @@ describe('ScenarioState', () => {
     });
 
     it('pauses at the session boundary and restarts the same request on resume', async () => {
-        const harness = makeState({ result: new ScenarioIngestResult(true, 1) });
+        const harness = makeState({ result: new IngestResult(true, 1) });
         await harness.state.load();
         await harness.state.ingestGuest('guest-1');
 
@@ -251,7 +251,7 @@ describe('ScenarioState', () => {
         const harness = makeState();
         await harness.state.load();
         harness.ingestor.ingestAll.mockImplementation(
-            () => new Promise<ScenarioIngestResult>(() => undefined),
+            () => new Promise<IngestResult>(() => undefined),
         );
         void harness.state.ingestAll();
         await Promise.resolve();
@@ -286,7 +286,7 @@ describe('ScenarioState', () => {
         const harness = makeState();
         await harness.state.load();
         harness.ingestor.ingestAll.mockImplementation(
-            () => new Promise<ScenarioIngestResult>(() => undefined),
+            () => new Promise<IngestResult>(() => undefined),
         );
         void harness.state.ingestAll();
         await Promise.resolve();

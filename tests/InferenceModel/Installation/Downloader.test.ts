@@ -5,7 +5,7 @@ import type { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/Do
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
-import type { ModelIntegrity } from '@/InferenceModel/Installation/ModelIntegrity';
+import type { IntegrityChecker } from '@/InferenceModel/Installation/IntegrityChecker';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ModelDownloadQueue } from '@/InferenceModel/Installation/ModelDownloadQueue';
@@ -69,7 +69,7 @@ describe('Downloader', () => {
             storage as unknown as ModelArtifactStorage,
             queueManager as unknown as ModelDownloadQueue,
             configResolver as unknown as ModelConfigResolver,
-            integrity as unknown as ModelIntegrity,
+            integrity as unknown as IntegrityChecker,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
             { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationAnnouncer,
             checksums as unknown as ChecksumVerifier,

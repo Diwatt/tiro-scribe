@@ -4,21 +4,21 @@ import { StyleSheet, View } from 'react-native';
 import { LargeTitle, NavigationBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import type { QueueStatus } from '@/ViewModel/Queue/Value/QueueStatus';
-import type { QueuedEncounter } from '@/ViewModel/Queue/Value/QueuedEncounter';
-import type { RunningEncounter } from '@/ViewModel/Queue/Value/RunningEncounter';
+import type { QueueBannerView } from '@/ViewModel/Queue/Value/QueueBannerView';
+import type { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
+import type { RunningEncounterView } from '@/ViewModel/Queue/Value/RunningEncounterView';
 import { QueueRunningEncounter } from './QueueRunningEncounter';
 import { QueueStatusBanner } from './QueueStatusBanner';
 import { QueueWaitingEncounters } from './QueueWaitingEncounters';
 
 interface Props {
     /** Null on an empty queue. */
-    status: QueueStatus | null;
+    status: QueueBannerView | null;
     remainingMinutes?: number;
     nbQueuedEncounters: number;
     overallProgress: number;
-    current?: RunningEncounter;
-    next: readonly QueuedEncounter[];
+    current?: RunningEncounterView;
+    next: readonly QueuedEncounterView[];
     onBack?: () => void;
     onResume?: (id: string) => void;
     onOpenCurrent?: () => void;

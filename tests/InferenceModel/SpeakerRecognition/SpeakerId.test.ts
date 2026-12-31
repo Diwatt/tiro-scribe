@@ -63,7 +63,7 @@ const createHarness = (overrides: {
 
     const executorch = {
         load: jest.fn().mockResolvedValue(program),
-        run: jest.fn().mockReturnValue([overrides.runOutput ?? new Float32Array(EMBEDDING_DIM).fill(0.25)]),
+        run: jest.fn().mockResolvedValue([overrides.runOutput ?? new Float32Array(EMBEDDING_DIM).fill(0.25)]),
     };
 
     const speakerId = new SpeakerId(

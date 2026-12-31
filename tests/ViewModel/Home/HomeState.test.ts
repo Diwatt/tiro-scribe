@@ -22,35 +22,35 @@ import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
 import { Encounter } from '@/Entity/Encounter';
-import { NamedSubject } from '@/Entity/Value/NamedSubject';
+import { NamedPatient } from '@/Entity/Value/NamedPatient';
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
-import { EncounterProgress, EncounterReadiness, type Clock, type PipelineLifecycle } from '@/Pipeline';
+import { RoutePath } from '@/Navigation';
+import { EncounterProgress, EncounterProgressInput, EncounterReadiness, type Clock, type PipelineLifecycle } from '@/Pipeline';
 import type { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import type { EncounterPreviewLoader } from '@/ViewModel/Encounter/List/EncounterPreviewLoader';
-import type { ModelInstallState } from '@/ViewModel/Models/ModelInstallState';
+import type { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
 import type { QueueState } from '@/ViewModel/Queue/QueueState';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { EncounterPreviewFormatter } from '@/ViewModel/Encounter/List/EncounterPreviewFormatter';
-import { EncounterPreviewSource } from '@/ViewModel/Encounter/List/Value/EncounterPreviewSource';
+import { LoadedEncounterPreview } from '@/ViewModel/Encounter/List/Value/LoadedEncounterPreview';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
-import { ModelInstallStatus } from '@/ViewModel/Models/Value/ModelInstallStatus';
-import { ModelInstallSummary } from '@/ViewModel/Models/Value/ModelInstallSummary';
+import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import { HomePresenter } from '@/ViewModel/Home/HomePresenter';
-import type { HomeSubjectCardLoader } from '@/ViewModel/Home/HomeSubjectCardLoader';
+import type { HomePatientCardLoader } from '@/ViewModel/Home/HomePatientCardLoader';
 import { HomeState } from '@/ViewModel/Home/HomeState';
-import { HomeSubjectCardKind } from '@/ViewModel/Home/Value/HomeSubjectCardKind';
-import { LoadedHomeSubjectCard } from '@/ViewModel/Home/Value/LoadedHomeSubjectCard';
+import { HomePatientCardKind } from '@/ViewModel/Home/Value/HomePatientCardKind';
+import { LoadedHomePatientCard } from '@/ViewModel/Home/Value/LoadedHomePatientCard';
 
 dayjs.extend(utc);
 
@@ -82,21 +82,17 @@ const ENCOUNTER = new Encounter({
 const makeQueued = (runningStep: StepKey | null): QueuedEncounterProgress =>
     new QueuedEncounterProgress(
         ENCOUNTER,
-        EncounterProgress.fromQueueItems(
-            [
+        EncounterProgress.fromQueueItems([
                 new QueueItem({ encounterId: 'enc-1', step: StepKey.Vad, cursorUnit: CursorUnit.Ms, status: QueueItemStatus.Completed }),
                 new QueueItem({ encounterId: 'enc-1', step: StepKey.Asr, cursorUnit: CursorUnit.SegmentIndex }),
-            ],
-            3_120_000,
-            4,
-        ),
+            ], new EncounterProgressInput(3_120_000, 4)),
         runningStep,
         EncounterReadiness.fromQueueItems([]),
     );
 
 const makeState = (options: {
-    recent?: readonly EncounterPreviewSource[];
-    card?: LoadedHomeSubjectCard | null;
+    recent?: readonly LoadedEncounterPreview[];
+    card?: LoadedHomePatientCard | null;
     recentFailure?: boolean;
     cardFailure?: boolean;
     isRecordingBlocked?: boolean;
@@ -123,7 +119,7 @@ const makeState = (options: {
             ? jest.fn().mockRejectedValue(new Error('recent failed'))
             : jest.fn().mockResolvedValue(options.recent ?? []),
     };
-    const subjectCardLoader = {
+    const patientCardLoader = {
         load: options.cardFailure === true
             ? jest.fn().mockRejectedValue(new Error('card failed'))
             : jest.fn().mockResolvedValue(options.card ?? null),
@@ -144,7 +140,7 @@ const makeState = (options: {
         modelInstall as unknown as ModelInstallState,
         { queue$ } as unknown as QueueState,
         previewLoader as unknown as EncounterPreviewLoader,
-        subjectCardLoader as unknown as HomeSubjectCardLoader,
+        patientCardLoader as unknown as HomePatientCardLoader,
         lifecycle as unknown as PipelineLifecycle,
         presenter,
     );
@@ -157,7 +153,7 @@ const makeState = (options: {
         modelInstall,
         queue$,
         previewLoader,
-        subjectCardLoader,
+        patientCardLoader,
         triggerProcessingFinished: (): void => processingListener?.(1),
     };
 };
@@ -168,7 +164,7 @@ describe('HomeState navigation', () => {
 
         state.openQueue();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.QUEUE);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.QUEUE);
     });
 
     it('opens the full encounters list', () => {
@@ -176,7 +172,7 @@ describe('HomeState navigation', () => {
 
         state.openAllEncounters();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTERS);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTERS);
     });
 
     it('opens the pre-encounter sheet once every required model is installed', () => {
@@ -184,7 +180,7 @@ describe('HomeState navigation', () => {
 
         state.openPreEncounter();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.PRE_ENCOUNTER);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.PRE_ENCOUNTER);
     });
 
     it('keeps the pre-encounter sheet closed while the models are missing', () => {
@@ -200,7 +196,7 @@ describe('HomeState navigation', () => {
 
         state.openModels();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.MODELS);
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.MODELS);
     });
 
     it('opens the encounter sheet of a recent encounter', () => {
@@ -208,7 +204,7 @@ describe('HomeState navigation', () => {
 
         state.openEncounter('enc-1');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTER, { encounterUuid: 'enc-1' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-1' });
     });
 
     it('opens the voice identification of an encounter', () => {
@@ -216,7 +212,7 @@ describe('HomeState navigation', () => {
 
         state.openIdentification('enc-1');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.IDENTIFICATION, { encounterUuid: 'enc-1' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.IDENTIFICATION, { encounterUuid: 'enc-1' });
     });
 });
 
@@ -230,12 +226,12 @@ describe('HomeState loading', () => {
     });
 
     it('loads both feed lists at construction and publishes them in the view', async () => {
-        const recent = new EncounterPreviewSource('enc-1', dayjs.utc('2026-11-04T10:30:00Z'), 'The opening words');
-        const card = new LoadedHomeSubjectCard(
-            HomeSubjectCardKind.NewVoice,
+        const recent = new LoadedEncounterPreview('enc-1', dayjs.utc('2026-11-04T10:30:00Z'), 'The opening words');
+        const card = new LoadedHomePatientCard(
+            HomePatientCardKind.NewVoice,
             ENCOUNTER,
             'The first line.',
-            new NamedSubject('patient-closest', 'The wolf man'),
+            new NamedPatient('patient-closest', 'The wolf man'),
         );
         const { state } = makeState({ recent: [recent], card });
         await tick();
@@ -244,8 +240,8 @@ describe('HomeState loading', () => {
         expect(view.recent).toHaveLength(1);
         expect(view.recent[0].id).toBe('enc-1');
         expect(view.recent[0].excerpt).toBe('The opening words');
-        expect(view.subjectCard?.kind).toBe(HomeSubjectCardKind.NewVoice);
-        expect(view.subjectCard?.closestPatientName).toBe('The wolf man');
+        expect(view.patientCard?.kind).toBe(HomePatientCardKind.NewVoice);
+        expect(view.patientCard?.closestPatientName).toBe('The wolf man');
         expect(view.dateLabel).toBe(homeFormatter.getDateLabel(NOW_MS));
     });
 
@@ -263,35 +259,35 @@ describe('HomeState loading', () => {
         const { state, logger } = makeState({ cardFailure: true });
         await tick();
 
-        expect(state.subjectCard$.get()).toBeNull();
+        expect(state.patientCard$.get()).toBeNull();
         expect(logger.error).toHaveBeenCalledWith('[HomeState] subject card failed', {
             message: 'card failed',
         });
     });
 
     it('rereads both feed lists on a focus refresh', async () => {
-        const { state, previewLoader, subjectCardLoader } = makeState();
+        const { state, previewLoader, patientCardLoader } = makeState();
         await tick();
         previewLoader.loadRecent.mockClear();
-        subjectCardLoader.load.mockClear();
+        patientCardLoader.load.mockClear();
 
         await state.refreshFeed();
 
         expect(previewLoader.loadRecent).toHaveBeenCalledTimes(1);
-        expect(subjectCardLoader.load).toHaveBeenCalledTimes(1);
+        expect(patientCardLoader.load).toHaveBeenCalledTimes(1);
     });
 
     it('rereads both feed lists when a processing pass finishes', async () => {
-        const { state, previewLoader, subjectCardLoader, triggerProcessingFinished } = makeState();
+        const { state, previewLoader, patientCardLoader, triggerProcessingFinished } = makeState();
         await tick();
         previewLoader.loadRecent.mockClear();
-        subjectCardLoader.load.mockClear();
+        patientCardLoader.load.mockClear();
 
         triggerProcessingFinished();
         await tick();
 
         expect(previewLoader.loadRecent).toHaveBeenCalledTimes(1);
-        expect(subjectCardLoader.load).toHaveBeenCalledTimes(1);
+        expect(patientCardLoader.load).toHaveBeenCalledTimes(1);
     });
 });
 

@@ -6,7 +6,7 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
-import { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationSample,
     ArticulationSelection,
@@ -34,7 +34,7 @@ const turnOf = (id: string, startTime: number, endTime: number): SpeechTurn =>
 const pitchTurnOf = (turnId: string, histogram: readonly number[] | null): ProsodyTurn =>
     new ProsodyTurn(
         turnOf(turnId, 0, 1_000),
-        new TurnProsodyMetrics({
+        new TurnProsodyRecord({
             encounterId: 'encounter-1',
             turnId,
             medianPitchHz: 200,
@@ -160,7 +160,7 @@ const measuredTurnOf = (
 ): ProsodyTurn =>
     new ProsodyTurn(
         turnOf(turnId, 0, 10_000),
-        new TurnProsodyMetrics({
+        new TurnProsodyRecord({
             encounterId: 'encounter-1',
             turnId,
             medianPitchHz: 200,

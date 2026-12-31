@@ -8,15 +8,15 @@ import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload'
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { ModelDownloadFailureMessage } from '@/InferenceModel/Installation/Value/ModelDownloadFailureMessage';
 import { Localization } from '@/Localization';
-import { type Route, Routes } from '@/Navigation';
+import { type Route, RoutePath } from '@/Navigation';
 import { BackgroundLeaseCoordinator, PipelineLifecycle } from '@/Pipeline';
 import { TherapistAccessStatus, TherapistRepository } from '@/Repository/TherapistRepository';
 import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
-import { EncounterDocumentExporter } from '@/ViewModel/Encounter/Export/EncounterDocumentExporter';
+import { DocumentExporter } from '@/ViewModel/Encounter/Export/DocumentExporter';
 import { ActivityStatus } from '@/Entity';
-import { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
-import { OrphanVaultResetState } from './Recovery/OrphanVaultResetState';
-import { VaultFileState, VaultLifecycle } from './VaultLifecycle';
+import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
+import { VaultRecoveryState } from './Recovery/VaultRecoveryState';
+import { VaultFileState, VaultFileStore } from './VaultFileStore';
 
 export enum StartupState {
     /** Initial state. */
@@ -48,16 +48,16 @@ export class AppStartup {
 
     public constructor(
         initialState: StartupState,
-        private readonly activityStatus: GlobalActivityStatus,
+        private readonly activityStatus: ActivityBarState,
         private readonly deviceGate: DeviceCompatibilityVerifier,
         private readonly downloader: Downloader,
         private readonly getAccessStatus: () => Promise<TherapistAccessStatus>,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
         private readonly pipelineStart: () => void,
-        private readonly orphanVaultReset: OrphanVaultResetState,
-        private readonly vaultLifecycle: VaultLifecycle,
-        private readonly documentExporter: EncounterDocumentExporter,
+        private readonly orphanVaultReset: VaultRecoveryState,
+        private readonly vaultLifecycle: VaultFileStore,
+        private readonly documentExporter: DocumentExporter,
     ) {
         this.state = observable<StartupState>(initialState);
     }
@@ -68,15 +68,15 @@ export class AppStartup {
             case StartupState.Booting:
                 return null;
             case StartupState.HardwareRejected:
-                return Routes.INCOMPATIBLE;
+                return RoutePath.INCOMPATIBLE;
             case StartupState.Unlock:
-                return Routes.UNLOCK;
+                return RoutePath.UNLOCK;
             case StartupState.Recovery:
-                return Routes.RECOVERY;
+                return RoutePath.RECOVERY;
             case StartupState.Onboarding:
-                return Routes.ONBOARDING;
+                return RoutePath.ONBOARDING;
             case StartupState.Ready:
-                return Routes.HOME;
+                return RoutePath.HOME;
         }
     }
 
@@ -232,11 +232,11 @@ Container.register(
     () =>
         new AppStartup(
             StartupState.Booting,
-            Container.get(GlobalActivityStatus),
+            Container.get(ActivityBarState),
             Container.get(DeviceCompatibilityVerifier),
             Container.get(Downloader),
             // lazy: the ORM instantiates TherapistRepository itself and is not
-            // ready while the startup graph resolves (OrphanVaultResetState builds
+            // ready while the startup graph resolves (VaultRecoveryState builds
             // before Database.initialize)
             () => Container.get(TherapistRepository).getAccessStatus(),
             Container.get(Localization),
@@ -247,8 +247,8 @@ Container.register(
                 Container.get(PipelineLifecycle).start();
                 Container.get(BackgroundLeaseCoordinator).start();
             },
-            Container.get(OrphanVaultResetState),
-            Container.get(VaultLifecycle),
-            Container.get(EncounterDocumentExporter),
+            Container.get(VaultRecoveryState),
+            Container.get(VaultFileStore),
+            Container.get(DocumentExporter),
         ),
 );

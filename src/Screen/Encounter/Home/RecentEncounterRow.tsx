@@ -4,18 +4,18 @@ import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
-import { SubjectColor } from '@/theme/SubjectColor';
-import type { EncounterPreview } from '@/ViewModel/Encounter/List/Value/EncounterPreview';
+import { PatientColor } from '@/theme/PatientColor';
+import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 
 interface Props {
-    encounter: EncounterPreview;
+    encounter: EncounterPreviewView;
     onPress: () => void;
 }
 
 /** One recent encounter: subject avatar and name in the subject's color, date, excerpt, out-of-habit badge. */
 export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const subjectColor = SubjectColor.of(encounter.patientKey !== '' ? encounter.patientKey : encounter.patientName);
+    const patientColor = PatientColor.of(encounter.patientKey !== '' ? encounter.patientKey : encounter.patientName);
 
     return (
         <Pressable
@@ -23,10 +23,10 @@ export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Ele
             accessibilityRole="button"
             style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
         >
-            <Text style={[STYLES.avatar, subjectColor.getAvatarStyle()]}>{encounter.patientInitial}</Text>
+            <Text style={[STYLES.avatar, patientColor.getAvatarStyle()]}>{encounter.patientInitial}</Text>
             <View style={STYLES.texts}>
                 <View style={STYLES.head}>
-                    <Text style={[STYLES.name, { color: subjectColor.foreground }]} numberOfLines={1}>
+                    <Text style={[STYLES.name, { color: patientColor.foreground }]} numberOfLines={1}>
                         {encounter.patientName}
                     </Text>
                     <Text style={STYLES.when}>{encounter.when}</Text>

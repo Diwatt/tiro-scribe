@@ -1,11 +1,11 @@
 import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import type { TurnProsodyMetrics } from '@/Entity/TurnProsodyMetrics';
+import type { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { ProsodyTurn } from './Value/ProsodyTurn';
 
 /** Pairs attributed speech turns with their persisted prosody rows, keeping turn order and dropping missing rows. */
 export class ProsodyTurnMatcher {
-    public match(turns: readonly SpeechTurn[], rows: readonly TurnProsodyMetrics[]): ProsodyTurn[] {
+    public match(turns: readonly SpeechTurn[], rows: readonly TurnProsodyRecord[]): ProsodyTurn[] {
         const rowsByTurnId = new Map(rows.map((row) => [row.getTurnId(), row] as const));
         const prosodyTurns: ProsodyTurn[] = [];
         for (const turn of turns) {

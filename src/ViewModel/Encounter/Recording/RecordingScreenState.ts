@@ -4,14 +4,14 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import type { Event } from '@/Core/Event';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { type Clock, SystemClock } from '@/Pipeline';
 import { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import type { VoiceLevelView } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelView';
 import { VoiceLevelFormatter } from '@/ViewModel/Encounter/Recording/VoiceLevelFormatter';
-import { ModelInstallState } from '@/ViewModel/Models/ModelInstallState';
-import type { RecordingReadiness } from '@/ViewModel/Models/RecordingReadiness';
-import { AudioRecording } from './AudioRecording';
+import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
+import type { RecordingReadiness } from '@/ViewModel/Model/RecordingReadiness';
+import { AudioRecordingState } from './AudioRecordingState';
 import { AutoStartDecision } from './AutoStartDecision';
 
 /** RecordingScreenState - ViewModel of the recording screen: the auto-start
@@ -30,7 +30,7 @@ export class RecordingScreenState {
     public constructor(
         private readonly logger: AppLogger,
         private readonly appRouter: AppRouter,
-        private readonly audioRecording: AudioRecording,
+        private readonly audioRecording: AudioRecordingState,
         private readonly recordingReadiness: RecordingReadiness,
         private readonly voiceLevelFormatter: VoiceLevelFormatter,
         private readonly deviceSettingsOpener: DeviceSettingsOpener,
@@ -62,7 +62,7 @@ export class RecordingScreenState {
         this.startedAt$.set(this.formatTimeOfDay(this.clock.now()));
         if (this.recordingReadiness.isRecordingBlocked()) {
             this.logger.warn('[RecordingScreenState] recording blocked: models are not installed');
-            this.appRouter.replace(Routes.MODELS);
+            this.appRouter.replace(RoutePath.MODELS);
 
             return;
         }
@@ -87,7 +87,7 @@ export class RecordingScreenState {
         const duration = this.audioRecording.formattedDuration$.get();
         const endedAt = this.formatTimeOfDay(this.clock.now());
         await this.audioRecording.stop();
-        this.appRouter.replace(Routes.ENCOUNTER_SAVED, {
+        this.appRouter.replace(RoutePath.ENCOUNTER_SAVED, {
             duration,
             range: `${this.startedAt$.get()} → ${endedAt}`,
         });
@@ -126,7 +126,7 @@ Container.register(
         new RecordingScreenState(
             Container.get(AppLogger),
             Container.get(AppRouter),
-            Container.get(AudioRecording),
+            Container.get(AudioRecordingState),
             Container.get(ModelInstallState),
             Container.get(VoiceLevelFormatter),
             Container.get(DeviceSettingsOpener),

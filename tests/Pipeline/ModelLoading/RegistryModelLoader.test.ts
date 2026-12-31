@@ -1,12 +1,12 @@
 /**
  * RegistryModelLoader tests: the steps' catalogue capabilities resolve onto
  * the runtime registry as-is; unload releases what a disposed-capable model
- * holds. An absent install is the model's own gate (Whisper.initialize), not
+ * holds. An absent install is the model's own gate (InstalledWhisperEngine.initialize), not
  * the loader's business.
  */
 
 import { RegistryModelLoader } from '@/Pipeline';
-import { Whisper } from '@/InferenceModel/Asr';
+import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 
 const mockRuntime = { getModel: jest.fn() };
@@ -25,8 +25,8 @@ describe('RegistryModelLoader', () => {
         const installed = { engine: true };
         mockRuntime.getModel.mockResolvedValue(installed);
 
-        await expect(loader.load(Whisper.CAPABILITY)).resolves.toBe(installed);
-        expect(mockRuntime.getModel).toHaveBeenCalledWith(Whisper.CAPABILITY);
+        await expect(loader.load(InstalledWhisperEngine.CAPABILITY)).resolves.toBe(installed);
+        expect(mockRuntime.getModel).toHaveBeenCalledWith(InstalledWhisperEngine.CAPABILITY);
     });
 
     it('the vad capability keeps resolving through the runtime registry', async () => {
@@ -40,7 +40,7 @@ describe('RegistryModelLoader', () => {
     it('unload releases the engine a disposed-capable model holds', async () => {
         const engine = { dispose: jest.fn(async (): Promise<void> => {}) };
 
-        await loader.unload(Whisper.CAPABILITY, engine);
+        await loader.unload(InstalledWhisperEngine.CAPABILITY, engine);
 
         expect(engine.dispose).toHaveBeenCalled();
     });

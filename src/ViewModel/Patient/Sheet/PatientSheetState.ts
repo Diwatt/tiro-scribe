@@ -3,7 +3,7 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import type { PatientSheetView } from '@/ViewModel/Patient/Sheet/Value/PatientSheetView';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
@@ -53,11 +53,11 @@ export class PatientSheetState {
     public openEncounter(encounterUuid: string): void {
         const target = this.loaded?.encounters.find((candidate) => candidate.encounter.getUuid() === encounterUuid);
         if (target !== undefined && !target.isReadable) {
-            this.appRouter.open(Routes.ANALYSIS, { encounterUuid });
+            this.appRouter.open(RoutePath.ANALYSIS, { encounterUuid });
 
             return;
         }
-        this.appRouter.open(Routes.ENCOUNTER, { encounterUuid });
+        this.appRouter.open(RoutePath.ENCOUNTER, { encounterUuid });
     }
 
     public openLastEncounter(): void {
@@ -67,11 +67,11 @@ export class PatientSheetState {
         }
         const encounterUuid = lastEncounter.encounter.getUuid();
         if (lastEncounter.isReadable) {
-            this.appRouter.open(Routes.ENCOUNTER, { encounterUuid });
+            this.appRouter.open(RoutePath.ENCOUNTER, { encounterUuid });
 
             return;
         }
-        this.appRouter.open(Routes.ANALYSIS, { encounterUuid });
+        this.appRouter.open(RoutePath.ANALYSIS, { encounterUuid });
     }
 
     /** Opens the naming screen for the last encounter of a subject that has no label yet. */
@@ -81,21 +81,21 @@ export class PatientSheetState {
         if (loaded === null || lastEncounter === null || !loaded.canName()) {
             return;
         }
-        this.appRouter.open(Routes.IDENTIFICATION, { encounterUuid: lastEncounter.encounter.getUuid() });
+        this.appRouter.open(RoutePath.IDENTIFICATION, { encounterUuid: lastEncounter.encounter.getUuid() });
     }
 
     public openSubjectSearch(): void {
         if (this.patientUuid === null) {
             return;
         }
-        this.appRouter.open(Routes.SUBJECT_SEARCH, { patientUuid: this.patientUuid });
+        this.appRouter.open(RoutePath.PATIENT_SEARCH, { patientUuid: this.patientUuid });
     }
 
     public openVoiceHistory(): void {
         if (this.patientUuid === null) {
             return;
         }
-        this.appRouter.open(Routes.VOICE_HISTORY, { patientUuid: this.patientUuid });
+        this.appRouter.open(RoutePath.VOICE_HISTORY, { patientUuid: this.patientUuid });
     }
 
     public async retry(): Promise<void> {

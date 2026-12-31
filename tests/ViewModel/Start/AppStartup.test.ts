@@ -3,16 +3,16 @@ import { Container } from '@/Core/Container';
 
 import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Exception';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import { AppStartup, StartupState } from '@/ViewModel/Start/AppStartup';
 import { ActivityStatus } from '@/Entity';
-import { GlobalActivityStatus } from '@/ViewModel/Activity/GlobalActivityStatus';
+import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerifier';
 import { TherapistAccessStatus } from '@/Repository/TherapistRepository';
-import { VaultFileState, VaultLifecycle } from '@/ViewModel/Start/VaultLifecycle';
-import type { EncounterDocumentExporter } from '@/ViewModel/Encounter/Export/EncounterDocumentExporter';
+import { VaultFileState, VaultFileStore } from '@/ViewModel/Start/VaultFileStore';
+import type { DocumentExporter } from '@/ViewModel/Encounter/Export/DocumentExporter';
 
 
 const mockTherapistRepository = { getAccessStatus: jest.fn() };
@@ -41,7 +41,7 @@ const makeDownloadStub = () => ({
 });
 
 describe('AppStartup', () => {
-    let activityStatus: GlobalActivityStatus;
+    let activityStatus: ActivityBarState;
     let orchestrator: AppStartup;
     const pipelineStart = jest.fn();
 
@@ -57,14 +57,14 @@ describe('AppStartup', () => {
             pipelineStart,
             mockRecoveryState as never,
             mockVaultLifecycle as never,
-            mockDocumentExporter as unknown as EncounterDocumentExporter,
+            mockDocumentExporter as unknown as DocumentExporter,
         );
 
     beforeEach(() => {
         jest.useFakeTimers();
 
-        Container.register(GlobalActivityStatus, () => new GlobalActivityStatus(), true);
-        activityStatus = Container.get(GlobalActivityStatus);
+        Container.register(ActivityBarState, () => new ActivityBarState(), true);
+        activityStatus = Container.get(ActivityBarState);
         activityStatus.reset();
 
         // ensure the language subsystem returns predictable strings
@@ -306,11 +306,11 @@ describe('AppStartup', () => {
     describe('routeFor', () => {
         it.each([
             [StartupState.Booting, null],
-            [StartupState.HardwareRejected, Routes.INCOMPATIBLE],
-            [StartupState.Unlock, Routes.UNLOCK],
-            [StartupState.Recovery, Routes.RECOVERY],
-            [StartupState.Onboarding, Routes.ONBOARDING],
-            [StartupState.Ready, Routes.HOME],
+            [StartupState.HardwareRejected, RoutePath.INCOMPATIBLE],
+            [StartupState.Unlock, RoutePath.UNLOCK],
+            [StartupState.Recovery, RoutePath.RECOVERY],
+            [StartupState.Onboarding, RoutePath.ONBOARDING],
+            [StartupState.Ready, RoutePath.HOME],
         ])('maps %s to its startup route', (state, route) => {
             expect(AppStartup.routeFor(state)).toBe(route);
         });

@@ -11,7 +11,7 @@
 import {
     DeviceState,
     ThermalStatus,
-    Settings,
+    Preference,
     Policy,
     Pace,
     WaitReason,
@@ -28,7 +28,7 @@ import type { Ruling } from '@/Pipeline/Throttle/Pace/Value/Ruling';
 import { Verdict } from '@/Pipeline/Throttle/Value/Verdict';
 
 const policyWith = (isGentleDuringRecordingEnabled: boolean): Policy =>
-    new Policy(new Settings(isGentleDuringRecordingEnabled), new StrainSlowdown());
+    new Policy(new Preference(isGentleDuringRecordingEnabled), new StrainSlowdown());
 
 const decideRuling = (
     isGentleDuringRecordingEnabled: boolean,

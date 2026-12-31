@@ -3,16 +3,16 @@ import { useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { Container } from '@/Core/Container';
-import { EncounterScreen } from '@/Screen/Encounter/Detail/EncounterScreen';
+import { EncounterScreen } from '@/Screen/Encounter/Sheet/EncounterScreen';
 import { ScreenLoadFrame } from '@/Screen/ScreenLoadFrame';
-import { EncounterScreenState } from '@/ViewModel/Encounter/Sheet/EncounterScreenState';
+import { EncounterSheetState } from '@/ViewModel/Encounter/Sheet/EncounterSheetState';
 
 /**
  * Encounter screen – the detail of one encounter; param: id.
  */
 function EncounterRoute(): React.JSX.Element {
     const { id, focusStartMs } = useLocalSearchParams<{ id?: string; focusStartMs?: string }>();
-    const state = Container.get(EncounterScreenState);
+    const state = Container.get(EncounterSheetState);
     const load = state.view$.get();
     const selectedTab = state.selectedTab$.get();
     const selectedVoiceKind = state.selectedVoiceKind$.get();

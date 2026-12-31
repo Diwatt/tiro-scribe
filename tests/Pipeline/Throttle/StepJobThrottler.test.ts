@@ -27,9 +27,9 @@ import { Scheduler } from '@/Pipeline/Throttle/Postponement/Scheduler';
 import { WaitReason } from '@/Pipeline/Throttle/Postponement/Value/WaitReason';
 import { RefusedReason } from '@/Pipeline/Throttle/Value/RefusedReason';
 import { ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
-import { StepRequirements } from '@/Pipeline/Throttle/Value/StepRequirements';
+import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
 import { Policy } from '@/Pipeline/Throttle/Pace/Policy';
-import { Settings } from '@/Pipeline/Throttle/Pace/Value/Settings';
+import { Preference } from '@/Pipeline/Throttle/Pace/Value/Preference';
 import { StrainSlowdown } from '@/Pipeline/Throttle/Pace/StrainSlowdown';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
@@ -55,11 +55,11 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 const pendingDurations = (clock: ManualClock): readonly number[] =>
     clock.getPendingSleeps().map((sleep) => sleep.durationMs);
 
-const noModelRequirements = (): StepRequirements => new StepRequirements({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
-const asrRequirements = (): StepRequirements => new StepRequirements({ capabilities: ['asr-model'], estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
-const heavyRequirements = (): StepRequirements => new StepRequirements({ capabilities: ['model-b'], estimatedRamBytes: 2_500_000_000, canUseAccelerator: false });
-const modelARequirements = (): StepRequirements =>
-    new StepRequirements({ capabilities: ['model-a'], estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
+const noModelRequirements = (): StepDemand => new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
+const asrRequirements = (): StepDemand => new StepDemand({ capabilities: ['asr-model'], estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
+const heavyRequirements = (): StepDemand => new StepDemand({ capabilities: ['model-b'], estimatedRamBytes: 2_500_000_000, canUseAccelerator: false });
+const modelARequirements = (): StepDemand =>
+    new StepDemand({ capabilities: ['model-a'], estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
 
 class CountingLoader implements ModelLoader {
     public readonly nbLoadsPerCapability = new Map<string, number>();
@@ -104,7 +104,7 @@ class UnavailableForAsrLoader implements ModelLoader {
     public async unload(): Promise<void> {}
 }
 
-const preferencesOf = (isGentleDuringRecordingEnabled: boolean): Settings => new Settings(isGentleDuringRecordingEnabled);
+const preferencesOf = (isGentleDuringRecordingEnabled: boolean): Preference => new Preference(isGentleDuringRecordingEnabled);
 
 const pacePolicyOf = (isGentleDuringRecordingEnabled: boolean): Policy =>
     new Policy(preferencesOf(isGentleDuringRecordingEnabled), new StrainSlowdown());

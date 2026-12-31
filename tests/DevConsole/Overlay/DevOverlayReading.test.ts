@@ -19,9 +19,9 @@ import {
 } from '@/Pipeline';
 import { StepKey } from '@/Entity';
 import { DevOverlayReading } from '@/DevConsole/Overlay/DevOverlayReading';
-import { LiveSignals } from '@/DevConsole/Overlay/LiveSignals';
+import { LivePhoneStatus } from '@/DevConsole/Overlay/LivePhoneStatus';
 import { PhoneReading } from '@/DevConsole/Overlay/PhoneReading';
-import { QueueCounts } from '@/DevConsole/Overlay/QueueCounts';
+import { QueueOccupancy } from '@/DevConsole/Overlay/QueueOccupancy';
 
 const deviceState = (): DeviceState =>
     new DeviceState(ThermalStatus.Nominal, 0.2, false, false, true, false, 0.87, new DeviceMemory(3_000_000_000, 8_000_000_000, false, false));
@@ -29,7 +29,7 @@ const deviceState = (): DeviceState =>
 const readingOf = (
     activityReading: PipelineActivityReading,
     nbAsrSegments: number | null = null,
-    queue: QueueCounts | null = null,
+    queue: QueueOccupancy | null = null,
 ): DevOverlayReading =>
     new DevOverlayReading(activityReading, nbAsrSegments, PhoneReading.fromDeviceState(activityReading.lastDeviceState), queue);
 
@@ -95,7 +95,7 @@ describe('DevOverlayReading', () => {
         );
         const segmentingReading = new PipelineActivityReading(
             ActivityPhase.Processing,
-            new ActivityStepJob('enc-1', StepKey.Segmenting, 3, 55_000),
+            new ActivityStepJob('enc-1', StepKey.AsrSegmentPlanning, 3, 55_000),
             null,
             Pace.Gentle,
             deviceState(),
@@ -186,11 +186,11 @@ describe('DevOverlayReading', () => {
             Pace.Normal,
             deviceState(),
             4,
-            new FinishedStepJob(StepKey.Segmenting, 21_000, false),
+            new FinishedStepJob(StepKey.AsrSegmentPlanning, 21_000, false),
         );
 
         expect(readingOf(okReading).getLastJobLabel()).toBe('asr 19.8s ok');
-        expect(readingOf(failedReading).getLastJobLabel()).toBe('segmenting 21.0s failed');
+        expect(readingOf(failedReading).getLastJobLabel()).toBe('asr-segment-planning 21.0s failed');
     });
 
     it('the queue counters read as words', () => {
@@ -202,7 +202,7 @@ describe('DevOverlayReading', () => {
             deviceState(),
             1,
         );
-        const reading = readingOf(activityReading, null, new QueueCounts(1, 2, 0));
+        const reading = readingOf(activityReading, null, new QueueOccupancy(1, 2, 0));
 
         expect(reading.getQueueLabel()).toBe('running 2 · pending 1 · failed 0');
     });
@@ -219,7 +219,7 @@ describe('DevOverlayReading', () => {
         const reading = new DevOverlayReading(
             activityReading,
             null,
-            PhoneReading.fromDeviceState(activityReading.lastDeviceState).setLive(new LiveSignals(0.42, false, ThermalStatus.Severe, 0.9)),
+            PhoneReading.fromDeviceState(activityReading.lastDeviceState).setLive(new LivePhoneStatus(0.42, false, ThermalStatus.Severe, 0.9)),
             null,
         );
 

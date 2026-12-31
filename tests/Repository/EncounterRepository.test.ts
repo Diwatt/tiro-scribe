@@ -22,7 +22,7 @@ import { SpeakerModelContract } from '@/InferenceModel/SpeakerRecognition/Speake
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PatientRepository } from '../../src/Repository/PatientRepository';
-import { PatientMatcher } from '../../src/Service/PatientMatcher';
+import { PatientMatcher } from '@/Pipeline/Diarize/PatientMatcher';
 
 dayjs.extend(utc);
 

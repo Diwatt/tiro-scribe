@@ -3,9 +3,9 @@ import { useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { useEffect } from 'react';
 import { Container } from '@/Core/Container';
-import { AnalysisScreen } from '@/Screen/Encounter/Detail/AnalysisScreen';
+import { AnalysisScreen } from '@/Screen/Encounter/Analysis/AnalysisScreen';
 import { ScreenLoadFrame } from '@/Screen/ScreenLoadFrame';
-import { EncounterAnalysisState } from '@/ViewModel/Encounter/Analysis/EncounterAnalysisState';
+import { AnalysisState } from '@/ViewModel/Encounter/Analysis/AnalysisState';
 
 /**
  * Analysis follow-up route – read-only progress of one pending encounter and the
@@ -13,7 +13,7 @@ import { EncounterAnalysisState } from '@/ViewModel/Encounter/Analysis/Encounter
  */
 function EncounterAnalysisRoute(): React.JSX.Element {
     const { id } = useLocalSearchParams<{ id?: string }>();
-    const state = Container.get(EncounterAnalysisState);
+    const state = Container.get(AnalysisState);
     const load = state.view$.get();
     const isSelectorOpen = state.isSelectorOpen$.get();
     const query = state.query$.get();
@@ -35,7 +35,7 @@ function EncounterAnalysisRoute(): React.JSX.Element {
                     encounterLabel={view.encounterLabel}
                     stages={view.stages}
                     status={view.status}
-                    subjectConfirmation={view.subjectConfirmation}
+                    patientConfirmation={view.patientConfirmation}
                     isReadable={view.isReadable}
                     onReadTranscript={() => state.openTranscript()}
                     isSelectorOpen={isSelectorOpen}

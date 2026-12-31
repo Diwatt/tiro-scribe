@@ -9,9 +9,9 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
-import { Encounter, NumberedSubject } from '@/Entity';
+import { Encounter, NumberedPatient } from '@/Entity';
 import { Localization } from '@/Localization';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
 import type { Clock } from '@/Pipeline';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
@@ -51,7 +51,7 @@ const loadedOf = (options: {
 } = {}): LoadedPatientSheet =>
     new LoadedPatientSheet(
         'patient-b',
-        new NumberedSubject('patient-b', 2),
+        new NumberedPatient('patient-b', 2),
         true,
         options.memorableLabel ?? null,
         options.encounters ?? [
@@ -171,7 +171,7 @@ describe('PatientSheetState navigation', () => {
 
         state.openLastEncounter();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTER, { encounterUuid: 'enc-new' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-new' });
     });
 
     it('opens the analysis follow-up of a last encounter not readable yet', async () => {
@@ -184,7 +184,7 @@ describe('PatientSheetState navigation', () => {
 
         state.openLastEncounter();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ANALYSIS, { encounterUuid: 'enc-new' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ANALYSIS, { encounterUuid: 'enc-new' });
     });
 
     it('does nothing without a last encounter', async () => {
@@ -202,7 +202,7 @@ describe('PatientSheetState navigation', () => {
 
         state.openEncounter('enc-old');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTER, { encounterUuid: 'enc-old' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-old' });
     });
 
     it('opens an unreadable earlier encounter on its analysis follow-up', async () => {
@@ -215,7 +215,7 @@ describe('PatientSheetState navigation', () => {
 
         state.openEncounter('enc-old');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ANALYSIS, { encounterUuid: 'enc-old' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ANALYSIS, { encounterUuid: 'enc-old' });
     });
 
     it('opens an unknown encounter on its transcript', async () => {
@@ -224,7 +224,7 @@ describe('PatientSheetState navigation', () => {
 
         state.openEncounter('enc-unknown');
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTER, { encounterUuid: 'enc-unknown' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-unknown' });
     });
 
     it('opens the voice history of the loaded patient', async () => {
@@ -233,7 +233,7 @@ describe('PatientSheetState navigation', () => {
 
         state.openVoiceHistory();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.VOICE_HISTORY, { patientUuid: 'patient-b' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.VOICE_HISTORY, { patientUuid: 'patient-b' });
     });
 
     it('opens the subject search of the loaded patient', async () => {
@@ -242,7 +242,7 @@ describe('PatientSheetState navigation', () => {
 
         state.openSubjectSearch();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.SUBJECT_SEARCH, { patientUuid: 'patient-b' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.PATIENT_SEARCH, { patientUuid: 'patient-b' });
     });
 
     it('opens the naming screen of an unnamed last encounter', async () => {
@@ -251,7 +251,7 @@ describe('PatientSheetState navigation', () => {
 
         state.openName();
 
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.IDENTIFICATION, { encounterUuid: 'enc-new' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.IDENTIFICATION, { encounterUuid: 'enc-new' });
     });
 
     it('opens no naming screen once the subject has a label', async () => {
@@ -281,6 +281,6 @@ describe('PatientSheetState navigation', () => {
         state.openEncounter('enc-old');
 
         expect(appRouter.open).toHaveBeenCalledTimes(1);
-        expect(appRouter.open).toHaveBeenCalledWith(Routes.ENCOUNTER, { encounterUuid: 'enc-old' });
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-old' });
     });
 });

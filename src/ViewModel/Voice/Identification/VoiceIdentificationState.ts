@@ -5,12 +5,12 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { Patient } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
-import { Routes } from '@/Navigation';
+import { RoutePath } from '@/Navigation';
+import { PseudonymSuggester } from '@/Pipeline';
 import { EncounterRepository, PatientRepository } from '@/Repository';
-import { PseudonymSuggester } from '@/Service';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import type { PatientSummary } from '@/ViewModel/Patient/Value/PatientSummary';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
 import type { LoadedVoiceIdentification } from './Value/LoadedVoiceIdentification';
@@ -62,15 +62,13 @@ export class VoiceIdentificationState {
         try {
             const loaded = await this.loader.load(encounterUuid);
             if (loaded === null) {
-                this.appRouter.replace(Routes.HOME);
+                this.appRouter.replace(RoutePath.HOME);
 
                 return;
             }
             this.loaded = loaded;
+            this.proposals$.set([...loaded.pseudonymProposals]);
             this.loadState.showReady(this.presenter.getView(loaded));
-            if (!loaded.isProvisional) {
-                await this.suggestNames();
-            }
         } catch (error: unknown) {
             this.publishFailure('[VoiceIdentificationState] load failed', encounterUuid, error);
         }
@@ -96,7 +94,7 @@ export class VoiceIdentificationState {
         try {
             await this.encounterRepository.reassignPatientAndPruneProvisional(encounterUuid, targetPatientId);
             this.closeSelector();
-            this.appRouter.replace(Routes.PATIENT, { patientUuid: targetPatientId });
+            this.appRouter.replace(RoutePath.PATIENT, { patientUuid: targetPatientId });
         } catch (error: unknown) {
             this.publishError(
                 '[VoiceIdentificationState] association failed',
@@ -139,7 +137,7 @@ export class VoiceIdentificationState {
     }
 
     /** The confirmed subjects the selector offers, filtered by the search query. */
-    public getAssignablePatients(): PatientSummary[] {
+    public getAssignablePatients(): PatientRowView[] {
         const currentId = this.loaded?.patientUuid ?? null;
         const query = this.query$.get().trim().toLocaleLowerCase();
 
@@ -180,7 +178,6 @@ export class VoiceIdentificationState {
             }
         }
         this.isNameZoneOpen$.set(true);
-        await this.suggestNames();
     }
 
     /** Keeps the numbered pseudonym: the subject was already confirmed, nothing is written. */
@@ -213,15 +210,16 @@ export class VoiceIdentificationState {
     /** Asks for three new symbolic pseudonyms; without a summary, nothing is requested. */
     public async suggestNames(): Promise<void> {
         this.selectedProposal$.set(null);
-        const summaryText = this.loaded?.summaryParagraphs.join('\n\n') ?? '';
-        if (summaryText.trim() === '') {
+        const loaded = this.loaded;
+        const summaryText = loaded?.summaryParagraphs.join('\n\n') ?? '';
+        if (loaded === null || summaryText.trim() === '') {
             this.proposals$.set([]);
 
             return;
         }
         this.isGenerating$.set(true);
         try {
-            this.proposals$.set([...(await this.suggester.suggest(summaryText))]);
+            this.proposals$.set([...(await this.suggester.suggest(summaryText, loaded.encounter.getLanguageTag()))]);
         } catch (error: unknown) {
             this.logger.warn('[VoiceIdentificationState] name suggestion failed', {
                 message: ErrorMessage.describe(error),
