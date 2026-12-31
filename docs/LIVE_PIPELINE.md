@@ -213,7 +213,7 @@ voix), référence humaine continue **2 142 mots**, WER via une normalisation te
 - `modules/on-device-speech` (Swift/Kotlin isomorphe) : `SpeechTranscriber` iOS 26,
   `SpeechRecognizer` on-device Android 34+ (SODA), locale région-qualifiée, timings et
   confiances selon la matrice ci-dessus.
-- `LivePcmPump` → `LivePhraseCutter` (Silero VAD live) + `LiveSpeechTrackWriter`
+- `PcmPump` → `LivePhraseCutter` (Silero VAD live) + `SpeechTrackWriter`
   (lots de 250 ms, silence injecté sur trou de capture, persistance des énoncés).
 - Le moteur OS tourne **hors `ModelCache`** : jamais compté dans `freeExcept`, jamais
   empilé avec Whisper ou Gemma.

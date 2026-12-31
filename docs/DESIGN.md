@@ -31,16 +31,16 @@ Rien : les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
 
 | Section | Code |
 |---|---|
-| 2.11 Lire une séance pendant l'analyse | `EncounterReadiness`, `EncounterScreenState`, `EncounterProgressBanner`, `EncounterSummaryView`, `QueueFormatter`, `AnalysisScreen` |
+| 2.11 Lire une séance pendant l'analyse | `EncounterReadiness`, `EncounterSheetState`, `EncounterProgressBanner`, `EncounterSummaryView`, `QueueFormatter`, `AnalysisScreen` |
 | 2.12 Onglet Résumé | `EncounterSummaryView`, `EncounterSummaryTab`, `EncounterScreenFormatter.getSummaryReading` |
 | 3.1 Temps de parole sur une ligne | `SpeakerTalkRow` |
 | 2.1 Avant la séance | `app/main/(recording)/pre-encounter.tsx`, `PreEncounterState` |
-| 2.2 Export | `encounter-export/[id].tsx`, `EncounterExportState`, `EncounterDocumentExporter` |
-| 2.3 Suivi de l'analyse et confirmation du sujet | `analysis/[id].tsx`, `EncounterAnalysisState` |
+| 2.2 Export | `encounter-export/[id].tsx`, `ExportState`, `DocumentExporter` |
+| 2.3 Suivi de l'analyse et confirmation du sujet | `analysis/[id].tsx`, `AnalysisState` |
 | 2.4 Modèles, blocage de l'enregistrement | `app/main/(settings)/models.tsx`, `ModelsScreenState` |
 | 2.5 Sa voix au fil des séances | `voice-history/[id].tsx`, `VoiceHistoryLoader` |
 | 2.6 Identification et nommage | `identify/[encounterId].tsx`, `VoiceIdentificationState`, `HomeSubjectCardLoader`, `PseudonymSuggester` |
-| 2.7 Cercle de voix | `RecordingStage`, `VoiceLevelTracker`, `VoiceLevelCircle` |
+| 2.7 Cercle de voix | `RecordingLayout`, `VoiceLevelTracker`, `VoiceLevelCircle` |
 | 2.8 Interroger les séances | `subject-search/[id].tsx`, `SubjectSearchState` |
 | 2.10 Rouvrir avec le kit | `kit-code.tsx`, `kit-new-password.tsx`, `kit-missing.tsx`, `KitRecoveryState` |
 | 3 Corrections des écrans déjà branchés | accueil, séance, sujets, réglages, démarrage, textes |
@@ -216,7 +216,7 @@ L'index de recherche (`EmbeddingIndex`) n'est jamais annoncé : s'il ne reste qu
 - **Suivi** : « Lire la transcription » sous le titre. Bouton principal, sauf si une confirmation est attendue : il passe alors en contour. Nouvelle étape « Mesure de la voix » entre Locuteurs et Audio détruit ; « Dès que la voix est mesurée » sous « Audio détruit » en attendant.
 - **Pied de la file** : « L'audio chiffré est détruit dès que l'analyse n'en a plus besoin. Il n'en reste aucune copie. » Le texte actuel dit « dès que la transcription est terminée », ce qui est faux.
 
-**Mise à jour en direct.** Aujourd'hui, `EncounterScreenState` ne relit qu'à la fin d'une passe entière (`onProcessingFinished`). Il doit suivre `QueueState.queue$`, comme `EncounterAnalysisState`, et relire quand une étape se termine. La position de lecture et l'onglet ouvert ne bougent pas.
+**Mise à jour en direct.** Aujourd'hui, `EncounterSheetState` ne relit qu'à la fin d'une passe entière (`onProcessingFinished`). Il doit suivre `QueueState.queue$`, comme `AnalysisState`, et relire quand une étape se termine. La position de lecture et l'onglet ouvert ne bougent pas.
 
 **Terminé quand**
 
@@ -255,7 +255,7 @@ L'index de recherche (`EmbeddingIndex`) n'est jamais annoncé : s'il ne reste qu
 | Échec | étape en échec, plus d'essai automatique | « Le résumé n'a pas abouti », « La transcription est intacte. » | « Réessayer » (contour) |
 | Rien à résumer | aucune parole, ou résumé complet mais vide | « Pas de résumé pour cette séance », « Aucune parole n'a été détectée. » (seulement si c'est la raison) | — |
 
-- `EncounterScreenState.requestSummaryNow` sert déjà les trois actions. Après l'appui, passer tout de suite en « En préparation » ; si le téléphone refuse encore (trop chaud, batterie trop basse), dire « En attente ».
+- `EncounterSheetState.requestSummaryNow` sert déjà les trois actions. Après l'appui, passer tout de suite en « En préparation » ; si le téléphone refuse encore (trop chaud, batterie trop basse), dire « En attente ».
 - Si le résumé dépend encore de la mesure de la voix, rester en « En préparation ».
 
 **Terminé quand**
@@ -290,7 +290,7 @@ L'index de recherche (`EmbeddingIndex`) n'est jamais annoncé : s'il ne reste qu
 
 ### 2.2 Export
 
-**Statut (27/12/2026) : livré** — `app/main/(encounters)/encounter-export/[id].tsx` (`transparentModal`), `EncounterExportState`, `EncounterDocumentExporter` (PDF et texte, fichier temporaire effacé après partage ou annulation). **Reste ouvert** : le masquage des noms propres — l'interrupteur reste masqué, aucune capacité de masquage n'existe.
+**Statut (27/12/2026) : livré** — `app/main/(encounters)/encounter-export/[id].tsx` (`transparentModal`), `ExportState`, `DocumentExporter` (PDF et texte, fichier temporaire effacé après partage ou annulation). **Reste ouvert** : le masquage des noms propres — l'interrupteur reste masqué, aucune capacité de masquage n'existe.
 
 **But.** Sortir une séance en fichier.
 
@@ -315,7 +315,7 @@ L'index de recherche (`EmbeddingIndex`) n'est jamais annoncé : s'il ne reste qu
 
 ### 2.3 Suivi de l'analyse
 
-**Statut (27/12/2026) : livré** — route `app/main/(encounters)/analysis/[id].tsx`, `EncounterAnalysisState`, `AnalysisStageBuilder` ; lecture seule et confirmation du sujet. Complété par 2.11 (30/12) : bouton « Lire la transcription », étape « Mesure de la voix » et points d'entrée.
+**Statut (27/12/2026) : livré** — route `app/main/(encounters)/analysis/[id].tsx`, `AnalysisState`, `AnalysisStageBuilder` ; lecture seule et confirmation du sujet. Complété par 2.11 (30/12) : bouton « Lire la transcription », étape « Mesure de la voix » et points d'entrée.
 
 **But.** Montrer où en est une séance et demander à qui appartient une voix inconnue.
 
@@ -421,7 +421,7 @@ Précisions apportées par les maquettes :
 
 1. Carte bordée d'ocre (2) au-dessus de « Récentes », une seule à la fois (la plus récente) dès qu'au moins un sujet provisoire attend sa confirmation. Couleur `OCHRE` / `OCHRE_INK`, filet `OCHRE_LINE` — jamais le rouge, réservé à l'enregistrement.
 2. Date de la séance (format des rangées de l'accueil) et titre 15 demi-gras « Nouveau sujet à identifier ».
-3. La **1ʳᵉ ligne du mini-résumé** : première ligne de `EncounterSummary.text` (`EncounterSummaryFormatter.paragraphs`) quand le résumé est complet ; sinon l'extrait du transcript (premier tour, même règle que `EncounterPreviewLoader`). Deux lignes au plus.
+3. La **1ʳᵉ ligne du mini-résumé** : première ligne de `EncounterSummary.text` (`SummaryFormatter.paragraphs`) quand le résumé est complet ; sinon l'extrait du transcript (premier tour, même règle que `EncounterPreviewLoader`). Deux lignes au plus.
 4. « La plus proche est celle du Sujet Saule, sans certitude. » seulement si `Encounter.suggestedPatientId` est renseigné (candidat unique au-dessus de `CANDIDATE_FLOOR` / `CANDIDATE_MIN_MARGIN`) ; sinon rien, sans mention de proximité.
 5. Bouton « Identifier » (principal) et appui sur la carte → `/main/identify/[encounterId]`.
 6. **Variante douce** pour le premier sujet de l'app (créé confirmé par `PatientMatcher`, sans confirmation à demander) : dès que son premier résumé existe, le même bloc prend la forme douce (filet `LINE`, sans ocre, sans point d'attention) — « Donner un nom à ce sujet » et un bouton « Nommer » qui ouvre le même écran sur le chemin « Nouveau sujet » seul.
@@ -452,7 +452,7 @@ Précisions apportées par les maquettes :
 
 ### 2.7 Enregistrement : cercle de voix et niveau du micro
 
-**Statut (28/12/2026) : livré** — événement natif `onVoiceLevelChanged` (`VoiceLevelMeter` Kotlin/Swift), `VoiceLevelTracker`, `VoiceLevelFormatter`, `VoiceLevelCircle`, `VoiceLevelScaleRing`, `VoiceLevelIndicator`, `RecordingStage`. Restent à vérifier sur appareil : seuils, tenue à deux voix et autonomie.
+**Statut (28/12/2026) : livré** — événement natif `onVoiceLevelChanged` (`VoiceLevelMeter` Kotlin/Swift), `VoiceLevelTracker`, `VoiceLevelFormatter`, `VoiceLevelCircle`, `VoiceLevelScaleRing`, `VoiceLevelIndicator`, `RecordingLayout`. Restent à vérifier sur appareil : seuils, tenue à deux voix et autonomie.
 
 **But.** Voir d'un coup d'œil que le micro entend la voix, et si elle est **un peu faible**.
 

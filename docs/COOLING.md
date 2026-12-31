@@ -198,7 +198,7 @@ façade.
 | `ResumeCondition` | donnée (enum) | ce qui lève une attente |
 | `CoolingWakeSource` | donnée (enum) | ce qui a terminé la dernière sonde (événement ou timeout) |
 | `WaitPlan` | donnée | une attente décrite une fois |
-| `StepRequirements` | donnée | ce qu'un step exige du device |
+| `StepDemand` | donnée | ce qu'un step exige du device |
 | `JobResult` | donnée | durée et succès d'un job exécuté |
 | `ComputeTarget` | donnée | où le job s'exécute |
 | `ThermalDropAwaiter` | acteur (DeviceState) | l'attente du drop de niveau natif : baisse stricte, re-lecture de rattrapage, désabonnement systématique |

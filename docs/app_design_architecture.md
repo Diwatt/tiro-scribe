@@ -38,8 +38,8 @@ Clinical high-fidelity (medical grade), not telecommunication comfort.
 
 On each PCM buffer, two virtual paths:
 
-- **Measurement stream:** plaintext buffer handed to `LivePcmPump`, then to
-  `LivePhraseCutter` (Silero VAD → `spoken_phrases`) and `LiveSpeechTrackWriter`
+- **Measurement stream:** plaintext buffer handed to `PcmPump`, then to
+  `LivePhraseCutter` (Silero VAD → `spoken_phrases`) and `SpeechTrackWriter`
   (OS speech engine → `speech_track_statements`). The OS engine runs **outside
   `ModelCache`** and never stacks with ASR or the LLM.
 - **Encrypted stream:** the same buffer is sealed in ~16 KB AES-256-GCM blocks and
@@ -263,8 +263,8 @@ run. Thresholds live in `AudioCutterPolicy`; the zero-loss invariant is tested i
 `tests/Pipeline/AudioCutterZeroLoss.test.ts`.
 
 **Streaming:** pull-iterative decryption (`openDecryptedStream` → `readNext()` /
-`close()`); live capture goes through `LivePcmPump` → `LivePhraseCutter` +
-`LiveSpeechTrackWriter`. The live consumers never block the encrypted write.
+`close()`); live capture goes through `PcmPump` → `LivePhraseCutter` +
+`SpeechTrackWriter`. The live consumers never block the encrypted write.
 
 **Status:** ✅ ExecuTorch single runtime; Whisper turbo; CAM++; Silero; CREPE; live
 capture and collation. 🚧 WIP – LLM steps (J4/J6), prosody runner (J5), Android/iOS
