@@ -1,19 +1,16 @@
 import type React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { NavigationBar, ScreenFrame, SearchField, Text } from '@/Components';
+import { NavigationBar, ScreenFrame, SearchField } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { TypeScale } from '@/theme/TypeScale';
-import { NoticeKind } from '@/ViewModel/PatientSearch/Value/NoticeKind';
+import type { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
+import type { StageView } from '@/ViewModel/PatientSearch/Synthesis/Value/StageView';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
 import type { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import { PatientSearchViewKind } from '@/ViewModel/PatientSearch/Value/PatientSearchViewKind';
 import type { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
-import type { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
-import { StageKind } from '@/ViewModel/PatientSearch/Synthesis/Value/StageKind';
-import type { StageView } from '@/ViewModel/PatientSearch/Synthesis/Value/StageView';
-import { PatientNoticePanel } from './PatientNoticePanel';
 import { PatientPreparationNotice } from './PatientPreparationNotice';
-import { PatientSearchResults } from './PatientSearchResults';
+import { PatientSearchHeading } from './PatientSearchHeading';
+import { PatientSearchNoticeSection } from './PatientSearchNoticeSection';
+import { PatientSearchResultsSection } from './PatientSearchResultsSection';
 import { PatientSearchStart } from './PatientSearchStart';
 import { StageSection } from './Synthesis/StageSection';
 
@@ -46,9 +43,6 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const { content, preparation } = props.view;
     const stage = props.synthesis ?? null;
-    const isEmptyResult = content.kind === PatientSearchViewKind.Notice && content.noticeKind === NoticeKind.Empty;
-    const isOfferedInNotice = isEmptyResult && stage?.kind === StageKind.Launch;
-    const isStageOnTop = stage !== null && stage.kind !== StageKind.Launch;
     const synthesis =
         stage === null ? null : (
             <StageSection
@@ -64,14 +58,7 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
     return (
         <ScreenFrame>
             <NavigationBar backLabel={props.view.backLabel} onBack={props.onBack} />
-            {content.kind === PatientSearchViewKind.Start ? (
-                <View style={STYLES.heading}>
-                    <Text style={TypeScale.TITLE} accessibilityRole="header">
-                        {content.title}
-                    </Text>
-                    <Text style={TypeScale.CAPTION}>{content.subtitle}</Text>
-                </View>
-            ) : null}
+            {content.kind === PatientSearchViewKind.Start ? <PatientSearchHeading view={content} /> : null}
             <SearchField
                 placeholder={props.view.placeholder}
                 value={props.query}
@@ -87,13 +74,13 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
             {content.kind === PatientSearchViewKind.Start ? (
                 <PatientSearchStart view={content} synthesis={synthesis} onPickSuggestion={props.onSearch} />
             ) : null}
-            {content.kind === PatientSearchViewKind.Results && isStageOnTop ? synthesis : null}
             {content.kind === PatientSearchViewKind.Results ? (
-                <PatientSearchResults
+                <PatientSearchResultsSection
                     view={content}
+                    stage={stage}
+                    synthesis={synthesis}
                     selectedTab={props.selectedTab}
                     isPassagesExpanded={props.isPassagesExpanded}
-                    synthesis={isStageOnTop ? null : synthesis}
                     onSelectTab={props.onSelectTab}
                     onToggleExpanded={props.onToggleExpanded}
                     onOpenPassage={props.onOpenPassage}
@@ -101,19 +88,15 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
                 />
             ) : null}
             {content.kind === PatientSearchViewKind.Notice ? (
-                <PatientNoticePanel
+                <PatientSearchNoticeSection
                     view={content}
-                    onAction={
-                        content.noticeKind === NoticeKind.ModelUnavailable ? props.onOpenModels : props.onRetry
-                    }
-                    onStartFromSummaries={isOfferedInNotice ? props.onLaunchSynthesis : undefined}
+                    stage={stage}
+                    synthesis={synthesis}
+                    onRetry={props.onRetry}
+                    onOpenModels={props.onOpenModels}
+                    onLaunchSynthesis={props.onLaunchSynthesis}
                 />
             ) : null}
-            {isEmptyResult && isStageOnTop ? synthesis : null}
         </ScreenFrame>
     );
 }
-
-const STYLES = StyleSheet.create({
-    heading: { gap: 2, paddingHorizontal: 4 },
-});

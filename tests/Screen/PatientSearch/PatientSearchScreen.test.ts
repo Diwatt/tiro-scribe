@@ -16,6 +16,9 @@ import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
 import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
+import { LaunchView } from '@/ViewModel/PatientSearch/Synthesis/Value/LaunchView';
+import { ProgressView } from '@/ViewModel/PatientSearch/Synthesis/Value/ProgressView';
+import type { StageView } from '@/ViewModel/PatientSearch/Synthesis/Value/StageView';
 import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
 import type { PreparationView } from '@/ViewModel/PatientSearch/Value/PreparationView';
@@ -110,6 +113,7 @@ const render = (
         isPassagesExpanded?: boolean;
         isSearching?: boolean;
         preparation?: PreparationView | null;
+        synthesis?: StageView | null;
     } = {},
 ) => {
     const handlers = {
@@ -123,6 +127,10 @@ const render = (
         onOpenModels: jest.fn(),
         onRetry: jest.fn(),
         onBack: jest.fn(),
+        onLaunchSynthesis: jest.fn(),
+        onCancelSynthesis: jest.fn(),
+        onUseSummaries: jest.fn(),
+        onOpenSource: jest.fn(),
     };
     const nodes = collect(
         expand(
@@ -137,6 +145,7 @@ const render = (
                 selectedTab: options.selectedTab ?? ResultTab.Passages,
                 isPassagesExpanded: options.isPassagesExpanded ?? false,
                 isSearching: options.isSearching ?? false,
+                synthesis: options.synthesis ?? null,
                 ...handlers,
             }),
         ),
@@ -156,8 +165,13 @@ const render = (
         (target?.onPress as () => void)();
     };
     const quotes = nodes.flatMap((node) => (node.props.quote === undefined ? [] : [node.props.quote]));
+    const findStageIndex = (): number =>
+        nodes.findIndex(
+            (node) => typeof node.type === 'function' && (node.type as { name: string }).name === 'StageSection',
+        );
+    const findTitleIndex = (title: string): number => nodes.findIndex((node) => node.props.children === title);
 
-    return { ...handlers, texts, find, press, quotes };
+    return { ...handlers, texts, find, press, quotes, findStageIndex, findTitleIndex };
 };
 
 const quoteOf = (index: number): string => LL.subjectSearch.quote({ text: `Passage number ${index}` });
@@ -283,5 +297,50 @@ describe('PatientSearchScreen', () => {
         expect(find('placeholder', LL.subjectSearch.placeholder())?.isDisabled).toBe(true);
         expect(onOpenModels).toHaveBeenCalledTimes(1);
         expect(onRetry).not.toHaveBeenCalled();
+    });
+
+    it('shows the synthesis above the results once it is under way', () => {
+        const { findStageIndex, findTitleIndex } = render(RESULTS, {
+            synthesis: new ProgressView('Writing', 'Keep reading'),
+        });
+
+        expect(findStageIndex()).toBeGreaterThanOrEqual(0);
+        expect(findStageIndex()).toBeLessThan(findTitleIndex(PASSAGES.title));
+    });
+
+    it('hands the offered synthesis to the passages tab before it launches', () => {
+        const { findStageIndex, findTitleIndex } = render(RESULTS, {
+            synthesis: new LaunchView('Offer', 'Basis', true),
+        });
+
+        expect(findStageIndex()).toBeGreaterThan(findTitleIndex(PASSAGES.title));
+    });
+
+    it('offers the synthesis from an empty result without drawing it', () => {
+        const { findStageIndex, press, onLaunchSynthesis } = render(noticeFormatter.getEmptyView(), {
+            synthesis: new LaunchView('Offer', 'Basis', true),
+        });
+
+        press(LL.synthesis.startFromSummaries());
+
+        expect(findStageIndex()).toBe(-1);
+        expect(onLaunchSynthesis).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the synthesis under an empty result once launched', () => {
+        const emptyNotice = noticeFormatter.getEmptyView();
+        const { findStageIndex, findTitleIndex } = render(emptyNotice, {
+            synthesis: new ProgressView('Writing', 'Keep reading'),
+        });
+
+        expect(findStageIndex()).toBeGreaterThan(findTitleIndex(emptyNotice.title));
+    });
+
+    it('never draws the synthesis under a failure', () => {
+        const { findStageIndex } = render(noticeFormatter.getFailureView(), {
+            synthesis: new ProgressView('Writing', 'Keep reading'),
+        });
+
+        expect(findStageIndex()).toBe(-1);
     });
 });
