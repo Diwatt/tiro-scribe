@@ -903,6 +903,7 @@ const fr: Translation = {
         pausedNotice: 'En pause entre deux séances',
         doneNotice: 'Ingestion terminée',
         therapistEnrolled: 'Voix de la praticienne enrôlée',
+        therapistEnrolling: 'Enrôlement de la voix de la praticienne…',
         therapistNotEnrolled: 'Voix de la praticienne non enrôlée',
         enrollTherapist: 'Enrôler depuis l’extrait du pack',
         progressSession: '{guest} · séance {index} sur {total}',

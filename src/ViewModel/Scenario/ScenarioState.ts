@@ -11,6 +11,7 @@ import {
     PackReader,
     RunEraser,
     TherapistEnroller,
+    type TherapistSample,
 } from '@/Scenario';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
 import type { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
@@ -32,7 +33,9 @@ export class ScenarioState {
 
     private pack: Pack | null = null;
     private ingestedSessionIds: ReadonlySet<string> = new Set();
+    private enrollment: Promise<void> | null = null;
     private isTherapistEnrolled = false;
+    private isTherapistEnrolling = false;
     private phase = ScenarioRunPhase.Idle;
     private progress: ScenarioProgressView | null = null;
     private failureMessage: string | null = null;
@@ -58,13 +61,7 @@ export class ScenarioState {
     }
 
     public async enrollTherapist(): Promise<void> {
-        const sample = this.pack?.practitionerSample ?? null;
-        if (sample === null) {
-            return;
-        }
         await this.enrollPackTherapist();
-        this.isTherapistEnrolled = await this.therapistEnroller.isEnrolled();
-        this.publishView();
     }
 
     public async ingestAll(): Promise<void> {
@@ -110,8 +107,6 @@ export class ScenarioState {
                 return;
             }
             this.ingestedSessionIds = await this.journal.read();
-            await this.enrollPackTherapist();
-            this.isTherapistEnrolled = await this.therapistEnroller.isEnrolled();
             this.logger.debug('[ScenarioState] pack loaded', {
                 packId: this.pack.packId,
                 nbGuests: this.pack.guests.length,
@@ -120,8 +115,12 @@ export class ScenarioState {
             this.pack = null;
             this.failureMessage = ErrorMessage.describe(error);
             this.logger.error('[ScenarioState] load failed', { message: this.failureMessage });
+            this.publishView();
+
+            return;
         }
         this.publishView();
+        void this.enrollPackTherapist();
     }
 
     public async togglePause(): Promise<void> {
@@ -175,21 +174,36 @@ export class ScenarioState {
         this.publishView();
     }
 
-    /** The pack carries the practitioner's voice: the reference is enrolled
-     * from that sample, never from the onboarding capture of another voice. */
+    /** At most one enrollment in flight: a reload or the enroll action joins it. */
     private async enrollPackTherapist(): Promise<void> {
         const sample = this.pack?.practitionerSample ?? null;
         if (sample === null) {
             return;
         }
+        this.enrollment = this.enrollment ?? this.runEnrollment(sample);
+        await this.enrollment;
+    }
+
+    /** Enrolls the pack's practitioner voice after the view is published: its
+     * windows queue behind the pipeline jobs on the shared native worker. */
+    private async runEnrollment(sample: TherapistSample): Promise<void> {
+        this.failureMessage = null;
+        this.isTherapistEnrolling = true;
+        this.publishView();
+        const startedAt = Date.now();
         try {
-            this.failureMessage = null;
             await this.therapistEnroller.enroll(sample.file);
-            this.logger.info('[ScenarioState] therapist voice enrolled from the pack sample');
+            this.isTherapistEnrolled = await this.therapistEnroller.isEnrolled();
+            this.logger.info('[ScenarioState] therapist voice enrolled from the pack sample', {
+                enrollMs: Date.now() - startedAt,
+            });
         } catch (error: unknown) {
             this.failureMessage = ErrorMessage.describe(error);
             this.logger.error('[ScenarioState] therapist enrollment failed', { message: this.failureMessage });
         }
+        this.isTherapistEnrolling = false;
+        this.enrollment = null;
+        this.publishView();
     }
 
     private getView(): ScenarioPackView {
@@ -203,6 +217,7 @@ export class ScenarioState {
             this.pack,
             this.ingestedSessionIds,
             this.isTherapistEnrolled,
+            this.isTherapistEnrolling,
             this.phase,
             this.progress,
             this.failureMessage,

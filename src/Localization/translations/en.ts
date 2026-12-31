@@ -899,6 +899,7 @@ const en: BaseTranslation = {
         pausedNotice: 'Paused between two sessions',
         doneNotice: 'Ingestion complete',
         therapistEnrolled: 'Therapist voice enrolled',
+        therapistEnrolling: 'Enrolling the therapist voice…',
         therapistNotEnrolled: 'Therapist voice not enrolled',
         enrollTherapist: 'Enroll from the pack sample',
         progressSession: '{guest} · session {index} of {total}',

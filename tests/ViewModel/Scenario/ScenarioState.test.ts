@@ -65,6 +65,7 @@ const makeState = (
         readError?: Error;
         resetError?: Error;
         enrolled?: boolean;
+        enrollGate?: boolean;
         result?: IngestResult;
     } = {},
 ) => {
@@ -96,9 +97,20 @@ const makeState = (
             ): Promise<IngestResult> => options.result ?? new IngestResult(false, 1),
         ),
     };
+    let releaseEnrollment = (): void => undefined;
+    const enrollmentGate =
+        options.enrollGate === true
+            ? new Promise<void>((resolve) => {
+                  releaseEnrollment = resolve;
+              })
+            : null;
     const therapistEnroller = {
         isEnrolled: jest.fn(async () => options.enrolled ?? false),
-        enroll: jest.fn(async () => undefined),
+        enroll: jest.fn(async () => {
+            if (enrollmentGate !== null) {
+                await enrollmentGate;
+            }
+        }),
     };
     const runEraser = {
         erase: jest.fn(async () => {
@@ -119,7 +131,16 @@ const makeState = (
         logger,
     );
 
-    return { state, packReader, packLocation, journal, ingestor, therapistEnroller, runEraser };
+    return {
+        state,
+        packReader,
+        packLocation,
+        journal,
+        ingestor,
+        therapistEnroller,
+        runEraser,
+        releaseEnrollment: () => releaseEnrollment(),
+    };
 };
 
 describe('ScenarioState', () => {
@@ -137,6 +158,7 @@ describe('ScenarioState', () => {
         const harness = makeState({ ingested: ['g1-s1'] });
 
         await harness.state.load();
+        await harness.state.enrollTherapist();
 
         const view = viewOf(harness.state);
         expect(view?.guests).toHaveLength(1);
@@ -160,6 +182,55 @@ describe('ScenarioState', () => {
         await harness.state.load();
 
         expect(harness.therapistEnroller.enroll).toHaveBeenCalledWith('practitioner.wav');
+    });
+
+    it('publishes the pack view while the sample enrollment still runs', async () => {
+        const harness = makeState({ enrollGate: true });
+
+        await harness.state.load();
+
+        expect(viewOf(harness.state).therapist?.label).toBe(LL.scenario.therapistEnrolling());
+        expect(viewOf(harness.state).therapist?.actionLabel).toBeNull();
+    });
+
+    it('joins the enrollment in flight instead of starting a second one', async () => {
+        const harness = makeState({ enrollGate: true });
+        await harness.state.load();
+
+        const pending = harness.state.enrollTherapist();
+        harness.releaseEnrollment();
+        await pending;
+
+        expect(harness.therapistEnroller.enroll).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts a new enrollment on a later load once the first one ended', async () => {
+        const harness = makeState();
+        await harness.state.load();
+        await harness.state.enrollTherapist();
+
+        await harness.state.load();
+        await harness.state.enrollTherapist();
+
+        expect(harness.therapistEnroller.enroll).toHaveBeenCalledTimes(2);
+    });
+
+    it('marks the voice enrolled once the sample enrollment completes', async () => {
+        const harness = makeState({ enrollGate: true, enrolled: true });
+        await harness.state.load();
+
+        harness.releaseEnrollment();
+        await harness.state.enrollTherapist();
+
+        expect(viewOf(harness.state).therapist?.label).toBe(LL.scenario.therapistEnrolled());
+    });
+
+    it('does nothing on the enroll action before the pack is loaded', async () => {
+        const harness = makeState();
+
+        await harness.state.enrollTherapist();
+
+        expect(harness.therapistEnroller.enroll).not.toHaveBeenCalled();
     });
 
     it('does not enroll when the pack carries no practitioner sample', async () => {
@@ -299,6 +370,7 @@ describe('ScenarioState', () => {
     it('enrolls the practitioner from the pack sample and refreshes the view', async () => {
         const harness = makeState({ enrolled: false });
         await harness.state.load();
+        await harness.state.enrollTherapist();
         harness.therapistEnroller.isEnrolled.mockResolvedValue(true);
 
         await harness.state.enrollTherapist();
@@ -309,8 +381,8 @@ describe('ScenarioState', () => {
 
     it('reports a failed enrollment', async () => {
         const harness = makeState();
-        await harness.state.load();
         harness.therapistEnroller.enroll.mockRejectedValue(new ScenarioException('too short', 'INVALID_SAMPLE'));
+        await harness.state.load();
 
         await harness.state.enrollTherapist();
 

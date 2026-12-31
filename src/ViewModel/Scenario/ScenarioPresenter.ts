@@ -49,6 +49,7 @@ export class ScenarioPresenter {
         pack: Pack,
         ingestedSessionIds: ReadonlySet<string>,
         isTherapistEnrolled: boolean,
+        isTherapistEnrolling: boolean,
         phase: ScenarioRunPhase,
         progress: ScenarioProgressView | null,
         failureMessage: string | null,
@@ -68,7 +69,7 @@ export class ScenarioPresenter {
             Ll.scenario.installCommand({ directory: directory ?? '' }),
             pack.guests.map((guest) => this.getGuestView(guest, ingestedSessionIds, Ll)),
             hasPendingSession ? Ll.scenario.ingestAll() : null,
-            this.getTherapistView(pack, isTherapistEnrolled, Ll),
+            this.getTherapistView(pack, isTherapistEnrolled, isTherapistEnrolling, Ll),
             progress,
             this.getPauseActionLabel(phase, Ll),
             this.getNoticeLabel(phase, Ll),
@@ -174,10 +175,14 @@ export class ScenarioPresenter {
     private getTherapistView(
         pack: Pack,
         isTherapistEnrolled: boolean,
+        isTherapistEnrolling: boolean,
         Ll: TranslationFunctions,
     ): ScenarioTherapistView | null {
         if (pack.practitionerSample === null) {
             return null;
+        }
+        if (isTherapistEnrolling) {
+            return new ScenarioTherapistView(Ll.scenario.therapistEnrolling(), null);
         }
 
         return new ScenarioTherapistView(

@@ -71,6 +71,7 @@ describe('ScenarioPresenter', () => {
             pack,
             new Set(['g1-s1']),
             false,
+            false,
             ScenarioRunPhase.Idle,
             null,
             null,
@@ -98,6 +99,7 @@ describe('ScenarioPresenter', () => {
             makePack(),
             new Set(['g1-s1', 'g1-s2', 'g2-s1']),
             true,
+            false,
             ScenarioRunPhase.Done,
             null,
             null,
@@ -111,15 +113,58 @@ describe('ScenarioPresenter', () => {
     });
 
     it('offers the enrollment action while the practitioner voice is missing', () => {
-        const view = formatter.getPackView('/dir', makePack(), new Set(), false, ScenarioRunPhase.Idle, null, null);
+        const view = formatter.getPackView(
+            '/dir',
+            makePack(),
+            new Set(),
+            false,
+            false,
+            ScenarioRunPhase.Idle,
+            null,
+            null,
+        );
 
         expect(view.therapist?.label).toBe(LL.scenario.therapistNotEnrolled());
         expect(view.therapist?.actionLabel).toBe(LL.scenario.enrollTherapist());
     });
 
+    it('shows the enrollment line with no action while the enrollment runs', () => {
+        const view = formatter.getPackView(
+            '/dir',
+            makePack(),
+            new Set(),
+            false,
+            true,
+            ScenarioRunPhase.Idle,
+            null,
+            null,
+        );
+
+        expect(view.therapist?.label).toBe(LL.scenario.therapistEnrolling());
+        expect(view.therapist?.actionLabel).toBeNull();
+    });
+
     it('exposes pause while running and resume while paused', () => {
-        const running = formatter.getPackView('/dir', makePack(), new Set(), true, ScenarioRunPhase.Running, null, null);
-        const paused = formatter.getPackView('/dir', makePack(), new Set(), true, ScenarioRunPhase.Paused, null, null);
+        const running = formatter.getPackView(
+            '/dir',
+            makePack(),
+            new Set(),
+            true,
+            false,
+            ScenarioRunPhase.Running,
+            null,
+            null,
+        );
+        const paused = formatter.getPackView(
+            '/dir',
+            makePack(),
+            new Set(),
+            true,
+            false,
+            ScenarioRunPhase.Paused,
+            null,
+            null,
+        );
 
         expect(running.pauseActionLabel).toBe(LL.scenario.pause());
         expect(running.isRunning).toBe(true);

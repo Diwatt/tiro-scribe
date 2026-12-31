@@ -1733,6 +1733,8 @@ type RootTranslation = {
         doneNotice: string;
         /** Therapist voice enrolled */
         therapistEnrolled: string;
+        /** Enrolling the therapist voice… */
+        therapistEnrolling: string;
         /** Therapist voice not enrolled */
         therapistNotEnrolled: string;
         /** Enroll from the pack sample */
@@ -3406,6 +3408,8 @@ export type TranslationFunctions = {
         doneNotice: () => LocalizedString;
         /** Therapist voice enrolled */
         therapistEnrolled: () => LocalizedString;
+        /** Enrolling the therapist voice… */
+        therapistEnrolling: () => LocalizedString;
         /** Therapist voice not enrolled */
         therapistNotEnrolled: () => LocalizedString;
         /** Enroll from the pack sample */
