@@ -6,9 +6,10 @@ import type { ProjectionMatrix } from '@/Math';
 import { DiarizationCalibration } from './Value/DiarizationCalibration';
 import { DiarizationResult } from './Value/DiarizationResult';
 import type { VoiceprintVector } from './Value/PhraseVoiceprint';
-import { TextAttribution } from './Value/TextAttribution';
 import type { ReplayReading } from './Value/ReplayReading';
 import type { SpeakerTimeline } from './Value/SpeakerTimeline';
+import { TextAttribution } from './Value/TextAttribution';
+import { TherapistNamingDecisionKind } from './Value/TherapistNamingDecision';
 import { VoiceLabel } from './Value/VoiceLabel';
 import type { VoiceRecognizer } from './VoiceRecognizer';
 import { VoiceSplitter } from './VoiceSplitter';
@@ -80,12 +81,16 @@ export class EncounterDiarizer {
     /** The persistable patient biocode: the centroid of the phrases that
      * voted patient, rotated by the projection key, with their mean
      * confidence. Null when no phrase both measured a patient voice and
-     * cleared the gates. */
+     * cleared the gates, or when the therapist naming failed on the margin:
+     * two close voices would otherwise fold both speakers into one profile. */
     private getPatientBiocode(
         replay: ReplayReading,
         calibration: DiarizationCalibration,
         patientRotation: ProjectionMatrix,
     ): Biocode | null {
+        if (replay.namingDecision.kind === TherapistNamingDecisionKind.RejectedByMargin) {
+            return null;
+        }
         const patientPhrases = this.getPatientPhrases(replay, calibration);
         const centroid = VoiceSplitter.getNormalizedMean(patientPhrases.map((phrase) => phrase.vector));
         if (centroid === null) {

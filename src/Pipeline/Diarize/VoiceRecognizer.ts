@@ -8,8 +8,8 @@ import { VectorMath } from '@/Math';
 import type { RecordingCutter } from '../Cut/RecordingCutter';
 import { PipelineStopwatch } from '../Value/PipelineStopwatch';
 import type { DiarizationCalibration } from './Value/DiarizationCalibration';
-import { PhraseVoiceprint } from './Value/PhraseVoiceprint';
 import { PhraseAttribution } from './Value/PhraseAttribution';
+import { PhraseVoiceprint } from './Value/PhraseVoiceprint';
 import { ReplayReading } from './Value/ReplayReading';
 import { SpeakerTimeline } from './Value/SpeakerTimeline';
 import { TherapistNamingDecision } from './Value/TherapistNamingDecision';
@@ -46,7 +46,8 @@ export class VoiceRecognizer {
     ): Promise<ReplayReading> {
         const voiceprints = await this.measureVoiceprints(encryptedPath);
         const split = VoiceSplitter.split(voiceprints, calibration);
-        const voiceLabels = this.determineVoiceLabels(split, voiceReference, calibration);
+        const namingDecision = this.determineNamingDecision(split, voiceReference, calibration);
+        const voiceLabels = VoiceRecognizer.getVoiceLabels(split, namingDecision);
         const phraseSpeakers = this.labelPhrases(voiceprints, split, voiceLabels);
 
         this.logger.debug('[VoiceRecognizer] timeline built', {
@@ -55,7 +56,13 @@ export class VoiceRecognizer {
             isSingleVoice: split.isSingleVoice,
         });
 
-        return new ReplayReading(SpeakerTimeline.create(phraseSpeakers, calibration), voiceprints, split, voiceLabels);
+        return new ReplayReading(
+            SpeakerTimeline.create(phraseSpeakers, calibration),
+            voiceprints,
+            split,
+            voiceLabels,
+            namingDecision,
+        );
     }
 
     /** One raw CAM++ embedding per phrase of the replay. */
@@ -96,19 +103,24 @@ export class VoiceRecognizer {
      * floor with a margin over the runner-up is the therapist, every other
      * voice - and all voices when none clears the floor or when the margin
      * cannot separate them (doubt never names a therapist) - is the patient. */
-    private determineVoiceLabels(
+    private static getVoiceLabels(split: VoiceSplit, namingDecision: TherapistNamingDecision): string[] {
+        return split.centroids.map((_, nbVoice) =>
+            nbVoice === namingDecision.therapistVoiceIndex ? VoiceLabel.THERAPIST : VoiceLabel.PATIENT,
+        );
+    }
+
+    /** Names the therapist voice against the enrolled reference and logs the observable decision. */
+    private determineNamingDecision(
         split: VoiceSplit,
         voiceReference: TherapistVoiceReference,
         calibration: DiarizationCalibration,
-    ): string[] {
+    ): TherapistNamingDecision {
         const matches = split.centroids.map((centroid) => voiceReference.similarityTo(centroid));
         const similarities = matches.map((match) => match.similarity);
         const namingDecision = VoiceRecognizer.determineTherapistVoice(similarities, calibration);
         this.logNamingDecision(matches, calibration, namingDecision);
 
-        return split.centroids.map((_, nbVoice) =>
-            nbVoice === namingDecision.therapistVoiceIndex ? VoiceLabel.THERAPIST : VoiceLabel.PATIENT,
-        );
+        return namingDecision;
     }
 
     /** Each phrase takes the label of the voice its split assignment points
@@ -187,7 +199,10 @@ export class VoiceRecognizer {
             return TherapistNamingDecision.rejectedByFloor();
         }
         const runnerUpSimilarity = ranked[1];
-        if (runnerUpSimilarity !== undefined && bestSimilarity - runnerUpSimilarity < calibration.therapistNamingMargin) {
+        if (
+            runnerUpSimilarity !== undefined &&
+            bestSimilarity - runnerUpSimilarity < calibration.therapistNamingMargin
+        ) {
             return TherapistNamingDecision.rejectedByMargin();
         }
 

@@ -273,6 +273,7 @@ describe('EncounterDiarizer', () => {
 
         expect(diarization.attributedTurns[0].speakerLabel).toBe(VoiceLabel.PATIENT);
         expect(diarization.attributedTurns[1].speakerLabel).toBe(VoiceLabel.PATIENT);
+        expect(diarization.patientBiocode).toBeNull();
     });
 
     it('propagates embedder failures out of attributeSpeakers', async () => {
@@ -414,7 +415,7 @@ describe('EncounterDiarizer', () => {
         ];
         const { diarizer } = makeDiarizer(specs);
 
-        await diarizer.attributeSpeakers(
+        const diarization = await diarizer.attributeSpeakers(
             [new TimedText(1000, 2000, 'premiere voix'), new TimedText(3500, 4800, 'seconde voix')],
             '/fixtures/bimodal.dat',
             makeVoiceReference(PATIENT_RAW),
@@ -434,5 +435,6 @@ describe('EncounterDiarizer', () => {
         expect(new Set(payload.references)).toEqual(new Set(['close', 'far']));
         expect(payload.margin).toBeLessThan(POLICY.therapistNamingMargin);
         expect(payload.decision).toBe('rejected-margin');
+        expect(diarization.patientBiocode).toBeNull();
     });
 });
