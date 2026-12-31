@@ -1,12 +1,17 @@
 # DESIGN.md : aligner l'app sur la maquette V1
 
-Document de passation, à jour le 30/12/2026. Il commence par ce qui reste à faire ; la suite est la référence de ce qui est en place. Les numéros des sections 2 et 3 ne changent pas : le code et la feuille de route les citent.
+Document de passation, à jour le 31/12/2026. Il commence par ce qui reste à faire ; la suite est la référence de ce qui est en place. Les numéros des sections 2 et 3 ne changent pas : le code et la feuille de route les citent.
 
 ## À faire
 
 **1. Maintenant**
 
-Rien : les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
+| Quoi | Ce qui bloque | Où |
+|---|---|---|
+| Onglet Voix : retirer les courbes brutes, et dire où en est l'apprentissage de sa voix | les bornes des échelles sont à régler sur de vraies séances | 3.3 |
+| Recherche dans les séances d'un sujet : un seul écran, sans codes de messagerie (lot A) | codé, non commité ; à vérifier dans l'app | 2.8 |
+
+Les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
 
 **2. Ensuite**
 
@@ -25,7 +30,8 @@ Rien : les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
 |---|---|---|
 | Écrire ses notes (F6) | rien : peut partir seul | 2.9 |
 | Comparer ses notes à la séance (F7) | avis MDR | 2.9 |
-| Thèmes qui reviennent (G4) | avis MDR | 2.8 |
+| Synthèse à la demande (lot B) | avis MDR, et durée à mesurer sur appareil | 2.8 |
+| Thèmes qui reviennent (G7) | avis MDR | 2.8 |
 
 ## Livré
 
@@ -41,7 +47,7 @@ Rien : les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
 | 2.5 Sa voix au fil des séances | `voice-history/[id].tsx`, `VoiceHistoryLoader` |
 | 2.6 Identification et nommage | `identify/[encounterId].tsx`, `VoiceIdentificationState`, `HomeSubjectCardLoader`, `PseudonymSuggester` |
 | 2.7 Cercle de voix | `RecordingLayout`, `VoiceLevelTracker`, `VoiceLevelCircle` |
-| 2.8 Interroger les séances | `subject-search/[id].tsx`, `SubjectSearchState` |
+| 2.8 Recherche, lot A (codé, non commité) | `patient-search/[id].tsx`, `PatientSearchState` |
 | 2.10 Rouvrir avec le kit | `kit-code.tsx`, `kit-new-password.tsx`, `kit-missing.tsx`, `KitRecoveryState` |
 | 3 Corrections des écrans déjà branchés | accueil, séance, sujets, réglages, démarrage, textes |
 
@@ -52,7 +58,7 @@ Rien : les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
 ### La source de vérité
 
 - Canvas : [Tiro Scribe — design V1](https://claude.ai/artifact/UgcLhgJ9aMoScgJqbnnj97), page **« App V1 »**. Une lettre par parcours : A premier lancement, B ouvrir le coffre, C accueil, D enregistrer, E transcrire et reconnaître, F lire une séance, G sujets, H réglages. Même numéro = même écran dans un autre état.
-- La recherche sémantique (2.8, cadres G4 à G6) et les notes comparées (2.9, cadres F6 et F7) **font partie de la V1** : jalon J6, spécifié dans [EMBEDDINGS.md](EMBEDDINGS.md).
+- La recherche sémantique (2.8, cadres G4 à G7) et les notes comparées (2.9, cadres F6 et F7) **font partie de la V1** : jalon J6, spécifié dans [EMBEDDINGS.md](EMBEDDINGS.md).
 - Si vous n'avez pas accès au canvas, ce document suffit : les textes y sont recopiés. Pour 2.8 à 2.12, tailles et couleurs suivent les jetons ci-dessous et les écrans voisins.
 - Les cadres à coder portent « À CODER » dans leur titre. La liste complète, avec l'état de chaque écran, est en 1.
 - Les noms (« Sujet Lotus »), dates et chiffres des maquettes sont des exemples. Ne les écrivez pas en dur.
@@ -109,43 +115,49 @@ Relevé du 30/12/2026.
 | C1 | Accueil — aucune séance | `design/HomeEmpty` | Livré | — |
 | C1 | Accueil — installation des modèles | `design/HomeInstalling` | Livré | 2.4 |
 | C1 | Accueil — installation des modèles, autres cas | `design/HomeInstallStates` | Livré | 2.4 |
-| C1 | Accueil | `design/Home` | Livré, reste : « analyse en cours », ouverture directe | 2.11 |
+| C1 | Accueil | `design/Home` | Livré | 2.11 |
 | C1 | Accueil — nouveau sujet à identifier | `identify/HomeIdentify` | Livré | 2.6 |
 | C1 | Accueil — premier sujet à nommer | `identify/HomeName` | Livré | 2.6 |
-| C2 | Toutes les séances | `app/EncounterList` | Livré, reste : « analyse en cours » | 2.11 |
+| C2 | Toutes les séances | `app/EncounterList` | Livré | 2.11 |
 | D1 | Avant la séance | `design/PreSession` | Livré, reste : « Ne pas déranger », pas dessiné | 2.1 |
 | D1 | Avant la séance — choisir le sujet | `app/SubjectPickerBefore` | Livré | 2.1 |
 | D2 | Enregistrement | `record/CircleTry` | Livré, reste : vérifications sur appareil | 2.7 |
 | D3 | Séance enregistrée | `v1/SessionSaved` | Livré | — |
-| E1 | À transcrire — en attente de la charge | `app/QueueWaiting` | Livré, reste : texte sur l’audio | 2.11 |
-| E1 | À transcrire — en cours | `design/Queue` | Livré, reste : texte sur l’audio, durée restante, « Reprendre » | 2.11, 3.2 |
-| E1 | À transcrire — séance déjà lisible | `app/QueueReadable` | **À coder** | 2.11 |
-| E2 | Suivi de l’analyse — séance déjà lisible | `app/AnalysisReadable` | **À coder** | 2.11 |
-| E2 | Suivi de l’analyse — voix proche d’un sujet | `v1/Analysis` | Livré, reste : « Lire la transcription », « Mesure de la voix » | 2.3, 2.11 |
-| E2 | Suivi de l’analyse — aucune voix proche | `app/NewVoiceNoMatch` | Livré, reste : « Lire la transcription », « Mesure de la voix » | 2.3, 2.11 |
+| E1 | À transcrire — en attente de la charge | `app/QueueWaiting` | Livré | 2.11 |
+| E1 | À transcrire — en cours | `design/Queue` | Livré, reste : durée restante, « Reprendre » | 3.2 |
+| E1 | À transcrire — séance déjà lisible | `app/QueueReadable` | Livré | 2.11 |
+| E2 | Suivi de l’analyse — séance déjà lisible | `app/AnalysisReadable` | Livré | 2.11 |
+| E2 | Suivi de l’analyse — voix proche d’un sujet | `v1/Analysis` | Livré | 2.3, 2.11 |
+| E2 | Suivi de l’analyse — aucune voix proche | `app/NewVoiceNoMatch` | Livré | 2.3, 2.11 |
 | E2 | Suivi de l’analyse — choisir le sujet | `app/SubjectPickerAnalysis` | Livré | 2.3 |
 | E3 | Identifier la voix | `identify/IdentifyVoice` | Livré | 2.6 |
 | E3 | Identifier la voix — nommer le sujet | `identify/IdentifyName` | Livré | 2.6 |
 | E3 | Identifier la voix — autres cas | `identify/IdentifyStates` | Livré | 2.6 |
-| F1 | Transcription | `app/EncounterTranscript` | Livré, reste : temps de parole sur une ligne | 3.1 |
-| F1 | Transcription — analyse en cours | `app/EncounterInProgress` | **À coder** | 2.11 |
-| F1 | Transcription — la ligne d’avancement | `app/EncounterProgressStates` | **À coder** | 2.11 |
-| F2 | Voix | `prosody/CSummary` | Livré | — |
-| F2 | Voix — autres cas | `prosody/CStates` | Livré, reste : « Analyse en cours », nouveau texte | 2.11 |
+| F1 | Transcription | `app/EncounterTranscript` | Livré | 3.1 |
+| F1 | Transcription — analyse en cours | `app/EncounterInProgress` | Livré | 2.11 |
+| F1 | Transcription — la ligne d’avancement | `app/EncounterProgressStates` | Livré | 2.11 |
+| F2 | Voix | `prosody/CSummary` | À corriger : retirer les courbes | 3.3 |
+| F2 | Voix — pas encore assez de séances | `prosody/VoiceLearning` | À coder | 3.3 |
+| F2 | Voix — autres cas | `prosody/CStates` | Livré, reste : première séance, noms des chiffres, texte « Rien ne change » | 3.3 |
 | F3 | Détail d’un changement | `prosody/CDetail` | Livré, reste : « Quand dans la séance » | 3.3 |
-| F4 | Résumé | `app/EncounterSummary` | Livré, reste : phrase d’origine, écarts de 2.12, « Vos notes » | 2.12, 2.9 |
-| F4 | Résumé — autres cas | `app/SummaryStates` | **À coder** | 2.12 |
+| F4 | Résumé | `app/EncounterSummary` | Livré, reste : « Vos notes » | 2.9 |
+| F4 | Résumé — autres cas | `app/SummaryStates` | Livré | 2.12 |
 | F5 | Exporter | `v1/Export` | Livré, reste : masquage des noms propres, pas dessiné | 2.2 |
 | F6 | Vos notes | `notes/EncounterNotes` | **À coder** | 2.9 |
 | F7 | Vos notes et la séance | `notes/NotesCompared` | **À coder** | 2.9 |
 | F7 | Vos notes et la séance — autres cas | `notes/NotesStates` | **À coder** | 2.9 |
 | G1 | Sujets | `v1/Subjects` | Livré | — |
-| G2 | Fiche d’un sujet | `v1/Subject` | Livré | — |
+| G2 | Fiche d’un sujet | `v1/Subject` | Livré ; nouveau libellé et icônes codés, à vérifier dans l’app | 2.8 |
 | G3 | Sa voix au fil des séances | `prosody/CSubjectVoice` | Livré | 2.5 |
-| G4 | Interroger ses séances | `search/SubjectInsights` | Livré, reste : thèmes, en attente d’un avis MDR | 2.8 |
-| G4 | Interroger ses séances — autres cas | `search/SearchStates` | Livré | 2.8 |
-| G5 | Réponse à une question | `search/SubjectAsk` | Livré | 2.8 |
-| G6 | Évolution d’un thème | `search/SubjectEvolution` | Livré | 2.8 |
+| G4 | Chercher dans ses séances | `search/SubjectInsights` | Codé, à vérifier dans l’app | 2.8 |
+| G4 | Chercher — autres cas | `search/SearchStates` | Codé, à vérifier dans l’app | 2.8 |
+| G5 | Résultats : passages | `search/SubjectAsk` | Codé, à vérifier dans l’app | 2.8 |
+| G6 | Résultats : au fil des séances | `search/SubjectEvolution` | Codé, à vérifier dans l’app | 2.8 |
+| G7 | Synthèse : au départ, et thèmes | `search/SynthesisStart` | Attend l’avis MDR, ne pas coder | 2.8 |
+| G7 | Synthèse : depuis les passages | `search/SynthesisPassages` | Attend l’avis MDR, ne pas coder | 2.8 |
+| G7 | Synthèse : en cours | `search/SynthesisRunning` | Attend l’avis MDR, ne pas coder | 2.8 |
+| G7 | Synthèse : prête | `search/SynthesisAnswer` | Attend l’avis MDR, ne pas coder | 2.8 |
+| G7 | Synthèse : autres cas | `search/SynthesisStates` | Attend l’avis MDR, ne pas coder | 2.8 |
 | H1 | Réglages | `v1/Settings` | Livré | — |
 | H2 | Votre profil | `v1/SettingsProfile` | Livré | — |
 | H3 | Sécurité | `v1/Security` | Livré | — |
@@ -525,42 +537,91 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 - [ ] Les seuils ont été vérifiés sur un iPhone ou iPad et sur un Android.
 - [ ] L'autonomie sur une séance d'une heure, écran allumé, a été comparée avant et après.
 
-### 2.8 Interroger les séances d'un sujet
+### 2.8 Chercher dans les séances d'un sujet
 
-**Statut (28/12/2026) : livré pour le périmètre pré-MDR** — `app/main/(subjects)/subject-search/[id].tsx`, `SubjectSearchState`, `SubjectAskFormatter`, `SubjectPassageFormatter`, `SubjectEvolutionFormatter`, `SubjectNoticeFormatter`, `EmbeddingIndexPreparer` ; recherche hybride `TranscriptSearch` ([EMBEDDINGS.md](EMBEDDINGS.md) § 7). Les thèmes automatiques de G4 restent en attente d'avis MDR : le champ de question libre est livré seul.
+**Statut (31/12/2026) : lot A codé, non commité, à vérifier dans l'app** (dont la position de défilement au retour d'une séance). Lot A, la recherche : peut partir seul. Lot B, la synthèse : avis MDR requis avant livraison ([EMBEDDINGS.md](EMBEDDINGS.md), étape 8) ; d'ici là, aucune trace de la synthèse dans l'app. Les barres de thèmes attendent le même avis. Fichiers : `app/main/(patients)/patient-search/[id].tsx`, `PatientSearchState`, `PatientSearchPresenter`, `EmbeddingIndexPreparer`, `TranscriptSearch`.
 
-| Cadre | Maquette | Rôle |
+**Cadres.** G2, G4, G5 et G6 montrent le lot A. G7 montre le lot B et les barres de thèmes : ne rien en coder avant l'avis MDR. En cas d'écart, cette section fait foi.
+
+**But.** Retrouver ce qui a été dit, et quand. La recherche est immédiate et montre des citations. La synthèse est un second geste, toujours demandé, jamais automatique.
+
+**Règle commune.** Tiro ne tire aucune conclusion : ni diagnostic, ni interprétation, ni « en hausse », ni « en baisse ». Les comptes et les dates viennent du code, jamais du LLM. Aucun code de messagerie : pas de bulle, pas de « Interroger ». Une recherche reste à l'écran, jamais dans les logs.
+
+#### Lot A : la recherche
+
+1. **Un seul écran**, ouvert depuis la fiche sujet. Champ toujours en haut, avec effacer ; l'effacer ramène au départ. Au départ : trois suggestions neutres. Avec des résultats : deux onglets, « Passages » et « Au fil des séances ». Retour ramène à la fiche sujet ; au retour d'une séance, résultats, onglet et position sont conservés.
+2. **Passages.** « 7 passages dans 4 séances », plage de dates, année affichée si les séances couvrent plusieurs années. Au plafond (`TranscriptSearchRequest.DEFAULT_TOP_K`) : « Les 12 passages les plus proches », car le total n'est pas connu. Trois cartes, puis « Voir les 4 autres passages ».
+3. **Carte.** Date, locuteur, « Mot exact » en étiquette ou « Sens proche » en texte secondaire, citation de 4 lignes au plus avec « Lire la suite », « Ouvrir à 12:40 ». Un passage à deux voix nomme chaque voix. Pas de surlignage tant que `TranscriptSearchHit` ne donne pas les mots trouvés.
+4. **Au fil des séances.** Ordre chronologique. Point plein : au moins un passage. Point creux : « aucun passage proche » ; les absences qui se suivent tiennent en une ligne. Une séance qui a un passage dans l'autre onglet n'est jamais dite absente. Une séance pas encore indexée (`EncounterThemePresence.isIndexed`) est « pas encore prête », jamais absente.
+5. **Préparation.** Une ligne sous le champ, saisie possible ; la recherche part dès que l'index est prêt. Ensuite : « Recherche dans 9 séances sur 12 ». Ne pas promettre d'ajout « pendant la charge » : la préparation se fait à l'ouverture de l'écran.
+6. **Autres cas**, dans la page, sous le champ : aucun résultat (raison et piste ; la phrase sur les résumés n'apparaît qu'avec le lot B), une seule séance (pas d'onglet chronologique), modèle absent (champ désactivé, accès aux modèles), échec (« Réessayer »).
+
+#### Lot B : la synthèse à la demande
+
+1. **La base est dite avant de lancer.** Depuis des résultats : ces passages, 4 au plus, dans une carte placée après les trois premiers. Au départ ou sans résultat : les résumés de ses 5 dernières séances résumées. L'app ne devine pas le type de question ; « Partir plutôt de ses résumés » change de base. Champ vide : « Sujets abordés récemment ». Une seule séance : pas de synthèse, un lien vers son résumé.
+2. **Durée.** « environ une minute », à ajuster après mesure sur appareil, chargement compris.
+3. **En cours.** La carte passe au-dessus des passages, qui restent lisibles : « Préparation du modèle… », puis « Rédaction sur ce téléphone… ». Pas de pourcentage. « Annuler » agit tout de suite à l'écran, même pendant le chargement, et ramène à la carte de départ sans message d'erreur. Une nouvelle recherche ou un enregistrement arrête la synthèse.
+4. **Réponse.** Deux ou trois phrases, affichées d'un bloc, sur fond `ACCENT_SOFT`, titrées « Synthèse écrite par Tiro ». Les citations restent sur fond `CARD`. Jamais de guillemets de citation, jamais d'affirmation de fréquence.
+5. **Sources.** Chaque phrase porte le numéro d'une source fournie au modèle, contrôlé par le code. Une phrase sans source valide est retirée ; s'il n'en reste aucune : « Pas de réponse appuyée sur ses séances. » Ce contrôle prouve que la source existe, pas que la phrase lui est fidèle : la mention « Peut contenir des erreurs » reste toujours visible. Une source ouvre le passage à son horodatage, ou l'onglet Résumé de la séance.
+6. **Non enregistrée**, non exportée : elle disparaît à la recherche suivante ou en quittant l'écran. Ouvrir une source puis revenir la conserve.
+7. **Indisponible.** Modèle absent, séance en cours d'analyse ou aucun résumé : une phrase remplace le bouton, la recherche reste entière. Téléphone sans modèle compatible : rien n'est affiché.
+
+#### Composants
+
+| Besoin | Composant | Travail |
 |---|---|---|
-| G2 | `v1/Subject` | Carte de deux rangées sous les chiffres : « Interroger ses séances », « Sa voix au fil des séances » |
-| G4 | `search/SubjectInsights` | Poser une question, voir les thèmes qui reviennent |
-| G4, autres cas | `search/SearchStates` | Préparation, rien trouvé, une seule séance, échec |
-| G5 | `search/SubjectAsk` | Réponse ponctuelle (`searchTopK`) |
-| G6 | `search/SubjectEvolution` | Évolution d'un thème (`searchEvolution`) |
+| Barre de recherche | `SearchField` | Ajouter le bouton effacer |
+| Deux lectures | `SegmentedControl` | Tel quel |
+| Suggestions | `PillButton` compact, contour | Tel quel |
+| Carte de passage | `PatientPassageCard` | « Sens proche » en texte, 4 lignes, « Lire la suite » |
+| Chronologie | `PatientEvolutionRow` | Ajouter « pas encore prête » |
+| Préparation | `PatientPreparationNotice` | Réduire à une ligne |
+| Autres cas | `Panel` | Dans la page, à la place de `PatientNoticeScreen` |
+| Écran | `PatientSearchScreen` | Réunit départ, passages et chronologie |
+| Synthèse (lot B) | `Synthesis/LaunchCard`, `ProgressCard`, `AnswerCard`, `SourceRow` | À créer dans `src/Screen/PatientSearch/` |
 
-**Règle commune.** Tiro montre ce qui a été dit et quand ; il n'en tire aucune conclusion. Pas de « en hausse » ni de « en baisse », pas de jugement, pas de phrase sans passage daté derrière. Les comptes et les dates sont calculés par le code, pas par le LLM.
+#### Textes
 
-- **G4.** Champ de question, deux exemples appuyables, puis les thèmes. Une barre par séance, de la plus ancienne à la plus récente ; un trait clair quand le thème est absent. Sous le nom : « 5 séances sur 12 ». Un appui sur un thème ouvre G6.
-- **G5.** La question en bulle, « 7 passages dans 5 séances », les trois passages les plus proches, puis « Voir les 4 autres passages ». Étiquette « Mot exact » (trouvé par FTS5, mot surligné) ou « Sens proche » (trouvé par les vecteurs, **sans surlignage** : on ne sait pas quel mot a compté). « Voir l'évolution, séance par séance » ouvre G6.
-- **G6.** Ordre chronologique. Point plein : thème présent, avec son passage le plus proche. Point creux : thème absent ; les absences qui se suivent tiennent en une ligne. Une séance à plusieurs passages propose « Voir les 2 passages ».
-- « Ouvrir dans la séance » ouvre la transcription à l'horodatage du passage.
-- Une question reste sur l'écran, jamais dans les logs.
-- Séances pas encore indexées : la recherche fonctionne déjà sur les autres, et l'écran le dit.
+Les nombres et les dates sont des exemples. L'interface n'emploie ni « IA », ni nom de modèle, ni « question » dans le lot A.
 
-**Textes** (les nombres, dates et thèmes sont des exemples)
+| Usage | FR | EN |
+|---|---|---|
+| Titre, entrée | Chercher dans ses séances | Search their sessions |
+| Sous-titre de l'entrée | Retrouver ce qui a été dit, et quand | Find what was said, and when |
+| Champ | Un mot, un nom, un thème | A word, a name, a theme |
+| Effacer (lecteur d'écran) | Effacer la recherche | Clear search |
+| Suggestions | sommeil · travail · famille | sleep · work · family |
+| Onglets | Passages · Au fil des séances | Passages · Over time |
+| Plafond atteint | Les 12 passages les plus proches | The 12 closest passages |
+| Badges | Mot exact · Sens proche | Exact word · Close meaning |
+| Citation longue | Lire la suite | Read more |
+| Action d'une carte | Ouvrir à 12:40 | Open at 12:40 |
+| Absence | aucun passage proche | no close passage |
+| Pas indexée | Séance pas encore prête | Session not ready yet |
+| Préparation | Préparation de la recherche… | Preparing search… |
+| Préparation partielle | Recherche dans 9 séances sur 12 | Searching 9 of 12 sessions |
+| Aucun résultat, titre | Aucun passage proche | No close passage |
+| Aucun résultat, lot A | Essayez un mot plus court ou un nom. | Try a shorter word or a name. |
+| Aucun résultat, lot B en plus | Pour une question d'ensemble, partez de ses résumés. | For a broader question, start from their summaries. |
+| Confidentialité | Tout se passe sur ce téléphone. | Everything stays on this phone. |
+| Synthèse, section | Synthèse à la demande | Summary on request |
+| Bilan, titre | Sujets abordés récemment | Recently discussed topics |
+| Base : passages | Résumer ce que disent ces passages sur « Marc Aurèle ». | Summarise what these passages say about “Marcus Aurelius”. |
+| Base : résumés | À partir des résumés de ses 5 dernières séances. | Based on the summaries of their last 5 sessions. |
+| Bouton · durée | Synthétiser · environ une minute | Summarise · about a minute |
+| Autre base | Partir plutôt de ses résumés | Use their summaries instead |
+| Attente | Préparation du modèle… · Rédaction sur ce téléphone… | Preparing the model… · Writing on this phone… |
+| Plus d'une minute | Plus long que prévu. Vous pouvez continuer à lire. | Taking longer than expected. You can keep reading. |
+| Pendant l'attente | Une nouvelle recherche arrête la synthèse. | A new search stops the summary. |
+| Réponse | Synthèse écrite par Tiro | Summary written by Tiro |
+| Mention | Peut contenir des erreurs : vérifiez avec les sources. Non enregistrée. | May contain errors: check the sources. Not saved. |
+| Analyse en cours | Une séance est en cours d'analyse. La synthèse sera possible ensuite. | A session is being analysed. The summary will be available afterwards. |
+| Modèle de synthèse absent | Le modèle de synthèse n'est pas installé. La recherche fonctionne sans lui. | The summary model is not installed. Search works without it. |
+| Aucun résumé | Ses séances n'ont pas encore de résumé. | Their sessions have no summary yet. |
+| Échec | La synthèse n'a pas abouti. Vos séances sont intactes. | The summary did not complete. Your sessions are intact. |
+| Sans appui | Pas de réponse appuyée sur ses séances. | No answer supported by their sessions. |
 
-| Écran | Textes |
-|---|---|
-| G4 | « Interroger ses séances », « 12 séances · depuis le 27 mai ». Champ : « Quand a-t-il parlé de sa sœur ? ». Exemples : « Comment a évolué son sommeil ? », « De quoi a-t-il parlé la dernière fois ? ». « Thèmes qui reviennent », « de mai à novembre ». Pied : « Une barre par séance : plus elle est haute, plus le thème y revient. Calculé sur ce téléphone, rien n'est envoyé. » |
-| G5 | « 7 passages dans 5 séances », « Voici les plus proches de votre question. » Pied : « Recherche par le sens, sur ce téléphone. Rien n'est envoyé. » |
-| G6 | « Sa sœur · 5 séances sur 12 », « Première mention le 24 juin, dernière le 4 novembre. », « Séance par séance ». Absences : « 21 octobre · thème absent », « Du 8 juillet au 26 août · absent de 4 séances ». Pied : « Tiro montre ce qui a été dit, et quand. Il n'en tire aucune conclusion. » |
-| Séances en préparation | « 9 séances sur 12 sont prêtes », « Les 3 autres seront ajoutées pendant la charge. Vous pouvez déjà poser une question. » |
-| Rien trouvé | « Aucun passage proche », « Rien ne correspond dans ses 12 séances. Essayez avec d'autres mots. » |
-| Une seule séance | « L'évolution se lit à partir de deux séances », « Vous pouvez déjà retrouver un passage de la première. » |
-| Échec | « La recherche n'a pas abouti », « Vos séances sont intactes. », « Réessayer » |
-
-« il », « sa » : le genre du sujet n'est pas connu. Les questions d'exemple livrées doivent rester neutres, par exemple « Quand a-t-on parlé du travail ? ».
-
-**Thèmes de G4, en attente.** Proposition : les tirer des résumés persistés. Cette synthèse demande un avis MDR ; d'ici là, le champ seul est livré.
+**Reste à mesurer.** Durée réelle des deux bases, chargement compris ; seuil de proximité sur appareil ; fidélité des synthèses sur des séances fictives.
 
 ### 2.9 Vos notes et la séance
 
@@ -667,7 +728,23 @@ Les écarts relevés le 27/12 sont corrigés. Il reste les points ci-dessous, et
 
 ### 3.3 Onglet Voix
 
-**Reste** : « Quand dans la séance » (`prosody/CDetail`).
+**À coder (31/12)** — cadres `prosody/VoiceLearning`, `prosody/CSummary`, `prosody/CStates`.
+
+**But.** Comprendre l'onglet sans connaître les mesures. Aujourd'hui, trois courbes brutes (hauteur, débit, volume) s'affichent dans tous les cas, sans rien à quoi les comparer. La maquette ne les a jamais montrées.
+
+1. **Retirer `VoiceCurveList`** de l'onglet, dans tous les cas, et la section « Au fil de la séance » avec ses textes.
+2. **Pas encore assez de séances** (`VoiceLearning`), de haut en bas :
+   - Carte : « On apprend encore sa voix habituelle. », cinq segments (`HabitStatus.REQUIRED_ENCOUNTERS`), puis « 4 séances sur 5. Encore 1 avant de pouvoir dire ce qui change. »
+   - Dans la même carte, si une séance d'avant est écartée : « 1 séance ne compte pas », sa date et sa raison. À plusieurs : « 2 séances ne comptent pas », avec la date et la raison de la plus récente. La rangée ouvre « Sa voix au fil des séances ». Sans séance écartée, pas de rangée. `VoiceHistoryLoader` donne déjà la raison par séance.
+   - « À côté de ses séances d'avant » : trois lignes, Hauteur de voix (grave, aiguë), Débit de parole (lent, rapide), Longues pauses (rares, fréquentes). Point encre de 14 pour cette séance, points gris `#C9CCCF` de 10 pour les séances qui comptent. Aucun chiffre, aucun mot de changement.
+   - « Voir les chiffres de cette séance », puis « Sa voix au fil des séances ».
+3. **Échelle fixe** par mesure, la même pour tous les sujets et toutes les séances. Elle ne se recale jamais sur les valeurs affichées : un petit écart doit rester petit. Une valeur hors bornes se place au bord. Les positions de la maquette sont des exemples ; les bornes sont à régler sur de vraies séances.
+4. **Première séance**, ou aucune séance d'avant qui compte : cinq segments vides et « Il faut 5 séances bien enregistrées avant celle qu'on lit. Rien à comparer pour l'instant. » Pas de lignes de points. La rangée des séances écartées reste s'il y en a.
+5. **Séance mal enregistrée** : la carte et sa raison, sans lignes de points.
+6. **Les chiffres, une fois ouverts** : « Hauteur de voix » et non « Hauteur médiane », « Débit de parole » avec « sans compter les pauses », « Longues pauses » avec « plus de 2 secondes ». Pas de « méd. », « articulation » ni « relatif » dans l'onglet.
+7. **Rien ne change** : « Hauteur, débit, pauses et qualité de la voix dans son habitude. » Volume et échanges ne sont pas comparés, le texte ne les cite plus.
+
+**Reste ensuite** : « Quand dans la séance » (`prosody/CDetail`).
 
 **Règles en place** : pas de registre de parole ni de mot qui juge la personne. Deux changements se nomment dans une phrase ; à partir de trois, « et 2 autres changements ». Rien ne change : coche verte et une phrase.
 
