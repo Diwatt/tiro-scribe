@@ -1,12 +1,13 @@
+import { Segmenter } from '@formatjs/intl-segmenter';
 import type { llm } from 'react-native-executorch';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import type { EncounterSummary } from '@/Entity/EncounterSummary';
+import type { Therapist } from '@/Entity/Therapist';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
-import type { Therapist } from '@/Entity/Therapist';
 import { PipelineException } from '@/Exception';
 import { type LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -28,15 +29,17 @@ export class EncounterSummaryStep implements Step {
     /** The artifact identity of the summary: its prompt contract. The LLM is a
      * runtime choice (Gemma 4 E2B on 6-8 Go), so its own identity is persisted
      * per summary, never stamped here. */
-    public static readonly CONTRACT_VERSION = 'encounter-summary@2.2.0';
+    public static readonly CONTRACT_VERSION = 'encounter-summary@2.3.0';
 
     /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
      * for the tokenizer and the prompt buffers. */
     public static readonly LLM_ESTIMATED_RAM_BYTES = 2_900_000_000;
-    /** The multi-block map returns one short factual paragraph and fits a smaller cap. */
-    public static readonly MAP_MAX_NEW_TOKENS = 250;
-    /** The single-pass summary and the merge keep the full prose budget. */
-    public static readonly MAX_NEW_TOKENS = 400;
+    /** The map asks for a 40-60 word paragraph: 180 tokens give comfortable
+     * headroom so the cap stays a loop guard, never a sentence cutter. */
+    public static readonly MAP_MAX_NEW_TOKENS = 180;
+    /** The single-pass summary and the merge target 60-100 words: 280 tokens
+     * let prompt v9 carry the concision while the cap stays an anti-loop guard. */
+    public static readonly MAX_NEW_TOKENS = 280;
     /** The measured winner of the free-text bench: a grounded summary where 1.0
      * drifted into invention. */
     public static readonly TEMPERATURE = 0.3;
@@ -52,12 +55,13 @@ export class EncounterSummaryStep implements Step {
     public readonly isCoveredByExistingTranscription = false;
     public readonly isAudioRequired = false;
     /** The summary contracts this one replaces: the cited-facts schema, the
-     * first free-text cuts and the bullet-map contracts up to prompt v7. */
+     * first free-text cuts, the bullet-map contracts and the verbose v8 prompt. */
     public readonly supersededVersions: readonly string[] = [
         'encounter-summary@1.0.0',
         'encounter-summary@1.1.0',
         'encounter-summary@2.0.0',
         'encounter-summary@2.1.0',
+        'encounter-summary@2.2.0',
     ];
     public readonly requirements: StepDemand = new StepDemand({
         capabilities: [LlmRunner.CAPABILITY],
@@ -205,7 +209,7 @@ export class EncounterSummaryStep implements Step {
             if (signal.aborted) {
                 return this.getEmptyBlock(plan);
             }
-            const text = await this.generate(system, user, runner, maxNewTokens, signal);
+            const text = await this.generate(system, user, runner, maxNewTokens, encounter.getLanguageTag(), signal);
             if (signal.aborted) {
                 return this.getEmptyBlock(plan);
             }
@@ -265,7 +269,14 @@ export class EncounterSummaryStep implements Step {
             if (signal.aborted) {
                 return null;
             }
-            const text = await this.generate(system, user, runner, EncounterSummaryStep.MAX_NEW_TOKENS, signal);
+            const text = await this.generate(
+                system,
+                user,
+                runner,
+                EncounterSummaryStep.MAX_NEW_TOKENS,
+                encounter.getLanguageTag(),
+                signal,
+            );
             if (signal.aborted) {
                 return null;
             }
@@ -292,7 +303,12 @@ export class EncounterSummaryStep implements Step {
             return;
         }
         const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
-        const proposals = await this.pseudonymSuggester.suggestOnRunner(runner, summaryText, encounter.getLanguageTag(), signal);
+        const proposals = await this.pseudonymSuggester.suggestOnRunner(
+            runner,
+            summaryText,
+            encounter.getLanguageTag(),
+            signal,
+        );
         if (signal.aborted || proposals.length === 0) {
             return;
         }
@@ -312,6 +328,7 @@ export class EncounterSummaryStep implements Step {
         user: string,
         runner: LlmRunner,
         maxNewTokens: number,
+        languageTag: string | null,
         signal: AbortSignal,
     ): Promise<string> {
         const tokens: string[] = [];
@@ -319,6 +336,7 @@ export class EncounterSummaryStep implements Step {
             runner.stop();
         };
         signal.addEventListener('abort', stopOnAbort, { once: true });
+        let nbGeneratedTokens = 0;
         try {
             const stats = await runner.generatePrompt(
                 system,
@@ -328,6 +346,7 @@ export class EncounterSummaryStep implements Step {
                     tokens.push(token);
                 },
             );
+            nbGeneratedTokens = stats.numTokens;
             this.logger.debug('[EncounterSummaryStep] llm call', {
                 promptTokens: stats.prefill.numTokens,
                 outputTokens: stats.numTokens,
@@ -337,8 +356,12 @@ export class EncounterSummaryStep implements Step {
         } finally {
             signal.removeEventListener('abort', stopOnAbort);
         }
+        const text = tokens.join('').trim();
+        if (nbGeneratedTokens < maxNewTokens) {
+            return text;
+        }
 
-        return tokens.join('').trim();
+        return EncounterSummaryStep.trimSentenceCutAtCeiling(text, languageTag);
     }
 
     private static getGenerationConfig(maxNewTokens: number): llm.LLMGenerationConfig {
@@ -349,6 +372,23 @@ export class EncounterSummaryStep implements Step {
             topK: EncounterSummaryStep.TOP_K,
             topP: EncounterSummaryStep.TOP_P,
         };
+    }
+
+    /** A reply that reached the token ceiling may stop mid-sentence: the
+     * sentence segmenter drops the last, potentially incomplete segment; a
+     * single segment becomes empty so the block retries instead of persisting
+     * a fragment. */
+    private static trimSentenceCutAtCeiling(text: string, languageTag: string | null): string {
+        const segmenter = new Segmenter(languageTag ?? undefined, { granularity: 'sentence' });
+        const segments = [...segmenter.segment(text)].map((segment) => segment.segment);
+        if (segments.length < 2) {
+            return '';
+        }
+
+        return segments
+            .slice(0, segments.length - 1)
+            .join('')
+            .trim();
     }
 }
 

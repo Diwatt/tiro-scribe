@@ -40,6 +40,7 @@ const TWO_TURNS = (): SpeechTurn[] => [
 class FakeLlmRunner {
     public readonly calls: Array<{ system: string; user: string; config: unknown }> = [];
     public readonly stop = jest.fn();
+    public numTokens = 1;
     private readonly gate: Promise<void> | null;
     private readonly replies: string[];
 
@@ -68,7 +69,7 @@ class FakeLlmRunner {
 
         return {
             durationMs: 1,
-            numTokens: 1,
+            numTokens: this.numTokens,
             prefill: { durationMs: 1, numTokens: 10, tokensPerSecond: 1 },
             tokensPerSecond: 1,
         };
@@ -368,14 +369,14 @@ describe(EncounterSummaryStep, () => {
 
         expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt(new PromptLanguage()).getSystemSinglePassSummaryPrompt('fr'));
         expect(runner.calls[0].system).toContain('Summarize this therapy session excerpt in French.');
-        expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 400 }));
+        expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 280 }));
         expect(runner.calls[0].user).toContain('T: comment ça va ?');
         expect(runner.calls[0].user).toContain('P: je dors mal');
         expect(runner.calls[0].user).not.toContain('turn-a');
         expect(runner.calls[0].user).not.toContain('[');
     });
 
-    it('uses the prose map prompt and the 250-token cap on a multi-block encounter, then the prose merge at 400', async () => {
+    it('uses the prose map prompt and the 180-token cap on a multi-block encounter, then the prose merge at 280', async () => {
         const repository = new FakeRepository();
         const longText = 'a'.repeat(Math.floor(EncounterSummaryPlanner.CHAR_BUDGET / 2) + 10);
         repository.transcription = makeTranscription([
@@ -393,24 +394,25 @@ describe(EncounterSummaryStep, () => {
         expect(runner.calls).toHaveLength(3);
         expect(runner.calls[0].system).toBe(new EncounterSummaryPrompt(new PromptLanguage()).getSystemMapSummaryPrompt('fr'));
         expect(runner.calls[0].system).toContain(
-            'Summarize this therapy session excerpt in French in one concise paragraph (4 to 6 sentences)',
+            'Summarize this therapy session excerpt in French in one short paragraph (2 to 3 sentences, 40 to 60 words)',
         );
         expect(runner.calls[0].system).toContain('Always refer to the patient in the third person.');
         expect(runner.calls[0].system).not.toContain('Extract 5 to 7');
-        expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 250 }));
-        expect(runner.calls[1].config).toEqual(expect.objectContaining({ maxNewTokens: 250 }));
+        expect(runner.calls[0].config).toEqual(expect.objectContaining({ maxNewTokens: 180 }));
+        expect(runner.calls[1].config).toEqual(expect.objectContaining({ maxNewTokens: 180 }));
         expect(runner.calls[2].system).toBe(new EncounterSummaryPrompt(new PromptLanguage()).getSystemReducePrompt('fr'));
-        expect(runner.calls[2].config).toEqual(expect.objectContaining({ maxNewTokens: 400 }));
+        expect(runner.calls[2].config).toEqual(expect.objectContaining({ maxNewTokens: 280 }));
         expect(runner.calls[2].user).toContain('[block 1] Résumé prose du bloc 0.');
         expect(runner.calls[2].user).toContain('[block 2] Résumé prose du bloc 1.');
         expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', VALID_REPLY);
     });
 
-    it('stamps the prompt-v8 summary contract for invalidation without touching upstream steps', () => {
+    it('stamps the prompt-v9 summary contract for invalidation without touching upstream steps', () => {
         const step = makeStep(new FakeRepository(), makeResolver(true));
 
-        expect(EncounterSummaryStep.CONTRACT_VERSION).toBe('encounter-summary@2.2.0');
-        expect(step.modelVersion).toBe('encounter-summary@2.2.0');
+        expect(EncounterSummaryStep.CONTRACT_VERSION).toBe('encounter-summary@2.3.0');
+        expect(step.modelVersion).toBe('encounter-summary@2.3.0');
+        expect(step.supersededVersions).toContain('encounter-summary@2.2.0');
         expect(step.supersededVersions).toContain('encounter-summary@2.1.0');
         expect(step.supersededVersions).toContain('encounter-summary@2.0.0');
         expect(step.dependsOn).toEqual([StepKey.SpeakerAttribution, StepKey.Prosody]);
@@ -465,6 +467,85 @@ describe(EncounterSummaryStep, () => {
         expect(runner.calls).toHaveLength(2);
         expect((repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock).text).toBe(VALID_REPLY);
         expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('keeps a reply that stopped naturally below the token ceiling untouched, even without a final period', async () => {
+        const repository = new FakeRepository();
+        const runner = new FakeLlmRunner(['Le patient a parlé de son sommeil sans conclure']);
+
+        const cursor = await makeStep(repository, makeResolver(true)).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect(cursor).toBe(1);
+        expect((repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock).text).toBe(
+            'Le patient a parlé de son sommeil sans conclure',
+        );
+    });
+
+    it('drops only the cut last sentence when the reply reaches the token ceiling', async () => {
+        const repository = new FakeRepository();
+        const runner = new FakeLlmRunner([
+            'Le patient a parlé de son sommeil. Il a évoqué M. Dupont et ses souvenirs, etc. Et puis il a commencé à',
+        ]);
+        runner.numTokens = EncounterSummaryStep.MAX_NEW_TOKENS;
+
+        await makeStep(repository, makeResolver(true)).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect((repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock).text).toBe(
+            'Le patient a parlé de son sommeil. Il a évoqué M. Dupont et ses souvenirs, etc.',
+        );
+    });
+
+    it('retries when the ceiling-cut reply holds only one incomplete sentence', async () => {
+        const repository = new FakeRepository();
+        const runner = new FakeLlmRunner([
+            'Le patient a parlé de',
+            'Le patient a parlé de son sommeil. Et puis il a commencé à',
+        ]);
+        runner.numTokens = EncounterSummaryStep.MAX_NEW_TOKENS;
+        const logger = makeLogger();
+
+        const cursor = await makeStep(repository, makeResolver(true), logger).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect(cursor).toBe(1);
+        expect(runner.calls).toHaveLength(2);
+        expect((repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock).text).toBe(
+            'Le patient a parlé de son sommeil.',
+        );
+        expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('keeps a complete two-paragraph reply untouched', async () => {
+        const repository = new FakeRepository();
+        const reply = 'Le patient a parlé de son sommeil.\n\nIl a abordé ses longues nuits et un cauchemar récent.';
+        const runner = new FakeLlmRunner([reply]);
+
+        await makeStep(repository, makeResolver(true)).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect((repository.persistSummaryBlock.mock.calls[0][1] as SummaryBlock).text).toBe(reply);
     });
 
     it('persists an empty block rather than failing the encounter', async () => {
