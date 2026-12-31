@@ -4,34 +4,60 @@ Document de passation, à jour le 31/12/2026. Il commence par ce qui reste à fa
 
 ## À faire
 
-**1. Maintenant**
+Tous les écrans de la maquette sont codés (31/12/2026, non commité) et comparés cadre par cadre dans le code. **Aucun n'a encore été vu dans l'app** : c'est la première chose à faire.
+
+**1. Vérifier dans l'app**
 
 | Quoi | Ce qui bloque | Où |
 |---|---|---|
-| Onglet Voix : retirer les courbes brutes, et dire où en est l'apprentissage de sa voix | les bornes des échelles sont à régler sur de vraies séances | 3.3 |
-| Recherche dans les séances d'un sujet : un seul écran, sans codes de messagerie (lot A) | codé, non commité ; à vérifier dans l'app | 2.8 |
+| Tous les écrans, comparés à la maquette | un simulateur, un émulateur ou un appareil | 1 |
+| Onglet Voix : régler les bornes des trois échelles | de vraies séances | 3.3 |
+| Recherche : position de défilement au retour d'une séance | — | 2.8 |
+| Cercle de voix : seuils, deux voix, autonomie | un iPhone ou iPad et un Android | 2.7 |
+| Réouverture avec le kit | — | 2.10 |
 
-Les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
+**2. Remplacer les exemples par de vraies données**
 
-**2. Ensuite**
+Ces écrans existent, mais leur contenu est inventé en tout ou partie. Ils ne s'affichent **que dans les versions de développement** (`SampleContent.isShown()`), avec l'étiquette « Exemple ». Une version livrée ne les montre pas. Chaque fichier cité porte un bloc `TODO(data)` qui dit ce qui manque et comment brancher.
+
+| Écran | Ce qui est vrai | Ce qui est inventé | Il manque | Fichier |
+|---|---|---|---|---|
+| F6 Vos notes | la saisie, la séance, le sujet | rien, mais le texte s'efface à la fermeture de l'app | une note par séance dans la base chiffrée, effacée avec la séance | `DraftStore` |
+| F7 Comparer | les lignes des notes, les citations, les horodatages | les rapprochements et les thèmes | le moteur de comparaison, **l'avis MDR** | `ComparisonSample` |
+| G7 Synthèse | la base annoncée et les sources | les phrases et la durée | la génération sur le téléphone, son annulation, l'état du modèle, **l'avis MDR** | `AnswerSample` |
+| G7 Thèmes | le nombre de séances et les mois | les noms et les barres | les thèmes par séance, **l'avis MDR** | `ThemeFormatter` |
+| F3 Quand dans la séance | la mesure qui change | les positions sur la ligne | les moments de la séance, à enregistrer pendant l'analyse | `VoiceTabPresenter` |
+
+**L'avis MDR reste obligatoire avant toute diffusion** de F7 et de G7. Les écrans d'exemple n'y changent rien.
+
+**3. Données absentes, rien n'est affiché**
 
 | Quoi | Ce qui bloque | Où |
 |---|---|---|
-| Vérifier le cercle de voix sur appareil : seuils, deux voix, autonomie | un iPhone ou iPad et un Android | 2.7 |
-| Vérifier la réouverture avec le kit sur appareil | — | 2.10 |
 | Durée restante et « Reprendre » dans la file | aucune estimation ni relance côté pipeline | 3.2 |
-| « Quand dans la séance » | les moments de la séance ne sont pas enregistrés | 3.3 |
 | « Ne pas déranger » avant la séance | aucune capacité native | 2.1 |
 | Masquer les noms propres à l'export | aucun masquage fiable | 2.2 |
+| Pauses à l'intérieur d'un tour, repère de débit (F1) | pauses non enregistrées ; débit enregistré mais pas chargé | 3.1 |
+| « 3 hors habitude » sur une séance de l'accueil | le résultat n'est pas chargé par la liste | 3.1 |
+| Volume et échanges au fil des séances (G3) | absents de l'historique de la voix | 2.5 |
+| Mention « audio déjà détruit » (E3) | l'état de l'audio n'est pas chargé | 2.6 |
+| « Prévenir quand c'est prêt » (H5) | aucun réglage enregistré | 3.4 |
+| Liste d'appareils recommandés (A2) | aucune liste tenue à jour | 3.5 |
 
-**3. Avec J6**
+**4. À décider**
 
-| Quoi | Ce qui bloque | Où |
+Le code garde le choix de la première colonne tant que rien n'est tranché.
+
+| Dans l'app | Sur la maquette | Où |
 |---|---|---|
-| Écrire ses notes (F6) | rien : peut partir seul | 2.9 |
-| Comparer ses notes à la séance (F7) | avis MDR | 2.9 |
-| Synthèse à la demande (lot B) | avis MDR, et durée à mesurer sur appareil | 2.8 |
-| Thèmes qui reviennent (G7) | avis MDR | 2.8 |
+| G3 : une mesure à la fois, avec sa courbe | une ligne de séances, puis une petite courbe par aspect de la voix | 2.5 |
+| E2 : boutons l'un sous l'autre, et « Identifier et nommer » en plus | deux boutons côte à côte | 2.3 |
+| E2 : bandeau d'état pendant l'analyse, pourcentages dans la ligne d'avancement | absents | 2.3 |
+| E3 : retour « Retour » | « Séances » | 2.6 |
+| A6 : case pour la biométrie | absente | 3.5 |
+| A7 : titre en 30 | 34 sur un cadre, 30 sur l'autre | 2.4 |
+| C1 : une seule taille de titre et de carte d'enregistrement | les cadres diffèrent entre eux | 3.1 |
+| Pastilles de sujet à deux lettres | une lettre sur certains cadres | 3.1 |
 
 ## Livré
 
@@ -47,11 +73,14 @@ Les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
 | 2.5 Sa voix au fil des séances | `voice-history/[id].tsx`, `VoiceHistoryLoader` |
 | 2.6 Identification et nommage | `identify/[encounterId].tsx`, `VoiceIdentificationState`, `HomeSubjectCardLoader`, `PseudonymSuggester` |
 | 2.7 Cercle de voix | `RecordingLayout`, `VoiceLevelTracker`, `VoiceLevelCircle` |
-| 2.8 Recherche, lot A (codé, non commité) | `patient-search/[id].tsx`, `PatientSearchState` |
+| 2.8 Recherche, lot A | `patient-search/[id].tsx`, `PatientSearchState` |
+| 2.8 Synthèse et thèmes (**exemples**, développement seulement) | `Synthesis/StageState`, `StageSection`, `ThemeFormatter`, `PatientThemeList` |
+| 2.9 Notes et comparaison (**exemples**, développement seulement) | `encounter-note/[id].tsx`, `note-comparison/[id].tsx`, `DraftState`, `ComparisonState` |
 | 2.10 Rouvrir avec le kit | `kit-code.tsx`, `kit-new-password.tsx`, `kit-missing.tsx`, `KitRecoveryState` |
+| 3.3 Onglet Voix sans courbes, apprentissage de la voix (non commité) | `VoiceTabPresenter`, `VoiceLearningCard`, `VoiceMeasureScaleList`, `EarlierEncounterFormatter` |
 | 3 Corrections des écrans déjà branchés | accueil, séance, sujets, réglages, démarrage, textes |
 
-« Livré » reprend les statuts donnés à la livraison. La relecture du 30/12 a porté sur l'accueil, la file, le suivi et la séance, pas sur les autres écrans.
+« Livré » reprend les statuts donnés à la livraison. La relecture du 31/12 a comparé tous les cadres au code ; les écarts corrigés ce jour-là ne sont ni commités ni vus dans l'app.
 
 ## 0. À lire avant de commencer
 
@@ -60,7 +89,7 @@ Les trois points du 30/12 (2.11, 2.12, 3.1) sont livrés.
 - Canvas : [Tiro Scribe — design V1](https://claude.ai/artifact/UgcLhgJ9aMoScgJqbnnj97), page **« App V1 »**. Une lettre par parcours : A premier lancement, B ouvrir le coffre, C accueil, D enregistrer, E transcrire et reconnaître, F lire une séance, G sujets, H réglages. Même numéro = même écran dans un autre état.
 - La recherche sémantique (2.8, cadres G4 à G7) et les notes comparées (2.9, cadres F6 et F7) **font partie de la V1** : jalon J6, spécifié dans [EMBEDDINGS.md](EMBEDDINGS.md).
 - Si vous n'avez pas accès au canvas, ce document suffit : les textes y sont recopiés. Pour 2.8 à 2.12, tailles et couleurs suivent les jetons ci-dessous et les écrans voisins.
-- Les cadres à coder portent « À CODER » dans leur titre. La liste complète, avec l'état de chaque écran, est en 1.
+- Certains titres de cadre du canvas disent encore « À CODER » : c'est l'état donné en 1 qui compte. La liste complète, avec l'état de chaque écran, est en 1.
 - Les noms (« Sujet Lotus »), dates et chiffres des maquettes sont des exemples. Ne les écrivez pas en dur.
 
 ### Les limites du travail
@@ -91,7 +120,7 @@ Un sujet garde la même couleur partout, avant et après son nommage : la couleu
 
 ## 1. Tous les cadres de la maquette
 
-Relevé du 30/12/2026.
+Relevé du 31/12/2026. « Exemple » : écran codé, contenu inventé en tout ou partie, visible en développement seulement.
 
 | N° | Écran | Cadre | État | Section |
 |---|---|---|---|---|
@@ -136,16 +165,16 @@ Relevé du 30/12/2026.
 | F1 | Transcription | `app/EncounterTranscript` | Livré | 3.1 |
 | F1 | Transcription — analyse en cours | `app/EncounterInProgress` | Livré | 2.11 |
 | F1 | Transcription — la ligne d’avancement | `app/EncounterProgressStates` | Livré | 2.11 |
-| F2 | Voix | `prosody/CSummary` | À corriger : retirer les courbes | 3.3 |
-| F2 | Voix — pas encore assez de séances | `prosody/VoiceLearning` | À coder | 3.3 |
-| F2 | Voix — autres cas | `prosody/CStates` | Livré, reste : première séance, noms des chiffres, texte « Rien ne change » | 3.3 |
-| F3 | Détail d’un changement | `prosody/CDetail` | Livré, reste : « Quand dans la séance » | 3.3 |
-| F4 | Résumé | `app/EncounterSummary` | Livré, reste : « Vos notes » | 2.9 |
+| F2 | Voix | `prosody/CSummary` | Codé, à vérifier dans l’app | 3.3 |
+| F2 | Voix — pas encore assez de séances | `prosody/VoiceLearning` | Codé, bornes des échelles à régler | 3.3 |
+| F2 | Voix — autres cas | `prosody/CStates` | Codé, à vérifier dans l’app | 3.3 |
+| F3 | Détail d’un changement | `prosody/CDetail` | Livré ; « Quand dans la séance » : exemple | 3.3 |
+| F4 | Résumé | `app/EncounterSummary` | Livré ; rangée « Vos notes » : exemple | 2.9 |
 | F4 | Résumé — autres cas | `app/SummaryStates` | Livré | 2.12 |
 | F5 | Exporter | `v1/Export` | Livré, reste : masquage des noms propres, pas dessiné | 2.2 |
-| F6 | Vos notes | `notes/EncounterNotes` | **À coder** | 2.9 |
-| F7 | Vos notes et la séance | `notes/NotesCompared` | **À coder** | 2.9 |
-| F7 | Vos notes et la séance — autres cas | `notes/NotesStates` | **À coder** | 2.9 |
+| F6 | Vos notes | `notes/EncounterNotes` | Exemple | 2.9 |
+| F7 | Vos notes et la séance | `notes/NotesCompared` | Exemple | 2.9 |
+| F7 | Vos notes et la séance — autres cas | `notes/NotesStates` | Exemple | 2.9 |
 | G1 | Sujets | `v1/Subjects` | Livré | — |
 | G2 | Fiche d’un sujet | `v1/Subject` | Livré ; nouveau libellé et icônes codés, à vérifier dans l’app | 2.8 |
 | G3 | Sa voix au fil des séances | `prosody/CSubjectVoice` | Livré | 2.5 |
@@ -153,11 +182,11 @@ Relevé du 30/12/2026.
 | G4 | Chercher — autres cas | `search/SearchStates` | Codé, à vérifier dans l’app | 2.8 |
 | G5 | Résultats : passages | `search/SubjectAsk` | Codé, à vérifier dans l’app | 2.8 |
 | G6 | Résultats : au fil des séances | `search/SubjectEvolution` | Codé, à vérifier dans l’app | 2.8 |
-| G7 | Synthèse : au départ, et thèmes | `search/SynthesisStart` | Attend l’avis MDR, ne pas coder | 2.8 |
-| G7 | Synthèse : depuis les passages | `search/SynthesisPassages` | Attend l’avis MDR, ne pas coder | 2.8 |
-| G7 | Synthèse : en cours | `search/SynthesisRunning` | Attend l’avis MDR, ne pas coder | 2.8 |
-| G7 | Synthèse : prête | `search/SynthesisAnswer` | Attend l’avis MDR, ne pas coder | 2.8 |
-| G7 | Synthèse : autres cas | `search/SynthesisStates` | Attend l’avis MDR, ne pas coder | 2.8 |
+| G7 | Synthèse : au départ, et thèmes | `search/SynthesisStart` | Exemple, avis MDR requis | 2.8 |
+| G7 | Synthèse : depuis les passages | `search/SynthesisPassages` | Exemple, avis MDR requis | 2.8 |
+| G7 | Synthèse : en cours | `search/SynthesisRunning` | Exemple, avis MDR requis | 2.8 |
+| G7 | Synthèse : prête | `search/SynthesisAnswer` | Exemple, avis MDR requis | 2.8 |
+| G7 | Synthèse : autres cas | `search/SynthesisStates` | Exemple, avis MDR requis ; ces cas n’apparaissent pas encore dans l’app | 2.8 |
 | H1 | Réglages | `v1/Settings` | Livré | — |
 | H2 | Votre profil | `v1/SettingsProfile` | Livré | — |
 | H3 | Sécurité | `v1/Security` | Livré | — |
@@ -539,9 +568,9 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 
 ### 2.8 Chercher dans les séances d'un sujet
 
-**Statut (31/12/2026) : lot A codé, non commité, à vérifier dans l'app** (dont la position de défilement au retour d'une séance). Lot A, la recherche : peut partir seul. Lot B, la synthèse : avis MDR requis avant livraison ([EMBEDDINGS.md](EMBEDDINGS.md), étape 8) ; d'ici là, aucune trace de la synthèse dans l'app. Les barres de thèmes attendent le même avis. Fichiers : `app/main/(patients)/patient-search/[id].tsx`, `PatientSearchState`, `PatientSearchPresenter`, `EmbeddingIndexPreparer`, `TranscriptSearch`.
+**Statut (31/12/2026) : lot A livré, à vérifier dans l'app** (dont la position de défilement au retour d'une séance). **Lot B, la synthèse, et thèmes : écrans codés avec des exemples, en développement seulement.** Avis MDR requis avant livraison ([EMBEDDINGS.md](EMBEDDINGS.md), étape 8) ; d'ici là, aucune trace dans une version livrée. Fichiers : `app/main/(patients)/patient-search/[id].tsx`, `PatientSearchState`, `PatientSearchPresenter`, `EmbeddingIndexPreparer`, `TranscriptSearch`.
 
-**Cadres.** G2, G4, G5 et G6 montrent le lot A. G7 montre le lot B et les barres de thèmes : ne rien en coder avant l'avis MDR. En cas d'écart, cette section fait foi.
+**Cadres.** G2, G4, G5 et G6 montrent le lot A. G7 montre le lot B et les barres de thèmes. En cas d'écart, cette section fait foi.
 
 **But.** Retrouver ce qui a été dit, et quand. La recherche est immédiate et montre des citations. La synthèse est un second geste, toujours demandé, jamais automatique.
 
@@ -557,6 +586,10 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 6. **Autres cas**, dans la page, sous le champ : aucun résultat (raison et piste ; la phrase sur les résumés n'apparaît qu'avec le lot B), une seule séance (pas d'onglet chronologique), modèle absent (champ désactivé, accès aux modèles), échec (« Réessayer »).
 
 #### Lot B : la synthèse à la demande
+
+**Ce qui marche déjà** (`Synthesis/StageState`) : la base annoncée, le choix entre passages et résumés, l'annulation, l'arrêt à la recherche suivante, le contrôle du numéro de source, l'ouverture d'une source. **Ce qui est joué** (`AnswerSample`) : le texte et deux durées fixes. Les phrases d'exemple disent elles-mêmes qu'elles sont des exemples.
+
+**Reste à brancher** : quelles séances ont un résumé (aujourd'hui, les 5 dernières séances sont prises), modèle absent ou occupé, échec, « Plus long que prévu ». Leurs textes et leurs cartes existent (`StagePresenter.getUnavailableView`, `getSlowView`) ; rien ne les déclenche. Un seul de ces cas peut apparaître : « Pas de réponse appuyée sur ses séances. »
 
 1. **La base est dite avant de lancer.** Depuis des résultats : ces passages, 4 au plus, dans une carte placée après les trois premiers. Au départ ou sans résultat : les résumés de ses 5 dernières séances résumées. L'app ne devine pas le type de question ; « Partir plutôt de ses résumés » change de base. Champ vide : « Sujets abordés récemment ». Une seule séance : pas de synthèse, un lien vers son résumé.
 2. **Durée.** « environ une minute », à ajuster après mesure sur appareil, chargement compris.
@@ -578,7 +611,8 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 | Préparation | `PatientPreparationNotice` | Réduire à une ligne |
 | Autres cas | `Panel` | Dans la page, à la place de `PatientNoticeScreen` |
 | Écran | `PatientSearchScreen` | Réunit départ, passages et chronologie |
-| Synthèse (lot B) | `Synthesis/LaunchCard`, `ProgressCard`, `AnswerCard`, `SourceRow` | À créer dans `src/Screen/PatientSearch/` |
+| Synthèse (lot B) | `src/Screen/PatientSearch/Synthesis/`, réuni par `StageSection` | Codé |
+| Thèmes | `PatientThemeList` | Codé, exemples |
 
 #### Textes
 
@@ -625,7 +659,11 @@ Les nombres et les dates sont des exemples. L'interface n'emploie ni « IA », n
 
 ### 2.9 Vos notes et la séance
 
-**Statut (30/12/2026) : à coder avec J6** ([EMBEDDINGS.md](EMBEDDINGS.md) § 8, résumé comparé).
+**Statut (31/12/2026) : écrans codés, en développement seulement** ([EMBEDDINGS.md](EMBEDDINGS.md) § 8, résumé comparé). Les notes ne sont pas enregistrées et la comparaison est un exemple.
+
+- **Notes** (`DraftStore`) : le texte vit en mémoire et s'efface à la fermeture de l'app. L'écran le dit : « Non enregistré » à la place d'« Enregistré », et « Écran d'essai : ces notes s'effacent à la fermeture de l'app. » en pied. Une fois la base branchée, `isPersisted()` répond vrai et les textes de la maquette reviennent d'eux-mêmes.
+- **Comparaison** (`ComparisonSample`) : citations et horodatages viennent de la transcription ; les rapprochements et les thèmes sont inventés. « Ouvrir dans la séance » et « Ajouter à mes notes » fonctionnent.
+- Écarts voulus avec la maquette : un indicateur d'attente au lieu d'une barre à 40 %, faute d'avancement réel ; « La comparaison attend la transcription » ne promet pas que les notes sont enregistrées.
 
 | Cadre | Maquette | Rôle |
 |---|---|---|
@@ -653,14 +691,14 @@ Les nombres et les dates sont des exemples. L'interface n'emploie ni « IA », n
 | Aucune différence | « Tout se retrouve des deux côtés », « Aucune différence entre vos notes et la transcription. » |
 | Échec | « La comparaison n'a pas abouti », « Vos notes et la séance sont intactes. », « Réessayer » |
 
-**À décider avant de coder.** La comparaison demande un avis MDR avant diffusion. F6 peut être livré seul : dans ce cas, masquer « Comparer avec la séance » et écrire « Les écrire et les garder avec la séance » sous « Vos notes » en F4.
+**Avant de livrer.** La comparaison demande un avis MDR avant diffusion. F6 peut être livré seul, une fois les notes enregistrées : dans ce cas, masquer « Comparer avec la séance » et écrire « Les écrire et les garder avec la séance » sous « Vos notes » en F4.
 
 **Terminé quand**
 
 - [ ] Une note survit à la fermeture de l'app et reste liée à sa séance.
 - [ ] Chaque citation de F7 existe dans la transcription, au bon horodatage.
 - [ ] Une séance sans différence le dit simplement.
-- [ ] Les quatre autres cas ont leur story et leur test.
+- [x] Les quatre autres cas ont leur story et leur test.
 
 ### 2.10 Rouvrir le coffre avec le kit
 
@@ -728,11 +766,11 @@ Les écarts relevés le 27/12 sont corrigés. Il reste les points ci-dessous, et
 
 ### 3.3 Onglet Voix
 
-**À coder (31/12)** — cadres `prosody/VoiceLearning`, `prosody/CSummary`, `prosody/CStates`.
+**Codé (31/12), à vérifier dans l'app** — cadres `prosody/VoiceLearning`, `prosody/CSummary`, `prosody/CStates`. Les bornes des échelles sont provisoires (`EarlierEncounterFormatter`, bloc `TODO(calibration)`).
 
-**But.** Comprendre l'onglet sans connaître les mesures. Aujourd'hui, trois courbes brutes (hauteur, débit, volume) s'affichent dans tous les cas, sans rien à quoi les comparer. La maquette ne les a jamais montrées.
+**But.** Comprendre l'onglet sans connaître les mesures. Les trois courbes brutes (hauteur, débit, volume), sans rien à quoi les comparer, ont été retirées.
 
-1. **Retirer `VoiceCurveList`** de l'onglet, dans tous les cas, et la section « Au fil de la séance » avec ses textes.
+1. **Pas de courbe brute** dans l'onglet, dans aucun cas.
 2. **Pas encore assez de séances** (`VoiceLearning`), de haut en bas :
    - Carte : « On apprend encore sa voix habituelle. », cinq segments (`HabitStatus.REQUIRED_ENCOUNTERS`), puis « 4 séances sur 5. Encore 1 avant de pouvoir dire ce qui change. »
    - Dans la même carte, si une séance d'avant est écartée : « 1 séance ne compte pas », sa date et sa raison. À plusieurs : « 2 séances ne comptent pas », avec la date et la raison de la plus récente. La rangée ouvre « Sa voix au fil des séances ». Sans séance écartée, pas de rangée. `VoiceHistoryLoader` donne déjà la raison par séance.
@@ -744,13 +782,13 @@ Les écarts relevés le 27/12 sont corrigés. Il reste les points ci-dessous, et
 6. **Les chiffres, une fois ouverts** : « Hauteur de voix » et non « Hauteur médiane », « Débit de parole » avec « sans compter les pauses », « Longues pauses » avec « plus de 2 secondes ». Pas de « méd. », « articulation » ni « relatif » dans l'onglet.
 7. **Rien ne change** : « Hauteur, débit, pauses et qualité de la voix dans son habitude. » Volume et échanges ne sont pas comparés, le texte ne les cite plus.
 
-**Reste ensuite** : « Quand dans la séance » (`prosody/CDetail`).
+**« Quand dans la séance »** (`prosody/CDetail`) : la ligne est dessinée avec des positions d'exemple, pour les longues pauses et en développement seulement. Il manque les moments de la séance.
 
 **Règles en place** : pas de registre de parole ni de mot qui juge la personne. Deux changements se nomment dans une phrase ; à partir de trois, « et 2 autres changements ». Rien ne change : coche verte et une phrase.
 
 ### 3.4 Réglages
 
-Rien ne reste. Les rangées sans effet (verrouillage automatique, mot de passe, kit, langue) restent masquées jusqu'à leur branchement.
+**Reste** : « Prévenir quand c'est prêt » (H5). Les rangées sans effet (verrouillage automatique, mot de passe, kit, langue) restent masquées jusqu'à leur branchement.
 
 ### 3.5 Démarrage
 
@@ -776,6 +814,7 @@ Vouvoiement partout, français et anglais à jour ensemble.
 | Registres de parole ? | Retirés — 3.3 |
 | Nom d'un sujet | Pseudonyme numéroté + `memorableLabel` symbolique optionnel, proposé par le LLM local — 2.6 |
 | Quand peut-on ouvrir une séance ? | Dès que le texte et les locuteurs sont prêts, sans attendre la voix ni le résumé (30/12/2026) — 2.11 |
+| Que montrer quand la donnée n'existe pas encore ? | Un exemple étiqueté, en développement seulement ; rien dans une version livrée (31/12/2026) |
 
 **En cas d'écart, ce document l'emporte sur la maquette.** Une option qui ne fonctionne pas encore n'y est pas dessinée : « Ne pas déranger » (2.1), « Masquer les noms propres » (2.2), durée restante et « Reprendre » (3.2).
 
