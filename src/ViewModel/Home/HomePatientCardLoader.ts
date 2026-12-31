@@ -51,7 +51,10 @@ export class HomePatientCardLoader {
             if (!(await this.confirmationReader.isVoiceConfirmationNeeded(patient))) {
                 continue;
             }
-            const closest = await this.confirmationReader.findClosestConfirmedPatient(encounter, patientId);
+            const closest = await this.confirmationReader.findClosestConfirmedPatient(
+                await this.getSuggestedEncounter(encounter, patientId),
+                patientId,
+            );
 
             return new LoadedHomePatientCard(
                 HomePatientCardKind.NewVoice,
@@ -62,6 +65,17 @@ export class HomePatientCardLoader {
         }
 
         return null;
+    }
+
+    /** The encounter carrying the suggestion, the newest one when none does: a
+     * provisional subject may group several sessions. */
+    private async getSuggestedEncounter(encounter: Encounter, patientId: string): Promise<Encounter> {
+        if (encounter.getSuggestedPatientId() !== null) {
+            return encounter;
+        }
+        const encounters = await this.encounterRepository.findByPatient(patientId);
+
+        return encounters.find((candidate) => candidate.getSuggestedPatientId() !== null) ?? encounter;
     }
 
     /** The first subject of the app, once its first summary is complete and it has no label yet. */

@@ -576,6 +576,30 @@ describe('EncounterRepository provisional confirmation', () => {
         await orm.close(true);
     });
 
+    test('confirmProvisionalPatient clears the suggestion on every encounter of the patient', async () => {
+        const { orm, repository, therapistUuid } = await makeProvisionalOrm();
+        await orm.em.upsert(makePatient('patient-provisional', { isConfirmed: false }));
+        await orm.em.upsert(makeProvisionalEncounter(therapistUuid, 'patient-provisional', 'patient-candidate'));
+        await orm.em.upsert(
+            new Encounter({
+                uuid: 'enc-second',
+                therapistId: therapistUuid,
+                patientId: 'patient-provisional',
+                suggestedPatientId: 'patient-candidate',
+            }),
+        );
+        await orm.em.flush();
+
+        await repository.confirmProvisionalPatient('enc-provisional');
+
+        const fork = orm.em.fork();
+        const storedSecond = await fork.findOne(Encounter, { uuid: 'enc-second' });
+        const storedPatient = await fork.findOne(Patient, { uuid: 'patient-provisional' });
+        expect(storedSecond?.getSuggestedPatientId()).toBeNull();
+        expect(storedPatient?.getIsConfirmed()).toBe(true);
+        await orm.close(true);
+    });
+
     test('confirmProvisionalPatient keeps an already confirmed patient confirmed', async () => {
         const { orm, repository, therapistUuid } = await makeProvisionalOrm();
         await orm.em.upsert(makePatient('patient-confirmed', { isConfirmed: true }));
@@ -647,7 +671,7 @@ describe('EncounterRepository provisional confirmation', () => {
         await orm.close(true);
     });
 
-    test('reassignPatientAndPruneProvisional keeps the provisional when it still carries another encounter', async () => {
+    test('reassignPatientAndPruneProvisional moves every encounter of a multi-session provisional and prunes it', async () => {
         const { orm, repository, therapistUuid } = await makeProvisionalOrm();
         await orm.em.upsert(makePatient('patient-target', { displayRank: 1 }));
         await orm.em.upsert(
@@ -659,6 +683,7 @@ describe('EncounterRepository provisional confirmation', () => {
                 uuid: 'enc-other',
                 therapistId: therapistUuid,
                 patientId: 'patient-provisional',
+                suggestedPatientId: 'patient-candidate',
             }),
         );
         await orm.em.flush();
@@ -666,9 +691,12 @@ describe('EncounterRepository provisional confirmation', () => {
         await repository.reassignPatientAndPruneProvisional('enc-provisional', 'patient-target');
 
         const fork = orm.em.fork();
-        expect(await fork.findOne(Patient, { uuid: 'patient-provisional' })).not.toBeNull();
+        expect(await fork.findOne(Patient, { uuid: 'patient-provisional' })).toBeNull();
         const storedOther = await fork.findOne(Encounter, { uuid: 'enc-other' });
-        expect(storedOther?.getPatientId()).toBe('patient-provisional');
+        expect(storedOther?.getPatientId()).toBe('patient-target');
+        expect(storedOther?.getSuggestedPatientId()).toBeNull();
+        const storedTarget = await fork.findOne(Patient, { uuid: 'patient-target' });
+        expect(storedTarget?.getBiocodeWeight()).toBe(2);
         await orm.close(true);
     });
 

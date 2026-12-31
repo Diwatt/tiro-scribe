@@ -641,13 +641,15 @@ describe('AnalysisState new-voice confirmation', () => {
         expect(viewOf(state).stages[5].state).toBe(AnalysisStageStatus.Ask);
     });
 
-    it('keeps the confirmation card off a provisional patient with several encounters', async () => {
+    it('shows the confirmation card on a provisional patient with several encounters', async () => {
         const other = new Encounter({ therapistId: 'therapist-1', uuid: 'enc-other', patientId: 'patient-a' });
         const { state } = makeConfirmationState({ patientEncounters: [makeEncounter(), other] });
 
         await state.load(ENCOUNTER_UUID);
 
-        expect(viewOf(state).patientConfirmation).toBeNull();
+        const reading = viewOf(state);
+        expect(reading.patientConfirmation?.closestPatientName).toBe(patientFormatter.getPseudonym(2));
+        expect(reading.stages[5].state).toBe(AnalysisStageStatus.Ask);
     });
 
     it('keeps the confirmation card off a confirmed patient', async () => {

@@ -189,7 +189,7 @@ describe('HomePatientCardLoader', () => {
         expect((await loader.load())?.encounter.getUuid()).toBe('enc-prov');
     });
 
-    it('skips a provisional patient that carries several encounters', async () => {
+    it('shows the newest encounter of a provisional patient that carries several encounters', async () => {
         const newerEncounter = makeEncounter('enc-prov-newer', PROVISIONAL.uuid, '2026-11-10T10:30:00Z');
         const olderEncounter = makeEncounter('enc-prov-older', PROVISIONAL.uuid, '2026-11-04T10:30:00Z');
         const loader = makeLoader({
@@ -197,7 +197,28 @@ describe('HomePatientCardLoader', () => {
             encountersNewestFirst: [newerEncounter, olderEncounter],
         });
 
-        expect(await loader.load()).toBeNull();
+        const card = await loader.load();
+
+        expect(card?.kind).toBe(HomePatientCardKind.NewVoice);
+        expect(card?.encounter).toBe(newerEncounter);
+    });
+
+    it('reads the suggestion carried by an older encounter of the same provisional', async () => {
+        const newerEncounter = makeEncounter('enc-prov-newer', PROVISIONAL.uuid, '2026-11-10T10:30:00Z');
+        const olderEncounter = makeEncounter(
+            'enc-prov-older',
+            PROVISIONAL.uuid,
+            '2026-11-04T10:30:00Z',
+            CONFIRMED_FIRST.uuid,
+        );
+        const loader = makeLoader({
+            patients: [CONFIRMED_FIRST, PROVISIONAL],
+            encountersNewestFirst: [newerEncounter, olderEncounter],
+        });
+
+        const card = await loader.load();
+
+        expect(card?.closest).toEqual(new NumberedPatient(CONFIRMED_FIRST.uuid, 1));
     });
 
     it('prefers the provisional card over the first-name card', async () => {

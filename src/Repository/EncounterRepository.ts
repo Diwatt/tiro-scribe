@@ -468,23 +468,36 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
     }
 
     /** « Nouveau sujet »: confirms the provisional patient of the encounter and
-     * clears the proposed candidate. One serialized write unit. */
+     * clears the proposed candidate on every encounter the patient carries. One
+     * serialized write unit. */
     public async confirmProvisionalPatient(encounterId: string): Promise<void> {
         const touched = await this.runWrite(async (entityManager) => {
             const encounter = await this.findEncounterOrThrow(entityManager, encounterId);
             const patientId = encounter.getPatientId();
             const patient = patientId === null ? null : await entityManager.findOne(Patient, { uuid: patientId });
-            if (patient != null && !patient.getIsConfirmed()) {
+            const updatedAt = dayjs.utc();
+            if (patient === null) {
+                encounter.setSuggestedPatientId(null);
+                encounter.setUpdatedAt(updatedAt);
+                entityManager.persist(encounter);
+                await entityManager.flush();
+
+                return [encounter];
+            }
+            if (!patient.getIsConfirmed()) {
                 patient.setIsConfirmed(true);
-                patient.setUpdatedAt(dayjs.utc());
+                patient.setUpdatedAt(updatedAt);
                 entityManager.persist(patient);
             }
-            encounter.setSuggestedPatientId(null);
-            encounter.setUpdatedAt(dayjs.utc());
-            entityManager.persist(encounter);
+            const encounters = await entityManager.find(Encounter, { patientId: patient.getUuid() });
+            for (const candidate of encounters) {
+                candidate.setSuggestedPatientId(null);
+                candidate.setUpdatedAt(updatedAt);
+                entityManager.persist(candidate);
+            }
             await entityManager.flush();
 
-            return patient === null ? [encounter] : [encounter, patient];
+            return [patient, ...encounters];
         });
         for (const entity of touched) {
             await this.getEntityManager().refresh(entity);
@@ -508,13 +521,7 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
             const provisional =
                 previousPatientId === null || previousPatientId === targetPatientId
                     ? null
-                    : await this.absorbProvisionalPatient(
-                          entityManager,
-                          target,
-                          previousPatientId,
-                          encounterId,
-                          updatedAt,
-                      );
+                    : await this.absorbProvisionalPatient(entityManager, target, previousPatientId, updatedAt);
             await entityManager.flush();
 
             return provisional === null ? [encounter, target] : [encounter, target, provisional];
@@ -524,13 +531,12 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         }
     }
 
-    /** Folds a provisional patient into the target and removes it when no other
-     * encounter points at it; returns the provisional row when it was absorbed. */
+    /** Folds a provisional patient into the target, moves every encounter it
+     * carried to the target and removes the provisional. */
     private async absorbProvisionalPatient(
         entityManager: SqlEntityManager,
         target: Patient,
         provisionalPatientId: string,
-        encounterId: string,
         updatedAt: Dayjs,
     ): Promise<Patient | null> {
         const provisional = await entityManager.findOne(Patient, { uuid: provisionalPatientId });
@@ -541,10 +547,13 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         target.setUpdatedAt(updatedAt);
         entityManager.persist(target);
         const provisionalEncounters = await entityManager.find(Encounter, { patientId: provisionalPatientId });
-        const hasOtherEncounter = provisionalEncounters.some((candidate) => candidate.getUuid() !== encounterId);
-        if (!hasOtherEncounter) {
-            entityManager.remove(provisional);
+        for (const candidate of provisionalEncounters) {
+            candidate.setPatientId(target.getUuid());
+            candidate.setSuggestedPatientId(null);
+            candidate.setUpdatedAt(updatedAt);
+            entityManager.persist(candidate);
         }
+        entityManager.remove(provisional);
 
         return provisional;
     }

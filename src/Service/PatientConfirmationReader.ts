@@ -7,7 +7,7 @@ import { PatientIdentityReader } from './PatientIdentityReader';
 /**
  * PatientConfirmationReader - the one reading of the voice-confirmation rules:
  * a provisional voice waits for confirmation while its patient is unconfirmed
- * and carries a single encounter, and the encounter names its closest
+ * and carries at least one encounter, and the encounter names its closest
  * confirmed subject when the unique suggestion points to one.
  */
 export class PatientConfirmationReader {
@@ -36,9 +36,9 @@ export class PatientConfirmationReader {
     }
 
     /** A provisional voice waits for confirmation while its patient is
-     * unconfirmed and carries a single encounter. */
+     * unconfirmed and still carries at least one encounter. */
     public isAwaitingConfirmation(patient: Patient, patientEncounters: readonly Encounter[]): boolean {
-        return !patient.getIsConfirmed() && patientEncounters.length === 1;
+        return !patient.getIsConfirmed() && patientEncounters.length >= 1;
     }
 
     /** The same rule when the caller did not load the patient's encounters. */

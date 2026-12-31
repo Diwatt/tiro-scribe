@@ -63,7 +63,7 @@ describe('PatientConfirmationReader.isAwaitingConfirmation', () => {
         expect(reader.isAwaitingConfirmation(PROVISIONAL, [])).toBe(false);
     });
 
-    it('keeps a provisional patient carrying several encounters out of the confirmation', () => {
+    it('confirms a provisional patient carrying several encounters', () => {
         const { reader } = makeReader();
 
         expect(
@@ -71,7 +71,7 @@ describe('PatientConfirmationReader.isAwaitingConfirmation', () => {
                 makeEncounter(),
                 new Encounter({ therapistId: 'therapist-1', uuid: 'enc-2', patientId: PROVISIONAL.uuid }),
             ]),
-        ).toBe(false);
+        ).toBe(true);
     });
 });
 
@@ -95,12 +95,12 @@ describe('PatientConfirmationReader.isVoiceConfirmationNeeded', () => {
         expect(await reader.isVoiceConfirmationNeeded(PROVISIONAL)).toBe(true);
     });
 
-    it('is false for a provisional patient carrying several encounters', async () => {
+    it('is true for a provisional patient carrying several encounters', async () => {
         const { reader } = makeReader({
             patientEncounters: [makeEncounter(), makeEncounter()],
         });
 
-        expect(await reader.isVoiceConfirmationNeeded(PROVISIONAL)).toBe(false);
+        expect(await reader.isVoiceConfirmationNeeded(PROVISIONAL)).toBe(true);
     });
 });
 
