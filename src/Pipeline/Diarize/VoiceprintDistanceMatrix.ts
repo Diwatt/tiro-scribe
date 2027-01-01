@@ -1,5 +1,5 @@
 import type { ClusterMergePair } from './Value/ClusterMergePair';
-import type { VoiceprintVector } from './Value/PhraseVoiceprint';
+import type { VoiceprintVector } from './Value/VoiceprintVector';
 import type { VoiceClusterMembership } from './VoiceClusterMembership';
 
 /** The squared euclidean distance matrix of the voiceprints: built once from
@@ -60,8 +60,8 @@ export class VoiceprintDistanceMatrix {
 
     private static getSquaredDistance(left: VoiceprintVector, right: VoiceprintVector): number {
         let sum = 0;
-        for (let dimension = 0; dimension < left.length; dimension += 1) {
-            const gap = left[dimension] - right[dimension];
+        for (let dimension = 0; dimension < left.values.length; dimension += 1) {
+            const gap = left.values[dimension] - right.values[dimension];
             sum += gap * gap;
         }
 

@@ -20,6 +20,7 @@ import {
     MeasureHabitComparator,
     MeasureProvenance,
     MeasureTrendKind,
+    PauseInterval,
     PatientHabitHistoryLoader,
     ProsodyAggregate,
     ProsodyMeasureGroup,
@@ -31,7 +32,7 @@ import {
     ShiftDirection,
     TurnCoverage,
 } from '@/Pipeline';
-import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
+import type { EncounterProsodyMeasurementLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyMeasurementLoader';
 
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 
@@ -56,10 +57,15 @@ const readingOf = (
         hasSufficientVoicedCoverage?: boolean;
         signalToNoiseDb?: number | null;
         deviceModel?: string;
+        longPauses?: readonly PauseInterval[];
     } = {},
 ): EncounterProsodyMeasurement =>
     new EncounterProsodyMeasurement(
-        new ProsodyAggregate(new Map(Object.entries(values) as [ProsodyMeasureKind, number][]), null),
+        new ProsodyAggregate(
+            new Map(Object.entries(values) as [ProsodyMeasureKind, number][]),
+            null,
+            overrides.longPauses ?? [],
+        ),
         [],
         new EncounterTimeline(600_000, overrides.spokenMs ?? 300_000),
         new TurnCoverage(
@@ -88,7 +94,7 @@ const makeAnalysis = (
     qualityByEncounterId?: (encounterId: string) => EncounterAcousticQuality,
 ): { comparator: EncounterProsodyComparator; read: jest.Mock } => {
     const read = jest.fn(async (encounter: Encounter) => readings.get(encounter.getUuid()) as EncounterProsodyMeasurement);
-    const readingLoader = { load: read } as unknown as EncounterProsodyReadingLoader;
+    const measurementLoader = { load: read } as unknown as EncounterProsodyMeasurementLoader;
     const qualityOf = (encounterId: string): EncounterAcousticQuality =>
         qualityByEncounterId?.(encounterId) ??
         new EncounterAcousticQuality({ encounterId, signalToNoiseDb: 20, deviceModel: 'Pixel 10a' });
@@ -128,13 +134,13 @@ const makeAnalysis = (
     );
     const habitHistoryLoader = new PatientHabitHistoryLoader(
         { findComparableHistory, findMostRecentComparableDeviceModel } as unknown as EncounterRepository,
-        readingLoader,
+        measurementLoader,
         new EncounterComparability(),
     );
 
     return {
         comparator: new EncounterProsodyComparator(
-            readingLoader,
+            measurementLoader,
             habitHistoryLoader,
             new MeasureHabitComparator(),
             new EncounterComparability(),
@@ -195,7 +201,20 @@ describe('EncounterProsodyComparator', () => {
             expect(measure.trend).toBeNull();
         }
         expect(voice.tracks.pitch.hasBand()).toBe(false);
-        expect(voice.session.durationMinutes).toBe(10);
+        expect(voice.session.durationMs).toBe(600_000);
+    });
+
+    it('hands the counted long pauses of the encounter to the session context', async () => {
+        const current = encounterOf('current', 12);
+        const pauses = [new PauseInterval(10_000, 13_500), new PauseInterval(60_000, 63_000)];
+        const readings = new Map([
+            ['current', readingOf({ [ProsodyMeasureKind.MedianPitch]: 180 }, { longPauses: pauses })],
+        ]);
+        const { comparator } = makeAnalysis([current], readings);
+
+        const voice = await comparator.compare(current);
+
+        expect(voice.session.longPauses).toEqual(pauses);
     });
 
     it('carries the encounter signal-to-noise ratio and device into the report', async () => {

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { TiroDsp, TiroDspUnavailableException } from 'tiro-dsp';
 import { PipelineException } from '@/Exception';
+import { VoiceprintVector } from '../../../src/Pipeline/Diarize/Value/VoiceprintVector';
 import { TwoVoiceClusterer } from '../../../src/Pipeline/Diarize/TwoVoiceClusterer';
 
 interface GeneratorSpec {
@@ -40,6 +41,9 @@ const generateVectors = (generator: GeneratorSpec, nbVectors: number, dimension:
     return vectors;
 };
 
+const voiceprintsOf = (vectors: readonly (readonly number[])[]): VoiceprintVector[] =>
+    vectors.map((vector) => VoiceprintVector.fromValues(vector));
+
 const forceTypeScriptReference = (): jest.SpyInstance => {
     return jest.spyOn(TiroDsp.prototype, 'splitVoiceprintsInTwoVoices').mockImplementation(() => {
         throw new TiroDspUnavailableException('TiroDsp native module is unavailable');
@@ -55,19 +59,21 @@ describe('TwoVoiceClusterer', () => {
         forceTypeScriptReference();
 
         expect(TwoVoiceClusterer.getClusterSides([])).toEqual([]);
-        expect(TwoVoiceClusterer.getClusterSides([[1, 0]])).toEqual([0]);
-        expect(TwoVoiceClusterer.getClusterSides([[1, 0], [0, 1]])).toEqual([0, 1]);
+        expect(TwoVoiceClusterer.getClusterSides(voiceprintsOf([[1, 0]]))).toEqual([0]);
+        expect(TwoVoiceClusterer.getClusterSides(voiceprintsOf([[1, 0], [0, 1]]))).toEqual([0, 1]);
     });
 
     it('splits three vectors with the lexicographic tie-breaking of the reference', () => {
         forceTypeScriptReference();
 
         expect(
-            TwoVoiceClusterer.getClusterSides([
-                [0, 0],
-                [1, 0],
-                [0, 1],
-            ]),
+            TwoVoiceClusterer.getClusterSides(
+                voiceprintsOf([
+                    [0, 0],
+                    [1, 0],
+                    [0, 1],
+                ]),
+            ),
         ).toEqual([0, 0, 1]);
     });
 
@@ -75,19 +81,23 @@ describe('TwoVoiceClusterer', () => {
         forceTypeScriptReference();
 
         expect(
-            TwoVoiceClusterer.getClusterSides([
-                [1, 0],
-                [1, 0],
-                [1, 0],
-            ]),
+            TwoVoiceClusterer.getClusterSides(
+                voiceprintsOf([
+                    [1, 0],
+                    [1, 0],
+                    [1, 0],
+                ]),
+            ),
         ).toEqual([0, 0, 1]);
         expect(
-            TwoVoiceClusterer.getClusterSides([
-                [1, 0],
-                [1, 0],
-                [1, 0],
-                [1, 0],
-            ]),
+            TwoVoiceClusterer.getClusterSides(
+                voiceprintsOf([
+                    [1, 0],
+                    [1, 0],
+                    [1, 0],
+                    [1, 0],
+                ]),
+            ),
         ).toEqual([0, 0, 0, 1]);
     });
 
@@ -102,7 +112,7 @@ describe('TwoVoiceClusterer', () => {
             const vectors = generateVectors(fixture.generator, goldenCase.nbVectors, goldenCase.dimension);
             const expected = Array.from(goldenCase.sides).map((side) => Number.parseInt(side, 10));
 
-            expect(TwoVoiceClusterer.getClusterSides(vectors)).toEqual(expected);
+            expect(TwoVoiceClusterer.getClusterSides(voiceprintsOf(vectors))).toEqual(expected);
         }
     });
 
@@ -111,17 +121,17 @@ describe('TwoVoiceClusterer', () => {
             .spyOn(TiroDsp.prototype, 'splitVoiceprintsInTwoVoices')
             .mockReturnValue(new Uint8Array([1, 0, 1]));
         const vectors = [
-            [1, 2, 3],
-            [4, 5, 6],
-            [7, 8, 9],
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
         ];
 
-        const sides = TwoVoiceClusterer.getClusterSides(vectors);
+        const sides = TwoVoiceClusterer.getClusterSides(voiceprintsOf(vectors));
 
         expect(clusterSpy).toHaveBeenCalledTimes(1);
         const [flattened, dimension] = clusterSpy.mock.calls[0];
         expect(dimension).toBe(3);
-        expect(Array.from(flattened as Float64Array)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        expect(Array.from(flattened as Float64Array)).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
         expect(sides).toEqual([1, 0, 1]);
     });
 
@@ -131,11 +141,13 @@ describe('TwoVoiceClusterer', () => {
         });
 
         expect(() =>
-            TwoVoiceClusterer.getClusterSides([
-                [1, 0],
-                [0, 1],
-                [1, 0],
-            ]),
+            TwoVoiceClusterer.getClusterSides(
+                voiceprintsOf([
+                    [1, 0],
+                    [0, 1],
+                    [1, 0],
+                ]),
+            ),
         ).toThrow(PipelineException);
     });
 
@@ -143,11 +155,13 @@ describe('TwoVoiceClusterer', () => {
         const clusterSpy = jest.spyOn(TiroDsp.prototype, 'splitVoiceprintsInTwoVoices');
 
         expect(() =>
-            TwoVoiceClusterer.getClusterSides([
-                [1, 0],
-                [0, 1],
-                [1],
-            ]),
+            TwoVoiceClusterer.getClusterSides(
+                voiceprintsOf([
+                    [1, 0],
+                    [0, 1],
+                    [1],
+                ]),
+            ),
         ).toThrow(PipelineException);
         expect(clusterSpy).not.toHaveBeenCalled();
     });

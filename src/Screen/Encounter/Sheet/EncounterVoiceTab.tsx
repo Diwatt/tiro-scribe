@@ -20,7 +20,7 @@ interface Props {
     onSelectChange?: (kind: ProsodyMeasureKind) => void;
     onCloseChange?: () => void;
     onOpenVoiceHistory?: () => void;
-    onOpenTranscript?: () => void;
+    onOpenTranscript?: (startMs: number) => void;
 }
 
 /** Voice tab: the verdict picks the content, and one opened change or aspect replaces the overview. */

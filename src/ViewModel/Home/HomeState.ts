@@ -149,7 +149,7 @@ export class HomeState {
         try {
             do {
                 this.isRefreshRequested = false;
-                await Promise.all([this.reloadRecentEncounters(), this.reloadSubjectCard()]);
+                await Promise.all([this.reloadRecentEncounters(), this.reloadPatientCard()]);
             } while (this.isRefreshRequested);
         } finally {
             this.isRefreshing = false;
@@ -208,7 +208,7 @@ export class HomeState {
 
     /** Publishes the subject card only when its condition or its excerpt
      * changed: the card appearing is what announces a new subject to name. */
-    private async reloadSubjectCard(): Promise<void> {
+    private async reloadPatientCard(): Promise<void> {
         try {
             const card = await this.feed.patientCardLoader.load();
             const signature = HomeState.getCardSignature(card);

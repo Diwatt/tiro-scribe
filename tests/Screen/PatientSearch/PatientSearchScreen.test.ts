@@ -3,13 +3,13 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
-    ChunkProvenance,
-    EncounterThemePresence,
+    EncounterPassageCollection,
     EvolutionSearchResult,
+    Passage,
+    PassageCollection,
+    PassageProvenance,
     PassageScore,
     PatientIndexPreparation,
-    TranscriptSearchHit,
-    TranscriptSearchResult,
 } from '@/Retrieval';
 import { PatientSearchScreen } from '@/Screen/PatientSearch/PatientSearchScreen';
 import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
@@ -21,7 +21,7 @@ import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
 import { LaunchView } from '@/ViewModel/PatientSearch/Synthesis/Value/LaunchView';
 import { ProgressView } from '@/ViewModel/PatientSearch/Synthesis/Value/ProgressView';
-import type { StageView } from '@/ViewModel/PatientSearch/Synthesis/Value/StageView';
+import type { SynthesisView } from '@/ViewModel/PatientSearch/Synthesis/Value/SynthesisView';
 import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
 import type { PreparationView } from '@/ViewModel/PatientSearch/Value/PreparationView';
@@ -51,8 +51,8 @@ const ENCOUNTERS = [
 const ENCOUNTERS_BY_ID = new Map(ENCOUNTERS.map((encounter) => [encounter.getUuid(), encounter] as const));
 const HITS = [1, 2, 3, 4, 5].map(
     (index) =>
-        new TranscriptSearchHit(
-            new ChunkProvenance(
+        new Passage(
+            new PassageProvenance(
                 `chunk-${index}`,
                 index < 4 ? 'enc-1' : 'enc-3',
                 60_000 * index,
@@ -64,13 +64,13 @@ const HITS = [1, 2, 3, 4, 5].map(
             new PassageScore(index === 1, 0.8, 0.03),
         ),
 );
-const PASSAGES = passageFormatter.getPassagesView(new TranscriptSearchResult(HITS, 40, 2), ENCOUNTERS_BY_ID);
+const PASSAGES = passageFormatter.getPassagesView(new PassageCollection(HITS, 40, 2), ENCOUNTERS_BY_ID);
 const EVOLUTION = evolutionFormatter.getEvolutionView(
     new EvolutionSearchResult(
         [
-            new EncounterThemePresence('enc-1', true, HITS.slice(0, 3)),
-            new EncounterThemePresence('enc-2', true, []),
-            new EncounterThemePresence('enc-3', false, []),
+            new EncounterPassageCollection('enc-1', true, HITS.slice(0, 3)),
+            new EncounterPassageCollection('enc-2', true, []),
+            new EncounterPassageCollection('enc-3', false, []),
         ],
         2,
         3,
@@ -117,7 +117,7 @@ const render = (
         isPassagesExpanded?: boolean;
         isSearching?: boolean;
         preparation?: PreparationView | null;
-        synthesis?: StageView | null;
+        synthesis?: SynthesisView | null;
     } = {},
 ) => {
     const handlers = {
@@ -141,7 +141,7 @@ const render = (
             PatientSearchScreen({
                 view: new PatientSearchScreenView(
                     'Subject Lotus',
-                    LL.subjectSearch.placeholder(),
+                    LL.patientSearch.placeholder(),
                     content,
                     options.preparation ?? null,
                 ),
@@ -177,16 +177,16 @@ const render = (
                       .join(''),
               ],
     );
-    const findStageIndex = (): number =>
+    const findSynthesisIndex = (): number =>
         nodes.findIndex(
-            (node) => typeof node.type === 'function' && (node.type as { name: string }).name === 'StageSection',
+            (node) => typeof node.type === 'function' && (node.type as { name: string }).name === 'SynthesisSection',
         );
     const findTitleIndex = (title: string): number => nodes.findIndex((node) => node.props.children === title);
 
-    return { ...handlers, texts, find, press, quotes, findStageIndex, findTitleIndex };
+    return { ...handlers, texts, find, press, quotes, findSynthesisIndex, findTitleIndex };
 };
 
-const quoteOf = (index: number): string => LL.subjectSearch.quote({ text: `Passage number ${index}` });
+const quoteOf = (index: number): string => LL.patientSearch.quote({ text: `Passage number ${index}` });
 
 describe('PatientSearchScreen', () => {
     it('names the subject on the way back', () => {
@@ -198,11 +198,11 @@ describe('PatientSearchScreen', () => {
     it('starts with the heading and searches a suggestion on tap', () => {
         const { texts, press, onSearch } = render(START);
 
-        press(LL.subjectSearch.suggestionWork());
+        press(LL.patientSearch.suggestionWork());
 
-        expect(texts).toContain(LL.subjectSearch.title());
-        expect(texts).toContain(LL.subjectSearch.privacyNote());
-        expect(onSearch).toHaveBeenCalledWith(LL.subjectSearch.suggestionWork());
+        expect(texts).toContain(LL.patientSearch.title());
+        expect(texts).toContain(LL.patientSearch.privacyNote());
+        expect(onSearch).toHaveBeenCalledWith(LL.patientSearch.suggestionWork());
     });
 
     it.each([
@@ -211,7 +211,7 @@ describe('PatientSearchScreen', () => {
         ['notice', noticeFormatter.getEmptyView()],
     ])('keeps the field on top of the %s', (_, content) => {
         const { find, onSearch, onClear } = render(content, { isSearching: true });
-        const field = find('placeholder', LL.subjectSearch.placeholder());
+        const field = find('placeholder', LL.patientSearch.placeholder());
 
         (field?.onSubmitEditing as () => void)();
 
@@ -224,13 +224,13 @@ describe('PatientSearchScreen', () => {
 
         const { texts } = render(START, { preparation });
 
-        expect(texts).toContain(LL.subjectSearch.partialMany({ ready: 9, total: 12 }));
+        expect(texts).toContain(LL.patientSearch.partialMany({ ready: 9, total: 12 }));
     });
 
     it('lists three passages, then the others on demand', () => {
         const collapsed = render(RESULTS);
         const expanded = render(RESULTS, { isPassagesExpanded: true });
-        const remainingLabel = LL.subjectSearch.seeOtherPassages({ count: 2 });
+        const remainingLabel = LL.patientSearch.seeOtherPassages({ count: 2 });
 
         collapsed.press(remainingLabel);
 
@@ -244,22 +244,22 @@ describe('PatientSearchScreen', () => {
     it('sets the exact word apart as a tag and the close meaning as plain text', () => {
         const { find, texts } = render(RESULTS);
 
-        expect(find('label', LL.subjectSearch.exactMatch())).not.toBeNull();
-        expect(find('label', LL.subjectSearch.nearMeaning())).toBeNull();
-        expect(texts).toContain(LL.subjectSearch.nearMeaning());
+        expect(find('label', LL.patientSearch.exactMatch())).not.toBeNull();
+        expect(find('label', LL.patientSearch.nearMeaning())).toBeNull();
+        expect(texts).toContain(LL.patientSearch.nearMeaning());
     });
 
     it('opens a passage at its time', () => {
         const { press, onOpenPassage } = render(RESULTS);
 
-        press(LL.subjectSearch.openAt({ time: '02:00' }));
+        press(LL.patientSearch.openAt({ time: '02:00' }));
 
         expect(onOpenPassage).toHaveBeenCalledWith(PASSAGES.passages[1]);
     });
 
     it('switches between the two readings', () => {
         const { find, onSelectTab } = render(RESULTS);
-        const tabs = find('label', LL.subjectSearch.tabs());
+        const tabs = find('label', LL.patientSearch.tabs());
 
         (tabs?.onChange as (index: number) => void)(1);
 
@@ -270,26 +270,26 @@ describe('PatientSearchScreen', () => {
     it('reads the encounters in date order with their absences and pending ones', () => {
         const { texts, quotes, press, onSeePassages } = render(RESULTS, { selectedTab: ResultTab.Evolution });
 
-        press(LL.subjectSearch.seePassages({ count: 3 }));
+        press(LL.patientSearch.seePassages({ count: 3 }));
 
         expect(texts).toContain(EVOLUTION.title);
         expect(quotes).toEqual([quoteOf(1)]);
-        expect(texts.some((text) => text.endsWith(LL.subjectSearch.absentOne()))).toBe(true);
-        expect(texts.some((text) => text.endsWith(LL.subjectSearch.notReady()))).toBe(true);
+        expect(texts.some((text) => text.endsWith(LL.patientSearch.absentOne()))).toBe(true);
+        expect(texts.some((text) => text.endsWith(LL.patientSearch.notReady()))).toBe(true);
         expect(onSeePassages).toHaveBeenCalledWith('enc-1');
     });
 
     it('has no tabs for a single encounter', () => {
         const { find, quotes } = render(new ResultsView(PASSAGES, null), { selectedTab: ResultTab.Evolution });
 
-        expect(find('label', LL.subjectSearch.tabs())).toBeNull();
+        expect(find('label', LL.patientSearch.tabs())).toBeNull();
         expect(quotes).toHaveLength(3);
     });
 
     it('offers no action when nothing is found', () => {
         const { texts, find } = render(noticeFormatter.getEmptyView());
 
-        expect(texts).toContain(LL.subjectSearch.emptyBody());
+        expect(texts).toContain(LL.patientSearch.emptyBody());
         expect(find('label', LL.shell.retry())).toBeNull();
     });
 
@@ -304,55 +304,55 @@ describe('PatientSearchScreen', () => {
     it('turns the field off and leads to the models when the model is missing', () => {
         const { find, press, onOpenModels, onRetry } = render(noticeFormatter.getModelUnavailableView());
 
-        press(LL.subjectSearch.openModels());
+        press(LL.patientSearch.openModels());
 
-        expect(find('placeholder', LL.subjectSearch.placeholder())?.isDisabled).toBe(true);
+        expect(find('placeholder', LL.patientSearch.placeholder())?.isDisabled).toBe(true);
         expect(onOpenModels).toHaveBeenCalledTimes(1);
         expect(onRetry).not.toHaveBeenCalled();
     });
 
     it('shows the synthesis above the results once it is under way', () => {
-        const { findStageIndex, findTitleIndex } = render(RESULTS, {
+        const { findSynthesisIndex, findTitleIndex } = render(RESULTS, {
             synthesis: new ProgressView('Writing', 'Keep reading'),
         });
 
-        expect(findStageIndex()).toBeGreaterThanOrEqual(0);
-        expect(findStageIndex()).toBeLessThan(findTitleIndex(PASSAGES.title));
+        expect(findSynthesisIndex()).toBeGreaterThanOrEqual(0);
+        expect(findSynthesisIndex()).toBeLessThan(findTitleIndex(PASSAGES.title));
     });
 
     it('hands the offered synthesis to the passages tab before it launches', () => {
-        const { findStageIndex, findTitleIndex } = render(RESULTS, {
+        const { findSynthesisIndex, findTitleIndex } = render(RESULTS, {
             synthesis: new LaunchView('Offer', 'Basis', true),
         });
 
-        expect(findStageIndex()).toBeGreaterThan(findTitleIndex(PASSAGES.title));
+        expect(findSynthesisIndex()).toBeGreaterThan(findTitleIndex(PASSAGES.title));
     });
 
     it('offers the synthesis from an empty result without drawing it', () => {
-        const { findStageIndex, press, onLaunchSynthesis } = render(noticeFormatter.getEmptyView(), {
+        const { findSynthesisIndex, press, onLaunchSynthesis } = render(noticeFormatter.getEmptyView(), {
             synthesis: new LaunchView('Offer', 'Basis', true),
         });
 
         press(LL.synthesis.startFromSummaries());
 
-        expect(findStageIndex()).toBe(-1);
+        expect(findSynthesisIndex()).toBe(-1);
         expect(onLaunchSynthesis).toHaveBeenCalledTimes(1);
     });
 
     it('shows the synthesis under an empty result once launched', () => {
         const emptyNotice = noticeFormatter.getEmptyView();
-        const { findStageIndex, findTitleIndex } = render(emptyNotice, {
+        const { findSynthesisIndex, findTitleIndex } = render(emptyNotice, {
             synthesis: new ProgressView('Writing', 'Keep reading'),
         });
 
-        expect(findStageIndex()).toBeGreaterThan(findTitleIndex(emptyNotice.title));
+        expect(findSynthesisIndex()).toBeGreaterThan(findTitleIndex(emptyNotice.title));
     });
 
     it('never draws the synthesis under a failure', () => {
-        const { findStageIndex } = render(noticeFormatter.getFailureView(), {
+        const { findSynthesisIndex } = render(noticeFormatter.getFailureView(), {
             synthesis: new ProgressView('Writing', 'Keep reading'),
         });
 
-        expect(findStageIndex()).toBe(-1);
+        expect(findSynthesisIndex()).toBe(-1);
     });
 });

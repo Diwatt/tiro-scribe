@@ -3,6 +3,7 @@ import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { Statistics } from '@/Math';
 import { VoiceLabel } from '../../Diarize/Value/VoiceLabel';
 import type { MergedTurn } from '../MergedTurn/Value/MergedTurn';
+import type { PauseInterval } from '../MergedTurn/Value/PauseInterval';
 import type { ArticulationSample } from '../Reading/Value/ArticulationSample';
 import type { ProsodyTurn } from '../Reading/Value/ProsodyTurn';
 import { PitchHistogram } from '../SpeechTurn/Value/PitchHistogram';
@@ -31,12 +32,12 @@ export class ProsodyMeasureAggregator {
         this.fillIntensityValue(values, input.speakerTurnMatch.patientTurns);
         this.fillRelativeIntensityValue(values, input.speakerTurnMatch.patientTurns, input.speakerTurnMatch.therapistTurns);
         this.fillArticulationRateValue(values, input.sampleSelection.articulationSelection.samples);
-        this.fillPauseMetricsValues(values, input);
+        const longPauses = this.fillPauseMetricsValues(values, input);
         this.fillResponseDelayValue(values, input.responseDelay);
         this.fillTalkTimeValue(values, input.attributedTurns);
         this.fillTurnLengthValue(values, input.mergedTurns);
 
-        return new ProsodyAggregate(values, input.responseDelay);
+        return new ProsodyAggregate(values, input.responseDelay, longPauses);
     }
 
     private fillArticulationRateValue(
@@ -120,19 +121,21 @@ export class ProsodyMeasureAggregator {
         values: Map<ProsodyMeasureKind, number>,
         input: ProsodyMeasureInput,
         phonationMs: number,
-    ): void {
+    ): readonly PauseInterval[] {
         if (input.pauseReading.spokenMs <= 0 || phonationMs <= 0) {
-            return;
+            return [];
         }
-        const nbLongPauses = input.pauseReading.pauses.filter((pause) => this.policy.isLongPause(pause.getDurationMs())).length;
+        const longPauses = input.pauseReading.pauses.filter((pause) => this.policy.isLongPause(pause.getDurationMs()));
         const spokenMinutes = input.pauseReading.spokenMs / SpeechRateSummary.MILLISECONDS_PER_MINUTE;
-        values.set(ProsodyMeasureKind.LongPauses, nbLongPauses / spokenMinutes);
+        values.set(ProsodyMeasureKind.LongPauses, longPauses.length / spokenMinutes);
+
+        return longPauses;
     }
 
-    private fillPauseMetricsValues(values: Map<ProsodyMeasureKind, number>, input: ProsodyMeasureInput): void {
+    private fillPauseMetricsValues(values: Map<ProsodyMeasureKind, number>, input: ProsodyMeasureInput): readonly PauseInterval[] {
         const trace = input.voiceActivityTrace;
         if (trace.intervals.length === 0) {
-            return;
+            return [];
         }
         const patientMergedTurns = input.mergedTurns.filter((mergedTurn) => mergedTurn.isRetainedPatient());
         const phonationMs = Statistics.getSum(
@@ -150,7 +153,8 @@ export class ProsodyMeasureAggregator {
         if (totalMs > 0) {
             values.set(ProsodyMeasureKind.PauseRatio, (pauseTotalMs / totalMs) * 100);
         }
-        this.fillLongPausesValue(values, input, phonationMs);
+
+        return this.fillLongPausesValue(values, input, phonationMs);
     }
 
     private fillPitchRangeValue(

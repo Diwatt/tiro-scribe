@@ -66,7 +66,7 @@ export class AnalysisState {
     }
 
     public async assignToSuggestedPatient(): Promise<void> {
-        const closestPatientId = this.analyzed?.attachedSubject.confirmation?.closest?.patientId ?? null;
+        const closestPatientId = this.analyzed?.attachedPatient.confirmation?.closest?.patientId ?? null;
         if (closestPatientId === null) {
             return;
         }
@@ -78,7 +78,7 @@ export class AnalysisState {
         this.query$.set('');
     }
 
-    public async confirmAsNewSubject(): Promise<void> {
+    public async confirmAsNewPatient(): Promise<void> {
         const encounterUuid = this.encounterUuid;
         if (encounterUuid === null) {
             return;
@@ -102,7 +102,7 @@ export class AnalysisState {
     }
 
     public getAssignablePatients(): PatientRowView[] {
-        const provisionalPatientId = this.analyzed?.attachedSubject.confirmation?.provisionalPatientId ?? null;
+        const provisionalPatientId = this.analyzed?.attachedPatient.confirmation?.provisionalPatientId ?? null;
         const query = this.query$.get().trim().toLocaleLowerCase();
 
         return this.patientListState.patients$
@@ -145,7 +145,7 @@ export class AnalysisState {
     }
 
     public async openSelector(): Promise<void> {
-        if (this.analyzed?.attachedSubject.confirmation == null) {
+        if (this.analyzed?.attachedPatient.confirmation == null) {
             return;
         }
         this.isSelectorOpen$.set(true);

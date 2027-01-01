@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { type LlmModel, LlmRunner, TextGenerationSettings } from '@/InferenceModel';
+import { type LlmModel, LlmRunner, TextGenerationSetting } from '@/InferenceModel';
 import { AnswerPrompt, ModelCache, StepDemand, SystemDeviceStateReader } from '@/Pipeline';
 import { LlmProbe, LlmProbePhase } from '@/Pipeline/ModelLoading/LlmProbe';
 import { AnswerParser } from './AnswerParser';
@@ -15,7 +15,7 @@ export class AnswerWriter {
     public static readonly RESERVATION_OWNER = 'patient-synthesis';
     /** Two or three short sentences: the cap stays a loop guard, never a cutter,
      * and the sampling is the grounded one the summary measure settled on. */
-    public static readonly SETTINGS = new TextGenerationSettings(200, 0.3, 0.95, 64);
+    public static readonly SETTINGS = new TextGenerationSetting(200, 0.3, 0.95, 64);
 
     public constructor(
         private readonly modelCache: ModelCache,

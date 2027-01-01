@@ -20,7 +20,7 @@ import { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { SettingsPresenter } from './SettingsPresenter';
 import { SourceCollection } from './Value/SourceCollection';
 import { LoadedSettingsProfile } from './Value/LoadedSettingsProfile';
-import type { HomeView } from './Value/HomeView';
+import type { SettingsView } from './Value/SettingsView';
 import type { ProfileView } from './Value/ProfileView';
 import { LoadedSettings } from './Value/LoadedSettings';
 import type { SecurityView } from './Value/SecurityView';
@@ -46,7 +46,7 @@ export class SettingsState {
     public readonly isSummaryPrepared$: Observable<boolean> = observable(true);
     public readonly isNotifyWhenReady$: Observable<boolean> = observable(false);
 
-    public readonly homeView$: ObservableComputed<HomeView>;
+    public readonly settingsView$: ObservableComputed<SettingsView>;
     public readonly profileView$: ObservableComputed<ProfileView>;
     public readonly securityView$: ObservableComputed<SecurityView>;
     public readonly storageView$: ObservableComputed<StorageView>;
@@ -62,7 +62,7 @@ export class SettingsState {
         private readonly localization: Localization,
         private readonly presenter: SettingsPresenter,
     ) {
-        this.homeView$ = computed(() => this.presenter.getHomeView(this.getLoadedSettings()));
+        this.settingsView$ = computed(() => this.presenter.getSettingsView(this.getLoadedSettings()));
         this.profileView$ = computed(() => this.presenter.getProfileView(this.profile$.get()));
         this.securityView$ = computed(() =>
             this.presenter.getSecurityView(this.isBiometricOn$.get(), this.hasSecurityError$.get()),

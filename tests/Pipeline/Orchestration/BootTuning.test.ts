@@ -5,31 +5,31 @@
  */
 
 import type { AppLogger } from '@/Core/AppLogger';
-import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import { BootTuning } from '@/Pipeline/Orchestration/BootTuning';
 import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
 import { BootTuningReporter } from '@/Pipeline/TuningLog/BootTuningReporter';
-import { makeSilentAdaptiveDutyCycleCalibrationRepository } from '../Throttle/ThrottleTestHarness';
+import { makeSilentCooldownCalibrationRepository } from '../Throttle/ThrottleTestHarness';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger);
 
-const makeCalibration = (): AdaptiveDutyCycleCalibration =>
-    new AdaptiveDutyCycleCalibration({
+const makeCalibration = (): CooldownCalibration =>
+    new CooldownCalibration({
         modelId: 'iPad8,10',
         platform: 'iPadOS',
         chargingRatio: 0.2,
-        chargingSessionsObserved: 3,
+        nbChargingPasses: 3,
         batteryRatio: 0.1,
-        batterySessionsObserved: 1,
+        nbBatteryPasses: 1,
         baselineLongRtf: 0.85,
     });
 
 const makeTuning = (
-    loadCalibration: () => Promise<AdaptiveDutyCycleCalibration | null>,
+    loadCalibration: () => Promise<CooldownCalibration | null>,
 ): { tuning: BootTuning; restoreCalibration: jest.Mock; logger: AppLogger } => {
     const restoreCalibration = jest.fn();
     const logger = makeLogger();
-    const calibrationRepository = makeSilentAdaptiveDutyCycleCalibrationRepository();
+    const calibrationRepository = makeSilentCooldownCalibrationRepository();
     (calibrationRepository.loadCalibration as jest.Mock).mockImplementation(loadCalibration);
 
     return {

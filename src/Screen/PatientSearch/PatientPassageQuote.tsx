@@ -36,7 +36,7 @@ export function PatientPassageQuote({ quote }: Props): React.JSX.Element {
                     hitSlop={12}
                     style={STYLES.readMore}
                 >
-                    <Text style={STYLES.readMoreLabel}>{LL.subjectSearch.readMore()}</Text>
+                    <Text style={STYLES.readMoreLabel}>{LL.patientSearch.readMore()}</Text>
                 </Pressable>
             ) : null}
         </>

@@ -39,7 +39,7 @@ const presenter = new VoiceHistoryPresenter(
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const SUBJECT = new NamedPatient('patient-b', 'Marc');
+const PATIENT = new NamedPatient('patient-b', 'Marc');
 const HISTORY = new VoiceHistory(
     new Map([[ProsodyMeasureKind.MedianPitch, new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], null)]]),
     new HabitStatus(1, 30, true),
@@ -50,7 +50,7 @@ const makeState = (options: { loaded?: LoadedVoiceHistory } = {}) => {
     const logger = makeLogger();
     const appRouter = { back: jest.fn(), open: jest.fn() } as unknown as AppRouter;
     const loader = {
-        load: jest.fn().mockResolvedValue(options.loaded ?? new LoadedVoiceHistory(SUBJECT, HISTORY)),
+        load: jest.fn().mockResolvedValue(options.loaded ?? new LoadedVoiceHistory(PATIENT, HISTORY)),
     };
     const state = new VoiceHistoryState(
         logger,

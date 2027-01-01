@@ -11,6 +11,6 @@ export class NotComparableVoiceView {
         public readonly issues: readonly VoiceIssueView[],
         public readonly explanation: string,
         public readonly measures: readonly VoiceMeasureValue[],
-        public readonly voiceRegistries: VoiceRegisterDistribution | null = null,
+        public readonly voiceRegisterDistribution: VoiceRegisterDistribution | null = null,
     ) {}
 }

@@ -240,7 +240,7 @@ describe('PatientSheetState navigation', () => {
         const { state, appRouter } = makeState();
         await state.load('patient-b');
 
-        state.openSubjectSearch();
+        state.openPatientSearch();
 
         expect(appRouter.open).toHaveBeenCalledWith(RoutePath.PATIENT_SEARCH, { patientUuid: 'patient-b' });
     });

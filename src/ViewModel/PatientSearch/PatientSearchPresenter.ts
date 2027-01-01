@@ -3,8 +3,8 @@ import type { Encounter, EncounterPatient } from '@/Entity';
 import { Localization } from '@/Localization';
 import type {
     EvolutionSearchResult,
+    PassageCollection,
     PatientIndexPreparation,
-    TranscriptSearchResult,
 } from '@/Retrieval';
 import { PatientFormatter } from '../Wording/PatientFormatter';
 import { EvolutionFormatter } from './EvolutionFormatter';
@@ -58,7 +58,7 @@ export class PatientSearchPresenter {
     }
 
     public getResultsView(
-        passages: TranscriptSearchResult,
+        passages: PassageCollection,
         evolution: EvolutionSearchResult | null,
         encountersById: ReadonlyMap<string, Encounter>,
         expandedEncounterIds: ReadonlySet<string>,
@@ -73,13 +73,13 @@ export class PatientSearchPresenter {
     }
 
     public getScreenView(
-        subject: EncounterPatient | null,
+        patient: EncounterPatient | null,
         content: PatientSearchView,
         preparation: PreparationView | null,
     ): PatientSearchScreenView {
         return new PatientSearchScreenView(
-            this.patientFormatter.getSubjectName(subject),
-            this.localization.getLL().subjectSearch.placeholder(),
+            this.patientFormatter.getPatientName(patient),
+            this.localization.getLL().patientSearch.placeholder(),
             content,
             preparation,
         );

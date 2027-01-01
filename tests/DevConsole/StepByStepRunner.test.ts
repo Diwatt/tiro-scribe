@@ -19,7 +19,7 @@ import { StepByStepRunner } from '@/DevConsole/StepRun/StepByStepRunner';
 import { StepSummarizer } from '@/DevConsole/StepRun/StepSummarizer';
 import type { E2eScenarioState } from '@/DevConsole/State/E2eScenarioState';
 import type { PipelineLifecycle, PipelineWorker, ProsodyMeasureKind } from '@/Pipeline';
-import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
+import type { EncounterProsodyMeasurementLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyMeasurementLoader';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -83,7 +83,7 @@ const makeHarness = (items: QueueItem[], options: { isScenarioRunning?: boolean;
         ['medianPitch' as ProsodyMeasureKind, 130.5],
         ['responseDelay' as ProsodyMeasureKind, 0.064],
     ]);
-    const prosodyReadingLoader = {
+    const prosodyMeasurementLoader = {
         load: jest.fn(async () => ({
             rejected: [{ kind: 'pitch', value: 999, durationMs: 0 }],
             turnCoverage: { nbExcludedTurns: 4 },
@@ -128,7 +128,7 @@ const makeHarness = (items: QueueItem[], options: { isScenarioRunning?: boolean;
                     }),
             ),
         } as unknown as EncounterAcousticQualityRepository,
-        prosodyReadingLoader as unknown as EncounterProsodyReadingLoader,
+        prosodyMeasurementLoader as unknown as EncounterProsodyMeasurementLoader,
     );
     const runner = new StepByStepRunner(
         lifecycle as unknown as PipelineLifecycle,

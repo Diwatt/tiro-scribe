@@ -15,7 +15,7 @@ import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
-import { AnalysisStatus, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatus';
+import { AnalysisStatusView, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatusView';
 import { WaitReasonCategory } from '@/ViewModel/Queue/Value/WaitReasonCategory';
 import { WaitReasonClassifier } from '@/ViewModel/Queue/WaitReasonClassifier';
 import { AnalysisConfirmation } from './Value/AnalysisConfirmation';
@@ -81,13 +81,13 @@ export class AnalysisPresenter {
     }
 
     private getConfirmation(analyzed: LoadedAnalysis): AnalysisConfirmation | null {
-        const confirmation = analyzed.attachedSubject.confirmation;
+        const confirmation = analyzed.attachedPatient.confirmation;
         if (confirmation === null) {
             return null;
         }
 
         return new AnalysisConfirmation(
-            confirmation.closest === null ? null : this.patientFormatter.getSubjectName(confirmation.closest),
+            confirmation.closest === null ? null : this.patientFormatter.getPatientName(confirmation.closest),
         );
     }
 
@@ -148,7 +148,7 @@ export class AnalysisPresenter {
             ),
             this.getVoiceMeasurementStage(progress, runningStep),
             this.getAudioDestroyedStage(analyzed),
-            this.getSubjectStage(analyzed),
+            this.getPatientStage(analyzed),
             this.getSummaryStage(analyzed, progress, runningStep),
         ];
     }
@@ -157,7 +157,7 @@ export class AnalysisPresenter {
         analyzed: LoadedAnalysis,
         queueContent: QueueContent,
         activityReading: PipelineActivityReading,
-    ): AnalysisStatus | null {
+    ): AnalysisStatusView | null {
         const encounterUuid = analyzed.encounter.getUuid();
         const isRunning = queueContent.running?.encounter.getUuid() === encounterUuid;
         const isWaiting = queueContent.waiting.some((entry) => entry.encounter.getUuid() === encounterUuid);
@@ -172,40 +172,40 @@ export class AnalysisPresenter {
                 ? WaitReasonCategory.Retrying
                 : WaitReasonClassifier.getCategory(waitReason, isCharging);
         if (category === WaitReasonCategory.Retrying) {
-            return new AnalysisStatus(AnalysisStatusKind.Waiting, queue.retrying(), queue.retryingDetail());
+            return new AnalysisStatusView(AnalysisStatusKind.Waiting, queue.retrying(), queue.retryingDetail());
         }
         if (category === WaitReasonCategory.CoolingDown) {
-            return new AnalysisStatus(AnalysisStatusKind.Waiting, queue.coolingDown(), queue.coolingDownDetail());
+            return new AnalysisStatusView(AnalysisStatusKind.Waiting, queue.coolingDown(), queue.coolingDownDetail());
         }
         if (category === WaitReasonCategory.WaitingForCharge) {
-            return new AnalysisStatus(
+            return new AnalysisStatusView(
                 AnalysisStatusKind.Waiting,
                 queue.waitingForCharge(),
                 queue.waitingForChargeDetail(),
             );
         }
         if (waitReason !== null || !isRunning) {
-            return new AnalysisStatus(AnalysisStatusKind.Waiting, queue.queued(), queue.queuedDetail());
+            return new AnalysisStatusView(AnalysisStatusKind.Waiting, queue.queued(), queue.queuedDetail());
         }
         const runningDetail = this.getRunningDetail(queueContent.running);
 
         return isCharging
-            ? new AnalysisStatus(AnalysisStatusKind.Active, queue.charging(), runningDetail)
-            : new AnalysisStatus(AnalysisStatusKind.Active, queue.activeOnBattery(), runningDetail);
+            ? new AnalysisStatusView(AnalysisStatusKind.Active, queue.charging(), runningDetail)
+            : new AnalysisStatusView(AnalysisStatusKind.Active, queue.activeOnBattery(), runningDetail);
     }
 
-    private getSubjectStage(analyzed: LoadedAnalysis): AnalysisStage {
+    private getPatientStage(analyzed: LoadedAnalysis): AnalysisStage {
         const analysis = this.localization.getLL().analysis;
-        if (analyzed.attachedSubject.confirmation !== null) {
+        if (analyzed.attachedPatient.confirmation !== null) {
             return new AnalysisStage(analysis.recognition(), analysis.recognitionAsk(), AnalysisStageStatus.Ask);
         }
-        if (analyzed.attachedSubject.subject === null) {
+        if (analyzed.attachedPatient.patient === null) {
             return new AnalysisStage(analysis.recognition(), '', AnalysisStageStatus.Todo);
         }
 
         return new AnalysisStage(
             analysis.recognition(),
-            this.patientFormatter.getSubjectName(analyzed.attachedSubject.subject),
+            this.patientFormatter.getPatientName(analyzed.attachedPatient.patient),
             AnalysisStageStatus.Done,
         );
     }

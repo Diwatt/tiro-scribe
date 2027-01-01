@@ -44,7 +44,7 @@ function PatientSheetRoute(): React.JSX.Element {
                     onOpenLast={view.hasLastEncounter() ? () => patientSheet.openLastEncounter() : undefined}
                     onOpenEncounter={(encounterId) => patientSheet.openEncounter(encounterId)}
                     onOpenVoiceHistory={() => patientSheet.openVoiceHistory()}
-                    onOpenSubjectSearch={view.hasEncounters() ? () => patientSheet.openSubjectSearch() : undefined}
+                    onOpenPatientSearch={view.hasEncounters() ? () => patientSheet.openPatientSearch() : undefined}
                     onName={view.canName() ? () => patientSheet.openName() : undefined}
                 />
             )}

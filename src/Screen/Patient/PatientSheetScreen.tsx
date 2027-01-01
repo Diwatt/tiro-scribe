@@ -38,7 +38,7 @@ interface Props {
     onOpenLast?: () => void;
     onOpenEncounter?: (id: string) => void;
     onOpenVoiceHistory?: () => void;
-    onOpenSubjectSearch?: () => void;
+    onOpenPatientSearch?: () => void;
     onName?: () => void;
 }
 
@@ -69,20 +69,20 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                 </View>
             </View>
             <FactGrid facts={props.facts} />
-            {props.onOpenSubjectSearch === undefined &&
+            {props.onOpenPatientSearch === undefined &&
             props.onOpenVoiceHistory === undefined &&
             props.onName === undefined ? null : (
                 <GroupedList>
-                    {props.onOpenSubjectSearch === undefined ? null : (
+                    {props.onOpenPatientSearch === undefined ? null : (
                         <Pressable
-                            onPress={props.onOpenSubjectSearch}
+                            onPress={props.onOpenPatientSearch}
                             accessibilityRole="button"
                             style={({ pressed }) => [STYLES.row, STYLES.action, pressed && STYLES.pressed]}
                         >
                             <Search size={19} color={PaperInk.INK} strokeWidth={2.2} />
                             <View style={STYLES.rowTexts}>
-                                <Text style={STYLES.voiceTitle}>{LL.subjectSearch.open()}</Text>
-                                <Text style={STYLES.rowMuted}>{LL.subjectSearch.openHint()}</Text>
+                                <Text style={STYLES.voiceTitle}>{LL.patientSearch.open()}</Text>
+                                <Text style={STYLES.rowMuted}>{LL.patientSearch.openHint()}</Text>
                             </View>
                             <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
                         </Pressable>
@@ -109,8 +109,8 @@ export function PatientSheetScreen(props: Props): React.JSX.Element {
                         >
                             <UserPen size={19} color={PaperInk.INK} strokeWidth={2.2} />
                             <View style={STYLES.rowTexts}>
-                                <Text style={STYLES.voiceTitle}>{LL.patientSheet.nameSubject()}</Text>
-                                <Text style={STYLES.rowMuted}>{LL.patientSheet.nameSubjectHint()}</Text>
+                                <Text style={STYLES.voiceTitle}>{LL.patientSheet.namePatient()}</Text>
+                                <Text style={STYLES.rowMuted}>{LL.patientSheet.namePatientHint()}</Text>
                             </View>
                             <ChevronRight size={18} color={PaperInk.CHEVRON} strokeWidth={2.4} />
                         </Pressable>

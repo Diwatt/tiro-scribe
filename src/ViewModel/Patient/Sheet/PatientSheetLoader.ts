@@ -25,7 +25,7 @@ export class PatientSheetLoader {
     public async load(patientUuid: string): Promise<LoadedPatientSheet> {
         const patients = await this.patientRepository.findAllInCreationOrder();
         const patient = this.requirePatient(patients, patientUuid);
-        const subject = this.identityReader.readAll(patients).get(patientUuid) ?? null;
+        const encounterPatient = this.identityReader.readAll(patients).get(patientUuid) ?? null;
         const encounters = await this.encounterRepository.findByPatient(patientUuid);
         const readinessById = await this.readinessReader.readAll(encounters);
         const loadedEncounters = await this.getLoadedEncounters(encounters, readinessById);
@@ -33,7 +33,7 @@ export class PatientSheetLoader {
 
         return new LoadedPatientSheet(
             patientUuid,
-            subject,
+            encounterPatient,
             patient.getIsConfirmed(),
             patient.getMemorableLabel(),
             loadedEncounters,

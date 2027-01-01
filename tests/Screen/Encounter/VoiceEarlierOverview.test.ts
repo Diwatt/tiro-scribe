@@ -2,14 +2,14 @@ import { Localization } from '@/Localization';
 import { HabitStatus, ProsodyMeasureKind } from '@/Pipeline';
 import { VoiceDifferenceRow } from '@/Screen/Encounter/Voice/VoiceDifferenceRow';
 import { VoiceEarlierOverview } from '@/Screen/Encounter/Voice/VoiceEarlierOverview';
-import { VoiceUsualList } from '@/Screen/Encounter/Voice/VoiceUsualList';
+import { VoiceUnchangedList } from '@/Screen/Encounter/Voice/VoiceUnchangedList';
 import { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BuildingVoiceView';
 import { EarlierComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/EarlierComparisonView';
 import { EarlierDifferenceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/EarlierDifferenceView';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { VoiceFigureView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceFigureView';
 import { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline';
-import { VoiceUsualAspectView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceUsualAspectView';
+import { UnchangedAspectView } from '@/ViewModel/Encounter/Sheet/Voice/Value/UnchangedAspectView';
 import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
 
 type Element = { type?: unknown; props: Record<string, unknown> & { children?: unknown } };
@@ -28,7 +28,7 @@ const findAll = (node: unknown, type: unknown): Element[] => {
 
 const viewOf = (
     differences: readonly EarlierDifferenceView[],
-    alikeAspects: readonly VoiceUsualAspectView[],
+    alikeAspects: readonly UnchangedAspectView[],
 ): BuildingVoiceView =>
     new BuildingVoiceView(
         new EarlierEncounterFormatter(new Localization()).getHabitProgress(new HabitStatus(4, 24, true)),
@@ -50,12 +50,12 @@ describe('VoiceEarlierOverview', () => {
                         new VoiceFigureView('107', '119', 'Hz'),
                     ),
                 ],
-                [new VoiceUsualAspectView(VoiceAspect.Pace, 'Débit de parole', ProsodyMeasureKind.ArticulationRate)],
+                [new UnchangedAspectView(VoiceAspect.Pace, 'Débit de parole', ProsodyMeasureKind.ArticulationRate)],
             ),
             onSelect,
         });
         const [row] = findAll(element, VoiceDifferenceRow);
-        const [list] = findAll(element, VoiceUsualList);
+        const [list] = findAll(element, VoiceUnchangedList);
         (row.props.onPress as () => void)();
 
         expect(onSelect).toHaveBeenCalledWith(ProsodyMeasureKind.MedianPitch);
@@ -66,6 +66,6 @@ describe('VoiceEarlierOverview', () => {
         const element = VoiceEarlierOverview({ view: viewOf([], []) });
 
         expect(findAll(element, VoiceDifferenceRow)).toHaveLength(0);
-        expect(findAll(element, VoiceUsualList)).toHaveLength(0);
+        expect(findAll(element, VoiceUnchangedList)).toHaveLength(0);
     });
 });

@@ -27,6 +27,7 @@ interface Props {
     onSelectVoiceKind?: (kind: ProsodyMeasureKind) => void;
     onCloseVoiceChange?: () => void;
     onOpenVoiceHistory?: () => void;
+    onOpenVoiceMoment?: (startMs: number) => void;
     onOpenPatient?: () => void;
     onGenerateSummary?: () => void;
     onOpenProgressLine?: (line: ProgressLine) => void;
@@ -53,7 +54,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 }
             />
             <EncounterHeading
-                subject={view.heading.subject}
+                patient={view.heading.patient}
                 title={view.heading.title}
                 duration={view.heading.duration}
                 rank={view.heading.rank}
@@ -90,8 +91,8 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                         timingNote={view.transcriptTab.timingNote}
                         focusLineId={view.transcriptTab.focusLineId}
                         scrollRef={scrollRef}
-                        patientKey={view.heading.subject.patientKey}
-                        patientName={view.heading.subject.patientName}
+                        patientKey={view.heading.patient.patientKey}
+                        patientName={view.heading.patient.patientName}
                     />
                 </View>
             ) : props.selectedTab === EncounterTab.Voice ? (
@@ -102,7 +103,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                         voiceHistory={view.voiceTab.history}
                         onSelectChange={props.onSelectVoiceKind}
                         onCloseChange={props.onCloseVoiceChange}
-                        onOpenTranscript={() => props.onSelectTab?.(EncounterTab.Transcript)}
+                        onOpenTranscript={props.onOpenVoiceMoment}
                         onOpenVoiceHistory={view.voiceTab.canOpenVoiceHistory ? props.onOpenVoiceHistory : undefined}
                     />
                 </View>

@@ -6,7 +6,7 @@ import { PassageSegment } from '@/ViewModel/PatientSearch/Value/PassageSegment';
 type Node = { type: unknown; props: Record<string, unknown> };
 
 jest.mock('@/Localization', () => ({
-    useLocalization: () => ({ LL: { subjectSearch: { readMore: () => 'Read more' } } }),
+    useLocalization: () => ({ LL: { patientSearch: { readMore: () => 'Read more' } } }),
 }));
 
 const collapsedSegments = (): PassageSegment[] => [

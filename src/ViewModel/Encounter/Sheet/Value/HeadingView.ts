@@ -1,10 +1,10 @@
-import type { SubjectChipView } from './SubjectChipView';
+import type { PatientChipView } from './PatientChipView';
 
 /** The encounter sheet's heading: its subject, date, duration, rank and the
  * two tags that tell how the encounter was processed. */
 export class HeadingView {
     public constructor(
-        public readonly subject: SubjectChipView,
+        public readonly patient: PatientChipView,
         public readonly title: string,
         public readonly duration: string,
         public readonly rank: string | null,

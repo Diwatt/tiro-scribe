@@ -5,7 +5,7 @@ import { TurnSelection } from './Value/TurnSelection';
 import { TurnVoiceprintCollection } from './Value/TurnVoiceprintCollection';
 import { VoiceCentroidPair } from './Value/VoiceCentroidPair';
 import { VoiceLabel } from './Value/VoiceLabel';
-import { VoiceVector } from './Value/VoiceVector';
+import { VoiceprintVector } from './Value/VoiceprintVector';
 
 /**
  * TurnSpeakerReviser - the session-wide correction the per-turn vote cannot
@@ -36,7 +36,7 @@ export class TurnSpeakerReviser {
         if (selection.getNbTurns() < TurnSpeakerReviser.MIN_TURNS) {
             return new Map();
         }
-        const therapistProfile = VoiceVector.mean(selection.getVectorsWithLabel(VoiceLabel.THERAPIST));
+        const therapistProfile = VoiceprintVector.mean(selection.getVectorsWithLabel(VoiceLabel.THERAPIST));
         if (therapistProfile === null) {
             return new Map();
         }

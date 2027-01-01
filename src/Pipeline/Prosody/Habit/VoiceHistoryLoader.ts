@@ -2,15 +2,15 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { ProsodyMeasureKind } from '../Measure/Value/ProsodyMeasureKind';
-import { EncounterProsodyReadingLoader } from '../Reading/EncounterProsodyReadingLoader';
+import { EncounterProsodyMeasurementLoader } from '../Reading/EncounterProsodyMeasurementLoader';
 import type { EncounterProsodyMeasurement } from '../Reading/Value/EncounterProsodyMeasurement';
 import { EncounterComparability } from './EncounterComparability';
 import { MeasureHabitComparator } from './MeasureHabitComparator';
 import { PatientHabitHistoryLoader } from './PatientHabitHistoryLoader';
 import { EncounterComparabilityIssue } from './Value/EncounterComparabilityIssue';
+import type { HabitRange } from './Value/HabitRange';
 import { HabitStatus } from './Value/HabitStatus';
 import { VoiceHistory } from './Value/VoiceHistory';
-import { VoiceHistoryBand } from './Value/VoiceHistoryBand';
 import { VoiceHistoryEntry } from './Value/VoiceHistoryEntry';
 import type { VoiceHistoryPoint } from './Value/VoiceHistoryPoint';
 import { VoiceHistorySeries } from './Value/VoiceHistorySeries';
@@ -23,14 +23,14 @@ import { VoiceHistorySeries } from './Value/VoiceHistorySeries';
 export class VoiceHistoryLoader {
     public constructor(
         private readonly encounterRepository: EncounterRepository,
-        private readonly readingLoader: EncounterProsodyReadingLoader,
+        private readonly measurementLoader: EncounterProsodyMeasurementLoader,
         private readonly comparability: EncounterComparability,
         private readonly measureComparator: MeasureHabitComparator,
         private readonly habitHistoryLoader: PatientHabitHistoryLoader,
     ) {}
 
     public async load(encounter: Encounter, kinds: readonly ProsodyMeasureKind[]): Promise<VoiceHistory> {
-        const currentReading = await this.readingLoader.load(encounter);
+        const currentReading = await this.measurementLoader.load(encounter);
         const previous = await this.habitHistoryLoader.load(encounter, currentReading);
         const status = new HabitStatus(
             previous.length,
@@ -60,13 +60,12 @@ export class VoiceHistoryLoader {
         previous: readonly EncounterProsodyMeasurement[],
         currentReading: EncounterProsodyMeasurement,
         status: HabitStatus,
-    ): VoiceHistoryBand | null {
+    ): HabitRange | null {
         if (!status.hasHabit()) {
             return null;
         }
-        const habitRange = this.measureComparator.compare(kind, currentReading.getValue(kind) ?? 0, previous, status).habit;
 
-        return habitRange === null ? null : new VoiceHistoryBand(habitRange.low, habitRange.high);
+        return this.measureComparator.compare(kind, currentReading.getValue(kind) ?? 0, previous, status).habit;
     }
 
     private async getEntries(
@@ -78,7 +77,7 @@ export class VoiceHistoryLoader {
         const entries: VoiceHistoryEntry[] = [];
         for (const candidate of encounters) {
             const isCurrentEncounter = candidate.getUuid() === encounter.getUuid();
-            const reading = isCurrentEncounter ? currentReading : await this.readingLoader.load(candidate);
+            const reading = isCurrentEncounter ? currentReading : await this.measurementLoader.load(candidate);
             const exclusionReason = this.getExclusionReason(reading, currentReading, isCurrentEncounter, habitDeviceModel);
             entries.push(
                 new VoiceHistoryEntry(
@@ -133,7 +132,7 @@ Container.register(
     () =>
         new VoiceHistoryLoader(
             Container.get(EncounterRepository),
-            Container.get(EncounterProsodyReadingLoader),
+            Container.get(EncounterProsodyMeasurementLoader),
             Container.get(EncounterComparability),
             Container.get(MeasureHabitComparator),
             Container.get(PatientHabitHistoryLoader),

@@ -1,6 +1,6 @@
 import type { DiarizationCalibration } from './DiarizationCalibration';
-import type { VoiceprintVector } from './PhraseVoiceprint';
 import type { VoiceAssignment } from './VoiceAssignment';
+import type { VoiceprintVector } from './VoiceprintVector';
 
 /**
  * VoiceSplit - how the encounter's phrases split across its own voices: one

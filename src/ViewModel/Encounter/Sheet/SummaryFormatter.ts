@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
-import type { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
+import type { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
 import type { LoadedSummary } from '@/ViewModel/Encounter/Sheet/Value/LoadedSummary';
 import { SummaryVerdict } from '@/ViewModel/Encounter/Sheet/Value/SummaryVerdict';
 import type { WrittenSummary } from '@/ViewModel/Encounter/Sheet/Value/WrittenSummary';
@@ -13,16 +13,16 @@ import { SummaryContentView } from './Value/SummaryContentView';
 export class SummaryFormatter {
     public constructor(private readonly localization: Localization) {}
 
-    public getSummaryView(summary: LoadedSummary, standing: AnalysisStanding): SummaryContentView {
+    public getSummaryView(summary: LoadedSummary, snapshot: AnalysisSnapshot): SummaryContentView {
         const screen = this.localization.getLL().encounterScreen;
-        if (!standing.hasSpeech) {
+        if (!snapshot.hasSpeech) {
             return SummaryContentView.nothing(screen.summaryNothingTitle(), screen.summaryNothingNoSpeechBody());
         }
         if (summary.verdict === SummaryVerdict.Written && summary.summary.isComplete) {
             return this.getCompleteView(summary);
         }
 
-        return this.getPendingView(standing);
+        return this.getPendingView(snapshot);
     }
 
     private getCompleteView(summary: WrittenSummary): SummaryContentView {
@@ -35,23 +35,23 @@ export class SummaryFormatter {
         return SummaryContentView.ready(screen.summaryOrigin(), paragraphs);
     }
 
-    private getPendingView(standing: AnalysisStanding): SummaryContentView {
+    private getPendingView(snapshot: AnalysisSnapshot): SummaryContentView {
         const screen = this.localization.getLL().encounterScreen;
-        if (standing.pass.summaryJob === EncounterSummaryJobState.Missing) {
+        if (snapshot.pass.summaryJob === EncounterSummaryJobState.Missing) {
             return SummaryContentView.onDemand(
                 screen.summaryOnDemandTitle(),
                 screen.summaryOnDemandBody(),
                 screen.summaryOnDemandAction(),
             );
         }
-        if (standing.pass.summaryJob === EncounterSummaryJobState.Exhausted) {
+        if (snapshot.pass.summaryJob === EncounterSummaryJobState.Exhausted) {
             return SummaryContentView.failed(
                 screen.summaryFailedTitle(),
                 screen.summaryFailedBody(),
                 screen.summaryFailedAction(),
             );
         }
-        const category = WaitReasonClassifier.getCategory(standing.pass.waitReason, standing.pass.isCharging);
+        const category = WaitReasonClassifier.getCategory(snapshot.pass.waitReason, snapshot.pass.isCharging);
         if (category === WaitReasonCategory.CoolingDown || category === WaitReasonCategory.WaitingForCharge) {
             return SummaryContentView.waitingForCharge(
                 screen.summaryWaitingTitle(),

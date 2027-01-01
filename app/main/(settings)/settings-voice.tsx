@@ -4,20 +4,20 @@ import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
 import { VoiceScreen } from '@/Screen/Settings/VoiceScreen';
-import { SettingsVoiceState } from '@/ViewModel/Settings/SettingsVoiceState';
+import { VoiceSettingsState } from '@/ViewModel/Settings/VoiceSettingsState';
 
 /** Settings voice route: dumb view over the recalibration flow state. */
-export const SettingsVoiceRoute = observer(function SettingsVoiceRoute(): React.JSX.Element {
-    const settingsVoice = Container.get(SettingsVoiceState);
-    const view = settingsVoice.view$.get();
+export const VoiceSettingsRoute = observer(function VoiceSettingsRoute(): React.JSX.Element {
+    const voiceSettings = Container.get(VoiceSettingsState);
+    const view = voiceSettings.view$.get();
 
     useFocusEffect(
         useCallback(() => {
-            void settingsVoice.prepare();
-            settingsVoice.startMicrophoneRouteWatch();
+            void voiceSettings.prepare();
+            voiceSettings.startMicrophoneRouteWatch();
 
-            return () => settingsVoice.stopMicrophoneRouteWatch();
-        }, [settingsVoice]),
+            return () => voiceSettings.stopMicrophoneRouteWatch();
+        }, [voiceSettings]),
     );
 
     return (
@@ -28,11 +28,11 @@ export const SettingsVoiceRoute = observer(function SettingsVoiceRoute(): React.
             isDone={view.isDone}
             isMicrophoneOnBluetooth={view.isMicrophoneOnBluetooth}
             error={view.error}
-            onStart={() => void settingsVoice.start()}
-            onGrantPermission={() => void settingsVoice.requestPermission()}
-            onBack={() => settingsVoice.goBack()}
+            onStart={() => void voiceSettings.start()}
+            onGrantPermission={() => void voiceSettings.requestPermission()}
+            onBack={() => voiceSettings.goBack()}
         />
     );
 });
 
-export default SettingsVoiceRoute;
+export default VoiceSettingsRoute;

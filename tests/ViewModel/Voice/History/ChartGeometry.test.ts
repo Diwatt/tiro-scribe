@@ -1,5 +1,5 @@
 import { ProsodyMeasureKind } from '@/Pipeline';
-import { HabitBandView } from '@/ViewModel/Voice/History/Value/HabitBandView';
+import { HabitRangeView } from '@/ViewModel/Voice/History/Value/HabitRangeView';
 import { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
 import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
 import { PointView } from '@/ViewModel/Voice/History/Value/PointView';
@@ -22,7 +22,7 @@ const measureOf = (pointValues: readonly (number | null)[], habitLow: number | n
         'Hauteur médiane',
         'La hauteur de sa voix.',
         pointValues.map((value) => pointOf(value)),
-        new HabitBandView(habitLow, habitHigh, null, 'comme d’habitude'),
+        new HabitRangeView(habitLow, habitHigh, null, 'comme d’habitude'),
         '',
         '',
     );
@@ -78,7 +78,7 @@ describe('ChartGeometry', () => {
                 'Hauteur médiane',
                 'La hauteur de sa voix.',
                 [new PointView('enc-1', '2 Sept.', 154, '154 Hz', PointTone.Usual, null, false)],
-                new HabitBandView(140, 170, null, 'comme d’habitude'),
+                new HabitRangeView(140, 170, null, 'comme d’habitude'),
                 '',
                 '',
             ),

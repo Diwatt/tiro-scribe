@@ -7,7 +7,6 @@ import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { Encounter } from './Encounter';
 import { CursorUnit } from './Value/CursorUnit';
 import { ExecutionMode } from './Value/ExecutionMode';
-import { PipelineStage } from './Value/PipelineStage';
 import { QueueItemStatus } from './Value/QueueItemStatus';
 import { StepKey } from './Value/StepKey';
 
@@ -33,10 +32,6 @@ const Schema = defineEntity({
         errorMessage: p.text().default(''),
         maxRetries: p.integer().default(3),
         metadata: p.json<Record<string, unknown>>().onCreate(() => ({})),
-        /** Deprecated: the pre-step-pipeline pipeline stage. Kept so old databases
-            migrate without a rebuild — nothing new may write it, the step key and
-            its cursor replaced it (docs/plan-pipeline-live-differe.md § 6). */
-        pipelineStage: p.enum(() => PipelineStage).default(PipelineStage.Waiting),
         /** The pipeline step this item runs (docs/plan-pipeline-live-differe.md § 6). Stored
             as plain text on purpose: p.enum would emit a CHECK constraint that freezes the
             key list into the table, and a new step must never require a table rebuild. */
@@ -72,7 +67,6 @@ type QueueItemInput = Pick<QueueItem, 'encounterId'> &
             | 'errorMessage'
             | 'maxRetries'
             | 'metadata'
-            | 'pipelineStage'
             | 'step'
             | 'cursorUnit'
             | 'modelVersion'
@@ -101,7 +95,6 @@ export class QueueItem extends Schema.class {
         this.metadata = {};
         this.modelVersion = '';
         this.nbRetries = 0;
-        this.pipelineStage = PipelineStage.Waiting;
         this.priority = QueueItem.DEFAULT_PRIORITY;
         this.processingOffset = 0;
         this.progressPercent = 0;
@@ -147,10 +140,6 @@ export class QueueItem extends Schema.class {
     }
 
     /** Deprecated: the pre-pipeline stage column, kept read-only for old databases. */
-    public getPipelineStage(): PipelineStage {
-        return this.pipelineStage;
-    }
-
     public getStep(): StepKey {
         return this.step as StepKey;
     }
@@ -217,11 +206,6 @@ export class QueueItem extends Schema.class {
 
     public setMetadata(value: Record<string, unknown>): void {
         this.metadata = value;
-    }
-
-    /** Deprecated: the pre-pipeline stage column, nothing new may write it. */
-    public setPipelineStage(value: PipelineStage): void {
-        this.pipelineStage = value;
     }
 
     public setStep(value: StepKey): void {

@@ -10,7 +10,7 @@ dayjs.extend(utc);
 
 /** Pack - the validated manifest.json of a pushed pack: guests in
  * manifest order with their session files and dates, plus the optional
- * practitioner sample. */
+ * therapist sample. */
 export class Pack {
     public static readonly MANIFEST_VERSION = 1;
     public static readonly MANIFEST_FILE_NAME = 'manifest.json';
@@ -43,7 +43,7 @@ export class Pack {
     public constructor(
         public readonly packId: string,
         public readonly guests: readonly Guest[],
-        public readonly practitionerSample: TherapistSample | null,
+        public readonly therapistSample: TherapistSample | null,
     ) {}
 
     /** @throws {ScenarioException} When the payload is not a valid manifest. */
@@ -64,6 +64,7 @@ export class Pack {
                     guest.sessions.map((session) => Pack.toSession(session, guest.id)),
                 ),
         );
+        // the manifest key keeps the pack's own word
         const sample = payload.practitionerSample;
 
         return new Pack(

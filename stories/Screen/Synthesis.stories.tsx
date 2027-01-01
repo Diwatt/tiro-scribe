@@ -2,22 +2,22 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import type React from 'react';
 import { ScreenFrame } from '../../src/Components';
 import { Localization } from '../../src/Localization';
-import { StageSection } from '../../src/Screen/PatientSearch/Synthesis/StageSection';
+import { SynthesisSection } from '../../src/Screen/PatientSearch/SynthesisSection';
 import { AnswerSentence } from '../../src/ViewModel/PatientSearch/Synthesis/Value/AnswerSentence';
 import { AnswerView } from '../../src/ViewModel/PatientSearch/Synthesis/Value/AnswerView';
 import { LaunchView } from '../../src/ViewModel/PatientSearch/Synthesis/Value/LaunchView';
 import { ObstacleKind } from '../../src/ViewModel/PatientSearch/Synthesis/Value/ObstacleKind';
 import { ProgressView } from '../../src/ViewModel/PatientSearch/Synthesis/Value/ProgressView';
 import { SourceView } from '../../src/ViewModel/PatientSearch/Synthesis/Value/SourceView';
-import type { StageView } from '../../src/ViewModel/PatientSearch/Synthesis/Value/StageView';
+import type { SynthesisView } from '../../src/ViewModel/PatientSearch/Synthesis/Value/SynthesisView';
 import { UnavailableView } from '../../src/ViewModel/PatientSearch/Synthesis/Value/UnavailableView';
 
 const synthesis = new Localization().getLL().synthesis;
 
-const storyOf = (view: StageView): StoryObj => ({
+const storyOf = (view: SynthesisView): StoryObj => ({
     render: (): React.JSX.Element => (
         <ScreenFrame>
-            <StageSection view={view} />
+            <SynthesisSection view={view} />
         </ScreenFrame>
     ),
 });

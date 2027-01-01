@@ -2,7 +2,7 @@ import { RecordingTooShortException } from '@/Exception/RecordingTooShortExcepti
 import { VoiceCalibrationException } from '@/Exception';
 import { VoiceCalibrationIssue } from '@/Exception/VoiceCalibrationIssue';
 import { VoiceCalibrator } from '@/Service/VoiceCalibrator';
-import { SpeakerVector } from '@/InferenceModel/SpeakerRecognition/SpeakerVector';
+import { Voiceprint } from '@/InferenceModel/SpeakerRecognition/Value/Voiceprint';
 
 const mockLoggerFns = {
     debug: jest.fn(),
@@ -21,16 +21,16 @@ const mockRuntimeFns = {
     run: jest.fn(),
 };
 
-const defaultSpeakerVector = new SpeakerVector([0.1, 0.2, 0.3], 0.9);
+const defaultVoiceprint = new Voiceprint([0.1, 0.2, 0.3], 0.9);
 
-const mockSpeakerVectorExtractor = {
-    extract: jest.fn<Promise<SpeakerVector>, [pcm: Float32Array]>(),
+const mockVoiceprintExtractor = {
+    extract: jest.fn<Promise<Voiceprint>, [pcm: Float32Array]>(),
 };
 
 const createCalibrator = (isRealDevice = false): VoiceCalibrator =>
     new VoiceCalibrator(
         mockRecorderFns as any,
-        mockSpeakerVectorExtractor as any,
+        mockVoiceprintExtractor as any,
         mockRuntimeFns as any,
         mockLoggerFns as any,
         isRealDevice,
@@ -56,7 +56,7 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
         // default capture should return a file path; the PCM is provided via getPcm.
         mockRecorderFns.capture.mockResolvedValue('/tmp/fake-recording.enc');
         mockRecorderFns.getPcm.mockResolvedValue(new Float32Array(80000));
-        mockSpeakerVectorExtractor.extract.mockResolvedValue(defaultSpeakerVector);
+        mockVoiceprintExtractor.extract.mockResolvedValue(defaultVoiceprint);
     });
 
     it('Zero – propagates load failure', async () => {
@@ -75,8 +75,8 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
         const pcm = await calibrator.captureVoiceSample(5000);
         const result = await calibrator.generateBiocode(pcm);
 
-        expect(result.getVector()).toEqual(defaultSpeakerVector.vector);
-        expect(result.getConfidence()).toBe(defaultSpeakerVector.confidence);
+        expect(result.getVector()).toEqual(defaultVoiceprint.vector);
+        expect(result.getConfidence()).toBe(defaultVoiceprint.confidence);
         expect(mockRecorderFns.capture).toHaveBeenCalledTimes(1);
         expect(mockRecorderFns.getPcm).toHaveBeenCalledTimes(1);
         expect(mockRuntimeFns.load).toHaveBeenCalledWith('speaker_id');
@@ -120,9 +120,9 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
         const biocode = await calibrator.generateBiocode(pcm);
 
         expect(mockRuntimeFns.load).toHaveBeenCalledWith('speaker_id');
-        expect(mockSpeakerVectorExtractor.extract).toHaveBeenCalledWith(pcm);
-        expect(biocode.getVector()).toEqual(defaultSpeakerVector.vector);
-        expect(biocode.getConfidence()).toBe(defaultSpeakerVector.confidence);
+        expect(mockVoiceprintExtractor.extract).toHaveBeenCalledWith(pcm);
+        expect(biocode.getVector()).toEqual(defaultVoiceprint.vector);
+        expect(biocode.getConfidence()).toBe(defaultVoiceprint.confidence);
     });
 
     it('Short – propagates RecordingTooShortException from recorder', async () => {
@@ -156,7 +156,7 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
             { issue: VoiceCalibrationIssue.SilentSample },
         );
         expect(mockRuntimeFns.load).not.toHaveBeenCalled();
-        expect(mockSpeakerVectorExtractor.extract).not.toHaveBeenCalled();
+        expect(mockVoiceprintExtractor.extract).not.toHaveBeenCalled();
     });
 
     it('Quality – rejects a sample carrying too little speech on a real device', async () => {
@@ -165,7 +165,7 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
         await expect(calibrator.generateBiocode(voicedRangePcm(CALIBRATION_MS, 0, 1000))).rejects.toMatchObject({
             issue: VoiceCalibrationIssue.SpeechTooShort,
         });
-        expect(mockSpeakerVectorExtractor.extract).not.toHaveBeenCalled();
+        expect(mockVoiceprintExtractor.extract).not.toHaveBeenCalled();
     });
 
     it('Quality – logs the measured metrics when it rejects a sample', async () => {
@@ -195,7 +195,7 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
     });
 
     it('Quality – rejects a degenerate zero embedding before storing it', async () => {
-        mockSpeakerVectorExtractor.extract.mockResolvedValue(new SpeakerVector([0, 0, 0], 0));
+        mockVoiceprintExtractor.extract.mockResolvedValue(new Voiceprint([0, 0, 0], 0));
         const calibrator = createCalibrator(true);
 
         await expect(calibrator.generateBiocode(voicedRangePcm(CALIBRATION_MS, 0, CALIBRATION_MS))).rejects.toMatchObject(
@@ -204,7 +204,7 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
     });
 
     it('Quality – rejects a non-finite embedding before storing it', async () => {
-        mockSpeakerVectorExtractor.extract.mockResolvedValue(new SpeakerVector([Number.NaN, 0.2, 0.3], 0.9));
+        mockVoiceprintExtractor.extract.mockResolvedValue(new Voiceprint([Number.NaN, 0.2, 0.3], 0.9));
         const calibrator = createCalibrator(false);
 
         await expect(calibrator.generateBiocode(new Float32Array([0.1, 0.2, 0.3]))).rejects.toMatchObject({
@@ -217,8 +217,8 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
 
         const biocode = await calibrator.generateBiocode(new Float32Array(CALIBRATION_MS * SAMPLES_PER_MS));
 
-        expect(biocode.getVector()).toEqual(defaultSpeakerVector.vector);
-        expect(mockSpeakerVectorExtractor.extract).toHaveBeenCalled();
+        expect(biocode.getVector()).toEqual(defaultVoiceprint.vector);
+        expect(mockVoiceprintExtractor.extract).toHaveBeenCalled();
     });
 
     it('Quality – accepts a speech-level sample on a real device', async () => {
@@ -226,6 +226,6 @@ describe('VoiceCalibrator – ZOMBIE tests', () => {
 
         const biocode = await calibrator.generateBiocode(voicedRangePcm(CALIBRATION_MS, 0, 4000));
 
-        expect(biocode.getVector()).toEqual(defaultSpeakerVector.vector);
+        expect(biocode.getVector()).toEqual(defaultVoiceprint.vector);
     });
 });

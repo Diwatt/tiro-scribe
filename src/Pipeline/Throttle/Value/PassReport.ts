@@ -1,4 +1,4 @@
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import type { ThermalStatus } from '../../DeviceState/Value/ThermalStatus';
 
 /**
@@ -10,6 +10,6 @@ export class PassReport {
     public constructor(
         public readonly nbStepJobsByThermalStatus: Readonly<Record<ThermalStatus, number>>,
         public readonly lastCooldownFactor: number,
-        public readonly calibration: AdaptiveDutyCycleCalibration,
+        public readonly calibration: CooldownCalibration,
     ) {}
 }

@@ -108,10 +108,10 @@ describe('SettingsState.load', () => {
 
         await state.load();
 
-        expect(state.homeView$.get().initials).toBe('MC');
+        expect(state.settingsView$.get().initials).toBe('MC');
         expect(state.profileView$.get().email).toBe('m@tiro.dev');
         expect(state.profileView$.get().language).toBe(display.getLanguageLabel('en'));
-        expect(state.homeView$.get().profileDetail).toBe(display.getProfileDetail('m@tiro.dev', 'en'));
+        expect(state.settingsView$.get().profileDetail).toBe(display.getProfileDetail('m@tiro.dev', 'en'));
     });
 
     it('leaves the profile empty without a therapist', async () => {
@@ -119,8 +119,8 @@ describe('SettingsState.load', () => {
 
         await state.load();
 
-        expect(state.homeView$.get().initials).toBe('');
-        expect(state.homeView$.get().profileDetail).toBe('');
+        expect(state.settingsView$.get().initials).toBe('');
+        expect(state.settingsView$.get().profileDetail).toBe('');
     });
 
     it('reads the master password alone from a keyfile without biometry slot', async () => {
@@ -129,7 +129,7 @@ describe('SettingsState.load', () => {
         await state.load();
 
         expect(state.isBiometricOn$.get()).toBe(false);
-        expect(state.homeView$.get().securityValue).toBe(display.getSecurityLabel(false));
+        expect(state.settingsView$.get().securityValue).toBe(display.getSecurityLabel(false));
     });
 
     it('reads Face ID from the keyfile biometry slot', async () => {
@@ -138,7 +138,7 @@ describe('SettingsState.load', () => {
         await state.load();
 
         expect(state.isBiometricOn$.get()).toBe(true);
-        expect(state.homeView$.get().securityValue).toBe(display.getSecurityLabel(true));
+        expect(state.settingsView$.get().securityValue).toBe(display.getSecurityLabel(true));
     });
 
     it('reads no biometry without a keyfile on disk', async () => {
@@ -166,7 +166,7 @@ describe('SettingsState.load', () => {
         await state.load();
 
         expect(state.storageView$.get().totalLabel).toBe('');
-        expect(state.homeView$.get().initials).toBe('MC');
+        expect(state.settingsView$.get().initials).toBe('MC');
         expect(logger.warn).toHaveBeenCalledWith('[SettingsState] storage load failed', { message: 'disk unreadable' });
     });
 
@@ -189,7 +189,7 @@ describe('SettingsState.load', () => {
 
         await state.load();
 
-        expect(state.homeView$.get().securityValue).toBe('');
+        expect(state.settingsView$.get().securityValue).toBe('');
         expect(logger.warn).toHaveBeenCalledWith('[SettingsState] security load failed', { message: 'invalid keyfile' });
     });
 });
@@ -218,7 +218,7 @@ describe('SettingsState navigation', () => {
     it('hides the scenario entry until the scenario mode is enabled', () => {
         const { state } = makeState();
 
-        expect(state.homeView$.get().isScenarioEnabled).toBe(false);
+        expect(state.settingsView$.get().isScenarioEnabled).toBe(false);
     });
 });
 
@@ -249,7 +249,7 @@ describe('SettingsState.getProcessingLabel', () => {
     it('returns an empty label before the timing is loaded', () => {
         const { state } = makeState();
 
-        expect(state.homeView$.get().processingValue).toBe('');
+        expect(state.settingsView$.get().processingValue).toBe('');
     });
 
     it('labels the processing timing loaded from the therapist row', async () => {
@@ -257,7 +257,7 @@ describe('SettingsState.getProcessingLabel', () => {
         const { state } = makeState({ therapist });
         await state.load();
 
-        expect(state.homeView$.get().processingValue).toBe(display.getProcessingLabel(TranscriptionTiming.ChargingAtNight));
+        expect(state.settingsView$.get().processingValue).toBe(display.getProcessingLabel(TranscriptionTiming.ChargingAtNight));
     });
 });
 

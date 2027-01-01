@@ -2,13 +2,13 @@ import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { TimecodeFormatter } from '@/ViewModel/Wording/TimecodeFormatter';
-import { DraftPresenter } from './DraftPresenter';
+import { NotePresenter } from './NotePresenter';
 import { ComparisonKind } from './Value/ComparisonKind';
 import type { ComparisonResult } from './Value/ComparisonResult';
 import { ComparisonResultView } from './Value/ComparisonResultView';
 import { ComparisonStatusView } from './Value/ComparisonStatusView';
 import type { ComparisonView } from './Value/ComparisonView';
-import type { LoadedDraft } from './Value/LoadedDraft';
+import type { LoadedNote } from './Value/LoadedNote';
 import { MatchedNoteView } from './Value/MatchedNoteView';
 import { SaidPassageView } from './Value/SaidPassageView';
 
@@ -16,16 +16,16 @@ import { SaidPassageView } from './Value/SaidPassageView';
 export class ComparisonPresenter {
     public constructor(
         private readonly localization: Localization,
-        private readonly draftPresenter: DraftPresenter,
+        private readonly notePresenter: NotePresenter,
         private readonly sampleContent: SampleContent,
     ) {}
 
-    public getFailedView(loaded: LoadedDraft): ComparisonStatusView {
+    public getFailedView(loaded: LoadedNote): ComparisonStatusView {
         const Ll = this.localization.getLL();
 
         return new ComparisonStatusView(
             ComparisonKind.Failed,
-            this.draftPresenter.getSubtitle(loaded),
+            this.notePresenter.getSubtitle(loaded),
             Ll.noteComparison.failedTitle(),
             Ll.noteComparison.failedBody(),
             Ll.shell.retry(),
@@ -34,16 +34,16 @@ export class ComparisonPresenter {
     }
 
     public getFailureMessage(): string {
-        return this.draftPresenter.getFailureMessage();
+        return this.notePresenter.getFailureMessage();
     }
 
     public getResultView(
-        loaded: LoadedDraft,
+        loaded: LoadedNote,
         result: ComparisonResult,
         addedStartTimes: ReadonlySet<number>,
     ): ComparisonView {
         const Ll = this.localization.getLL();
-        const subtitle = this.draftPresenter.getSubtitle(loaded);
+        const subtitle = this.notePresenter.getSubtitle(loaded);
         if (!result.hasDifferences()) {
             return new ComparisonStatusView(
                 ComparisonKind.Identical,
@@ -79,12 +79,12 @@ export class ComparisonPresenter {
         );
     }
 
-    public getRunningView(loaded: LoadedDraft): ComparisonStatusView {
+    public getRunningView(loaded: LoadedNote): ComparisonStatusView {
         const Ll = this.localization.getLL();
 
         return new ComparisonStatusView(
             ComparisonKind.Running,
-            this.draftPresenter.getSubtitle(loaded),
+            this.notePresenter.getSubtitle(loaded),
             Ll.noteComparison.runningTitle(),
             Ll.noteComparison.runningBody(),
             null,
@@ -92,12 +92,12 @@ export class ComparisonPresenter {
         );
     }
 
-    public getWaitingView(loaded: LoadedDraft): ComparisonStatusView {
+    public getWaitingView(loaded: LoadedNote): ComparisonStatusView {
         const Ll = this.localization.getLL();
 
         return new ComparisonStatusView(
             ComparisonKind.Waiting,
-            this.draftPresenter.getSubtitle(loaded),
+            this.notePresenter.getSubtitle(loaded),
             Ll.noteComparison.waitingTitle(),
             Ll.noteComparison.waitingBody(),
             null,
@@ -106,7 +106,7 @@ export class ComparisonPresenter {
     }
 
     private getQuote(text: string): string {
-        return this.localization.getLL().subjectSearch.quote({ text });
+        return this.localization.getLL().patientSearch.quote({ text });
     }
 }
 
@@ -115,7 +115,7 @@ Container.register(
     () =>
         new ComparisonPresenter(
             Container.get(Localization),
-            Container.get(DraftPresenter),
+            Container.get(NotePresenter),
             Container.get(SampleContent),
         ),
 );

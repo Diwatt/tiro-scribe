@@ -1,4 +1,4 @@
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import type { ThermalStatus } from '../../DeviceState/Value/ThermalStatus';
 import type { PassAsrSummary } from './PassAsrSummary';
 
@@ -15,14 +15,14 @@ export class PassSummaryTuningEvent {
     public readonly nbShortInterior: number;
     public readonly nbStepJobsByThermalStatus: Readonly<Record<ThermalStatus, number>>;
     public readonly finalPauseRatio: number;
-    public readonly updatedCalibration: AdaptiveDutyCycleCalibration;
+    public readonly updatedCalibration: CooldownCalibration;
 
     public constructor(
         encounterUuid: string,
         asrSummary: PassAsrSummary,
         nbStepJobsByThermalStatus: Readonly<Record<ThermalStatus, number>>,
         finalPauseRatio: number,
-        updatedCalibration: AdaptiveDutyCycleCalibration,
+        updatedCalibration: CooldownCalibration,
     ) {
         this.encounterUuid = encounterUuid;
         this.totalAudioMs = asrSummary.totalAudioMs;

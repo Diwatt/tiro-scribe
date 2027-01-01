@@ -17,7 +17,7 @@ import { KitPasswordResult } from '@/ViewModel/Start/KitRecovery/Value/KitPasswo
 import { KitRecoveryPresenter } from '@/ViewModel/Start/KitRecovery/KitRecoveryPresenter';
 import { KitRecoveryState } from '@/ViewModel/Start/KitRecovery/KitRecoveryState';
 import { PasswordStrengthFormatter } from '@/ViewModel/Start/PasswordStrengthFormatter';
-import { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryState';
+import { BrokenVaultState } from '@/ViewModel/Start/Recovery/BrokenVaultState';
 
 
 jest.mock('@/Core/Container', () => ({
@@ -104,7 +104,7 @@ const createHarness = (options: HarnessOptions = {}) => {
     const orphanVaultReset = {
         markBootAsFailed: jest.fn(),
         proposeResetFromMissingKit: jest.fn(),
-    } as unknown as VaultRecoveryState;
+    } as unknown as BrokenVaultState;
     const presenter = new KitRecoveryPresenter(localization, new PasswordStrengthFormatter(localization));
     const state = new KitRecoveryState(
         logger as unknown as AppLogger,
@@ -278,7 +278,7 @@ describe(KitRecoveryState, () => {
             const orphanVaultReset = {
                 markBootAsFailed: jest.fn(),
                 proposeResetFromMissingKit: jest.fn(),
-            } as unknown as VaultRecoveryState;
+            } as unknown as BrokenVaultState;
             const logger = makeLogger();
             const state = new KitRecoveryState(
                 logger as unknown as AppLogger,

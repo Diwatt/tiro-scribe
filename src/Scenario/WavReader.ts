@@ -6,7 +6,7 @@ import { WavHeader } from './Value/WavHeader';
 /**
  * WavReader - reads the pack WAV files: the RIFF header that locates
  * the PCM samples (the encryptor seals from that offset), and the decoded
- * float samples of the short practitioner enrollment clip.
+ * float samples of the short therapist enrollment clip.
  */
 export class WavReader {
     public static readonly HEADER_MAX_BYTES = 1024;

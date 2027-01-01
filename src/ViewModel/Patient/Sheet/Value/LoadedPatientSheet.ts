@@ -6,7 +6,7 @@ import type { LoadedPatientEncounter } from './LoadedPatientEncounter';
 export class LoadedPatientSheet {
     public constructor(
         public readonly patientUuid: string,
-        public readonly subject: EncounterPatient | null,
+        public readonly patient: EncounterPatient | null,
         public readonly isConfirmed: boolean,
         public readonly memorableLabel: string | null,
         public readonly encounters: readonly LoadedPatientEncounter[],

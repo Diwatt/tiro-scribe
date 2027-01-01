@@ -5,14 +5,13 @@ import { Biocode } from '@/InferenceModel/SpeakerRecognition';
 import type { ProjectionMatrix } from '@/Math';
 import { DiarizationCalibration } from './Value/DiarizationCalibration';
 import { DiarizationResult } from './Value/DiarizationResult';
-import type { VoiceprintVector } from './Value/PhraseVoiceprint';
 import type { ReplayReading } from './Value/ReplayReading';
 import type { SpeakerTimeline } from './Value/SpeakerTimeline';
 import { TextAttribution } from './Value/TextAttribution';
 import { TherapistNamingDecisionKind } from './Value/TherapistNamingDecision';
 import { VoiceLabel } from './Value/VoiceLabel';
+import { VoiceprintVector } from './Value/VoiceprintVector';
 import type { VoiceRecognizer } from './VoiceRecognizer';
-import { VoiceSplitter } from './VoiceSplitter';
 
 /** One phrase voting for the patient fingerprint: its voiceprint and the
  * confidence the split gave it. */
@@ -84,7 +83,7 @@ export class EncounterDiarizer {
             return null;
         }
         const patientPhrases = this.getPatientPhrases(replay, calibration);
-        const centroid = VoiceSplitter.getNormalizedMean(patientPhrases.map((phrase) => phrase.vector));
+        const centroid = VoiceprintVector.mean(patientPhrases.map((phrase) => phrase.vector));
         if (centroid === null) {
             return null;
         }
@@ -94,7 +93,7 @@ export class EncounterDiarizer {
             confidence,
         });
 
-        return Biocode.forPatient(centroid, patientRotation, confidence);
+        return Biocode.forPatient(centroid.values, patientRotation, confidence);
     }
 
     /** The phrases that vote for the patient fingerprint: labeled patient,

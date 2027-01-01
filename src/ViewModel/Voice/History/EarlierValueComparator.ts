@@ -1,9 +1,9 @@
 import { Container } from '@/Core/Container';
 import {
+    type HabitRange,
     HabitStatus,
     ShiftDirection,
     type VoiceHistory,
-    type VoiceHistoryBand,
     type VoiceHistoryPoint,
     type VoiceHistorySeries,
 } from '@/Pipeline';
@@ -85,11 +85,11 @@ export class EarlierValueComparator {
     ): MeasureComparison {
         const band = series.habit;
         const usualValue = this.getMedian(earlierValues);
-        const direction = band === null ? null : this.getDirection(value, band.lower, band.upper);
+        const direction = band === null ? null : this.getDirection(value, band.low, band.high);
         if (band === null || direction === null) {
             return new MeasureComparison(series.kind, value, usualValue, null, 0, 1);
         }
-        const halfWidth = (band.upper - band.lower) / 2;
+        const halfWidth = (band.high - band.low) / 2;
 
         return new MeasureComparison(
             series.kind,
@@ -103,12 +103,12 @@ export class EarlierValueComparator {
 
     private countEncounters(
         earlierPoints: readonly VoiceHistoryPoint[],
-        band: VoiceHistoryBand,
+        band: HabitRange,
         direction: ShiftDirection,
     ): number {
         let nbEncounters = 1;
         for (const point of [...earlierPoints].reverse()) {
-            if (point.value === null || this.getDirection(point.value, band.lower, band.upper) !== direction) {
+            if (point.value === null || this.getDirection(point.value, band.low, band.high) !== direction) {
                 break;
             }
             nbEncounters += 1;

@@ -9,11 +9,11 @@ import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
 import { ComparisonPresenter } from './ComparisonPresenter';
 import { ComparisonSample } from './ComparisonSample';
-import { DraftLoader } from './DraftLoader';
-import { DraftStore } from './DraftStore';
+import { NoteLoader } from './NoteLoader';
+import { NoteStore } from './NoteStore';
 import type { ComparisonResult } from './Value/ComparisonResult';
 import type { ComparisonView } from './Value/ComparisonView';
-import type { LoadedDraft } from './Value/LoadedDraft';
+import type { LoadedNote } from './Value/LoadedNote';
 
 /** ComparisonState - compares the notes of one encounter with its transcript; no text is ever logged. */
 export class ComparisonState {
@@ -21,16 +21,16 @@ export class ComparisonState {
 
     private addedStartTimes: ReadonlySet<number> = new Set();
     private encounterUuid: string | null = null;
-    private loaded: LoadedDraft | null = null;
+    private loaded: LoadedNote | null = null;
     private readonly loadState = new ScreenLoadState<ComparisonView>();
     private result: ComparisonResult | null = null;
     private timer: ReturnType<typeof setTimeout> | null = null;
 
     public constructor(
-        private readonly loader: DraftLoader,
+        private readonly loader: NoteLoader,
         private readonly presenter: ComparisonPresenter,
         private readonly sample: ComparisonSample,
-        private readonly store: DraftStore,
+        private readonly store: NoteStore,
         private readonly appRouter: AppRouter,
         private readonly logger: AppLogger,
         private readonly sampleContent: SampleContent,
@@ -112,7 +112,7 @@ export class ComparisonState {
     }
 
     /** TODO(data): the timer stands for the engine (see ComparisonSample). */
-    private compare(encounterUuid: string, loaded: LoadedDraft): void {
+    private compare(encounterUuid: string, loaded: LoadedNote): void {
         if (!this.sampleContent.isShown()) {
             return;
         }
@@ -134,7 +134,7 @@ export class ComparisonState {
         }
     }
 
-    private async runComparison(encounterUuid: string, loaded: LoadedDraft): Promise<void> {
+    private async runComparison(encounterUuid: string, loaded: LoadedNote): Promise<void> {
         try {
             const text = await this.store.getText(encounterUuid);
             if (this.encounterUuid !== encounterUuid) {
@@ -165,10 +165,10 @@ Container.register(
     ComparisonState,
     () =>
         new ComparisonState(
-            Container.get(DraftLoader),
+            Container.get(NoteLoader),
             Container.get(ComparisonPresenter),
             Container.get(ComparisonSample),
-            Container.get(DraftStore),
+            Container.get(NoteStore),
             Container.get(AppRouter),
             Container.get(AppLogger),
             Container.get(SampleContent),

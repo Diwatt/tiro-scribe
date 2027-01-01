@@ -22,11 +22,11 @@ export class VoiceHistoryScreenLoader {
         if (patient === null) {
             throw new PatientNotFoundException(patientUuid);
         }
-        const subject = await this.identityReader.readFor(patient);
+        const encounterPatient = await this.identityReader.readFor(patient);
         const encounters = await this.encounterRepository.findByPatient(patientUuid);
         const history = await this.loadHistory(encounters, referenceEncounterUuid);
 
-        return new LoadedVoiceHistory(subject, history);
+        return new LoadedVoiceHistory(encounterPatient, history);
     }
 
     private async loadHistory(

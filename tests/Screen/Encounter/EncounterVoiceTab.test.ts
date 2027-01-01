@@ -6,7 +6,7 @@ import {
     HabitStatus,
     ProsodyMeasureKind,
     VoiceHistory,
-    VoiceHistoryBand,
+    HabitRange,
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
@@ -44,7 +44,7 @@ const display = new VoiceHistoryPresenter(
     new EarlierEncounterFormatter(localization),
     new EarlierValueComparator(),
 );
-const SUBJECT = new NamedPatient('patient-2', 'Sujet 2');
+const PATIENT = new NamedPatient('patient-2', 'Sujet 2');
 
 const changeOf = (kind: ProsodyMeasureKind): VoiceChangeView =>
     new VoiceChangeView(
@@ -79,7 +79,7 @@ const buildingOf = (): BuildingVoiceView =>
 
 const viewOf = (kind: ProsodyMeasureKind) =>
     display.getView(
-        SUBJECT,
+        PATIENT,
         new VoiceHistory(
             new Map([
                 [
@@ -96,7 +96,7 @@ const viewOf = (kind: ProsodyMeasureKind) =>
                                 true,
                             ),
                         ],
-                        new VoiceHistoryBand(150, 170),
+                        new HabitRange(150, 170, 160, 2.7),
                     ),
                 ],
             ]),
@@ -195,5 +195,17 @@ describe('EncounterVoiceTab voice history', () => {
         const explanation = element as unknown as { props: Record<string, unknown> };
 
         expect(explanation.props.historyMeasure).toBeNull();
+    });
+
+    it('passes the moment callback to the change explanation', () => {
+        const onOpenTranscript = jest.fn();
+        const element = EncounterVoiceTab({
+            view: comparisonOf([changeOf(ProsodyMeasureKind.LongPauses)]),
+            selectedKind: ProsodyMeasureKind.LongPauses,
+            voiceHistory: viewOf(ProsodyMeasureKind.LongPauses),
+            onOpenTranscript,
+        }) as unknown as { props: Record<string, unknown> };
+
+        expect(element.props.onOpenTranscript).toBe(onOpenTranscript);
     });
 });

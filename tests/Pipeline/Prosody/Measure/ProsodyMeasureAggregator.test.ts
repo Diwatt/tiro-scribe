@@ -134,6 +134,24 @@ describe('ProsodyMeasureAggregator', () => {
         expect(aggregate.values.get(ProsodyMeasureKind.LongPauses)).toBeCloseTo(120 / 37, 6);
     });
 
+    it('exposes the counted long pauses with their place, the short and out-of-bounds silences left out', () => {
+        const pauses = [
+            new PauseInterval(1_000, 1_200),
+            new PauseInterval(3_000, 5_500),
+            new PauseInterval(8_000, 38_000),
+            new PauseInterval(40_000, 90_000),
+        ];
+        const trace = traceOf([0, 1_000], [1_200, 3_000], [5_500, 8_000], [38_000, 40_000], [90_000, 91_000]);
+        const input = inputOf({ mergedTurns: [speakingTurnOf()], pauses, spokenMs: 91_000, trace });
+
+        const aggregate = aggregator().aggregate(input);
+
+        expect(aggregate.longPauses.map((pause) => [pause.startMs, pause.endMs])).toEqual([
+            [3_000, 5_500],
+            [8_000, 38_000],
+        ]);
+    });
+
     it('reconstructs the pitch range from the surviving turns histograms', () => {
         const first = new Array<number>(77).fill(0);
         first[0] = 10;

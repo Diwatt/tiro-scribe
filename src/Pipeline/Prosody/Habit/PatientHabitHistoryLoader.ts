@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
-import { EncounterProsodyReadingLoader } from '../Reading/EncounterProsodyReadingLoader';
+import { EncounterProsodyMeasurementLoader } from '../Reading/EncounterProsodyMeasurementLoader';
 import type { EncounterProsodyMeasurement } from '../Reading/Value/EncounterProsodyMeasurement';
 import { EncounterComparability } from './EncounterComparability';
 import { HabitStatus } from './Value/HabitStatus';
@@ -14,7 +14,7 @@ import { HabitStatus } from './Value/HabitStatus';
 export class PatientHabitHistoryLoader {
     public constructor(
         private readonly encounterRepository: EncounterRepository,
-        private readonly readingLoader: EncounterProsodyReadingLoader,
+        private readonly measurementLoader: EncounterProsodyMeasurementLoader,
         private readonly comparability: EncounterComparability,
     ) {}
 
@@ -40,7 +40,7 @@ export class PatientHabitHistoryLoader {
             if (comparableReadings.length >= HabitStatus.MAX_ENCOUNTERS) {
                 break;
             }
-            const reading = await this.readingLoader.load(candidate);
+            const reading = await this.measurementLoader.load(candidate);
             if (this.comparability.isComparable(reading, currentReading)) {
                 comparableReadings.push(reading);
             }
@@ -69,7 +69,7 @@ Container.register(
     () =>
         new PatientHabitHistoryLoader(
             Container.get(EncounterRepository),
-            Container.get(EncounterProsodyReadingLoader),
+            Container.get(EncounterProsodyMeasurementLoader),
             Container.get(EncounterComparability),
         ),
 );

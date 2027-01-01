@@ -7,7 +7,7 @@ import { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Se
 import type { BiometricKindReader } from '@/Service/BiometricKindReader';
 import { BiometricKind } from '@/Service/Value/BiometricKind';
 import { AppStartup, StartupState } from '@/ViewModel/Start/AppStartup';
-import { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryState';
+import { BrokenVaultState } from '@/ViewModel/Start/Recovery/BrokenVaultState';
 import { UnlockPresenter } from '@/ViewModel/Start/Unlock/UnlockPresenter';
 import { UnlockActionFormatter } from '@/ViewModel/Start/Unlock/UnlockActionFormatter';
 import { UnlockState } from '@/ViewModel/Start/Unlock/UnlockState';
@@ -51,7 +51,7 @@ describe('UnlockState', () => {
     const mockRouter = { open, replace } as unknown as AppRouter;
     const mockVaultRecovery = {
         markBootAsFailed: jest.fn(),
-    } as unknown as VaultRecoveryState;
+    } as unknown as BrokenVaultState;
 
     const content = { version: 1, slots: { password: {}, recovery: {} } };
     const contentWithBiometry = {

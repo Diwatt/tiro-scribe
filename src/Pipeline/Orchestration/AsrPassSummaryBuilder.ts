@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import { Statistics } from '@/Math';
 import type { ThermalStatus } from '../DeviceState/Value/ThermalStatus';
 import type { StepJobTiming } from '../Step/Value/StepJobTiming';
@@ -92,7 +92,7 @@ export class AsrPassSummaryBuilder {
         encounterUuid: string,
         nbStepJobsByThermalStatus: Readonly<Record<ThermalStatus, number>>,
         finalPauseRatio: number,
-        updatedCalibration: AdaptiveDutyCycleCalibration,
+        updatedCalibration: CooldownCalibration,
     ): PassSummaryTuningEvent | null {
         const passTotal = this.takePassTotal(encounterUuid);
         if (passTotal === null || passTotal.nbSegments === 0) {

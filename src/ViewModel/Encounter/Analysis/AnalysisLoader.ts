@@ -17,7 +17,7 @@ import { PatientRepository } from '@/Repository/PatientRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
-import { AttachedSubject } from './Value/AttachedSubject';
+import { AttachedPatient } from './Value/AttachedPatient';
 import { LoadedAnalysis } from './Value/LoadedAnalysis';
 import { LoadedPatientConfirmation } from './Value/LoadedPatientConfirmation';
 import { RepositoryCollection } from './Value/RepositoryCollection';
@@ -57,8 +57,8 @@ export class AnalysisLoader {
                 .withExpectedMsByStep(estimate.expectedMsByStep),
         );
         const patient = await this.getPatient(encounter);
-        const subject = patient === null ? null : await this.identityReader.readFor(patient);
-        const patientConfirmation = patient === null ? null : await this.getSubjectConfirmation(encounter, patient);
+        const encounterPatient = patient === null ? null : await this.identityReader.readFor(patient);
+        const patientConfirmation = patient === null ? null : await this.getPatientConfirmation(encounter, patient);
         const isAudioDestroyed = this.encryptedAudioPresence.isAudioDestroyed(encounter, queueItems);
 
         return new LoadedAnalysis(
@@ -67,7 +67,7 @@ export class AnalysisLoader {
             progress,
             EncounterReadiness.fromQueueItems(queueItems),
             transcription,
-            new AttachedSubject(subject, patientConfirmation),
+            new AttachedPatient(encounterPatient, patientConfirmation),
             isAudioDestroyed,
         );
     }
@@ -81,7 +81,7 @@ export class AnalysisLoader {
         return this.repositories.patient.findOne({ uuid: patientId });
     }
 
-    private async getSubjectConfirmation(
+    private async getPatientConfirmation(
         encounter: Encounter,
         provisionalPatient: Patient,
     ): Promise<LoadedPatientConfirmation | null> {

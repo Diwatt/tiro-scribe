@@ -7,7 +7,7 @@ import { PackLocation } from './PackLocation';
 import { WavReader } from './WavReader';
 
 /**
- * TherapistEnroller - enrolls the practitioner's voice reference from
+ * TherapistEnroller - enrolls the therapist's voice reference from
  * the pack's short sample, so the speaker attribution names her as the
  * therapist (`T`). The onboarding far capture is dropped: it belongs to
  * another voice.

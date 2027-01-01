@@ -1,5 +1,5 @@
 import type { AppLogger } from '@/Core/AppLogger';
-import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import { BootTuningReporter } from '@/Pipeline/TuningLog/BootTuningReporter';
 import type { BootTuningEvent } from '@/Pipeline/TuningLog/Value/BootTuningEvent';
 
@@ -16,14 +16,14 @@ const makeLogger = (): { logger: AppLogger; loggedEvents: object[] } => {
     return { logger, loggedEvents };
 };
 
-const makeCalibration = (): AdaptiveDutyCycleCalibration =>
-    new AdaptiveDutyCycleCalibration({
+const makeCalibration = (): CooldownCalibration =>
+    new CooldownCalibration({
         modelId: 'iPad8,10',
         platform: 'iPadOS',
         chargingRatio: 0.2,
-        chargingSessionsObserved: 3,
+        nbChargingPasses: 3,
         batteryRatio: 0.1,
-        batterySessionsObserved: 1,
+        nbBatteryPasses: 1,
         baselineLongRtf: 0.85,
     });
 

@@ -5,10 +5,10 @@ import { PaperInk } from '@/theme/PaperInk';
 import { PatientColor } from '@/theme/PatientColor';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
-import type { SubjectChipView } from '@/ViewModel/Encounter/Sheet/Value/SubjectChipView';
+import type { PatientChipView } from '@/ViewModel/Encounter/Sheet/Value/PatientChipView';
 
 interface Props {
-    subject: SubjectChipView;
+    patient: PatientChipView;
     title: string;
     duration: string;
     rank: string | null;
@@ -17,31 +17,31 @@ interface Props {
     onOpenPatient?: () => void;
 }
 
-/** The encounter sheet heading: subject chip and rank, date title, duration with the device tag, recovery notice. */
+/** The encounter sheet heading: patient chip and rank, date title, duration with the device tag, recovery notice. */
 export function EncounterHeading(props: Props): React.JSX.Element {
-    const patientColor = PatientColor.of(props.subject.patientKey);
-    const subject = (
-        <View style={[STYLES.subject, { backgroundColor: patientColor.background }]}>
+    const patientColor = PatientColor.of(props.patient.patientKey);
+    const patientChip = (
+        <View style={[STYLES.patientChip, { backgroundColor: patientColor.background }]}>
             <Text style={[STYLES.patientAvatar, { backgroundColor: patientColor.foreground }]}>
-                {props.subject.patientInitial}
+                {props.patient.patientInitial}
             </Text>
-            <Text style={[STYLES.patientName, { color: patientColor.foreground }]}>{props.subject.patientName}</Text>
+            <Text style={[STYLES.patientName, { color: patientColor.foreground }]}>{props.patient.patientName}</Text>
         </View>
     );
 
     return (
         <View style={STYLES.heading}>
             <View style={STYLES.tags}>
-                {props.subject.patientActionLabel === null || props.onOpenPatient === undefined ? (
-                    subject
+                {props.patient.patientActionLabel === null || props.onOpenPatient === undefined ? (
+                    patientChip
                 ) : (
                     <Pressable
                         onPress={props.onOpenPatient}
                         accessibilityRole="button"
-                        accessibilityLabel={props.subject.patientActionLabel}
+                        accessibilityLabel={props.patient.patientActionLabel}
                         style={({ pressed }) => (pressed ? STYLES.pressed : null)}
                     >
-                        {subject}
+                        {patientChip}
                     </Pressable>
                 )}
                 {props.rank ? <Text style={TypeScale.CAPTION}>{props.rank}</Text> : null}
@@ -61,7 +61,7 @@ export function EncounterHeading(props: Props): React.JSX.Element {
 const STYLES = StyleSheet.create({
     heading: { gap: 5, paddingHorizontal: 4 },
     meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    subject: {
+    patientChip: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,

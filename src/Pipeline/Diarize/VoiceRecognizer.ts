@@ -1,8 +1,8 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import type {
-    SpeakerVectorExtractor,
     TherapistSimilarity,
     TherapistVoiceReference,
+    VoiceprintExtractor,
 } from '@/InferenceModel/SpeakerRecognition';
 import { VectorMath } from '@/Math';
 import type { RecordingCutter } from '../Cut/RecordingCutter';
@@ -14,6 +14,7 @@ import { ReplayReading } from './Value/ReplayReading';
 import { SpeakerTimeline } from './Value/SpeakerTimeline';
 import { TherapistNamingDecision } from './Value/TherapistNamingDecision';
 import { VoiceLabel } from './Value/VoiceLabel';
+import { VoiceprintVector } from './Value/VoiceprintVector';
 import type { VoiceSplit } from './Value/VoiceSplit';
 import { VoiceSplitter } from './VoiceSplitter';
 
@@ -26,7 +27,7 @@ import { VoiceSplitter } from './VoiceSplitter';
 export class VoiceRecognizer {
     public constructor(
         private readonly inputSource: RecordingCutter,
-        private readonly speakerVectorExtractor: SpeakerVectorExtractor,
+        private readonly voiceprintExtractor: VoiceprintExtractor,
         private readonly logger: AppLogger,
     ) {}
 
@@ -67,7 +68,7 @@ export class VoiceRecognizer {
         for await (const asrInput of this.inputSource.cutAll(encryptedPath, new PipelineStopwatch())) {
             for (const segment of asrInput.getSegments()) {
                 const embeddingStartedAt = Date.now();
-                const speakerVector = await this.speakerVectorExtractor.extract(
+                const voiceprint = await this.voiceprintExtractor.extract(
                     asrInput.getSamples().subarray(segment.offsetInInput, segment.getEndInInput()),
                 );
                 embeddingMs += Date.now() - embeddingStartedAt;
@@ -79,7 +80,7 @@ export class VoiceRecognizer {
                         segment.endMs,
                         voiceprintMs,
                         asrInput.voicedMs,
-                        speakerVector.vector,
+                        VoiceprintVector.fromValues(voiceprint.vector),
                     ),
                 );
             }
@@ -108,7 +109,7 @@ export class VoiceRecognizer {
         voiceReference: TherapistVoiceReference,
         calibration: DiarizationCalibration,
     ): TherapistNamingDecision {
-        const matches = split.centroids.map((centroid) => voiceReference.similarityTo(centroid));
+        const matches = split.centroids.map((centroid) => voiceReference.similarityTo(centroid.values));
         const similarities = matches.map((match) => match.similarity);
         const namingDecision = VoiceRecognizer.determineTherapistVoice(similarities, calibration);
         this.logNamingDecision(matches, calibration, namingDecision);
@@ -172,7 +173,7 @@ export class VoiceRecognizer {
             startMs: voiceprint.startMs,
             endMs: voiceprint.endMs,
             similarity,
-            vectorSquaredNorm: VectorMath.getSquaredSum(voiceprint.vector),
+            vectorSquaredNorm: VectorMath.getSquaredSum(voiceprint.vector.values),
             speakerLabel,
         });
     }

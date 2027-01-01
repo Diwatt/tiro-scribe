@@ -20,7 +20,7 @@ import type { DocumentExporter } from '@/ViewModel/Encounter/Export/DocumentExpo
 import { AppStartup, StartupState } from '@/ViewModel/Start/AppStartup';
 import { ColdBootCollection } from '@/ViewModel/Start/Value/ColdBootCollection';
 import { SessionEntry } from '@/ViewModel/Start/Value/SessionEntry';
-import type { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryState';
+import type { BrokenVaultState } from '@/ViewModel/Start/Recovery/BrokenVaultState';
 import { VaultFileState, VaultFileStore } from '@/ViewModel/Start/VaultFileStore';
 
 jest.mock('@/Database/Database', () => ({
@@ -286,7 +286,7 @@ class VaultWorld {
             new ColdBootCollection(
                 { isCompatible: (): boolean => true } as unknown as DeviceCompatibilityVerifier,
                 store,
-                orphanVaultReset as unknown as VaultRecoveryState,
+                orphanVaultReset as unknown as BrokenVaultState,
                 { sweepCache: (): void => undefined } as unknown as DocumentExporter,
             ),
             new SessionEntry(

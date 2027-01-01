@@ -13,5 +13,5 @@ export { KitCodeScreen } from './Start/KitCodeScreen';
 export { KitMissingScreen } from './Start/KitMissingScreen';
 export { KitNewPasswordScreen } from './Start/KitNewPasswordScreen';
 export { UnlockScreen } from './Start/UnlockScreen';
-export { VaultRecoveryScreen } from './Start/VaultRecoveryScreen';
+export { BrokenVaultScreen } from './Start/BrokenVaultScreen';
 export { WelcomeScreen } from './Start/WelcomeScreen';

@@ -13,17 +13,17 @@ import { RoutePath } from '@/Navigation';
 import { Encounter, NamedPatient, Patient } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
-    ChunkProvenance,
-    EncounterThemePresence,
-    EvolutionSearchResult,
     type EmbeddingIndexPreparer,
+    EncounterPassageCollection,
+    EvolutionSearchResult,
+    Passage,
+    PassageCollection,
+    PassageProvenance,
     PassageScore,
     PatientIndexPreparation,
     PatientSearchRequest,
     PatientSearchResult,
     type TranscriptSearch,
-    TranscriptSearchHit,
-    TranscriptSearchResult,
 } from '@/Retrieval';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
 import { PatientSearchLoader } from '@/ViewModel/PatientSearch/PatientSearchLoader';
@@ -37,7 +37,7 @@ import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
 import { PassageQuoteFormatter } from '@/ViewModel/PatientSearch/PassageQuoteFormatter';
-import type { StageState } from '@/ViewModel/PatientSearch/Synthesis/StageState';
+import type { SynthesisState } from '@/ViewModel/PatientSearch/Synthesis/SynthesisState';
 import { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
 import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
@@ -108,9 +108,9 @@ const ENCOUNTER_SINGLE = new Encounter({
     createdAt: dayjs.utc('2026-06-24T10:00:00Z'),
 });
 
-const hitOf = (options: { chunkId?: string; encounterId?: string; startMs?: number } = {}): TranscriptSearchHit =>
-    new TranscriptSearchHit(
-        new ChunkProvenance(
+const hitOf = (options: { chunkId?: string; encounterId?: string; startMs?: number } = {}): Passage =>
+    new Passage(
+        new PassageProvenance(
             options.chunkId ?? 'chunk-1',
             options.encounterId ?? 'enc-old',
             options.startMs ?? 134_000,
@@ -123,17 +123,17 @@ const hitOf = (options: { chunkId?: string; encounterId?: string; startMs?: numb
     );
 
 const searchResultOf = (
-    options: { hits?: TranscriptSearchHit[]; evolutionHits?: TranscriptSearchHit[] } = {},
+    options: { hits?: Passage[]; evolutionHits?: Passage[] } = {},
 ): PatientSearchResult => {
     const hits = options.hits ?? [hitOf()];
     const evolutionHits = options.evolutionHits ?? [hitOf({ encounterId: 'enc-old' })];
 
     return new PatientSearchResult(
-        new TranscriptSearchResult(hits, 10, 2),
+        new PassageCollection(hits, 10, 2),
         new EvolutionSearchResult(
             [
-                new EncounterThemePresence('enc-old', true, evolutionHits),
-                new EncounterThemePresence('enc-new', true, []),
+                new EncounterPassageCollection('enc-old', true, evolutionHits),
+                new EncounterPassageCollection('enc-new', true, []),
             ],
             2,
             2,
@@ -195,7 +195,7 @@ const makeState = (
         ),
         appRouter as unknown as AppRouter,
         logger,
-        synthesis as unknown as StageState,
+        synthesis as unknown as SynthesisState,
     );
 
     return {
@@ -264,8 +264,8 @@ describe('PatientSearchState', () => {
             expect(prepare).toHaveBeenCalledWith('patient-1');
             expect(contentOf(state)).toBeInstanceOf(StartView);
             expect(screenOf(state).backLabel).toBe('Subject Lotus');
-            expect(screenOf(state).placeholder).toBe(LL.subjectSearch.placeholder());
-            expect(screenOf(state).preparation?.label).toBe(LL.subjectSearch.partialOne({ total: 2 }));
+            expect(screenOf(state).placeholder).toBe(LL.patientSearch.placeholder());
+            expect(screenOf(state).preparation?.label).toBe(LL.patientSearch.partialOne({ total: 2 }));
         });
 
         it('shows the usable start with the preparing line while the index is still building', async () => {
@@ -278,7 +278,7 @@ describe('PatientSearchState', () => {
 
             expect(contentOf(state)).toBeInstanceOf(StartView);
             expect(screenOf(state).isFieldEnabled()).toBe(true);
-            expect(screenOf(state).preparation?.label).toBe(LL.subjectSearch.preparing());
+            expect(screenOf(state).preparation?.label).toBe(LL.patientSearch.preparing());
 
             preparation.resolve(new PatientIndexPreparation(true, 2, 2));
             await loading;
@@ -316,7 +316,7 @@ describe('PatientSearchState', () => {
 
             const load = state.view$.get();
             expect(load).toBeInstanceOf(FailedScreen);
-            expect((load as FailedScreen).message).toBe(LL.subjectSearch.failureTitle());
+            expect((load as FailedScreen).message).toBe(LL.patientSearch.failureTitle());
             expect(prepare).not.toHaveBeenCalled();
         });
 
@@ -444,11 +444,11 @@ describe('PatientSearchState', () => {
         it('shows both tabs from the single search result', async () => {
             const { state } = makeState({
                 searchResult: new PatientSearchResult(
-                    new TranscriptSearchResult([hitOf({ encounterId: 'enc-new' })], 10, 2),
+                    new PassageCollection([hitOf({ encounterId: 'enc-new' })], 10, 2),
                     new EvolutionSearchResult(
                         [
-                            new EncounterThemePresence('enc-old', true, []),
-                            new EncounterThemePresence('enc-new', true, [
+                            new EncounterPassageCollection('enc-old', true, []),
+                            new EncounterPassageCollection('enc-new', true, [
                                 hitOf({ encounterId: 'enc-new', chunkId: 'chunk-new' }),
                             ]),
                         ],
@@ -480,9 +480,9 @@ describe('PatientSearchState', () => {
         it('derives the covered encounters from the evolution counts', async () => {
             const { state } = makeState({
                 searchResult: new PatientSearchResult(
-                    new TranscriptSearchResult([hitOf()], 10, 2),
+                    new PassageCollection([hitOf()], 10, 2),
                     new EvolutionSearchResult(
-                        [new EncounterThemePresence('enc-old', true, [hitOf()])],
+                        [new EncounterPassageCollection('enc-old', true, [hitOf()])],
                         1,
                         2,
                     ),
@@ -492,7 +492,7 @@ describe('PatientSearchState', () => {
 
             await state.search('sister');
 
-            expect(screenOf(state).preparation?.label).toBe(LL.subjectSearch.partialOne({ total: 2 }));
+            expect(screenOf(state).preparation?.label).toBe(LL.patientSearch.partialOne({ total: 2 }));
         });
 
         it('ignores a blank query and a query before the subject is loaded', async () => {
@@ -508,7 +508,7 @@ describe('PatientSearchState', () => {
         it('shows the empty notice when no passage is found', async () => {
             const { state, searchPatient } = makeState({
                 searchResult: new PatientSearchResult(
-                    new TranscriptSearchResult([], 0, 0),
+                    new PassageCollection([], 0, 0),
                     new EvolutionSearchResult([], 0, 2),
                 ),
             });
@@ -692,7 +692,7 @@ describe('PatientSearchState', () => {
                 'chunk-a',
             ]);
             expect(resultsOf(state).evolution?.entries[0].passageCountLabel).toBe(
-                LL.subjectSearch.seePassages({ count: 2 }),
+                LL.patientSearch.seePassages({ count: 2 }),
             );
 
             state.showEncounterPassages('enc-old');
@@ -863,7 +863,7 @@ describe('PatientSearchState', () => {
             await loading;
 
             expect(releaseModel).toHaveBeenCalledTimes(2);
-            expect(screenOf(state).preparation?.label).toBe(LL.subjectSearch.preparing());
+            expect(screenOf(state).preparation?.label).toBe(LL.patientSearch.preparing());
         });
 
         it('keeps the model of the new focus when an older preparation ends late', async () => {

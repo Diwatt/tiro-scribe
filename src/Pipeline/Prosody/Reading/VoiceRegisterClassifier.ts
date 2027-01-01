@@ -17,20 +17,20 @@ export class VoiceRegisterClassifier {
 
     /** Phonation-weighted register distribution, or null when no turn carries a register. */
     public classify(units: readonly VoiceRegisterUnitInput[]): VoiceRegisterDistribution | null {
-        const phonationByRegistry = new Map<VoiceRegister, number>();
+        const phonationByRegister = new Map<VoiceRegister, number>();
         let nbClassifiedTurns = 0;
         let nbMixedTurns = 0;
         let nbExcludedTurns = 0;
         const periodicityValues: number[] = [];
         const periodicityWeights: number[] = [];
         for (const unit of units) {
-            const registry = this.getRegistry(unit);
-            if (registry === null) {
+            const register = this.getRegister(unit);
+            if (register === null) {
                 nbExcludedTurns += 1;
                 continue;
             }
-            phonationByRegistry.set(registry, (phonationByRegistry.get(registry) ?? 0) + unit.phonationMs);
-            if (registry === VoiceRegister.Mixed) {
+            phonationByRegister.set(register, (phonationByRegister.get(register) ?? 0) + unit.phonationMs);
+            if (register === VoiceRegister.Mixed) {
                 nbMixedTurns += 1;
             } else {
                 nbClassifiedTurns += 1;
@@ -40,12 +40,12 @@ export class VoiceRegisterClassifier {
                 periodicityWeights.push(unit.phonationMs);
             }
         }
-        const totalPhonationMs = [...phonationByRegistry.values()].reduce((sum, phonationMs) => sum + phonationMs, 0);
+        const totalPhonationMs = [...phonationByRegister.values()].reduce((sum, phonationMs) => sum + phonationMs, 0);
         if (totalPhonationMs <= 0) {
             return null;
         }
-        const percentOf = (registry: VoiceRegister): number =>
-            ((phonationByRegistry.get(registry) ?? 0) / totalPhonationMs) * 100;
+        const percentOf = (register: VoiceRegister): number =>
+            ((phonationByRegister.get(register) ?? 0) / totalPhonationMs) * 100;
         const medianPeriodicity =
             periodicityValues.length > 0 ? Statistics.getWeightedMedian(periodicityValues, periodicityWeights) : null;
 
@@ -61,9 +61,9 @@ export class VoiceRegisterClassifier {
     }
 
     /** One turn's register, or null when the turn is excluded (too short, or no syllable count). */
-    private getRegistry(unit: VoiceRegisterUnitInput): VoiceRegister | null {
+    private getRegister(unit: VoiceRegisterUnitInput): VoiceRegister | null {
         const articulationRate = unit.getArticulationRate();
-        if (unit.phonationMs < this.policy.registerThreshold.minRegistryPhonationMs || articulationRate === null) {
+        if (unit.phonationMs < this.policy.registerThreshold.minRegisterPhonationMs || articulationRate === null) {
             return null;
         }
         if (unit.pitchVariabilitySt === null) {

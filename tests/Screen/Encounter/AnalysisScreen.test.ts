@@ -14,7 +14,7 @@ import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
-import { AnalysisStatus, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatus';
+import { AnalysisStatusView, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatusView';
 import { AnalysisScreen } from '@/Screen/Encounter/Analysis/AnalysisScreen';
 import { AnalysisConfirmation } from '@/ViewModel/Encounter/Analysis/Value/AnalysisConfirmation';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../helpers/renderTree';
@@ -144,7 +144,7 @@ describe('AnalysisScreen confirmation card', () => {
 
         expect(texts).toContain(LL.analysis.unknownBodyNoCandidate());
         expect(hasProp(element, 'label', LL.analysis.newPatient())).toBe(true);
-        expect(hasProp(element, 'label', LL.analysis.chooseSubject())).toBe(true);
+        expect(hasProp(element, 'label', LL.analysis.choosePatient())).toBe(true);
         expect(hasProp(element, 'label', LL.analysis.other())).toBe(false);
         expect(hasProp(element, 'label', LL.analysis.itIs({ name: '' }))).toBe(false);
     });
@@ -153,7 +153,7 @@ describe('AnalysisScreen confirmation card', () => {
         const element = renderScreen({
             encounterLabel: 'Tuesday · 28 min',
             stages: STAGES,
-            status: new AnalysisStatus(AnalysisStatusKind.Active, 'On battery · analysis in progress'),
+            status: new AnalysisStatusView(AnalysisStatusKind.Active, 'On battery · analysis in progress'),
         });
         const texts = collectText(element);
 
@@ -169,7 +169,7 @@ describe('AnalysisScreen confirmation card', () => {
             isSelectorOpen: true,
             query: '',
             patients: PATIENTS,
-            onSelectSubject: jest.fn(),
+            onSelectPatient: jest.fn(),
         });
         const texts = collectText(element);
 

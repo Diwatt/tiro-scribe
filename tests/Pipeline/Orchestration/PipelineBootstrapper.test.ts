@@ -9,7 +9,7 @@ import { PipelineBootstrapper } from '@/Pipeline/Orchestration/PipelineBootstrap
 import { BootTuning } from '@/Pipeline/Orchestration/BootTuning';
 import { BootTuningReporter } from '@/Pipeline/TuningLog/BootTuningReporter';
 import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
-import { makeSilentAdaptiveDutyCycleCalibrationRepository } from '../Throttle/ThrottleTestHarness';
+import { makeSilentCooldownCalibrationRepository } from '../Throttle/ThrottleTestHarness';
 import type { AppLogger } from '@/Core/AppLogger';
 
 const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) } as unknown as AppLogger);
@@ -35,7 +35,7 @@ const makeBootstrapper = (): {
             { invalidateOutdatedSteps: calls.invalidator } as never,
             { destroy: calls.destroy } as never,
             new BootTuning(
-                makeSilentAdaptiveDutyCycleCalibrationRepository(),
+                makeSilentCooldownCalibrationRepository(),
                 { restoreCalibration } as unknown as StepJobThrottler,
                 new BootTuningReporter(logger, {
                     read: jest.fn(async () => ({ memory: { totalBytes: 16_000_000_000, isLowRamDevice: false } })),

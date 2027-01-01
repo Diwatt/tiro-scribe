@@ -12,8 +12,8 @@
 
 import type { AppLogger } from '@/Core/AppLogger';
 import dayjs from 'dayjs';
-import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
-import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import { CooldownCalibration } from '@/Entity/CooldownCalibration';
+import type { CooldownCalibrationRepository } from '@/Repository/CooldownCalibrationRepository';
 import { ModelUnavailableException, PipelineException } from '@/Exception';
 import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { StepKey } from '@/Entity/Value/StepKey';
@@ -48,7 +48,7 @@ import {
     pressuredMemory,
     roomyMemory,
     warmState,
-    makeSilentAdaptiveDutyCycleCalibrationRepository,
+    makeSilentCooldownCalibrationRepository,
     makeStepJobThrottler,
 } from './ThrottleTestHarness';
 
@@ -1137,21 +1137,21 @@ describe('StepJobThrottler', () => {
             const signals = new FakeDeviceStateReader(warmState());
             const stepJobThrottler = stepJobThrottlerWith(clock, signals);
             stepJobThrottler.restoreCalibration(
-                new AdaptiveDutyCycleCalibration({
+                new CooldownCalibration({
                     modelId: 'iPad8,10',
                     platform: 'iPadOS',
                     updatedAt: dayjs.utc('2026-12-19T00:00:00.000Z'),
                     chargingRatio: 0.2,
-                    chargingSessionsObserved: 1,
+                    nbChargingPasses: 1,
                     batteryRatio: 0.3,
-                    batterySessionsObserved: 2,
+                    nbBatteryPasses: 2,
                     baselineLongRtf: 0.9,
                 }),
             );
 
             const reading = stepJobThrottler.getCalibration();
             expect(reading.getBatteryRatio()).toBe(0.3);
-            expect(reading.getBatterySessionsObserved()).toBe(2);
+            expect(reading.getNbBatteryPasses()).toBe(2);
             expect(reading.getBaselineLongRtf()).toBe(0.9);
 
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
@@ -1166,14 +1166,14 @@ describe('StepJobThrottler', () => {
             const clock = new ManualClock();
             const stepJobThrottler = stepJobThrottlerWith(clock, new FakeDeviceStateReader(warmState()));
             stepJobThrottler.restoreCalibration(
-                new AdaptiveDutyCycleCalibration({
+                new CooldownCalibration({
                     modelId: 'iPad8,10',
                     platform: 'iPadOS',
                     updatedAt: dayjs.utc('2026-12-19T00:00:00.000Z'),
                     chargingRatio: 0.2,
-                    chargingSessionsObserved: 1,
+                    nbChargingPasses: 1,
                     batteryRatio: 0.3,
-                    batterySessionsObserved: 2,
+                    nbBatteryPasses: 2,
                     baselineLongRtf: 0.9,
                 }),
             );
@@ -1184,7 +1184,7 @@ describe('StepJobThrottler', () => {
 
             const reading = stepJobThrottler.getCalibration();
             expect(reading.getBatteryRatio()).toBe(LearnedCalibration.NEUTRAL_RATIO);
-            expect(reading.getBatterySessionsObserved()).toBe(0);
+            expect(reading.getNbBatteryPasses()).toBe(0);
             expect(reading.getBaselineLongRtf()).toBeNull();
             const answer = await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
             expect(PermissionAssertion.assertWaiting(answer).reason).toBe(WaitReason.CooldownPause);
@@ -1231,21 +1231,21 @@ describe('StepJobThrottler', () => {
             expect(report.nbStepJobsByThermalStatus[ThermalStatus.Nominal]).toBe(1);
             expect(report.lastCooldownFactor).toBe(0);
             expect(report.calibration.getModelId()).toBe('test-model');
-            expect(report.calibration.getBatterySessionsObserved()).toBe(1);
-            expect(report.calibration.getChargingSessionsObserved()).toBe(0);
+            expect(report.calibration.getNbBatteryPasses()).toBe(1);
+            expect(report.calibration.getNbChargingPasses()).toBe(0);
         });
 
         it('endPass folds the pass into the learned calibration and persists it', async () => {
             const clock = new ManualClock();
             const logger = makeLogger();
-            const saveCalibration = jest.fn(async (calibration: AdaptiveDutyCycleCalibration): Promise<AdaptiveDutyCycleCalibration> => calibration);
+            const saveCalibration = jest.fn(async (calibration: CooldownCalibration): Promise<CooldownCalibration> => calibration);
             const repository = {
                 getModelId: jest.fn((): string => 'test-model'),
                 getPlatform: jest.fn((): string => 'test-platform'),
-                loadCalibration: jest.fn(async (): Promise<AdaptiveDutyCycleCalibration | null> => null),
+                loadCalibration: jest.fn(async (): Promise<CooldownCalibration | null> => null),
                 saveCalibration,
                 deleteCalibration: jest.fn(async (): Promise<void> => undefined),
-            } as unknown as AdaptiveDutyCycleCalibrationRepository;
+            } as unknown as CooldownCalibrationRepository;
             const stepJobThrottler = makeStepJobThrottler(
                 new FakeDeviceStateReader(nominalState()),
                 pacePolicyOf(true),
@@ -1261,8 +1261,8 @@ describe('StepJobThrottler', () => {
             await stepJobThrottler.endPass();
 
             expect(saveCalibration).toHaveBeenCalledTimes(1);
-            const saved = saveCalibration.mock.calls[0][0] as AdaptiveDutyCycleCalibration;
-            expect(saved.getBatterySessionsObserved()).toBe(1);
+            const saved = saveCalibration.mock.calls[0][0] as CooldownCalibration;
+            expect(saved.getNbBatteryPasses()).toBe(1);
             expect(saved.getBatteryRatio()).toBe(LearnedCalibration.NEUTRAL_RATIO);
             expect(saved.getUpdatedAt().valueOf()).toBe(clock.now());
         });
@@ -1272,12 +1272,12 @@ describe('StepJobThrottler', () => {
             const repository = {
                 getModelId: jest.fn((): string => 'test-model'),
                 getPlatform: jest.fn((): string => 'test-platform'),
-                loadCalibration: jest.fn(async (): Promise<AdaptiveDutyCycleCalibration | null> => null),
-                saveCalibration: jest.fn(async (): Promise<AdaptiveDutyCycleCalibration> => {
+                loadCalibration: jest.fn(async (): Promise<CooldownCalibration | null> => null),
+                saveCalibration: jest.fn(async (): Promise<CooldownCalibration> => {
                     throw new Error('disk full');
                 }),
                 deleteCalibration: jest.fn(async (): Promise<void> => undefined),
-            } as unknown as AdaptiveDutyCycleCalibrationRepository;
+            } as unknown as CooldownCalibrationRepository;
             const stepJobThrottler = makeStepJobThrottler(
                 new FakeDeviceStateReader(nominalState()),
                 pacePolicyOf(true),
@@ -1290,7 +1290,7 @@ describe('StepJobThrottler', () => {
 
             const report = await stepJobThrottler.endPass();
 
-            expect(report.calibration.getBatterySessionsObserved()).toBe(0);
+            expect(report.calibration.getNbBatteryPasses()).toBe(0);
             expect(logger.warn).toHaveBeenCalledWith('[StepJobThrottler] adaptive profile save failed', {
                 message: 'disk full',
             });

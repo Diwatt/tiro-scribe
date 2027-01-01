@@ -18,7 +18,7 @@ interface Props {
     change: VoiceChangeView;
     historyMeasure?: MeasureView | null;
     onOpenHistory?: () => void;
-    onOpenTranscript?: () => void;
+    onOpenTranscript?: (startMs: number) => void;
     onBack?: () => void;
 }
 

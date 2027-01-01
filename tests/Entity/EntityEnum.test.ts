@@ -1,5 +1,4 @@
 import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
-import { PipelineStage } from '@/Entity/Value/PipelineStage';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
 describe('Entity enums', () => {
@@ -23,14 +22,4 @@ describe('Entity enums', () => {
             expect(QueueItemStatus.Failed).toBe('failed');
         });
     });
-
-    describe('PipelineStage', () => {
-        it('has expected values', () => {
-            expect(PipelineStage.Waiting).toBe('waiting');
-            expect(PipelineStage.Transcribing).toBe('transcribing');
-            expect(PipelineStage.Anonymizing).toBe('anonymizing');
-            expect(PipelineStage.ToSync).toBe('to_sync');
-        });
-    });
-
 });

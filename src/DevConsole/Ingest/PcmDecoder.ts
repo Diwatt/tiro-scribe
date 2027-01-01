@@ -2,9 +2,10 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import { PcmSampleConverter } from '@/Math';
+import { ScenarioException } from '@/Scenario/Exception/ScenarioException';
+import { WavHeader } from '@/Scenario/Value/WavHeader';
 import { AudioIngestException } from '../Exception/AudioIngestException';
 import { AudioResampler } from './AudioResampler';
-import { WavHeader } from './WavHeader';
 
 /**
  * Decodes WAV or headerless s16le PCM bytes to 16 kHz mono float samples in [-1, 1]. Stereo WAVs are downmixed,
@@ -36,7 +37,15 @@ export class PcmDecoder {
     }
 
     private decodeWav(bytes: Uint8Array): Float32Array {
-        const header = WavHeader.fromBytes(bytes);
+        let header: WavHeader;
+        try {
+            header = WavHeader.fromBytes(bytes);
+        } catch (error: unknown) {
+            if (error instanceof ScenarioException) {
+                throw new AudioIngestException(error.message, error.code, error);
+            }
+            throw error;
+        }
 
         if (!header.isPcm()) {
             throw new AudioIngestException(

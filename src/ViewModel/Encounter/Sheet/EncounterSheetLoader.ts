@@ -8,13 +8,13 @@ import { PatientRepository } from '@/Repository/PatientRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
-import { AttributedSubject } from './Value/AttributedSubject';
 import { EncounterJobStatus } from './Value/EncounterJobStatus';
 import { LoadedEncounter } from './Value/LoadedEncounter';
 import type { LoadedSummary } from './Value/LoadedSummary';
 import type { LoadedVoice } from './Value/LoadedVoice';
 import { MeasuredVoice } from './Value/MeasuredVoice';
 import { MissingSummary } from './Value/MissingSummary';
+import { RankedPatient } from './Value/RankedPatient';
 import { RepositoryCollection } from './Value/RepositoryCollection';
 import { UnmeasuredVoice } from './Value/UnmeasuredVoice';
 import { WrittenSummary } from './Value/WrittenSummary';
@@ -44,9 +44,9 @@ export class EncounterSheetLoader {
         // row: the asr step writes it segment by segment.
         const queueItems = await this.repositories.queueItem.findByEncounter(uuid);
         const patient = await this.getPatient(encounter);
-        const subject = patient === null ? null : await this.identityReader.readFor(patient);
+        const encounterPatient = patient === null ? null : await this.identityReader.readFor(patient);
         const encounterRank =
-            subject === null ? null : await this.repositories.encounter.getRankForPatient(encounter, subject.patientId);
+            encounterPatient === null ? null : await this.repositories.encounter.getRankForPatient(encounter, encounterPatient.patientId);
         const voice = await this.loadVoice(encounter);
         const isAudioDestroyed = this.encryptedAudioPresence.isAudioDestroyed(encounter, queueItems);
         const queue = EncounterJobStatus.fromQueueItems(queueItems, isAudioDestroyed);
@@ -55,7 +55,7 @@ export class EncounterSheetLoader {
         return new LoadedEncounter(
             encounter,
             transcription?.getSpeechTurns() ?? [],
-            new AttributedSubject(subject, encounterRank),
+            new RankedPatient(encounterPatient, encounterRank),
             this.getSummary(summary),
             voice,
             queue,

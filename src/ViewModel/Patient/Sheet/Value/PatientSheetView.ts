@@ -1,14 +1,14 @@
 import type { Fact } from '@/ViewModel/Patient/Value/Fact';
+import type { PatientIdentityView } from '@/ViewModel/PatientIdentity/Value/PatientIdentityView';
 import type { EncounterRow } from './EncounterRow';
 import type { LastEncounterView } from './LastEncounterView';
-import type { SubjectIdentityView } from './SubjectIdentityView';
 
 /** The subject sheet's view: the subject heading, its facts, the last
  * encounter put forward and the earlier ones; the last encounter id is null
  * when the patient has none. */
 export class PatientSheetView {
     public constructor(
-        public readonly identity: SubjectIdentityView,
+        public readonly identity: PatientIdentityView,
         public readonly nbEncounters: number,
         public readonly facts: readonly Fact[],
         public readonly last: LastEncounterView,

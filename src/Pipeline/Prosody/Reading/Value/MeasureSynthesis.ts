@@ -13,6 +13,6 @@ export class MeasureSynthesis {
         public readonly aggregator: ProsodyMeasureAggregator,
         public readonly rejectedFinder: RejectedMeasureFinder,
         public readonly trackBuilder: ProsodyTrackSetBuilder,
-        public readonly voiceRegistryClassifier: VoiceRegisterClassifier,
+        public readonly voiceRegisterClassifier: VoiceRegisterClassifier,
     ) {}
 }

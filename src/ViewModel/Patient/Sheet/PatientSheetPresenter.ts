@@ -5,11 +5,11 @@ import { Localization } from '@/Localization';
 import { type Clock, SystemClock } from '@/Pipeline';
 import type { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
 import { PatientSheetView } from '@/ViewModel/Patient/Sheet/Value/PatientSheetView';
+import { PatientIdentityView } from '@/ViewModel/PatientIdentity/Value/PatientIdentityView';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { LastEncounterView } from './Value/LastEncounterView';
 import type { LoadedPatientEncounter } from './Value/LoadedPatientEncounter';
 import type { LoadedPatientSheet } from './Value/LoadedPatientSheet';
-import { SubjectIdentityView } from './Value/SubjectIdentityView';
 
 /** PatientSheetPresenter - the wording of one patient's sheet: the subject
  * heading, its facts, the last encounter with its summary and the earlier rows. */
@@ -28,10 +28,10 @@ export class PatientSheetPresenter {
         const lastEncounter = loaded.getLastEncounter();
         const encounters = loaded.encounters.map((candidate) => candidate.encounter);
         const isYearShown = this.isYearShown(encounters);
-        const name = this.patientFormatter.getSubjectName(loaded.subject);
+        const name = this.patientFormatter.getPatientName(loaded.patient);
 
         return new PatientSheetView(
-            new SubjectIdentityView(
+            new PatientIdentityView(
                 loaded.patientUuid,
                 name,
                 this.patientFormatter.getInitial(name),

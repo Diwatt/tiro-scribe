@@ -42,7 +42,7 @@ const display = new VoiceHistoryPresenter(
     new EarlierEncounterFormatter(localization),
     new EarlierValueComparator(),
 );
-const SUBJECT = new NamedPatient('patient-2', 'Sujet 2');
+const PATIENT = new NamedPatient('patient-2', 'Sujet 2');
 
 const PITCH = new VoiceHistorySeries(
     ProsodyMeasureKind.MedianPitch,
@@ -62,7 +62,7 @@ const PITCH = new VoiceHistorySeries(
 
 const viewOf = (series: VoiceHistorySeries[], status: HabitStatus): ReturnType<VoiceHistoryPresenter['getView']> =>
     display.getView(
-        SUBJECT,
+        PATIENT,
         new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current'),
     );
 

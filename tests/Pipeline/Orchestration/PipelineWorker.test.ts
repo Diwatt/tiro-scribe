@@ -57,7 +57,7 @@ import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
-import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeSilentStepDurationCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
+import { ManualClock, FakeDeviceStateReader, roomyMemory, nominalState, makeSilentCooldownCalibrationRepository, makeSilentStepDurationCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TestPolicyVadStep, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 import type { Step } from '@/Pipeline/Step';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
@@ -413,8 +413,8 @@ describe('PipelineWorker', () => {
             (event) => (event as PassSummaryTuningEvent).type === 'pass_summary',
         ) as PassSummaryTuningEvent[];
         expect(summaries).toHaveLength(1);
-        expect(summaries[0]?.updatedCalibration.getChargingSessionsObserved()).toBe(1);
-        expect(summaries[0]?.updatedCalibration.getBatterySessionsObserved()).toBe(0);
+        expect(summaries[0]?.updatedCalibration.getNbChargingPasses()).toBe(1);
+        expect(summaries[0]?.updatedCalibration.getNbBatteryPasses()).toBe(0);
     });
 
     it('never marks the encounter Completed while one queued step stays unfinished', async () => {
@@ -777,7 +777,7 @@ describe('PipelineWorker', () => {
             new CooldownLearning(
                 new Calculator(),
                 new RatioAdjuster(new BrakeDetector()),
-                makeSilentAdaptiveDutyCycleCalibrationRepository(),
+                makeSilentCooldownCalibrationRepository(),
                 makeSilentStepDurationCalibrationRepository(),
                 () => new PassAccumulator(),
             ),

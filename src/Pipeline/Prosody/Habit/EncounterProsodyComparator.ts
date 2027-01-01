@@ -4,15 +4,15 @@ import { ProsodyMeasure } from '../Measure/Value/ProsodyMeasure';
 import { ProsodyMeasureKind } from '../Measure/Value/ProsodyMeasureKind';
 import type { ProsodyTrack } from '../Measure/Value/ProsodyTrack';
 import { ProsodyTrackSet } from '../Measure/Value/ProsodyTrackSet';
-import { EncounterProsodyReadingLoader } from '../Reading/EncounterProsodyReadingLoader';
+import { EncounterProsodyMeasurementLoader } from '../Reading/EncounterProsodyMeasurementLoader';
 import { EncounterProsodyMeasurement } from '../Reading/Value/EncounterProsodyMeasurement';
 import { EncounterComparability } from './EncounterComparability';
 import { MeasureHabitComparator } from './MeasureHabitComparator';
 import { PatientHabitHistoryLoader } from './PatientHabitHistoryLoader';
+import { EncounterContext } from './Value/EncounterContext';
 import { EncounterProsodyComparison } from './Value/EncounterProsodyComparison';
 import { HabitStatus } from './Value/HabitStatus';
 import { RecordingContext } from './Value/RecordingContext';
-import { SessionContext } from './Value/SessionContext';
 
 /**
  * EncounterProsodyComparator - places one encounter's measures against the
@@ -21,14 +21,14 @@ import { SessionContext } from './Value/SessionContext';
  */
 export class EncounterProsodyComparator {
     public constructor(
-        private readonly readingLoader: EncounterProsodyReadingLoader,
+        private readonly measurementLoader: EncounterProsodyMeasurementLoader,
         private readonly habitHistoryLoader: PatientHabitHistoryLoader,
         private readonly measureComparator: MeasureHabitComparator,
         private readonly comparability: EncounterComparability,
     ) {}
 
     public async compare(encounter: Encounter): Promise<EncounterProsodyComparison> {
-        const current = await this.readingLoader.load(encounter);
+        const current = await this.measurementLoader.load(encounter);
         const previous = await this.habitHistoryLoader.load(encounter, current);
         const status = new HabitStatus(
             previous.length,
@@ -53,10 +53,11 @@ export class EncounterProsodyComparator {
             ),
             new RecordingContext(current.provenance.signalToNoiseDb, current.provenance.deviceModel, habitDeviceModel),
             current.turnCoverage.nbExcludedTurns,
-            new SessionContext(
-                Math.round(current.timeline.durationMs / EncounterProsodyMeasurement.MILLISECONDS_PER_MINUTE),
+            new EncounterContext(
+                current.timeline.durationMs,
                 this.getTalkTimePercent(current),
-                current.voiceRegistries,
+                current.voiceRegisterDistribution,
+                current.getLongPauses(),
             ),
             this.comparability.getIssues(current, habitDeviceModel),
         );
@@ -91,7 +92,10 @@ export class EncounterProsodyComparator {
         return measures;
     }
 
-    private getBandedPitchTrack(current: EncounterProsodyMeasurement, measures: readonly ProsodyMeasure[]): ProsodyTrack {
+    private getBandedPitchTrack(
+        current: EncounterProsodyMeasurement,
+        measures: readonly ProsodyMeasure[],
+    ): ProsodyTrack {
         const pitchMeasure = measures.find((measure) => measure.kind === ProsodyMeasureKind.MedianPitch);
         const habit = pitchMeasure?.habit ?? null;
         if (habit === null) {
@@ -106,7 +110,7 @@ Container.register(
     EncounterProsodyComparator,
     () =>
         new EncounterProsodyComparator(
-            Container.get(EncounterProsodyReadingLoader),
+            Container.get(EncounterProsodyMeasurementLoader),
             Container.get(PatientHabitHistoryLoader),
             Container.get(MeasureHabitComparator),
             Container.get(EncounterComparability),

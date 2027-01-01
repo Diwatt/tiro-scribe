@@ -1,18 +1,18 @@
 import dayjs from 'dayjs';
-import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import { PassAccumulator } from '@/Pipeline/Throttle/Cooldown/PassAccumulator';
 import { LearnedCalibration } from '@/Pipeline/Throttle/Cooldown/Value/LearnedCalibration';
 import { RtfBaseline } from '@/Pipeline/Throttle/Cooldown/Value/RtfBaseline';
 
-const calibrationOf = (overrides: Record<string, unknown> = {}): AdaptiveDutyCycleCalibration =>
-    new AdaptiveDutyCycleCalibration({
+const calibrationOf = (overrides: Record<string, unknown> = {}): CooldownCalibration =>
+    new CooldownCalibration({
         modelId: 'iPad8,10',
         platform: 'iPadOS',
         updatedAt: dayjs.utc('2026-12-19T00:00:00.000Z'),
         chargingRatio: 0.3,
-        chargingSessionsObserved: 2,
+        nbChargingPasses: 2,
         batteryRatio: 0.1,
-        batterySessionsObserved: 0,
+        nbBatteryPasses: 0,
         baselineLongRtf: 0.9,
         ...overrides,
     });
@@ -33,9 +33,9 @@ describe('LearnedCalibration', () => {
         const calibration = LearnedCalibration.fromCalibration(
             calibrationOf({
                 chargingRatio: 0.9,
-                chargingSessionsObserved: 2.9,
+                nbChargingPasses: 2.9,
                 batteryRatio: -0.4,
-                batterySessionsObserved: -3,
+                nbBatteryPasses: -3,
             }),
         );
 
@@ -133,9 +133,9 @@ describe('LearnedCalibration', () => {
         expect(entity.getModelId()).toBe('iPad8,10');
         expect(entity.getPlatform()).toBe('iPadOS');
         expect(entity.getChargingRatio()).toBe(0.3);
-        expect(entity.getChargingSessionsObserved()).toBe(2);
+        expect(entity.getNbChargingPasses()).toBe(2);
         expect(entity.getBatteryRatio()).toBe(0.1);
-        expect(entity.getBatterySessionsObserved()).toBe(0);
+        expect(entity.getNbBatteryPasses()).toBe(0);
         expect(entity.getBaselineLongRtf()).toBe(0.9);
         expect(entity.getUpdatedAt().valueOf()).toBe(dayjs.utc('2026-12-19T00:00:00.000Z').valueOf());
     });

@@ -4,6 +4,7 @@ import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
 import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TurnSpeakerReviser } from '@/Pipeline/Diarize/TurnSpeakerReviser';
 import { PhraseVoiceprint } from '@/Pipeline/Diarize/Value/PhraseVoiceprint';
+import { VoiceprintVector } from '@/Pipeline/Diarize/Value/VoiceprintVector';
 
 const THERAPIST_VECTOR = [1, 0, 0, 0];
 const PATIENT_VECTOR = [0, 1, 0, 0];
@@ -12,7 +13,13 @@ const turnOf = (index: number, label: string, durationMs = 2_000, startMs = inde
     new SpeechTurn(`t${index}`, startMs, startMs + durationMs, `texte ${index}`, 0.9, new SpeakerAttribution(label, 0.9), new AsrOrigin('fr', 0));
 
 const phraseOf = (turn: SpeechTurn, vector: readonly number[]): PhraseVoiceprint =>
-    new PhraseVoiceprint(turn.startTime, turn.endTime, turn.endTime - turn.startTime, turn.endTime - turn.startTime, vector);
+    new PhraseVoiceprint(
+        turn.startTime,
+        turn.endTime,
+        turn.endTime - turn.startTime,
+        turn.endTime - turn.startTime,
+        VoiceprintVector.fromValues(vector),
+    );
 
 /** Five long turns per voice, alternating, each turn carrying its voice's phrase. */
 const makeSession = (): SpeechTurn[] =>

@@ -1,4 +1,4 @@
-export { AudioEncryptor } from './AudioEncryptor';
+export { AudioFileEncryptor } from './AudioFileEncryptor';
 export { ScenarioException } from './Exception/ScenarioException';
 export { IngestJournal } from './IngestJournal';
 export { Ingestor } from './Ingestor';

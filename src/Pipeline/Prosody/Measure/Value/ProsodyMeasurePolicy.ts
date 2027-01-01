@@ -35,7 +35,7 @@ export class ProsodyMeasurePolicy {
     public static readonly DEFAULT_ARTICULATION_PADDING = 1;
     public static readonly DEFAULT_TRACK_PADDING = 10;
     /** A turn under this phonation time carries no readable register. */
-    public static readonly DEFAULT_MIN_REGISTRY_PHONATION_MS = 500;
+    public static readonly DEFAULT_MIN_REGISTER_PHONATION_MS = 500;
     /** Pause share at or above which a turn reads fragmented. */
     public static readonly DEFAULT_FRAGMENTED_PAUSE_RATIO = 0.35;
     public static readonly DEFAULT_ACTIVATED_MIN_ARTICULATION_RATE = 5.5;
@@ -112,7 +112,7 @@ export class ProsodyMeasurePolicy {
                 ProsodyMeasurePolicy.DEFAULT_TRACK_PADDING,
             ),
             new RegisterThreshold(
-                ProsodyMeasurePolicy.DEFAULT_MIN_REGISTRY_PHONATION_MS,
+                ProsodyMeasurePolicy.DEFAULT_MIN_REGISTER_PHONATION_MS,
                 ProsodyMeasurePolicy.DEFAULT_FRAGMENTED_PAUSE_RATIO,
                 ProsodyMeasurePolicy.DEFAULT_ACTIVATED_MIN_ARTICULATION_RATE,
                 ProsodyMeasurePolicy.DEFAULT_ACTIVATED_MIN_PITCH_VARIABILITY_ST,
@@ -172,9 +172,9 @@ export class ProsodyMeasurePolicy {
                 `ProsodyMeasurePolicy requires a positive voiced speech floor, got ${floor.minVoicedMs}`,
             );
         }
-        if (register.minRegistryPhonationMs <= 0) {
+        if (register.minRegisterPhonationMs <= 0) {
             throw new PipelineException(
-                `ProsodyMeasurePolicy requires a positive registry phonation floor, got ${register.minRegistryPhonationMs}`,
+                `ProsodyMeasurePolicy requires a positive register phonation floor, got ${register.minRegisterPhonationMs}`,
             );
         }
     }

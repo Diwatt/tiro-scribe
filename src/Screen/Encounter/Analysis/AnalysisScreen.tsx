@@ -21,14 +21,14 @@ import { TypeScale } from '@/theme/TypeScale';
 import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 import type { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
-import type { AnalysisStatus } from '@/ViewModel/Queue/Value/AnalysisStatus';
+import type { AnalysisStatusView } from '@/ViewModel/Queue/Value/AnalysisStatusView';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import type { AnalysisConfirmation } from '@/ViewModel/Encounter/Analysis/Value/AnalysisConfirmation';
 
 interface Props {
     encounterLabel: string;
     stages: readonly AnalysisStage[];
-    status?: AnalysisStatus | null;
+    status?: AnalysisStatusView | null;
     patientConfirmation?: AnalysisConfirmation | null;
     isReadable?: boolean;
     onReadTranscript?: () => void;
@@ -36,13 +36,13 @@ interface Props {
     query?: string;
     patients?: readonly PatientRowView[];
     onBack?: () => void;
-    onConfirmAsNewSubject?: () => void;
+    onConfirmAsNewPatient?: () => void;
     onAssignToClosest?: () => void;
-    onChooseOtherSubject?: () => void;
+    onChooseOtherPatient?: () => void;
     onIdentify?: () => void;
-    onSelectSubject?: (patientId: string) => void;
-    onCloseSubjectSelector?: () => void;
-    onSubjectQueryChange?: (query: string) => void;
+    onSelectPatient?: (patientId: string) => void;
+    onClosePatientSelector?: () => void;
+    onPatientQueryChange?: (query: string) => void;
 }
 
 /** Per-encounter analysis follow-up: the six stages, the queue state and the
@@ -69,9 +69,9 @@ export function AnalysisScreen(props: Props): React.JSX.Element {
                 {confirmation === null ? null : (
                     <ConfirmationCard
                         confirmation={confirmation}
-                        onConfirmAsNewSubject={props.onConfirmAsNewSubject}
+                        onConfirmAsNewPatient={props.onConfirmAsNewPatient}
                         onAssignToClosest={props.onAssignToClosest}
-                        onChooseOtherSubject={props.onChooseOtherSubject}
+                        onChooseOtherPatient={props.onChooseOtherPatient}
                         onIdentify={props.onIdentify}
                     />
                 )}
@@ -81,9 +81,9 @@ export function AnalysisScreen(props: Props): React.JSX.Element {
                 <PatientSelectorSheet
                     query={props.query}
                     patients={props.patients ?? []}
-                    onClose={props.onCloseSubjectSelector}
-                    onQueryChange={props.onSubjectQueryChange}
-                    onSelectSubject={props.onSelectSubject}
+                    onClose={props.onClosePatientSelector}
+                    onQueryChange={props.onPatientQueryChange}
+                    onSelectPatient={props.onSelectPatient}
                 />
             ) : null}
         </View>
@@ -91,7 +91,7 @@ export function AnalysisScreen(props: Props): React.JSX.Element {
 }
 
 interface StatusBannerProps {
-    status: AnalysisStatus;
+    status: AnalysisStatusView;
 }
 
 /** The queue state above the stages: active (progress) or waiting (ochre). */
@@ -146,18 +146,18 @@ function StageRow({ stage, isLast }: StageRowProps): React.JSX.Element {
 
 interface ConfirmationCardProps {
     confirmation: AnalysisConfirmation;
-    onConfirmAsNewSubject?: () => void;
+    onConfirmAsNewPatient?: () => void;
     onAssignToClosest?: () => void;
-    onChooseOtherSubject?: () => void;
+    onChooseOtherPatient?: () => void;
     onIdentify?: () => void;
 }
 
 /** New-voice confirmation card: the closest subject, when known, is proposed without certainty. */
 function ConfirmationCard({
     confirmation,
-    onConfirmAsNewSubject,
+    onConfirmAsNewPatient,
     onAssignToClosest,
-    onChooseOtherSubject,
+    onChooseOtherPatient,
     onIdentify,
 }: ConfirmationCardProps): React.JSX.Element {
     const { LL } = useLocalization();
@@ -176,7 +176,7 @@ function ConfirmationCard({
                 <PillButton
                     label={LL.analysis.newPatient()}
                     height={48}
-                    onPress={onConfirmAsNewSubject}
+                    onPress={onConfirmAsNewPatient}
                 />
                 {hasClosestPatient ? (
                     <PillButton
@@ -187,10 +187,10 @@ function ConfirmationCard({
                     />
                 ) : null}
                 <PillButton
-                    label={hasClosestPatient ? LL.analysis.other() : LL.analysis.chooseSubject()}
+                    label={hasClosestPatient ? LL.analysis.other() : LL.analysis.choosePatient()}
                     kind={ButtonKind.Outline}
                     height={48}
-                    onPress={onChooseOtherSubject}
+                    onPress={onChooseOtherPatient}
                 />
                 {onIdentify === undefined ? null : (
                     <PillButton
@@ -210,7 +210,7 @@ interface PatientSelectorSheetProps {
     patients: readonly PatientRowView[];
     onClose?: () => void;
     onQueryChange?: (query: string) => void;
-    onSelectSubject?: (patientId: string) => void;
+    onSelectPatient?: (patientId: string) => void;
 }
 
 /** Sheet over the confirmed subjects: search field and the subject rows. */
@@ -219,7 +219,7 @@ function PatientSelectorSheet({
     patients,
     onClose,
     onQueryChange,
-    onSelectSubject,
+    onSelectPatient,
 }: PatientSelectorSheetProps): React.JSX.Element {
     const { LL } = useLocalization();
 
@@ -255,7 +255,7 @@ function PatientSelectorSheet({
                                     meta={patient.meta}
                                     statusLabel={patient.hasStatus() ? patient.statusLabel : null}
                                     statusTone={patient.status === PatientStatus.NewVoice ? Tone.Ochre : Tone.Accent}
-                                    onPress={onSelectSubject}
+                                    onPress={onSelectPatient}
                                 />
                             ))}
                         </GroupedList>

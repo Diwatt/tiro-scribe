@@ -10,9 +10,9 @@ import type { EncounterNoteRepository } from '@/Repository/EncounterNoteReposito
 import { ComparisonPresenter } from '@/ViewModel/Encounter/Note/ComparisonPresenter';
 import { ComparisonSample } from '@/ViewModel/Encounter/Note/ComparisonSample';
 import { ComparisonState } from '@/ViewModel/Encounter/Note/ComparisonState';
-import type { DraftLoader } from '@/ViewModel/Encounter/Note/DraftLoader';
-import type { DraftPresenter } from '@/ViewModel/Encounter/Note/DraftPresenter';
-import { DraftStore } from '@/ViewModel/Encounter/Note/DraftStore';
+import type { NoteLoader } from '@/ViewModel/Encounter/Note/NoteLoader';
+import type { NotePresenter } from '@/ViewModel/Encounter/Note/NotePresenter';
+import { NoteStore } from '@/ViewModel/Encounter/Note/NoteStore';
 import { ComparisonKind } from '@/ViewModel/Encounter/Note/Value/ComparisonKind';
 import { ComparisonResult } from '@/ViewModel/Encounter/Note/Value/ComparisonResult';
 import type { ComparisonResultView } from '@/ViewModel/Encounter/Note/Value/ComparisonResultView';
@@ -46,19 +46,19 @@ const makeState = (isReadable = true, isDev = true) => {
     const appRouter = { back: jest.fn(), open: jest.fn() };
     const logger = { error: jest.fn() };
     const { repository, texts } = makeNoteRepository();
-    const store = new DraftStore(repository as unknown as EncounterNoteRepository);
+    const store = new NoteStore(repository as unknown as EncounterNoteRepository);
     const sampleContent = new SampleContent({ isDev } as unknown as AppConfig);
     const presenter = new ComparisonPresenter(
         new Localization(),
         {
             getSubtitle: () => 'Lotus',
             getFailureMessage: () => 'failed',
-        } as unknown as DraftPresenter,
+        } as unknown as NotePresenter,
         sampleContent,
     );
     const compare = jest.fn(() => new ComparisonResult([new SaidPassage('Topic', 'One sentence', 61_000)], [], []));
     const state = new ComparisonState(
-        loader as unknown as DraftLoader,
+        loader as unknown as NoteLoader,
         presenter,
         { compare } as unknown as ComparisonSample,
         store,

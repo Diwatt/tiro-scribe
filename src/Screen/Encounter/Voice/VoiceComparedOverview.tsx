@@ -9,7 +9,7 @@ import { VoiceChangeRow } from './VoiceChangeRow';
 import { VoiceHeadlineCard } from './VoiceHeadlineCard';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceMeasureList } from './VoiceMeasureList';
-import { VoiceUsualList } from './VoiceUsualList';
+import { VoiceUnchangedList } from './VoiceUnchangedList';
 
 interface Props {
     view: ComparedVoiceView;
@@ -39,7 +39,7 @@ export function VoiceComparedOverview({ view, onSelectChange, onOpenVoiceHistory
             {view.usualAspects.length > 0 ? (
                 <>
                     <SectionLabel label={LL.voiceTab.usualSection()} />
-                    <VoiceUsualList aspects={view.usualAspects} />
+                    <VoiceUnchangedList aspects={view.usualAspects} />
                 </>
             ) : null}
             <VoiceMeasureList measures={view.measures} />

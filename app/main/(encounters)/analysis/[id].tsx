@@ -42,13 +42,13 @@ function EncounterAnalysisRoute(): React.JSX.Element {
                     query={query}
                     patients={patients}
                     onBack={() => state.goBack()}
-                    onConfirmAsNewSubject={() => void state.confirmAsNewSubject()}
+                    onConfirmAsNewPatient={() => void state.confirmAsNewPatient()}
                     onAssignToClosest={() => void state.assignToSuggestedPatient()}
-                    onChooseOtherSubject={() => void state.openSelector()}
+                    onChooseOtherPatient={() => void state.openSelector()}
                     onIdentify={() => state.openIdentification()}
-                    onSelectSubject={(patientId) => void state.assignToPatient(patientId)}
-                    onCloseSubjectSelector={() => state.closeSelector()}
-                    onSubjectQueryChange={(nextQuery) => state.setQuery(nextQuery)}
+                    onSelectPatient={(patientId) => void state.assignToPatient(patientId)}
+                    onClosePatientSelector={() => state.closeSelector()}
+                    onPatientQueryChange={(nextQuery) => state.setQuery(nextQuery)}
                 />
             )}
         </ScreenLoadFrame>

@@ -1,4 +1,4 @@
-/** Practitioner enrollment state of the pack: whether the therapist voice reference is in place. */
+/** Therapist enrollment state of the pack: whether the therapist voice reference is in place. */
 export class ScenarioTherapistView {
     public constructor(
         public readonly label: string,

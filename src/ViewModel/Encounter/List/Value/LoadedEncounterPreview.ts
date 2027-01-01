@@ -11,7 +11,7 @@ export class LoadedEncounterPreview {
         public readonly uuid: string,
         public readonly createdAt: Dayjs,
         public readonly excerpt: string,
-        public readonly subject: EncounterPatient | null = null,
+        public readonly patient: EncounterPatient | null = null,
         public readonly isAnalysisInProgress: boolean = false,
     ) {}
 }

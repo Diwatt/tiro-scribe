@@ -1,4 +1,4 @@
-import { VoiceVector } from './VoiceVector';
+import { VoiceprintVector } from './VoiceprintVector';
 
 /** Which of the two session voices a voiceprint belongs to. */
 export enum VoiceCluster {
@@ -16,25 +16,25 @@ export class VoiceCentroidPair {
     private static readonly ITERATIONS = 25;
 
     private constructor(
-        public readonly first: VoiceVector,
-        public readonly second: VoiceVector,
+        public readonly first: VoiceprintVector,
+        public readonly second: VoiceprintVector,
     ) {}
 
     /** Null when fewer than two voiceprints are given. */
-    public static of(vectors: readonly VoiceVector[]): VoiceCentroidPair | null {
+    public static of(vectors: readonly VoiceprintVector[]): VoiceCentroidPair | null {
         if (vectors.length < 2) {
             return null;
         }
         const [seedFirst, seedSecond] = VoiceCentroidPair.getFurthestPair(vectors);
-        let centroids: [VoiceVector, VoiceVector] = [seedFirst, seedSecond];
+        let centroids: [VoiceprintVector, VoiceprintVector] = [seedFirst, seedSecond];
         for (let iteration = 0; iteration < VoiceCentroidPair.ITERATIONS; iteration += 1) {
-            const groups: [VoiceVector[], VoiceVector[]] = [[], []];
+            const groups: [VoiceprintVector[], VoiceprintVector[]] = [[], []];
             for (const vector of vectors) {
                 groups[VoiceCentroidPair.getClusterIndexIn(centroids, vector)].push(vector);
             }
             centroids = [
-                VoiceVector.mean(groups[0]) ?? centroids[0],
-                VoiceVector.mean(groups[1]) ?? centroids[1],
+                VoiceprintVector.mean(groups[0]) ?? centroids[0],
+                VoiceprintVector.mean(groups[1]) ?? centroids[1],
             ];
         }
 
@@ -45,24 +45,24 @@ export class VoiceCentroidPair {
         return this.first.getCosine(this.second);
     }
 
-    public getCluster(vector: VoiceVector): VoiceCluster {
+    public getCluster(vector: VoiceprintVector): VoiceCluster {
         return VoiceCentroidPair.getClusterIndexIn([this.first, this.second], vector) === 0
             ? VoiceCluster.First
             : VoiceCluster.Second;
     }
 
-    public getCentroid(cluster: VoiceCluster): VoiceVector {
+    public getCentroid(cluster: VoiceCluster): VoiceprintVector {
         return cluster === VoiceCluster.First ? this.first : this.second;
     }
 
     private static getClusterIndexIn(
-        centroids: readonly [VoiceVector, VoiceVector],
-        vector: VoiceVector,
+        centroids: readonly [VoiceprintVector, VoiceprintVector],
+        vector: VoiceprintVector,
     ): 0 | 1 {
         return vector.getCosine(centroids[0]) >= vector.getCosine(centroids[1]) ? 0 : 1;
     }
 
-    private static getFurthestPair(vectors: readonly VoiceVector[]): [VoiceVector, VoiceVector] {
+    private static getFurthestPair(vectors: readonly VoiceprintVector[]): [VoiceprintVector, VoiceprintVector] {
         let first = 0;
         let second = 1;
         let lowest = Number.POSITIVE_INFINITY;
@@ -80,6 +80,6 @@ export class VoiceCentroidPair {
             });
         });
 
-        return [vectors[first] as VoiceVector, vectors[second] as VoiceVector];
+        return [vectors[first] as VoiceprintVector, vectors[second] as VoiceprintVector];
     }
 }

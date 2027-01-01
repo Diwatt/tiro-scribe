@@ -132,7 +132,7 @@ describe('EncounterPreviewLoader.loadRecent', () => {
         ]);
         expect(previews.every((preview) => !preview.isAnalysisInProgress)).toBe(true);
         expect(previews.map((preview) => preview.uuid)).toEqual(['enc-assigned', 'enc-none', 'enc-unknown']);
-        expect(previews[0].subject).toEqual(new NumberedPatient('patient-new', 2));
+        expect(previews[0].patient).toEqual(new NumberedPatient('patient-new', 2));
         expect(previews[0].excerpt).toBe('Opening words.');
     });
 
@@ -178,7 +178,7 @@ describe('EncounterPreviewLoader.loadRecent', () => {
 
         const previews = await loader.loadRecent(5);
 
-        expect(previews[1].subject).toBeNull();
+        expect(previews[1].patient).toBeNull();
         expect(previews[1].excerpt).toBe('');
     });
 
@@ -187,7 +187,7 @@ describe('EncounterPreviewLoader.loadRecent', () => {
 
         const previews = await loader.loadRecent(5);
 
-        expect(previews[2].subject).toBeNull();
+        expect(previews[2].patient).toBeNull();
     });
 });
 
@@ -209,7 +209,7 @@ describe('EncounterPreviewLoader display ranks', () => {
 
         const previews = await loader.loadRecent(1);
 
-        expect(previews[0].subject).toEqual(new NumberedPatient('patient-old', 3));
+        expect(previews[0].patient).toEqual(new NumberedPatient('patient-old', 3));
     });
 });
 
@@ -233,7 +233,7 @@ describe('EncounterPreviewLoader memorable labels', () => {
 
         const previews = await loader.loadRecent(1);
 
-        expect(previews[0].subject).toEqual(new NamedPatient('patient-new', 'The Wolf Man'));
+        expect(previews[0].patient).toEqual(new NamedPatient('patient-new', 'The Wolf Man'));
     });
 });
 

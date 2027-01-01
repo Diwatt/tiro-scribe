@@ -157,7 +157,7 @@ describe('ScenarioState', () => {
         expect(view?.missingPack.body).toContain('/sdcard/Android/data/com.tiroscribe.app/files/scenario');
     });
 
-    it('shows the pack guests, their journal state and the practitioner line once loaded', async () => {
+    it('shows the pack guests, their journal state and the therapist line once loaded', async () => {
         const harness = makeState({ ingested: ['g1-s1'] });
 
         await harness.state.load();
@@ -236,7 +236,7 @@ describe('ScenarioState', () => {
         expect(harness.therapistEnroller.enroll).not.toHaveBeenCalled();
     });
 
-    it('does not enroll when the pack carries no practitioner sample', async () => {
+    it('does not enroll when the pack carries no therapist sample', async () => {
         const pack = Pack.fromJson({
             version: 1,
             packId: 'metamorphose',
@@ -370,7 +370,7 @@ describe('ScenarioState', () => {
         expect(harness.runEraser.erase).not.toHaveBeenCalled();
     });
 
-    it('enrolls the practitioner from the pack sample and refreshes the view', async () => {
+    it('enrolls the therapist from the pack sample and refreshes the view', async () => {
         const harness = makeState({ enrolled: false });
         await harness.state.load();
         await harness.state.enrollTherapist();

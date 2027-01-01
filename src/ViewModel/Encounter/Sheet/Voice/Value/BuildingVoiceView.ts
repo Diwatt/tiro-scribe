@@ -17,6 +17,6 @@ export class BuildingVoiceView {
         public readonly earlier: EarlierComparisonView,
         public readonly measures: readonly VoiceMeasureValue[],
         public readonly footnote: string | null = null,
-        public readonly voiceRegistries: VoiceRegisterDistribution | null = null,
+        public readonly voiceRegisterDistribution: VoiceRegisterDistribution | null = null,
     ) {}
 }

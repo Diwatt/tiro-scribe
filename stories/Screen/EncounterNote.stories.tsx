@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-native';
 import type React from 'react';
 import { Localization } from '../../src/Localization';
 import { ComparisonScreen } from '../../src/Screen/Encounter/Note/ComparisonScreen';
-import { DraftScreen } from '../../src/Screen/Encounter/Note/DraftScreen';
+import { NoteScreen } from '../../src/Screen/Encounter/Note/NoteScreen';
 import { ComparisonKind } from '../../src/ViewModel/Encounter/Note/Value/ComparisonKind';
 import { ComparisonResultView } from '../../src/ViewModel/Encounter/Note/Value/ComparisonResultView';
 import { ComparisonStatusView } from '../../src/ViewModel/Encounter/Note/Value/ComparisonStatusView';
-import { DraftView } from '../../src/ViewModel/Encounter/Note/Value/DraftView';
+import { NoteView } from '../../src/ViewModel/Encounter/Note/Value/NoteView';
 import { MatchedNoteView } from '../../src/ViewModel/Encounter/Note/Value/MatchedNoteView';
 import { SaidPassageView } from '../../src/ViewModel/Encounter/Note/Value/SaidPassageView';
 
@@ -18,10 +18,10 @@ const meta: Meta = { title: 'Screen/Encounter note' };
 
 export default meta;
 
-export const Draft: StoryObj = {
+export const Note: StoryObj = {
     render: (): React.JSX.Element => (
-        <DraftScreen
-            view={new DraftView(SUBTITLE, true)}
+        <NoteScreen
+            view={new NoteView(SUBTITLE, true)}
             text={'Sommeil en progrès.\nReparler du travail.'}
             onChangeText={noop}
         />

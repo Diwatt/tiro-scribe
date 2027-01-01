@@ -1,14 +1,15 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import type { AppConfig } from '@/Core/AppConfig';
 import { DecimalLabel, Localization } from '@/Localization';
 import {
     EncounterComparabilityIssue,
+    EncounterContext,
     EncounterProsodyComparison,
     HabitRange,
     HabitStatus,
     MeasureTrend,
     MeasureTrendKind,
+    PauseInterval,
     ProsodyMeasure,
     ProsodyMeasureKind,
     ProsodyTrack,
@@ -16,10 +17,8 @@ import {
     RecentMark,
     RecordingContext,
     RegisterClassification,
-    SessionContext,
     ShiftDirection,
     VoiceHistory,
-    VoiceHistoryBand,
     VoiceHistoryPoint,
     VoiceHistorySeries,
     VoiceRegisterDistribution,
@@ -35,8 +34,8 @@ import { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHead
 import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
 import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
 import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
+import { ChangeRanker } from '@/ViewModel/Encounter/Sheet/Voice/ChangeRanker';
 import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
-import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 
 dayjs.extend(utc);
 
@@ -48,7 +47,7 @@ const builder = new VoiceTabPresenter(
     localization,
     earlierFormatter,
     new EarlierValueComparator(),
-    new SampleContent({ isDev: false } as unknown as AppConfig),
+    new ChangeRanker(),
 );
 const EMPTY_TRACK = new ProsodyTrack([], 0, 0);
 const COMPARABLE = new HabitStatus(8, 24, true);
@@ -61,7 +60,7 @@ const makeReport = (
     deviceModel = '',
     habitDeviceModel = '',
     talkTimePercent: number | null = null,
-    voiceRegistries: VoiceRegisterDistribution | null = null,
+    voiceRegisterDistribution: VoiceRegisterDistribution | null = null,
     comparabilityIssues: readonly EncounterComparabilityIssue[] = [],
 ): EncounterProsodyComparison =>
     new EncounterProsodyComparison(
@@ -70,7 +69,7 @@ const makeReport = (
         new ProsodyTrackSet(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK),
         new RecordingContext(signalToNoiseDb, deviceModel, habitDeviceModel),
         3,
-        new SessionContext(52, talkTimePercent, voiceRegistries),
+        new EncounterContext(52 * 60_000, talkTimePercent, voiceRegisterDistribution),
         comparabilityIssues,
     );
 
@@ -88,6 +87,18 @@ const makePitch = (value: number, trend: MeasureTrend | null = null): ProsodyMea
 
 const makeInRange = (kind: ProsodyMeasureKind): ProsodyMeasure =>
     new ProsodyMeasure(kind, 10, new HabitRange(5, 15, 10, 1), []);
+
+/** A report whose only change is the long-pause rate, with the pauses it was counted from. */
+const longPauseReport = (durationMs: number, longPauses: readonly PauseInterval[]): EncounterProsodyComparison =>
+    new EncounterProsodyComparison(
+        COMPARABLE,
+        [new ProsodyMeasure(ProsodyMeasureKind.LongPauses, 10, new HabitRange(1, 2, 1.5, 1), [], null)],
+        new ProsodyTrackSet(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK),
+        new RecordingContext(30, '', ''),
+        0,
+        new EncounterContext(durationMs, null, null, longPauses),
+        [],
+    );
 
 const issueKinds = (reading: NotComparableVoiceView): readonly EncounterComparabilityIssue[] =>
     reading.issues.map((issue) => issue.issue);
@@ -384,6 +395,17 @@ describe('VoiceTabPresenter', () => {
             expect(change.recent.since).toBe(VoiceFormatter.getRecentSince(Ll, 3));
             expect(change.recent.label).toBe(Ll.voiceTab.recentLabel({ count: 1, total: 3 }));
             expect(reading.usualAspects).toEqual([]);
+            expect(change.explanation.moments).toBeNull();
+        });
+
+        it('gives a long-pause change its counted moments from the report', () => {
+            const reading = builder.getView(
+                longPauseReport(40_000, [new PauseInterval(5_000, 8_000), new PauseInterval(20_000, 23_000)]),
+            ) as ComparedVoiceView;
+            const moments = reading.changes[0].explanation.moments;
+
+            expect(moments?.positions).toEqual([expect.closeTo(0.1625, 6), expect.closeTo(0.5375, 6)]);
+            expect(moments?.firstStartMs).toBe(5_000);
         });
 
         it('carries the habit band and the typical spread in the technical rows', () => {
@@ -403,52 +425,11 @@ describe('VoiceTabPresenter', () => {
             );
         });
 
-        it('measures the gap of a downward change against the lower half of the band', () => {
-            const reading = builder.getView(makeReport([makePitch(120)])) as ComparedVoiceView;
-
-            expect(reading.changes[0].heading.title).toBe(
-                VoiceFormatter.getTitle(Ll, ProsodyMeasureKind.MedianPitch, ShiftDirection.Down),
-            );
-            expect(reading.changes[0].gap.level).toBe(VoiceGapLevel.Strong);
-        });
-
         it('counts a change without trend as this encounter only', () => {
             const reading = builder.getView(makeReport([makePitch(196)])) as ComparedVoiceView;
 
             expect(reading.changes[0].heading.since).toBe(Ll.voiceTab.sinceOne());
             expect(reading.changes[0].recent.since).toBe(Ll.voiceTab.recentSinceOne());
-        });
-
-        it('ranks the changes from the strongest gap', () => {
-            const pauses = new ProsodyMeasure(
-                ProsodyMeasureKind.LongPauses,
-                4,
-                new HabitRange(0, 2, 1, 0.3),
-                [],
-            );
-            const reading = builder.getView(makeReport([makePitch(196), pauses])) as ComparedVoiceView;
-
-            expect(reading.changes.map((change) => change.heading.kind)).toEqual([
-                ProsodyMeasureKind.LongPauses,
-                ProsodyMeasureKind.MedianPitch,
-            ]);
-        });
-
-        it('keeps a measure without habit out of the changes', () => {
-            const withoutHabit = new ProsodyMeasure(ProsodyMeasureKind.MedianPitch, 400, null, []);
-            const reading = builder.getView(makeReport([withoutHabit])) as ComparedVoiceView;
-
-            expect(reading.changes).toHaveLength(0);
-            expect(reading.usualAspects.map((aspect) => aspect.aspect)).toEqual([VoiceAspect.Pitch]);
-        });
-
-        it('never turns a removed measure into a change, even far out of band', () => {
-            const removed = new ProsodyMeasure(ProsodyMeasureKind.RelativeIntensity, 99, new HabitRange(-2, 2, 0, 1), []);
-            const reading = builder.getView(makeReport([makePitch(170), removed])) as ComparedVoiceView;
-
-            expect(reading.changes).toHaveLength(0);
-            expect(reading.measures.map((measure) => measure.kind)).toEqual([ProsodyMeasureKind.MedianPitch]);
-            expect(reading.usualAspects.map((aspect) => aspect.aspect)).toEqual([VoiceAspect.Pitch]);
         });
 
         it('keeps talk time as context only: never a change, never a usual aspect', () => {
@@ -465,24 +446,6 @@ describe('VoiceTabPresenter', () => {
             ]);
             expect(reading.measures[1].value).toBe(99);
             expect(reading.measures[1].aspect).toBeNull();
-        });
-
-        it('appends the talk-time context from the report when no measure carries it', () => {
-            const reading = builder.getView(makeReport([makePitch(170)], COMPARABLE, 30, '', '', 42)) as ComparedVoiceView;
-
-            expect(reading.measures.map((measure) => measure.kind)).toEqual([
-                ProsodyMeasureKind.MedianPitch,
-                ProsodyMeasureKind.TalkTime,
-            ]);
-            expect(reading.measures[1].value).toBe(42);
-            expect(reading.measures[1].aspect).toBeNull();
-        });
-
-        it('reads a gap as zero when the band has no width on its side', () => {
-            const flat = new ProsodyMeasure(ProsodyMeasureKind.MedianPitch, 180, new HabitRange(160, 170, 170, 1), []);
-            const reading = builder.getView(makeReport([flat])) as ComparedVoiceView;
-
-            expect(reading.changes[0].gap.level).toBe(VoiceGapLevel.Slight);
         });
     });
 
@@ -504,31 +467,8 @@ describe('VoiceTabPresenter', () => {
             makeReport([makePitch(170)], new HabitStatus(3, 24, true), 30, '', '', null, distribution),
         ) as BuildingVoiceView;
 
-        expect(compared.voiceRegistries).toBe(distribution);
-        expect(building.voiceRegistries).toBe(distribution);
-    });
-
-    it('keeps every measured value, grouped by aspect in reading order', () => {
-        const reading = builder.getView(
-            makeReport([makeInRange(ProsodyMeasureKind.TalkTime), makePitch(196)]),
-        ) as ComparedVoiceView;
-
-        expect(reading.measures.map((measure) => measure.kind)).toEqual([
-            ProsodyMeasureKind.MedianPitch,
-            ProsodyMeasureKind.TalkTime,
-        ]);
-        expect(reading.measures[0].aspect).toBe(VoiceAspect.Pitch);
-        expect(reading.measures[0].value).toBe(196);
-        expect(reading.measures[1].aspect).toBeNull();
-    });
-
-    it('names each measure and its formatted value with its unit', () => {
-        const reading = builder.getView(makeReport([makePitch(196)])) as ComparedVoiceView;
-
-        expect(reading.measures[0].name).toBe(VoiceFormatter.getMeasureName(Ll, ProsodyMeasureKind.MedianPitch));
-        expect(reading.measures[0].valueLabel).toBe(
-            `${VoiceFormatter.formatValue(ProsodyMeasureKind.MedianPitch, 196, locale)} ${VoiceFormatter.getUnit(Ll, ProsodyMeasureKind.MedianPitch)}`,
-        );
+        expect(compared.voiceRegisterDistribution).toBe(distribution);
+        expect(building.voiceRegisterDistribution).toBe(distribution);
     });
 
     it('keeps the encounter curves out of the not-comparable reading', () => {
@@ -539,37 +479,6 @@ describe('VoiceTabPresenter', () => {
         ) as NotComparableVoiceView;
 
         expect(reading).toBeInstanceOf(NotComparableVoiceView);
-    });
-
-    describe('getLevel', () => {
-        it('reads a gap under the clear step as slight', () => {
-            expect(builder.getLevel(1.2)).toBe(VoiceGapLevel.Slight);
-        });
-
-        it('reads a gap from the clear step as clear', () => {
-            expect(builder.getLevel(VoiceTabPresenter.CLEAR_GAP_FROM)).toBe(VoiceGapLevel.Clear);
-        });
-
-        it('reads a gap from the strong step as strong', () => {
-            expect(builder.getLevel(VoiceTabPresenter.STRONG_GAP_FROM)).toBe(VoiceGapLevel.Strong);
-        });
-    });
-
-    describe('getAspect', () => {
-        it('files each monitored measure under the aspect the therapist reads', () => {
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.ArticulationRate)).toBe(VoiceAspect.Pace);
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.LongPauses)).toBe(VoiceAspect.Pauses);
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.MedianPitch)).toBe(VoiceAspect.Pitch);
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.PitchVariability)).toBe(VoiceAspect.Pitch);
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.VoicePeriodicity)).toBe(VoiceAspect.VoiceQuality);
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.HighFrequencyEnergyRatio)).toBe(VoiceAspect.VoiceQuality);
-        });
-
-        it('gives no aspect to the context measure or to a removed measure', () => {
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.TalkTime)).toBeNull();
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
-            expect(VoiceTabPresenter.getAspect(ProsodyMeasureKind.ResponseDelay)).toBeNull();
-        });
     });
 });
 

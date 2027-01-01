@@ -3,26 +3,26 @@ import type { EncounterPatient } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import {
+    type HabitRange,
     HabitStatus,
     ProsodyMeasureKind,
     ShiftDirection,
     type VoiceHistory,
-    type VoiceHistoryBand,
     type VoiceHistoryPoint,
     type VoiceHistorySeries,
 } from '@/Pipeline';
+import { AspectCatalog } from '@/ViewModel/Encounter/Sheet/Voice/AspectCatalog';
 import type { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline';
 import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
-import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { EarlierEncounterFormatter } from './EarlierEncounterFormatter';
 import { EarlierValueComparator } from './EarlierValueComparator';
 import { AspectView } from './Value/AspectView';
+import { HabitRangeView } from './Value/HabitRangeView';
 import type { MeasureComparison } from './Value/MeasureComparison';
 import { MeasureView } from './Value/MeasureView';
-import { SubjectHeadingView } from './Value/SubjectHeadingView';
-import { HabitBandView } from './Value/HabitBandView';
+import { PatientHeadingView } from './Value/PatientHeadingView';
 import { PointTone } from './Value/PointTone';
 import { PointView } from './Value/PointView';
 import { TimelineDot } from './Value/TimelineDot';
@@ -57,7 +57,7 @@ export class VoiceHistoryPresenter {
     }
 
     /** `isFromEncounter` rings the encounter the screen was opened from; the subject sheet has none. */
-    public getView(subject: EncounterPatient | null, history: VoiceHistory, isFromEncounter = true): VoiceHistoryView {
+    public getView(patient: EncounterPatient | null, history: VoiceHistory, isFromEncounter = true): VoiceHistoryView {
         const Ll = this.localization.getLL();
         const comparisons = this.earlierValueComparator.compareAll(history);
         const points = VoiceHistoryPresenter.getEncounterPoints(history);
@@ -69,8 +69,8 @@ export class VoiceHistoryPresenter {
         const aspects = this.getAspects(measures, comparisons, history, isSetAside, Ll);
 
         return new VoiceHistoryView(
-            new SubjectHeadingView(
-                this.patientFormatter.getSubjectName(subject),
+            new PatientHeadingView(
+                this.patientFormatter.getPatientName(patient),
                 this.getSubtitle(points, Ll),
                 this.getContext(points, isFromEncounter, Ll),
             ),
@@ -148,10 +148,10 @@ export class VoiceHistoryPresenter {
         isSetAside: boolean,
         Ll: TranslationFunctions,
     ): readonly AspectView[] {
-        return VoiceTabPresenter.ASPECT_ORDER.map((aspect) =>
+        return AspectCatalog.ORDER.map((aspect) =>
             this.getAspect(
                 aspect,
-                measures.filter((measure) => VoiceTabPresenter.getAspect(measure.kind) === aspect),
+                measures.filter((measure) => AspectCatalog.getAspect(measure.kind) === aspect),
                 comparisons,
                 history,
                 isSetAside,
@@ -216,9 +216,9 @@ export class VoiceHistoryPresenter {
     private getFigureLabel(difference: MeasureComparison, Ll: TranslationFunctions): string {
         const locale = this.localization.getLocale();
         const usual = VoiceFormatter.formatValue(difference.kind, difference.usualValue, locale);
-        const value = VoiceFormatter.formatValue(difference.kind, difference.value, locale);
+        const value = VoiceFormatter.getValueLabel(Ll, difference.kind, difference.value, locale);
 
-        return `${usual} → ${value} ${VoiceFormatter.getUnit(Ll, difference.kind)}`;
+        return `${usual} → ${value}`;
     }
 
     private getFootnote(
@@ -274,12 +274,12 @@ export class VoiceHistoryPresenter {
         );
     }
 
-    private getHabitRangeLabel(kind: ProsodyMeasureKind, band: VoiceHistoryBand, Ll: TranslationFunctions): string {
+    private getHabitRangeLabel(kind: ProsodyMeasureKind, band: HabitRange, Ll: TranslationFunctions): string {
         const locale = this.localization.getLocale();
 
         return Ll.voiceHistory.habitRange({
-            low: VoiceFormatter.formatValue(kind, band.lower, locale),
-            high: VoiceFormatter.formatValue(kind, band.upper, locale),
+            low: VoiceFormatter.formatValue(kind, band.low, locale),
+            high: VoiceFormatter.formatValue(kind, band.high, locale),
             unit: VoiceFormatter.getUnit(Ll, kind),
         });
     }
@@ -336,9 +336,9 @@ export class VoiceHistoryPresenter {
             VoiceFormatter.getMeasureName(Ll, series.kind),
             VoiceFormatter.getDefinition(Ll, series.kind),
             points,
-            new HabitBandView(
-                band?.lower ?? null,
-                band?.upper ?? null,
+            new HabitRangeView(
+                band?.low ?? null,
+                band?.high ?? null,
                 band === null ? null : this.getHabitRangeLabel(series.kind, band, Ll),
                 usualLabel,
             ),
@@ -356,9 +356,7 @@ export class VoiceHistoryPresenter {
     ): PointView {
         const locale = this.localization.getLocale();
         const valueLabel =
-            point.value === null
-                ? '—'
-                : `${VoiceFormatter.formatValue(series.kind, point.value, locale)} ${VoiceFormatter.getUnit(Ll, series.kind)}`;
+            point.value === null ? '—' : VoiceFormatter.getValueLabel(Ll, series.kind, point.value, locale);
 
         return new PointView(
             point.encounterId,
@@ -442,7 +440,7 @@ export class VoiceHistoryPresenter {
 
     private static getTone(
         point: VoiceHistoryPoint,
-        band: VoiceHistoryBand | null,
+        band: HabitRange | null,
         comparison: MeasureComparison | null,
     ): PointTone {
         if (point.isExcluded) {

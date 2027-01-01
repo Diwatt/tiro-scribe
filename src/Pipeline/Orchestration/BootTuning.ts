@@ -1,8 +1,8 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import { ErrorMessage } from '@/Exception';
-import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import { CooldownCalibrationRepository } from '@/Repository/CooldownCalibrationRepository';
 import { StepJobThrottler } from '../Throttle/StepJobThrottler';
 import { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { BootTuningReporter } from '../TuningLog/BootTuningReporter';
@@ -14,7 +14,7 @@ import { BootTuningReporter } from '../TuningLog/BootTuningReporter';
  */
 export class BootTuning {
     public constructor(
-        private readonly calibrationRepository: AdaptiveDutyCycleCalibrationRepository,
+        private readonly calibrationRepository: CooldownCalibrationRepository,
         private readonly stepJobThrottler: StepJobThrottler,
         private readonly bootTuningReporter: BootTuningReporter,
         private readonly logger: AppLogger,
@@ -26,7 +26,7 @@ export class BootTuning {
         await this.logBootSummary(loadedCalibration);
     }
 
-    private async loadAdaptiveProfile(): Promise<AdaptiveDutyCycleCalibration | null> {
+    private async loadAdaptiveProfile(): Promise<CooldownCalibration | null> {
         try {
             const loadedCalibration = await this.calibrationRepository.loadCalibration();
             this.stepJobThrottler.restoreCalibration(loadedCalibration);
@@ -43,7 +43,7 @@ export class BootTuning {
 
     /** One INFO line tying the session to the hardware it runs on; a failed
      * memory reading never blocks the boot log - its fields read null. */
-    private async logBootSummary(loadedCalibration: AdaptiveDutyCycleCalibration | null): Promise<void> {
+    private async logBootSummary(loadedCalibration: CooldownCalibration | null): Promise<void> {
         const bootEvent = await this.bootTuningReporter.report(loadedCalibration);
         this.logger.info('[BootTuning] boot completed', {
             modelId: bootEvent.modelId,
@@ -61,7 +61,7 @@ Container.register(
     BootTuning,
     () =>
         new BootTuning(
-            Container.get(AdaptiveDutyCycleCalibrationRepository),
+            Container.get(CooldownCalibrationRepository),
             Container.get(StepJobThrottler),
             Container.get(BootTuningReporter),
             Container.get(AppLogger),

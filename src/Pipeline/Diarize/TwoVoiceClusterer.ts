@@ -1,7 +1,7 @@
 import { TiroDsp, TiroDspUnavailableException } from 'tiro-dsp';
 import { PipelineException } from '@/Exception';
 import { ClusterMergePass } from './ClusterMergePass';
-import type { VoiceprintVector } from './Value/PhraseVoiceprint';
+import type { VoiceprintVector } from './Value/VoiceprintVector';
 
 /**
  * TwoVoiceClusterer - the pure clustering behind the voice split:
@@ -18,7 +18,7 @@ export class TwoVoiceClusterer {
         if (vectors.length <= TwoVoiceClusterer.VOICE_COUNT) {
             return TwoVoiceClusterer.getClusterSidesWithTypeScript(vectors);
         }
-        const dimension = vectors[0].length;
+        const dimension = vectors[0].values.length;
         if (dimension === 0) {
             return TwoVoiceClusterer.getClusterSidesWithTypeScript(vectors);
         }
@@ -67,12 +67,12 @@ export class TwoVoiceClusterer {
     private static getFlattenedVectors(vectors: readonly VoiceprintVector[], dimension: number): Float64Array {
         const flattened = new Float64Array(vectors.length * dimension);
         vectors.forEach((vector, index) => {
-            if (vector.length !== dimension) {
+            if (vector.values.length !== dimension) {
                 throw new PipelineException(
-                    `Voiceprint ${index} carries ${vector.length} dimensions, expected ${dimension}`,
+                    `Voiceprint ${index} carries ${vector.values.length} dimensions, expected ${dimension}`,
                 );
             }
-            flattened.set(vector, index * dimension);
+            flattened.set(vector.values, index * dimension);
         });
 
         return flattened;

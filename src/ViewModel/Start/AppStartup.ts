@@ -15,7 +15,7 @@ import { DeviceCompatibilityVerifier } from '@/Security/DeviceCompatibilityVerif
 import { DocumentExporter } from '@/ViewModel/Encounter/Export/DocumentExporter';
 import { ActivityStatus } from '@/Entity';
 import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
-import { VaultRecoveryState } from './Recovery/VaultRecoveryState';
+import { BrokenVaultState } from './Recovery/BrokenVaultState';
 import { ColdBootCollection } from './Value/ColdBootCollection';
 import { SessionEntry } from './Value/SessionEntry';
 import { VaultFileState, VaultFileStore } from './VaultFileStore';
@@ -237,12 +237,12 @@ Container.register(
             new ColdBootCollection(
                 Container.get(DeviceCompatibilityVerifier),
                 Container.get(VaultFileStore),
-                Container.get(VaultRecoveryState),
+                Container.get(BrokenVaultState),
                 Container.get(DocumentExporter),
             ),
             new SessionEntry(
                 // lazy: the ORM instantiates TherapistRepository itself and is not
-                // ready while the startup graph resolves (VaultRecoveryState builds
+                // ready while the startup graph resolves (BrokenVaultState builds
                 // before Database.initialize)
                 () => Container.get(TherapistRepository).getAccessStatus(),
                 // lazy: the pipeline resolves the repositories that only exist

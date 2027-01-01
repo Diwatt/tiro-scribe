@@ -1,11 +1,11 @@
 import dayjs from 'dayjs';
 import {
     EncounterComparabilityIssue,
+    HabitRange,
     HabitStatus,
     ProsodyMeasureKind,
     ShiftDirection,
     VoiceHistory,
-    VoiceHistoryBand,
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
@@ -28,7 +28,7 @@ const seriesOf = (
     earlier: readonly (number | null)[],
     current: number | null,
     kind = ProsodyMeasureKind.MedianPitch,
-    band: VoiceHistoryBand | null = null,
+    band: HabitRange | null = null,
 ): VoiceHistorySeries =>
     new VoiceHistorySeries(kind, [...earlier.map((value) => pointOf(value, false)), pointOf(current, true)], band);
 
@@ -97,7 +97,7 @@ describe('EarlierValueComparator', () => {
     });
 
     describe('compare, with a habit', () => {
-        const band = new VoiceHistoryBand(100, 120);
+        const band = new HabitRange(100, 120, 110, 2.7);
 
         it('keeps a value inside the band as usual, even above every earlier one', () => {
             const comparison = comparator.compare(
@@ -136,7 +136,7 @@ describe('EarlierValueComparator', () => {
             expect(comparator.compare(seriesOf([104, 104, 104, 104, 104], 119), true)?.direction).toBeNull();
             expect(
                 comparator.compare(
-                    seriesOf([104, 104, 104], 119, ProsodyMeasureKind.MedianPitch, new VoiceHistoryBand(104, 104)),
+                    seriesOf([104, 104, 104], 119, ProsodyMeasureKind.MedianPitch, new HabitRange(104, 104, 104, 0.5)),
                     true,
                 )?.gap,
             ).toBe(0);

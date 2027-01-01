@@ -1,4 +1,4 @@
-import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import type { CooldownCalibrationRepository } from '@/Repository/CooldownCalibrationRepository';
 import type { StepDurationCalibrationRepository } from '@/Repository/StepDurationCalibrationRepository';
 import type { Calculator } from '../Cooldown/Calculator';
 import type { PassAccumulator } from '../Cooldown/PassAccumulator';
@@ -13,7 +13,7 @@ export class CooldownLearning {
     public constructor(
         public readonly calculator: Calculator,
         public readonly ratioAdjuster: RatioAdjuster,
-        public readonly calibrationRepository: AdaptiveDutyCycleCalibrationRepository,
+        public readonly calibrationRepository: CooldownCalibrationRepository,
         public readonly stepDurationRepository: StepDurationCalibrationRepository,
         public readonly createPassAccumulator: () => PassAccumulator,
     ) {}

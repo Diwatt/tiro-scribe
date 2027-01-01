@@ -1,7 +1,7 @@
 import { WaitReason } from '@/Pipeline';
 import { EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
-import { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
-import { PassStanding } from '@/ViewModel/Encounter/Sheet/Value/PassStanding';
+import { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
+import { PassSnapshot } from '@/ViewModel/Encounter/Sheet/Value/PassSnapshot';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
@@ -25,32 +25,32 @@ const localized = (label: (translation: TranslationFunctions) => string): string
     return label(localization.getTranslationFunctions(localization.getLocale()));
 };
 
-const makeStanding = (options: Partial<Record<string, unknown>> = {}): AnalysisStanding =>
-    new AnalysisStanding(
+const makeSnapshot = (options: Partial<Record<string, unknown>> = {}): AnalysisSnapshot =>
+    new AnalysisSnapshot(
         (options.isReadable as boolean) ?? true,
         (options.isVoiceMeasured as boolean) ?? true,
         (options.isSummaryWritten as boolean) ?? true,
         (options.isAudioDestroyed as boolean) ?? false,
         (options.needsVoiceConfirmation as boolean) ?? false,
         (options.hasSpeech as boolean) ?? true,
-        new PassStanding(
+        new PassSnapshot(
             (options.summaryJob as EncounterSummaryJobState) ?? EncounterSummaryJobState.Missing,
             (options.waitReason as WaitReason | null) ?? null,
             (options.isCharging as boolean) ?? false,
-            (options.progress as PassStanding['progress']) ?? null,
+            (options.progress as PassSnapshot['progress']) ?? null,
         ),
     );
 
 describe('EncounterHeadingFormatter', () => {
     describe('getDeviceTag', () => {
         it('reads transcribed on device only while the audio is still there', () => {
-            expect(display.getDeviceTag(makeStanding({ isAudioDestroyed: false }))).toBe(
+            expect(display.getDeviceTag(makeSnapshot({ isAudioDestroyed: false }))).toBe(
                 localized((translation) => translation.encounterScreen.processedOnDevice()),
             );
         });
 
         it('adds the audio destruction once it is verified', () => {
-            expect(display.getDeviceTag(makeStanding({ isAudioDestroyed: true }))).toBe(
+            expect(display.getDeviceTag(makeSnapshot({ isAudioDestroyed: true }))).toBe(
                 `${localized((translation) => translation.encounterScreen.processedOnDevice())} · ${localized((translation) => translation.encounterScreen.audioDestroyed())}`,
             );
         });

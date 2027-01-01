@@ -10,7 +10,7 @@ import { SettingsLayout } from './Settings/SettingsLayout';
 /** Settings tab, read from the device on every focus. Tapping "About" five times opens the developer console. */
 export const SettingsScreen = observer(function SettingsScreen(): React.JSX.Element {
     const settings = Container.get(SettingsState);
-    const view = settings.homeView$.get();
+    const view = settings.settingsView$.get();
 
     useFocusEffect(
         useCallback(() => {

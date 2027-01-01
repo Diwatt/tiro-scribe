@@ -1,8 +1,8 @@
 import type { TranscriptChunk } from '@/Entity/TranscriptChunk';
 import type { TranscriptChunkMatch } from '@/Repository';
-import { ChunkProvenance } from './ChunkProvenance';
+import { Passage } from './Passage';
+import { PassageProvenance } from './PassageProvenance';
 import { PassageScore } from './PassageScore';
-import { TranscriptSearchHit } from './TranscriptSearchHit';
 
 /** One candidate chunk of a patient search: the dense cosine when a vector
  * answered, and the lexical match when the lexical path reached the chunk. */
@@ -17,9 +17,9 @@ export class SearchCandidate {
         return this.lexicalMatch?.hasExactMatch === true;
     }
 
-    public toHit(patientId: string | null, rrfScore: number | null): TranscriptSearchHit {
-        return new TranscriptSearchHit(
-            new ChunkProvenance(
+    public toPassage(patientId: string | null, rrfScore: number | null): Passage {
+        return new Passage(
+            new PassageProvenance(
                 this.chunk.getUuid(),
                 this.chunk.getEncounterId(),
                 this.chunk.getStartMs(),

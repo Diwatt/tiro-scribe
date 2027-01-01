@@ -22,11 +22,11 @@ describe('PatientCardPanel', () => {
         const element = renderPanel(card, onIdentify);
         const texts = collectText(element);
 
-        expect(texts).toContain(LL.homeSubjectCard.newVoiceTitle());
+        expect(texts).toContain(LL.homePatientCard.newVoiceTitle());
         expect(texts).toContain('4 Nov · 10:30');
         expect(texts).toContain('First summary line.');
-        expect(texts).toContain(LL.homeSubjectCard.newVoiceClosest({ name: 'The wolf man' }));
-        expect(findElementsByProp(element, 'label', LL.homeSubjectCard.identify())).toHaveLength(1);
+        expect(texts).toContain(LL.homePatientCard.newVoiceClosest({ name: 'The wolf man' }));
+        expect(findElementsByProp(element, 'label', LL.homePatientCard.identify())).toHaveLength(1);
     });
 
     it('uses the ochre primary button and a two-pixel ochre border on the provisional card', () => {
@@ -56,7 +56,7 @@ describe('PatientCardPanel', () => {
             new HomePatientCard(HomePatientCardKind.NewVoice, 'enc-1', '4 Nov · 10:30', 'First summary line.'),
         );
 
-        expect(collectText(element)).not.toContain(LL.homeSubjectCard.newVoiceClosest({ name: 'The wolf man' }));
+        expect(collectText(element)).not.toContain(LL.homePatientCard.newVoiceClosest({ name: 'The wolf man' }));
     });
 
     it('omits the excerpt line when the encounter has no readable opening', () => {
@@ -66,7 +66,7 @@ describe('PatientCardPanel', () => {
         const texts = collectText(element);
 
         expect(texts).not.toContain('');
-        expect(findElementsByProp(element, 'label', LL.homeSubjectCard.identify())).toHaveLength(1);
+        expect(findElementsByProp(element, 'label', LL.homePatientCard.identify())).toHaveLength(1);
     });
 
     it('shows the soft first-subject card with the naming action', () => {
@@ -75,9 +75,9 @@ describe('PatientCardPanel', () => {
         );
         const texts = collectText(element);
 
-        expect(texts).toContain(LL.homeSubjectCard.nameTitle());
-        expect(findElementsByProp(element, 'label', LL.homeSubjectCard.name())).toHaveLength(1);
-        expect(texts).not.toContain(LL.homeSubjectCard.newVoiceTitle());
+        expect(texts).toContain(LL.homePatientCard.nameTitle());
+        expect(findElementsByProp(element, 'label', LL.homePatientCard.name())).toHaveLength(1);
+        expect(texts).not.toContain(LL.homePatientCard.newVoiceTitle());
     });
 
     it('opens the identification screen from the card and from its button', () => {

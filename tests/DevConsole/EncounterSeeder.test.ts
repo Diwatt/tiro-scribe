@@ -44,7 +44,6 @@ jest.mock('@/Entity/QueueItem', () => ({ QueueItem: require('../helpers/fakeEnti
 import { EncounterSeeder } from '@/DevConsole/Seed/EncounterSeeder';
 import { FixtureException } from '@/DevConsole/Exception/FixtureException';
 import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
-import { PipelineStage } from '@/Entity/Value/PipelineStage';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
 const THERAPIST_UUID = 'therapist-uuid-1';
@@ -76,7 +75,6 @@ describe('EncounterSeeder', () => {
 
             expect(seededEncounter.queueItem.getEncounterId()).toBe(seededEncounter.encounter.getUuid());
             expect(seededEncounter.queueItem.getEncryptedAudioPath()).toBe(ENCRYPTED_PATH);
-            expect(seededEncounter.queueItem.getPipelineStage()).toBe(PipelineStage.Waiting);
             expect(seededEncounter.queueItem.getStatus()).toBe(QueueItemStatus.Pending);
             expect(mockQueueItemRepo.persist).toHaveBeenCalledTimes(1);
             expect(mockQueueItemRepo.persist).toHaveBeenCalledWith(seededEncounter.queueItem);

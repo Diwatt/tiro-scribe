@@ -1,9 +1,9 @@
+import { SynthesisPhase } from '../../Value/SynthesisPhase';
 import type { ObstacleKind } from './ObstacleKind';
-import { StageKind } from './StageKind';
 
 /** One sentence in place of the synthesis; the search itself is never affected. */
 export class UnavailableView {
-    public readonly kind = StageKind.Unavailable;
+    public readonly kind = SynthesisPhase.Unavailable;
 
     public constructor(
         public readonly obstacle: ObstacleKind,

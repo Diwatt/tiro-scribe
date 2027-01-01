@@ -690,7 +690,7 @@ describe('AnalysisState new-voice confirmation', () => {
         const { state, encounterRepository } = makeConfirmationState();
         await state.load(ENCOUNTER_UUID);
 
-        await state.confirmAsNewSubject();
+        await state.confirmAsNewPatient();
 
         expect(encounterRepository.confirmProvisionalPatient).toHaveBeenCalledWith(ENCOUNTER_UUID);
         const reading = viewOf(state);
@@ -736,7 +736,7 @@ describe('AnalysisState new-voice confirmation', () => {
     it('does nothing without an encounter uuid', async () => {
         const { state, encounterRepository } = makeConfirmationState();
 
-        await state.confirmAsNewSubject();
+        await state.confirmAsNewPatient();
         await state.assignToPatient('patient-closest');
         await state.assignToSuggestedPatient();
 
@@ -749,7 +749,7 @@ describe('AnalysisState new-voice confirmation', () => {
         await state.load(ENCOUNTER_UUID);
         encounterRepository.confirmProvisionalPatient.mockRejectedValueOnce(new Error('locked'));
 
-        await state.confirmAsNewSubject();
+        await state.confirmAsNewPatient();
 
         expect(logger.error).toHaveBeenCalledWith('[AnalysisState] confirmation failed', {
             encounterUuid: ENCOUNTER_UUID,

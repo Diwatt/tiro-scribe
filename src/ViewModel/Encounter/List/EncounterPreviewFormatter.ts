@@ -30,7 +30,7 @@ export class EncounterPreviewFormatter {
      * or pseudonym, generic without a patient), the date and the transcript's
      * opening words as the excerpt. */
     public getPreview(source: LoadedEncounterPreview, now: Dayjs = dayjs()): EncounterPreviewView {
-        const patientName = this.patientFormatter.getSubjectName(source.subject);
+        const patientName = this.patientFormatter.getPatientName(source.patient);
 
         return EncounterPreviewView.fromSource(
             source,

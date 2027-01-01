@@ -16,7 +16,7 @@ import { ScenarioTherapistView } from './Value/ScenarioTherapistView';
 /**
  * ScenarioPresenter - the wording of the scenario pack loader: the missing
  * pack notice with the adb command, one row per guest with its session span
- * and remaining count, the practitioner enrollment line and the live progress
+ * and remaining count, the therapist enrollment line and the live progress
  * of the session being encrypted.
  */
 export class ScenarioPresenter {
@@ -176,7 +176,7 @@ export class ScenarioPresenter {
         isTherapistEnrolling: boolean,
         Ll: TranslationFunctions,
     ): ScenarioTherapistView | null {
-        if (pack.practitionerSample === null) {
+        if (pack.therapistSample === null) {
             return null;
         }
         if (isTherapistEnrolling) {

@@ -69,5 +69,5 @@ folded `PassReport`), `unloadCapabilitiesForStaleSession`,
 
 `FinishedStepJob` (`Orchestration/Value`) is the finished-job report the
 worker sends; `StepJobTiming` (`Step/Value`) carries an ASR segment's measures;
-`AdaptiveDutyCycleCalibration` (`src/Entity`) is the persisted learned row,
+`CooldownCalibration` (`src/Entity`) is the persisted learned row,
 owned by its repository.

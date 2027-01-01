@@ -1,5 +1,5 @@
 import type { ProsodyMeasureKind } from '@/Pipeline';
-import type { HabitBandView } from './HabitBandView';
+import type { HabitRangeView } from './HabitRangeView';
 import { PointTone } from './PointTone';
 import type { PointView } from './PointView';
 
@@ -11,7 +11,7 @@ export class MeasureView {
         public readonly name: string,
         public readonly definition: string,
         public readonly points: readonly PointView[],
-        public readonly habit: HabitBandView,
+        public readonly habit: HabitRangeView,
         public readonly firstDateLabel: string,
         public readonly lastDateLabel: string,
     ) {}

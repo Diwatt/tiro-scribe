@@ -23,7 +23,7 @@ interface Props {
 
 /**
  * Scenario pack loader screen - only reachable in scenario builds
- * (EXPO_PUBLIC_SCENARIO_MODE=1): the pushed pack's guests, the practitioner
+ * (EXPO_PUBLIC_SCENARIO_MODE=1): the pushed pack's guests, the therapist
  * enrollment line, the live pipeline progress and the pause control.
  */
 export function ScenarioLoaderScreen(props: Props): React.JSX.Element {

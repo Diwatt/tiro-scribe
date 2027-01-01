@@ -29,7 +29,7 @@ export class HomePatientCardLoader {
                 return provisional;
             }
 
-            return await this.getUnnamedSubjectCard(patients);
+            return await this.getUnnamedPatientCard(patients);
         } catch (error: unknown) {
             this.logger.error('[HomePatientCardLoader] load failed', {
                 message: ErrorMessage.describe(error),
@@ -80,7 +80,7 @@ export class HomePatientCardLoader {
 
     /** The confirmed subject without a label whose newest encounter is the most
      * recent: it stays namable until an explicit name is chosen. */
-    private async getUnnamedSubjectCard(patients: readonly Patient[]): Promise<LoadedHomePatientCard | null> {
+    private async getUnnamedPatientCard(patients: readonly Patient[]): Promise<LoadedHomePatientCard | null> {
         let chosenEncounter: Encounter | null = null;
         for (const patient of patients) {
             if (!patient.getIsConfirmed() || (patient.getMemorableLabel() ?? '') !== '') {

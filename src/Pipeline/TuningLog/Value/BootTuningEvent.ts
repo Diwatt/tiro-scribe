@@ -1,5 +1,5 @@
 import * as Device from 'expo-device';
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
 
 /** BootTuningEvent - the boot line of the tuning log: the device identity
  * and the learned profile loaded with it (null on a fresh install). */
@@ -12,7 +12,7 @@ export class BootTuningEvent {
         public readonly osVersion: string,
         public readonly totalMemoryMb: number | null,
         public readonly isLowRamDevice: boolean | null,
-        public readonly loadedCalibration: AdaptiveDutyCycleCalibration | null,
+        public readonly loadedCalibration: CooldownCalibration | null,
     ) {}
 
     /** The boot line of one boot: the device identity read from the platform,
@@ -21,7 +21,7 @@ export class BootTuningEvent {
     public static create(
         totalMemoryMb: number | null,
         isLowRamDevice: boolean | null,
-        loadedCalibration: AdaptiveDutyCycleCalibration | null,
+        loadedCalibration: CooldownCalibration | null,
     ): BootTuningEvent {
         return new BootTuningEvent(
             Device.modelId ?? Device.modelName ?? '',

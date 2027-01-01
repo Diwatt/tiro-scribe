@@ -5,12 +5,12 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '../../src/Entity';
 import { Localization } from '../../src/Localization';
 import {
-    ChunkProvenance,
-    EncounterThemePresence,
+    EncounterPassageCollection,
     EvolutionSearchResult,
+    Passage,
+    PassageCollection,
+    PassageProvenance,
     PassageScore,
-    TranscriptSearchHit,
-    TranscriptSearchResult,
 } from '../../src/Retrieval';
 import { PatientSearchScreen } from '../../src/Screen/PatientSearch/PatientSearchScreen';
 import { DateFormatter } from '../../src/ViewModel/PatientSearch/DateFormatter';
@@ -84,9 +84,9 @@ const hitOf = (
     startMs: number,
     text: string,
     options: { isExactMatch?: boolean; speakerLabel?: string } = {},
-): TranscriptSearchHit =>
-    new TranscriptSearchHit(
-        new ChunkProvenance(chunkId, encounterId, startMs, startMs + 8_000),
+): Passage =>
+    new Passage(
+        new PassageProvenance(chunkId, encounterId, startMs, startMs + 8_000),
         'patient-lotus',
         text,
         options.speakerLabel ?? 'patient',
@@ -102,16 +102,16 @@ const HITS = [
 ];
 
 const START_VIEW = startFormatter.getStartView(ENCOUNTERS);
-const PASSAGES_VIEW = passageFormatter.getPassagesView(new TranscriptSearchResult(HITS, 40, 5), ENCOUNTER_MAP, 'sister');
+const PASSAGES_VIEW = passageFormatter.getPassagesView(new PassageCollection(HITS, 40, 5), ENCOUNTER_MAP, 'sister');
 const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
     new EvolutionSearchResult(
         [
-            new EncounterThemePresence('enc-1', true, []),
-            new EncounterThemePresence('enc-2', true, HITS.slice(0, 1)),
-            new EncounterThemePresence('enc-3', true, []),
-            new EncounterThemePresence('enc-4', true, []),
-            new EncounterThemePresence('enc-5', true, HITS.slice(3, 4)),
-            new EncounterThemePresence('enc-6', false, []),
+            new EncounterPassageCollection('enc-1', true, []),
+            new EncounterPassageCollection('enc-2', true, HITS.slice(0, 1)),
+            new EncounterPassageCollection('enc-3', true, []),
+            new EncounterPassageCollection('enc-4', true, []),
+            new EncounterPassageCollection('enc-5', true, HITS.slice(3, 4)),
+            new EncounterPassageCollection('enc-6', false, []),
         ],
         5,
         6,

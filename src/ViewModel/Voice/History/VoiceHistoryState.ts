@@ -59,7 +59,7 @@ export class VoiceHistoryState {
         try {
             const loaded = await this.loader.load(patientUuid, referenceEncounterUuid);
             const isFromEncounter = referenceEncounterUuid !== undefined;
-            this.loadState.showReady(this.presenter.getView(loaded.subject, loaded.history, isFromEncounter));
+            this.loadState.showReady(this.presenter.getView(loaded.patient, loaded.history, isFromEncounter));
         } catch (error: unknown) {
             this.publishFailure(patientUuid, error);
         }

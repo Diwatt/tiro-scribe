@@ -1,27 +1,27 @@
 import type { AppConfig } from '@/Core/AppConfig';
 import { Localization } from '@/Localization';
 import { ComparisonPresenter } from '@/ViewModel/Encounter/Note/ComparisonPresenter';
-import type { DraftPresenter } from '@/ViewModel/Encounter/Note/DraftPresenter';
+import type { NotePresenter } from '@/ViewModel/Encounter/Note/NotePresenter';
 import { ComparisonKind } from '@/ViewModel/Encounter/Note/Value/ComparisonKind';
 import { ComparisonResult } from '@/ViewModel/Encounter/Note/Value/ComparisonResult';
 import { ComparisonResultView } from '@/ViewModel/Encounter/Note/Value/ComparisonResultView';
-import type { LoadedDraft } from '@/ViewModel/Encounter/Note/Value/LoadedDraft';
+import type { LoadedNote } from '@/ViewModel/Encounter/Note/Value/LoadedNote';
 import { MatchedNote } from '@/ViewModel/Encounter/Note/Value/MatchedNote';
 import { SaidPassage } from '@/ViewModel/Encounter/Note/Value/SaidPassage';
 import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 
 const localization = new Localization();
 const LL = localization.getLL();
-const draftPresenter = {
+const notePresenter = {
     getSubtitle: () => 'Lotus',
     getFailureMessage: () => 'failed',
-} as unknown as DraftPresenter;
+} as unknown as NotePresenter;
 const presenter = new ComparisonPresenter(
     localization,
-    draftPresenter,
+    notePresenter,
     new SampleContent({ isDev: true } as unknown as AppConfig),
 );
-const LOADED = {} as LoadedDraft;
+const LOADED = {} as LoadedNote;
 
 describe('ComparisonPresenter', () => {
     it('words each status with its own card', () => {
@@ -51,16 +51,16 @@ describe('ComparisonPresenter', () => {
 
         expect(view.saidOnly.map((passage) => passage.timecode)).toEqual(['01:01', '01:02']);
         expect(view.saidOnly.map((passage) => passage.isAdded)).toEqual([true, false]);
-        expect(view.saidOnly[0]?.quote).toBe(LL.subjectSearch.quote({ text: 'One sentence' }));
+        expect(view.saidOnly[0]?.quote).toBe(LL.patientSearch.quote({ text: 'One sentence' }));
         expect(view.notedOnly).toEqual(['My idea']);
-        expect(view.matched[0]?.detail).toBe(`00:05 · ${LL.subjectSearch.quote({ text: 'Same words' })}`);
+        expect(view.matched[0]?.detail).toBe(`00:05 · ${LL.patientSearch.quote({ text: 'Same words' })}`);
         expect(view.isSample).toBe(true);
     });
 
     it('marks no view as a sample in a release build', () => {
         const release = new ComparisonPresenter(
             localization,
-            draftPresenter,
+            notePresenter,
             new SampleContent({ isDev: false } as unknown as AppConfig),
         );
 

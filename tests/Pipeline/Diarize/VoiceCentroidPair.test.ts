@@ -1,7 +1,7 @@
 import { VoiceCentroidPair } from '@/Pipeline/Diarize/Value/VoiceCentroidPair';
-import { VoiceVector } from '@/Pipeline/Diarize/Value/VoiceVector';
+import { VoiceprintVector } from '@/Pipeline/Diarize/Value/VoiceprintVector';
 
-const vectorOf = (values: readonly number[]): VoiceVector => VoiceVector.fromValues(values);
+const vectorOf = (values: readonly number[]): VoiceprintVector => VoiceprintVector.fromValues(values);
 
 describe(VoiceCentroidPair, () => {
     it('separates two well-formed voice groups', () => {

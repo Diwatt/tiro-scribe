@@ -17,7 +17,7 @@ import {
 } from '@/Security';
 import { AbstractStepState } from '@/ViewModel/Onboarding/AbstractStepState';
 import { AppStartup, StartupState } from '../AppStartup';
-import { VaultRecoveryState } from '../Recovery/VaultRecoveryState';
+import { BrokenVaultState } from '../Recovery/BrokenVaultState';
 import { VaultKeyCollection } from '../Value/VaultKeyCollection';
 import { UnlockPresenter } from './UnlockPresenter';
 import type { UnlockView } from './Value/UnlockView';
@@ -51,7 +51,7 @@ export class UnlockState extends AbstractStepState {
         private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
         private readonly presenter: UnlockPresenter,
-        private readonly vaultRecovery: VaultRecoveryState,
+        private readonly vaultRecovery: BrokenVaultState,
     ) {
         super(logger);
         this.view$ = computed(() =>
@@ -313,6 +313,6 @@ Container.register(UnlockState, () => {
         Container.get(AppStartup),
         Container.get(AppRouter),
         Container.get(UnlockPresenter),
-        Container.get(VaultRecoveryState),
+        Container.get(BrokenVaultState),
     );
 });

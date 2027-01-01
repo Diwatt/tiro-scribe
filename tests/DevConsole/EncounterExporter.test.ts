@@ -27,7 +27,7 @@ import {
     VariantReading,
     WordVariant,
 } from '@/Pipeline';
-import type { EncounterProsodyMeasurement, EncounterProsodyReader } from '@/Pipeline';
+import type { EncounterProsodyMeasurement, EncounterProsodyMeasurer } from '@/Pipeline';
 import type { EncounterCollator } from '@/Pipeline/Collation/EncounterCollator';
 import type { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -153,7 +153,7 @@ const makeExporter = (
 
                     return prosodyFacts;
                 }),
-            } as unknown as EncounterProsodyReader,
+            } as unknown as EncounterProsodyMeasurer,
             logger,
         ),
         logger,

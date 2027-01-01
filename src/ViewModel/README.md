@@ -44,13 +44,14 @@ the encounter screen under `Screen/Encounter/Sheet/` lives in `Encounter/Sheet/`
 
 | Domain | Screens and actors |
 |---|---|
-| `Encounter/Sheet/` | encounter sheet: `EncounterSheetState`, loader, presenter, formatters, `Value/`, voice tab in `Voice/` |
+| `Encounter/Sheet/` | encounter sheet: `EncounterSheetState`, loader, presenter, formatters, `Value/`, voice tab in `Voice/` (`AspectCatalog`, `ChangeRanker`, `MeasureValueFormatter`, `MomentTimelineFormatter`) |
 | `Encounter/Analysis/` | analysis follow-up: state, loader, presenter, `Value/` |
 | `Encounter/Recording/` | pre-encounter and capture: `PreEncounterState`, `RecordingScreenState`, `AudioRecordingState`, `VoiceLevelTracker`, voice level values |
 | `Encounter/List/` | encounters list and previews: `EncounterListState`, `EncounterPreviewLoader`, `EncounterPreviewFormatter` |
 | `Encounter/Export/` | `ExportState` |
-| `Voice/History/`, `Voice/Identification/` | voice history and identification |
-| `Patient/Sheet/`, `Patient/List/` | patient sheet and list (`PatientRowView`, `PatientStatus` in `Patient/Value/`) |
+| `Voice/History/` | voice history |
+| `PatientIdentification/` | attaching an encounter to a patient, or naming a new one |
+| `Patient/Sheet/`, `Patient/List/`, `PatientIdentity/` | patient sheet, list and identity block (`PatientRowView`, `PatientStatus` in `Patient/Value/`) |
 | `Queue/` | background queue: `QueueState`, `QueueScreenState`, `QueueScreenPresenter`, `QueueFormatter`, analysis stages |
 | `Home/`, `Models/`, `Settings/` | home feed, models page, settings pages |
 | `Onboarding/`, `Start/`, `PatientSearch/`, `Scenario/` | onboarding wizard, unlock and recovery, patient search, scenario loader |

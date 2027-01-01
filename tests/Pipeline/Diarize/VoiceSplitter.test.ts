@@ -1,5 +1,6 @@
 import { DiarizationCalibration } from '../../../src/Pipeline/Diarize/Value/DiarizationCalibration';
 import { PhraseVoiceprint } from '../../../src/Pipeline/Diarize/Value/PhraseVoiceprint';
+import { VoiceprintVector } from '../../../src/Pipeline/Diarize/Value/VoiceprintVector';
 import { VoiceSplitter } from '../../../src/Pipeline/Diarize/VoiceSplitter';
 import { TwoVoiceClusterer } from '../../../src/Pipeline/Diarize/TwoVoiceClusterer';
 
@@ -26,7 +27,7 @@ const OUTLIER_VOICE_HIGH = [0, 0, 1, 0, 0, 0];
 const OUTLIER_VOICE_LOW = [0, 0, -1, 0, 0, 0];
 
 const voiceprint = (vector: number[], voicedMs = LONG_PHRASE_MS, spanMs = LONG_PHRASE_MS): PhraseVoiceprint =>
-    new PhraseVoiceprint(0, spanMs, spanMs, voicedMs, normalize(vector));
+    new PhraseVoiceprint(0, spanMs, spanMs, voicedMs, VoiceprintVector.fromValues(vector));
 
 describe('VoiceSplitter', () => {
     it('splits two distinct voices into two voices', () => {
@@ -139,23 +140,6 @@ describe('VoiceSplitter', () => {
         expect(split.isConfident(0)).toBe(false);
     });
 
-    it('normalizes the mean the patient fingerprint is built from', () => {
-        const mean = VoiceSplitter.getNormalizedMean([
-            [1, 0, 0, 0],
-            [0.6, 0.8, 0, 0],
-        ]);
-        if (mean === null) {
-            fail('two non-empty vectors always have a normalized mean');
-        }
-        const norm = Math.sqrt(mean.reduce((sum, value) => sum + value * value, 0));
-
-        expect(norm).toBeCloseTo(1, 12);
-        expect(mean[0]).toBeCloseTo(0.8 / Math.sqrt(0.8), 12);
-        expect(mean[1]).toBeCloseTo(0.4 / Math.sqrt(0.8), 12);
-        expect(mean[2]).toBe(0);
-        expect(mean[3]).toBe(0);
-    });
-
     it('repairs an isolated flip and preserves a genuine two-phrase run', () => {
         expect(TwoVoiceClusterer.getSmoothedSides([0, 1, 0], 3)).toEqual([0, 0, 0]);
         expect(TwoVoiceClusterer.getSmoothedSides([0, 1, 1, 0], 3)).toEqual([0, 1, 1, 0]);
@@ -245,7 +229,15 @@ describe('VoiceSplitter', () => {
             OUTLIER_VOICE_LOW,
         ];
         const voiceprints = vectors.map((vector, index) =>
-            index < 6 ? voiceprint(vector) : new PhraseVoiceprint(0, LONG_PHRASE_MS, LONG_PHRASE_MS, 600, normalize(vector)),
+            index < 6
+                ? voiceprint(vector)
+                : new PhraseVoiceprint(
+                      0,
+                      LONG_PHRASE_MS,
+                      LONG_PHRASE_MS,
+                      600,
+                      VoiceprintVector.fromValues(vector),
+                  ),
         );
         const split = VoiceSplitter.split(voiceprints, DiarizationCalibration.calibrated());
 

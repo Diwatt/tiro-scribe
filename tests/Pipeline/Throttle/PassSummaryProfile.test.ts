@@ -16,8 +16,8 @@ import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
 import { SegmentPlace } from '@/Pipeline/Step/Value/SegmentPlace';
 import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
-import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
+import type { CooldownCalibrationRepository } from '@/Repository/CooldownCalibrationRepository';
 import { FakeDeviceStateReader, ManualClock, makeStepJobThrottlerParts, roomyMemory } from './ThrottleTestHarness';
 
 const makeLogger = (): AppLogger =>
@@ -32,17 +32,17 @@ const chargingState = (): DeviceState =>
     );
 
 const makeCapturingRepository = (): {
-    repository: AdaptiveDutyCycleCalibrationRepository;
+    repository: CooldownCalibrationRepository;
     saveCalibration: jest.Mock;
 } => {
-    const saveCalibration = jest.fn(async (calibration: AdaptiveDutyCycleCalibration): Promise<AdaptiveDutyCycleCalibration> => calibration);
+    const saveCalibration = jest.fn(async (calibration: CooldownCalibration): Promise<CooldownCalibration> => calibration);
     const repository = {
         getModelId: jest.fn((): string => 'iPad8,10'),
         getPlatform: jest.fn((): string => 'iPadOS'),
-        loadCalibration: jest.fn(async (): Promise<AdaptiveDutyCycleCalibration | null> => null),
+        loadCalibration: jest.fn(async (): Promise<CooldownCalibration | null> => null),
         saveCalibration,
         deleteCalibration: jest.fn(async (): Promise<void> => undefined),
-    } as unknown as AdaptiveDutyCycleCalibrationRepository;
+    } as unknown as CooldownCalibrationRepository;
 
     return { repository, saveCalibration };
 };
@@ -71,15 +71,15 @@ describe('PassSummaryProfile', () => {
         const passSummaries = passSummaryBuilder.buildCompletedPassSummaries(passReport);
 
         expect(saveCalibration).toHaveBeenCalledTimes(1);
-        const saved = saveCalibration.mock.calls[0][0] as AdaptiveDutyCycleCalibration;
-        expect(saved.getChargingSessionsObserved()).toBe(1);
-        expect(saved.getBatterySessionsObserved()).toBe(0);
-        expect(passReport.calibration.getChargingSessionsObserved()).toBe(1);
-        expect(stepJobThrottler.getCalibration().getChargingSessionsObserved()).toBe(1);
+        const saved = saveCalibration.mock.calls[0][0] as CooldownCalibration;
+        expect(saved.getNbChargingPasses()).toBe(1);
+        expect(saved.getNbBatteryPasses()).toBe(0);
+        expect(passReport.calibration.getNbChargingPasses()).toBe(1);
+        expect(stepJobThrottler.getCalibration().getNbChargingPasses()).toBe(1);
         expect(passSummaries).toHaveLength(1);
         const passSummary = passSummaries[0] as PassSummaryTuningEvent;
-        expect(passSummary.updatedCalibration.getChargingSessionsObserved()).toBe(1);
-        expect(passSummary.updatedCalibration.getBatterySessionsObserved()).toBe(0);
+        expect(passSummary.updatedCalibration.getNbChargingPasses()).toBe(1);
+        expect(passSummary.updatedCalibration.getNbBatteryPasses()).toBe(0);
         expect(passSummary.nbSegments).toBe(1);
         expect(passSummary.overallRtf).toBe(0.8);
     });

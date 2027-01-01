@@ -7,7 +7,7 @@ import { TurnVoiceprintCollection } from '@/Pipeline/Diarize/Value/TurnVoiceprin
 import { VoiceCentroidPair } from '@/Pipeline/Diarize/Value/VoiceCentroidPair';
 import { VoiceCluster } from '@/Pipeline/Diarize/Value/VoiceCentroidPair';
 import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
-import { VoiceVector } from '@/Pipeline/Diarize/Value/VoiceVector';
+import { VoiceprintVector } from '@/Pipeline/Diarize/Value/VoiceprintVector';
 
 const THERAPIST_VECTOR = [1, 0, 0, 0];
 const PATIENT_VECTOR = [0, 1, 0, 0];
@@ -17,7 +17,13 @@ const turnOf = (index: number, label: string, durationMs = 2_000, startMs = inde
     new SpeechTurn(`t${index}`, startMs, startMs + durationMs, `texte ${index}`, 0.9, new SpeakerAttribution(label, 0.9), new AsrOrigin('fr', 0));
 
 const phraseOf = (turn: SpeechTurn, vector: readonly number[]): PhraseVoiceprint =>
-    new PhraseVoiceprint(turn.startTime, turn.endTime, turn.endTime - turn.startTime, turn.endTime - turn.startTime, vector);
+    new PhraseVoiceprint(
+        turn.startTime,
+        turn.endTime,
+        turn.endTime - turn.startTime,
+        turn.endTime - turn.startTime,
+        VoiceprintVector.fromValues(vector),
+    );
 
 const selectionOf = (turns: readonly SpeechTurn[], phrases: readonly PhraseVoiceprint[]): TurnSelection =>
     TurnSelection.of(turns, TurnVoiceprintCollection.fromPhrases(turns, phrases), MIN_TURN_MS);
@@ -58,8 +64,8 @@ describe(TurnSelection, () => {
             const vectors = selectionOf(turns, phrases).getVectors();
 
             expect(vectors).toHaveLength(2);
-            expect(vectors[0]?.getCosine(VoiceVector.fromValues(THERAPIST_VECTOR))).toBeCloseTo(1, 5);
-            expect(vectors[1]?.getCosine(VoiceVector.fromValues(PATIENT_VECTOR))).toBeCloseTo(1, 5);
+            expect(vectors[0]?.getCosine(VoiceprintVector.fromValues(THERAPIST_VECTOR))).toBeCloseTo(1, 5);
+            expect(vectors[1]?.getCosine(VoiceprintVector.fromValues(PATIENT_VECTOR))).toBeCloseTo(1, 5);
         });
     });
 
@@ -100,7 +106,7 @@ describe(TurnSelection, () => {
         it('moves a turn sitting in the wrong cluster to that cluster voice', () => {
             const selection = buildSplit();
             const centroids = VoiceCentroidPair.of(selection.getVectors()) as VoiceCentroidPair;
-            const therapistCluster = centroids.getCluster(VoiceVector.fromValues(THERAPIST_VECTOR));
+            const therapistCluster = centroids.getCluster(VoiceprintVector.fromValues(THERAPIST_VECTOR));
 
             const revised = selection.relabel(centroids, therapistCluster);
 
@@ -111,7 +117,7 @@ describe(TurnSelection, () => {
         it('leaves a turn already carrying its cluster voice out of the revision', () => {
             const selection = buildSplit();
             const centroids = VoiceCentroidPair.of(selection.getVectors()) as VoiceCentroidPair;
-            const therapistCluster = centroids.getCluster(VoiceVector.fromValues(THERAPIST_VECTOR));
+            const therapistCluster = centroids.getCluster(VoiceprintVector.fromValues(THERAPIST_VECTOR));
 
             const revised = selection.relabel(centroids, therapistCluster);
 
@@ -123,7 +129,7 @@ describe(TurnSelection, () => {
             const selection = buildSplit();
             const centroids = VoiceCentroidPair.of(selection.getVectors()) as VoiceCentroidPair;
             const therapistCluster =
-                centroids.getCluster(VoiceVector.fromValues(THERAPIST_VECTOR)) === VoiceCluster.First
+                centroids.getCluster(VoiceprintVector.fromValues(THERAPIST_VECTOR)) === VoiceCluster.First
                     ? VoiceCluster.Second
                     : VoiceCluster.First;
 

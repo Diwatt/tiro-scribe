@@ -99,11 +99,11 @@ export class PatientRepository extends AbstractRepository<Patient> {
         await this.getEntityManager().refresh(patient);
     }
 
-    /** Folds one session biocode into the patient's cumulative unit biocode,
+    /** Folds one encounter biocode into the patient's cumulative unit biocode,
      * confirmed or provisional. Another-model rows are never merged. */
     public async mergeBiocode(
         patient: Patient,
-        sessionBiocode: Biocode,
+        encounterBiocode: Biocode,
         weight: number,
     ): Promise<void> {
         await this.runWrite(async (entityManager) => {
@@ -118,11 +118,11 @@ export class PatientRepository extends AbstractRepository<Patient> {
             if (
                 !Array.isArray(storedBiocode) ||
                 storedBiocode.length === 0 ||
-                !sessionBiocode.isCompatibleWith(storedBiocode.length)
+                !encounterBiocode.isCompatibleWith(storedBiocode.length)
             ) {
                 return;
             }
-            stored.mergeBiocode(sessionBiocode.getVector(), weight);
+            stored.mergeBiocode(encounterBiocode.getVector(), weight);
             entityManager.persist(stored);
             await entityManager.flush();
         });

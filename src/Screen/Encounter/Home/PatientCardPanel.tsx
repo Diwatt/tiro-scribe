@@ -16,8 +16,8 @@ interface Props {
 export function PatientCardPanel({ card, onIdentify }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const isNewVoice = card.kind === HomePatientCardKind.NewVoice;
-    const title = isNewVoice ? LL.homeSubjectCard.newVoiceTitle() : LL.homeSubjectCard.nameTitle();
-    const actionLabel = isNewVoice ? LL.homeSubjectCard.identify() : LL.homeSubjectCard.name();
+    const title = isNewVoice ? LL.homePatientCard.newVoiceTitle() : LL.homePatientCard.nameTitle();
+    const actionLabel = isNewVoice ? LL.homePatientCard.identify() : LL.homePatientCard.name();
 
     return (
         <Pressable
@@ -36,7 +36,7 @@ export function PatientCardPanel({ card, onIdentify }: Props): React.JSX.Element
             )}
             {isNewVoice && card.closestPatientName !== null ? (
                 <Text style={STYLES.closest}>
-                    {LL.homeSubjectCard.newVoiceClosest({ name: card.closestPatientName })}
+                    {LL.homePatientCard.newVoiceClosest({ name: card.closestPatientName })}
                 </Text>
             ) : null}
             <PillButton

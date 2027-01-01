@@ -1,5 +1,5 @@
 import { Container } from '@/Core/Container';
-import { Biocode, SpeakerVector, SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
+import { Biocode, Voiceprint, VoiceprintExtractor } from '@/InferenceModel/SpeakerRecognition';
 import { TherapistVoiceReferenceLoader } from '@/Pipeline';
 import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
@@ -26,7 +26,7 @@ export class TherapistVoiceBench {
         private readonly therapistSeeder: TherapistSeeder,
         private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly audioFileDecoder: AudioFileDecoder,
-        private readonly speakerVectorExtractor: SpeakerVectorExtractor,
+        private readonly voiceprintExtractor: VoiceprintExtractor,
     ) {}
 
     /** With the re-seed off, the bench runs on the therapist already enrolled on the device.
@@ -106,28 +106,28 @@ export class TherapistVoiceBench {
         );
     }
 
-    private async extractChunkVectors(wavPath: string, range: TimeRange): Promise<SpeakerVector[]> {
-        const vectors: SpeakerVector[] = [];
+    private async extractChunkVoiceprints(wavPath: string, range: TimeRange): Promise<Voiceprint[]> {
+        const voiceprints: Voiceprint[] = [];
         let chunkStartMs = range.startMs;
         while (chunkStartMs < range.endMs) {
             const chunkEndMs = Math.min(chunkStartMs + TherapistVoiceBench.CALIBRATION_CHUNK_MS, range.endMs);
             const pcm = await this.audioFileDecoder.decodeRange(wavPath, new TimeRange(chunkStartMs, chunkEndMs));
-            vectors.push(await this.speakerVectorExtractor.extract(pcm));
+            voiceprints.push(await this.voiceprintExtractor.extract(pcm));
             chunkStartMs = chunkEndMs;
         }
 
-        return vectors;
+        return voiceprints;
     }
 
-    /** Profiles one biocode per solo range from its chunk vectors, then scores every chunk against every profile.
+    /** Profiles one biocode per solo range from its chunk voiceprints, then scores every chunk against every profile.
      * @throws {BenchmarkException} When a solo range does not carry one chunk of speech. */
     private async scoreProfiles(
         wavPath: string,
         therapistRange: TimeRange,
         patientRange: TimeRange,
     ): Promise<readonly SimilarityCell[]> {
-        const therapistChunks = await this.extractChunkVectors(wavPath, therapistRange);
-        const patientChunks = await this.extractChunkVectors(wavPath, patientRange);
+        const therapistChunks = await this.extractChunkVoiceprints(wavPath, therapistRange);
+        const patientChunks = await this.extractChunkVoiceprints(wavPath, patientRange);
         if (therapistChunks.length === 0 || patientChunks.length === 0) {
             throw new BenchmarkException('A solo range is too short for even one chunk of speech', 'RANGE_TOO_SHORT');
         }
@@ -141,8 +141,8 @@ export class TherapistVoiceBench {
             [VoiceLabel.THERAPIST, therapistChunks],
             [VoiceLabel.PATIENT, patientChunks],
         ] as const) {
-            for (const chunkVector of chunks) {
-                const chunkBiocode = Biocode.of(chunkVector);
+            for (const chunkVoiceprint of chunks) {
+                const chunkBiocode = Biocode.of(chunkVoiceprint);
                 for (const [profile, profileBiocode] of profiles) {
                     similarities.push(
                         new SpeakerLineSimilarity(actualVoice, profile, chunkBiocode.getSimilarityTo(profileBiocode)),
@@ -175,8 +175,8 @@ export class TherapistVoiceBench {
         }
     }
 
-    /** The profile of one solo range: the mean of its chunk vectors, re-normalized to unit length. */
-    private static getMeanProfile(chunks: readonly SpeakerVector[]): SpeakerVector {
+    /** The profile of one solo range: the mean of its chunk voiceprints, re-normalized to unit length. */
+    private static getMeanProfile(chunks: readonly Voiceprint[]): Voiceprint {
         const nbDimensions = chunks[0].vector.length;
         const mean = new Array<number>(nbDimensions).fill(0);
         let confidenceSum = 0;
@@ -189,7 +189,7 @@ export class TherapistVoiceBench {
         const magnitude = Math.sqrt(mean.reduce((sum, value) => sum + value * value, 0));
         const normalized = magnitude === 0 ? mean : mean.map((value) => value / magnitude);
 
-        return new SpeakerVector(normalized, confidenceSum / chunks.length);
+        return new Voiceprint(normalized, confidenceSum / chunks.length);
     }
 }
 
@@ -200,6 +200,6 @@ Container.register(
             Container.get(TherapistSeeder),
             Container.get(TherapistVoiceReferenceLoader),
             Container.get(AudioFileDecoder),
-            Container.get(SpeakerVectorExtractor),
+            Container.get(VoiceprintExtractor),
         ),
 );

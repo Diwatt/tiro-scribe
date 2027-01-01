@@ -9,7 +9,7 @@ import { PipelineActivity, PipelineLifecycle, type ProsodyMeasureKind } from '@/
 import { FailureNotifier } from '@/Service/FailureNotifier';
 import { EncounterSheetLoader } from '@/ViewModel/Encounter/Sheet/EncounterSheetLoader';
 import { SummaryRequester } from '@/ViewModel/Encounter/Sheet/SummaryRequester';
-import { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
+import { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
 import { type ProgressLine, ProgressLineAction } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
@@ -100,11 +100,11 @@ export class EncounterSheetState {
 
     /** The patient pill of the heading opens the subject's sheet when the encounter has one. */
     public openPatient(): void {
-        const subject = this.loaded?.attributedSubject.subject ?? null;
-        if (subject === null) {
+        const patient = this.loaded?.attributedPatient.patient ?? null;
+        if (patient === null) {
             return;
         }
-        this.appRouter.open(RoutePath.PATIENT, { patientUuid: subject.patientId });
+        this.appRouter.open(RoutePath.PATIENT, { patientUuid: patient.patientId });
     }
 
     /** The progress line leads to the voice identification or to the analysis follow-up. */
@@ -122,12 +122,21 @@ export class EncounterSheetState {
     }
 
     public openVoiceHistory(): void {
-        const subject = this.loaded?.attributedSubject.subject ?? null;
+        const patient = this.loaded?.attributedPatient.patient ?? null;
         const encounterUuid = this.encounterUuid;
-        if (subject === null || encounterUuid === null) {
+        if (patient === null || encounterUuid === null) {
             return;
         }
-        this.appRouter.open(RoutePath.VOICE_HISTORY, { patientUuid: subject.patientId, encounterId: encounterUuid });
+        this.appRouter.open(RoutePath.VOICE_HISTORY, { patientUuid: patient.patientId, encounterId: encounterUuid });
+    }
+
+    /** Opens the transcript on the first counted moment of the change read. */
+    public openVoiceMoment(startMs: number): void {
+        this.focusStartMs = startMs;
+        this.selectTab(EncounterTab.Transcript);
+        if (this.loaded !== null) {
+            this.publishSnapshot();
+        }
     }
 
     public async requestSummaryNow(): Promise<void> {
@@ -164,8 +173,8 @@ export class EncounterSheetState {
         this.selectedVoiceKind$.set(kind);
     }
 
-    private getStanding(loaded: LoadedEncounter): AnalysisStanding {
-        return AnalysisStanding.fromLoaded(loaded, this.pipeline.queue.queue$.get(), this.pipeline.activity.getReading());
+    private getSnapshot(loaded: LoadedEncounter): AnalysisSnapshot {
+        return AnalysisSnapshot.fromLoaded(loaded, this.pipeline.queue.queue$.get(), this.pipeline.activity.getReading());
     }
 
     /** An encounter that no longer exists sends the therapist back with a notice;
@@ -195,7 +204,7 @@ export class EncounterSheetState {
         const stopQueue = this.pipeline.queue.queue$.onChange(() => {
             void this.refresh(uuid, false);
         });
-        const stopActivity = this.pipeline.activity.subscribe(() => this.publishStanding());
+        const stopActivity = this.pipeline.activity.subscribe(() => this.publishSnapshot());
         const stopProcessing = this.pipeline.lifecycle.onProcessingFinished(() => {
             void this.refresh(uuid, false);
         });
@@ -224,15 +233,15 @@ export class EncounterSheetState {
     }
 
     private publishView(loaded: LoadedEncounter): void {
-        this.loadState.showReady(this.presenter.getView(loaded, this.getStanding(loaded), this.focusStartMs));
+        this.loadState.showReady(this.presenter.getView(loaded, this.getSnapshot(loaded), this.focusStartMs));
     }
 
-    private publishStanding(): void {
+    private publishSnapshot(): void {
         const loaded = this.loaded;
         if (loaded === null) {
             return;
         }
-        this.loadState.showReady(this.presenter.getView(loaded, this.getStanding(loaded), this.focusStartMs));
+        this.loadState.showReady(this.presenter.getView(loaded, this.getSnapshot(loaded), this.focusStartMs));
     }
 
     private async refresh(uuid: string, isLoading: boolean): Promise<void> {

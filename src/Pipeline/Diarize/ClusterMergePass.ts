@@ -1,6 +1,6 @@
 import { ClosestClusterPairFinder } from './ClosestClusterPairFinder';
 import type { ClusterMergePair } from './Value/ClusterMergePair';
-import type { VoiceprintVector } from './Value/PhraseVoiceprint';
+import type { VoiceprintVector } from './Value/VoiceprintVector';
 import { VoiceClusterMembership } from './VoiceClusterMembership';
 import { VoiceprintDistanceMatrix } from './VoiceprintDistanceMatrix';
 

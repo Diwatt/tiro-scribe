@@ -1,56 +1,8 @@
-import { AudioEncryptionResult } from '@/DevConsole/Value/AudioEncryptionResult';
-import { FileStat } from '@/DevConsole/Value/FileStat';
 import { ScannedAudioFile } from '@/DevConsole/Value/ScannedAudioFile';
 import { SeededEncounter } from '@/DevConsole/Value/SeededEncounter';
 import { TimeRange } from '@/DevConsole/Value/TimeRange';
-import { AudioIngestException } from '@/DevConsole/Exception/AudioIngestException';
-import { WavHeader } from '@/DevConsole/Ingest/WavHeader';
-
-interface WavHeaderFields {
-    readonly audioFormat: number;
-    readonly nbChannels: number;
-    readonly sampleRateHz: number;
-    readonly bitsPerSample: number;
-}
-
-const DEFAULT_WAV_HEADER_FIELDS: WavHeaderFields = {
-    audioFormat: 1,
-    nbChannels: 1,
-    sampleRateHz: 16_000,
-    bitsPerSample: 16,
-};
-
-/** RIFF header, a `fmt ` chunk, an optional odd-sized `LIST` chunk, then an empty `data` chunk. */
-const buildWavHeaderBytes = (fields: Partial<WavHeaderFields> = {}, oddListChunkSize = 0): Uint8Array => {
-    const header = { ...DEFAULT_WAV_HEADER_FIELDS, ...fields };
-    const listChunkBytes = oddListChunkSize > 0 ? 8 + oddListChunkSize + 1 : 0;
-    const bytes = new Uint8Array(44 + listChunkBytes + 16);
-    const view = new DataView(bytes.buffer);
-    const writeAscii = (offset: number, text: string): void => {
-        for (let index = 0; index < text.length; index++) {
-            view.setUint8(offset + index, text.charCodeAt(index));
-        }
-    };
-
-    writeAscii(0, 'RIFF');
-    writeAscii(8, 'WAVE');
-    writeAscii(12, 'fmt ');
-    view.setUint32(16, 16, true);
-    view.setUint16(20, header.audioFormat, true);
-    view.setUint16(22, header.nbChannels, true);
-    view.setUint32(24, header.sampleRateHz, true);
-    view.setUint16(34, header.bitsPerSample, true);
-    let offset = 36;
-    if (oddListChunkSize > 0) {
-        writeAscii(offset, 'LIST');
-        view.setUint32(offset + 4, oddListChunkSize, true);
-        offset += listChunkBytes;
-    }
-    writeAscii(offset, 'data');
-    view.setUint32(offset + 4, 0, true);
-
-    return bytes;
-};
+import { AudioEncryptionResult } from '@/Scenario/Value/AudioEncryptionResult';
+import { FileStat } from '@/Scenario/Value/FileStat';
 
 describe('ScannedAudioFile', () => {
     it('is encrypted when it has an encrypted copy', () => {
@@ -105,45 +57,5 @@ describe('TimeRange', () => {
 
     it('is invalid when a bound is not a number', () => {
         expect(new TimeRange(Number.NaN, 1_000).isValid()).toBe(false);
-    });
-});
-
-describe('WavHeader', () => {
-    it('reads the fmt fields and the data offset', () => {
-        const header = WavHeader.fromBytes(buildWavHeaderBytes({ nbChannels: 2, sampleRateHz: 44_100 }));
-
-        expect(header.nbChannels).toBe(2);
-        expect(header.sampleRateHz).toBe(44_100);
-        expect(header.bitsPerSample).toBe(16);
-        expect(header.dataOffset).toBe(44);
-        expect(header.dataSizeBytes).toBe(0);
-    });
-
-    it('skips the pad byte after an odd-sized chunk', () => {
-        const header = WavHeader.fromBytes(buildWavHeaderBytes({}, 3));
-
-        expect(header.dataOffset).toBe(44 + 8 + 3 + 1);
-    });
-
-    it('rejects bytes without a data chunk', () => {
-        const bytes = buildWavHeaderBytes().subarray(0, 36);
-
-        expect(() => WavHeader.fromBytes(bytes)).toThrow(AudioIngestException);
-    });
-
-    it('is PCM for audio format 1 only', () => {
-        expect(WavHeader.fromBytes(buildWavHeaderBytes()).isPcm()).toBe(true);
-        expect(WavHeader.fromBytes(buildWavHeaderBytes({ audioFormat: 3 })).isPcm()).toBe(false);
-    });
-
-    it('supports 16-bit samples only', () => {
-        expect(WavHeader.fromBytes(buildWavHeaderBytes()).hasSupportedBitDepth()).toBe(true);
-        expect(WavHeader.fromBytes(buildWavHeaderBytes({ bitsPerSample: 24 })).hasSupportedBitDepth()).toBe(false);
-    });
-
-    it('accepts mono and stereo only', () => {
-        expect(WavHeader.fromBytes(buildWavHeaderBytes({ nbChannels: 1 })).isMonoOrStereo()).toBe(true);
-        expect(WavHeader.fromBytes(buildWavHeaderBytes({ nbChannels: 2 })).isMonoOrStereo()).toBe(true);
-        expect(WavHeader.fromBytes(buildWavHeaderBytes({ nbChannels: 6 })).isMonoOrStereo()).toBe(false);
     });
 });

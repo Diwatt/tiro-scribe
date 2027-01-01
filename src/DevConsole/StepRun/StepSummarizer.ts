@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { ProsodyMeasureKind } from '@/Pipeline';
-import { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
+import { EncounterProsodyMeasurementLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyMeasurementLoader';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterAcousticQualityRepository } from '@/Repository/EncounterAcousticQualityRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -19,7 +19,7 @@ export class StepSummarizer {
         private readonly spokenPhraseRepository: SpokenPhraseRepository,
         private readonly asrSegmentRepository: AsrSegmentRepository,
         private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
-        private readonly prosodyReadingLoader: EncounterProsodyReadingLoader,
+        private readonly prosodyMeasurementLoader: EncounterProsodyMeasurementLoader,
     ) {}
 
     public async summarize(encounter: Encounter, stepKey: StepKey): Promise<string> {
@@ -73,7 +73,7 @@ export class StepSummarizer {
     }
 
     private async summarizeProsody(encounter: Encounter): Promise<string> {
-        const measurement = await this.prosodyReadingLoader.load(encounter);
+        const measurement = await this.prosodyMeasurementLoader.load(encounter);
         const quality = await this.acousticQualityRepository.findByEncounter(encounter.getUuid());
         const format = (value: number | null): string =>
             value === null || !Number.isFinite(value) ? 'n/a' : String(Math.round(value * 100) / 100);
@@ -101,6 +101,6 @@ Container.register(
             Container.get(SpokenPhraseRepository),
             Container.get(AsrSegmentRepository),
             Container.get(EncounterAcousticQualityRepository),
-            Container.get(EncounterProsodyReadingLoader),
+            Container.get(EncounterProsodyMeasurementLoader),
         ),
 );

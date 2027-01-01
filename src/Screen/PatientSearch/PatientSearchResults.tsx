@@ -29,8 +29,8 @@ export function PatientSearchResults(props: Props): React.JSX.Element {
         <>
             {evolution === null ? null : (
                 <SegmentedControl
-                    label={LL.subjectSearch.tabs()}
-                    options={[LL.subjectSearch.tabPassages(), LL.subjectSearch.tabEvolution()]}
+                    label={LL.patientSearch.tabs()}
+                    options={[LL.patientSearch.tabPassages(), LL.patientSearch.tabEvolution()]}
                     selectedIndex={ResultsView.TABS.indexOf(props.selectedTab)}
                     onChange={(index) => props.onSelectTab?.(ResultsView.TABS[index] as ResultTab)}
                 />

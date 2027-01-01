@@ -14,8 +14,8 @@ const SOURCE_ROOT = 'src';
 const IGNORED_DIRECTORIES = new Set(['src/Api/generated', 'src/DevConsole']);
 /** `Value/` collects its parent's values: it is not a namespace. */
 const TRANSPARENT_FOLDERS = new Set(['Value']);
-/** The roles a folder gives to its own main classes: `NoteState`, `NoteScreen`… */
-const FAMILY_SUFFIXES = ['State', 'Loader', 'Presenter', 'View', 'Screen'];
+/** The roles a folder gives to its own main classes: `NoteState`, `NoteStore`, `NoteScreen`… */
+const FAMILY_SUFFIXES = ['State', 'Store', 'Loader', 'Presenter', 'View', 'Screen'];
 const CLASS_DECLARATION = /^export\s+(?:abstract\s+)?class\s+([A-Z][A-Za-z0-9_]*)/gm;
 
 /** Current folder repetitions, as `file -> folder`. Shrink this list, never grow it. */
@@ -82,7 +82,6 @@ const NAMESPACE_EXCEPTIONS: readonly string[] = [
     'src/Localization/Localization.ts -> Localization',
     'src/Pipeline/Background/BackgroundLeaseCoordinator.ts -> Background',
     'src/Pipeline/Background/BackgroundLeaseJournal.ts -> Background',
-    'src/Pipeline/Background/BackgroundLeaseSession.ts -> Background',
     'src/Pipeline/Background/Value/BackgroundLeaseReport.ts -> Background',
     'src/Pipeline/Collation/CollationDeltaFormatter.ts -> Collation',
     'src/Pipeline/Collation/Value/CollationRequest.ts -> Collation',
@@ -152,7 +151,6 @@ const NAMESPACE_EXCEPTIONS: readonly string[] = [
     'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceIssueView.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceMeasureValue.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceTechnicalRow.ts -> Voice',
-    'src/ViewModel/Encounter/Sheet/Voice/Value/VoiceUsualAspectView.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/VoiceFormatter.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter.ts -> Voice',
     'src/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter.ts -> Voice',
@@ -183,18 +181,12 @@ const NAMESPACE_EXCEPTIONS: readonly string[] = [
     'src/ViewModel/Scenario/Value/ScenarioProgressView.ts -> Scenario',
     'src/ViewModel/Scenario/Value/ScenarioTherapistView.ts -> Scenario',
     'src/ViewModel/Settings/SettingsFormatter.ts -> Settings',
-    'src/ViewModel/Settings/SettingsVoicePresenter.ts -> Settings',
-    'src/ViewModel/Settings/SettingsVoiceState.ts -> Settings',
     'src/ViewModel/Start/Unlock/UnlockActionFormatter.ts -> Unlock',
     'src/ViewModel/Start/Unlock/Value/UnlockActionView.ts -> Unlock',
     'src/ViewModel/Voice/History/Value/VoiceHistoryView.ts -> Voice',
     'src/ViewModel/Voice/History/VoiceHistoryPresenter.ts -> Voice',
     'src/ViewModel/Voice/History/VoiceHistoryScreenLoader.ts -> Voice',
     'src/ViewModel/Voice/History/VoiceHistoryState.ts -> Voice',
-    'src/ViewModel/Voice/Identification/Value/VoiceIdentificationView.ts -> Voice',
-    'src/ViewModel/Voice/Identification/VoiceIdentificationLoader.ts -> Voice',
-    'src/ViewModel/Voice/Identification/VoiceIdentificationPresenter.ts -> Voice',
-    'src/ViewModel/Voice/Identification/VoiceIdentificationState.ts -> Voice',
 ];
 
 interface FileStat {

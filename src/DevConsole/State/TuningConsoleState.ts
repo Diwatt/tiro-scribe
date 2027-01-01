@@ -6,7 +6,7 @@ import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
 import { BootTuningReporter } from '@/Pipeline';
 import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
-import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import { CooldownCalibrationRepository } from '@/Repository/CooldownCalibrationRepository';
 import { BenchmarkException } from '../Exception/BenchmarkException';
 
 /**
@@ -25,7 +25,7 @@ export class TuningConsoleState {
 
     public constructor(
         private readonly logger: AppLogger,
-        private readonly calibrationRepository: AdaptiveDutyCycleCalibrationRepository,
+        private readonly calibrationRepository: CooldownCalibrationRepository,
         private readonly stepJobThrottler: StepJobThrottler,
         private readonly bootTuningReporter: BootTuningReporter,
     ) {}
@@ -34,10 +34,10 @@ export class TuningConsoleState {
         try {
             const calibration = this.stepJobThrottler.getCalibration();
             this.chargingSummary$.set(
-                `charging: pause ratio ${calibration.getChargingRatio().toFixed(2)} (${calibration.getChargingSessionsObserved()} sessions)`,
+                `charging: pause ratio ${calibration.getChargingRatio().toFixed(2)} (${calibration.getNbChargingPasses()} sessions)`,
             );
             this.batterySummary$.set(
-                `battery: pause ratio ${calibration.getBatteryRatio().toFixed(2)} (${calibration.getBatterySessionsObserved()} sessions)`,
+                `battery: pause ratio ${calibration.getBatteryRatio().toFixed(2)} (${calibration.getNbBatteryPasses()} sessions)`,
             );
             const baselineLongRtf = calibration.getBaselineLongRtf();
             if (baselineLongRtf === null) {
@@ -145,7 +145,7 @@ Container.register(
     () =>
         new TuningConsoleState(
             Container.get(AppLogger),
-            Container.get(AdaptiveDutyCycleCalibrationRepository),
+            Container.get(CooldownCalibrationRepository),
             Container.get(StepJobThrottler),
             Container.get(BootTuningReporter),
         ),

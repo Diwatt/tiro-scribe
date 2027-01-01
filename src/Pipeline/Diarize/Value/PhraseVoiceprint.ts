@@ -1,6 +1,4 @@
-/** VoiceprintVector - one normalized raw CAM++ phrase voiceprint: a
- * fixed-width vector read component-wise, never mutated after measurement. */
-export type VoiceprintVector = readonly number[];
+import type { VoiceprintVector } from './VoiceprintVector';
 
 /**
  * PhraseVoiceprint - one diarization replay phrase with its measured voice:

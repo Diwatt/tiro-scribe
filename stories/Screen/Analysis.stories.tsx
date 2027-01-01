@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
-import { AnalysisStatus, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatus';
+import { AnalysisStatusView, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatusView';
 import { AnalysisScreen } from '../../src/Screen/Encounter/Analysis/AnalysisScreen';
 import { AnalysisConfirmation } from '../../src/ViewModel/Encounter/Analysis/Value/AnalysisConfirmation';
 
@@ -36,7 +36,7 @@ export const Running: Story = {
         <AnalysisScreen
             encounterLabel="Tuesday · 28 min"
             stages={RUNNING_STAGES}
-            status={new AnalysisStatus(AnalysisStatusKind.Active, 'On battery · analysis in progress')}
+            status={new AnalysisStatusView(AnalysisStatusKind.Active, 'On battery · analysis in progress')}
         />
     ),
 };
@@ -47,7 +47,7 @@ export const WaitingForCharge: Story = {
             encounterLabel="Tuesday · 28 min"
             stages={RUNNING_STAGES}
             status={
-                new AnalysisStatus(
+                new AnalysisStatusView(
                     AnalysisStatusKind.Waiting,
                     'Waiting for charge',
                     'Starts when the phone is plugged in',
@@ -63,7 +63,7 @@ export const CoolingDown: Story = {
             encounterLabel="Tuesday · 28 min"
             stages={RUNNING_STAGES}
             status={
-                new AnalysisStatus(
+                new AnalysisStatusView(
                     AnalysisStatusKind.Waiting,
                     'Cooling down',
                     'Paused for a moment to keep the phone temperate',
@@ -79,7 +79,7 @@ export const Retrying: Story = {
             encounterLabel="Tuesday · 28 min"
             stages={RUNNING_STAGES}
             status={
-                new AnalysisStatus(
+                new AnalysisStatusView(
                     AnalysisStatusKind.Waiting,
                     'Retrying',
                     'The previous pass did not complete; a new attempt is queued',
@@ -95,7 +95,7 @@ export const Queued: Story = {
             encounterLabel="Tuesday · 28 min"
             stages={RUNNING_STAGES}
             status={
-                new AnalysisStatus(
+                new AnalysisStatusView(
                     AnalysisStatusKind.Waiting,
                     'In the queue',
                     'Starts after the encounter in progress',
@@ -110,7 +110,7 @@ export const Completed: Story = {
         <AnalysisScreen
             encounterLabel="Tuesday · 28 min"
             stages={DONE_STAGES}
-            status={new AnalysisStatus(AnalysisStatusKind.Active, 'On battery · analysis in progress')}
+            status={new AnalysisStatusView(AnalysisStatusKind.Active, 'On battery · analysis in progress')}
         />
     ),
 };

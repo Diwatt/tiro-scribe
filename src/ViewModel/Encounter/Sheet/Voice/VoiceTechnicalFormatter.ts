@@ -19,7 +19,7 @@ export class VoiceTechnicalFormatter {
         return [
             new VoiceTechnicalRow(
                 voiceTab.technicalValue(),
-                `${VoiceFormatter.formatValue(change.kind, change.shift.value, locale)} ${unit}`,
+                VoiceFormatter.getValueLabel(Ll, change.kind, change.shift.value, locale),
             ),
             new VoiceTechnicalRow(
                 voiceTab.technicalHabit(),

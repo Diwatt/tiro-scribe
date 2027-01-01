@@ -4,10 +4,10 @@ import { NamedPatient } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
     EncounterComparabilityIssue,
+    HabitRange,
     HabitStatus,
     ProsodyMeasureKind,
     VoiceHistory,
-    VoiceHistoryBand,
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
@@ -30,20 +30,20 @@ const presenter = new VoiceHistoryPresenter(
     earlierFormatter,
     new EarlierValueComparator(),
 );
-const SUBJECT = new NamedPatient('patient-2', 'Subject 2');
+const PATIENT = new NamedPatient('patient-2', 'Subject 2');
 const PITCH = ProsodyMeasureKind.MedianPitch;
 const VARIABILITY = ProsodyMeasureKind.PitchVariability;
 const RATE = ProsodyMeasureKind.ArticulationRate;
 const PAUSES = ProsodyMeasureKind.LongPauses;
 const LEARNING = new HabitStatus(4, 30, true);
 const KNOWN = new HabitStatus(5, 30, true);
-const BAND = new VoiceHistoryBand(100, 120);
+const BAND = new HabitRange(100, 120, 110, 2.7);
 
 /** One point a week from 2 September, the last one being the read encounter. */
 const seriesOf = (
     kind: ProsodyMeasureKind,
     values: readonly (number | null)[],
-    band: VoiceHistoryBand | null = null,
+    band: HabitRange | null = null,
     excludedIndexes: readonly number[] = [],
 ): VoiceHistorySeries =>
     new VoiceHistorySeries(
@@ -67,7 +67,7 @@ const historyOf = (series: readonly VoiceHistorySeries[], status: HabitStatus): 
     new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current');
 
 const viewOf = (series: readonly VoiceHistorySeries[], status: HabitStatus, isFromEncounter = true) =>
-    presenter.getView(SUBJECT, historyOf(series, status), isFromEncounter);
+    presenter.getView(PATIENT, historyOf(series, status), isFromEncounter);
 
 describe('VoiceHistoryPresenter', () => {
     describe('heading', () => {
@@ -213,7 +213,7 @@ describe('VoiceHistoryPresenter', () => {
             const view = viewOf(
                 [
                     seriesOf(PITCH, [104, 106, 108, 125, 126, 130], BAND),
-                    seriesOf(RATE, [4, 4.2, 4.4, 4.6, 4.3, 4.4], new VoiceHistoryBand(3, 6)),
+                    seriesOf(RATE, [4, 4.2, 4.4, 4.6, 4.3, 4.4], new HabitRange(3, 6, 4.5, 0.4)),
                 ],
                 KNOWN,
             );
@@ -237,8 +237,8 @@ describe('VoiceHistoryPresenter', () => {
 
         it('leaves the duration out for a single encounter, names two changes, counts more', () => {
             const pitch = seriesOf(PITCH, [104, 106, 108, 109, 110, 130], BAND);
-            const pauses = seriesOf(PAUSES, [1, 1, 1.1, 1.2, 1, 3], new VoiceHistoryBand(0.5, 1.5));
-            const rate = seriesOf(RATE, [4, 4.2, 4.4, 4.6, 4.3, 9], new VoiceHistoryBand(3, 6));
+            const pauses = seriesOf(PAUSES, [1, 1, 1.1, 1.2, 1, 3], new HabitRange(0.5, 1.5, 1, 0.135));
+            const rate = seriesOf(RATE, [4, 4.2, 4.4, 4.6, 4.3, 9], new HabitRange(3, 6, 4.5, 0.4));
 
             expect(viewOf([pitch], KNOWN).headline.title).toBe(
                 LL.voiceTab.headlineOne({ first: LL.voiceTab.titleMedianPitchUp() }),

@@ -1,6 +1,6 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
-import { EncounterThemePresence } from './Value/EncounterThemePresence';
+import { EncounterPassageCollection } from './Value/EncounterPassageCollection';
 import { EvolutionSearchResult } from './Value/EvolutionSearchResult';
 import type { SearchCandidateCollection } from './Value/SearchCandidateCollection';
 
@@ -34,12 +34,12 @@ export class EvolutionBuilder {
         encounter: Encounter,
         isIndexed: boolean,
         candidates: SearchCandidateCollection,
-    ): EncounterThemePresence {
+    ): EncounterPassageCollection {
         const hits = candidates
             .getRelevantIn(encounter.getUuid())
-            .map((candidate) => candidate.toHit(encounter.getPatientId(), null));
+            .map((candidate) => candidate.toPassage(encounter.getPatientId(), null));
 
-        return new EncounterThemePresence(encounter.getUuid(), isIndexed, hits);
+        return new EncounterPassageCollection(encounter.getUuid(), isIndexed, hits);
     }
 }
 

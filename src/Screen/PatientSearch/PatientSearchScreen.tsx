@@ -2,7 +2,7 @@ import type React from 'react';
 import { NavigationBar, ScreenFrame, SearchField } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
-import type { StageView } from '@/ViewModel/PatientSearch/Synthesis/Value/StageView';
+import type { SynthesisView } from '@/ViewModel/PatientSearch/Synthesis/Value/SynthesisView';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
 import type { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import { PatientSearchViewKind } from '@/ViewModel/PatientSearch/Value/PatientSearchViewKind';
@@ -12,7 +12,7 @@ import { PatientSearchHeading } from './PatientSearchHeading';
 import { PatientSearchNoticeSection } from './PatientSearchNoticeSection';
 import { PatientSearchResultsSection } from './PatientSearchResultsSection';
 import { PatientSearchStart } from './PatientSearchStart';
-import { StageSection } from './Synthesis/StageSection';
+import { SynthesisSection } from './SynthesisSection';
 
 interface Props {
     view: PatientSearchScreenView;
@@ -20,7 +20,7 @@ interface Props {
     selectedTab: ResultTab;
     isPassagesExpanded: boolean;
     isSearching: boolean;
-    synthesis?: StageView | null;
+    synthesis?: SynthesisView | null;
     onChangeQuery?: (text: string) => void;
     onClear?: () => void;
     onSearch?: (query: string) => void;
@@ -42,11 +42,11 @@ interface Props {
 export function PatientSearchScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const { content, preparation } = props.view;
-    const stage = props.synthesis ?? null;
+    const synthesisView = props.synthesis ?? null;
     const synthesis =
-        stage === null ? null : (
-            <StageSection
-                view={stage}
+        synthesisView === null ? null : (
+            <SynthesisSection
+                view={synthesisView}
                 onLaunch={props.onLaunchSynthesis}
                 onCancel={props.onCancelSynthesis}
                 onUseSummaries={props.onUseSummaries}
@@ -62,7 +62,7 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
             <SearchField
                 placeholder={props.view.placeholder}
                 value={props.query}
-                clearLabel={LL.subjectSearch.clear()}
+                clearLabel={LL.patientSearch.clear()}
                 isLarge
                 isBusy={props.isSearching}
                 isDisabled={!props.view.isFieldEnabled()}
@@ -77,7 +77,7 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
             {content.kind === PatientSearchViewKind.Results ? (
                 <PatientSearchResultsSection
                     view={content}
-                    stage={stage}
+                    synthesisView={synthesisView}
                     synthesis={synthesis}
                     selectedTab={props.selectedTab}
                     isPassagesExpanded={props.isPassagesExpanded}
@@ -90,7 +90,7 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
             {content.kind === PatientSearchViewKind.Notice ? (
                 <PatientSearchNoticeSection
                     view={content}
-                    stage={stage}
+                    synthesisView={synthesisView}
                     synthesis={synthesis}
                     onRetry={props.onRetry}
                     onOpenModels={props.onOpenModels}

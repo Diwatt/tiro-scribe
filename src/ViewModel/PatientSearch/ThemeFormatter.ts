@@ -36,9 +36,9 @@ export class ThemeFormatter {
         const first = dates[0]?.local().format('MMMM') ?? '';
         const last = dates[dates.length - 1]?.local().format('MMMM') ?? '';
         const names = [
-            Ll.subjectSearch.suggestionSleep(),
-            Ll.subjectSearch.suggestionWork(),
-            Ll.subjectSearch.suggestionFamily(),
+            Ll.patientSearch.suggestionSleep(),
+            Ll.patientSearch.suggestionWork(),
+            Ll.patientSearch.suggestionFamily(),
         ];
 
         return new ThemeSectionView(

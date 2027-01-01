@@ -80,7 +80,7 @@ import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
-import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory, warmState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
+import { ManualClock, FakeDeviceStateReader, nominalState, roomyMemory, warmState, makeSilentCooldownCalibrationRepository, makeStepJobThrottler, makeStepJobThrottlerParts } from '../Throttle/ThrottleTestHarness';
 import { BackgroundExecution, type Release } from 'background-execution';
 import { ReleaseCause } from 'background-execution';
 import { StepTestEngine, StepTestReader, StepTestVad, TestPolicyVadStep, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
@@ -309,7 +309,7 @@ describe('PipelineLifecycle', () => {
             ),
             { destroy: jest.fn(async (): Promise<void> => {}) } as unknown as AbandonedAudioDestroyer,
             new BootTuning(
-                makeSilentAdaptiveDutyCycleCalibrationRepository(),
+                makeSilentCooldownCalibrationRepository(),
                 throttleParts.stepJobThrottler,
                 new BootTuningReporter(makeLogger(), { read: jest.fn(async () => ({ memory: null })) } as never),
                 makeLogger(),

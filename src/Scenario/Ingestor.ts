@@ -6,7 +6,7 @@ import type { Clock } from '@/Pipeline';
 import { PipelineLifecycle, SystemClock } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
-import { AudioEncryptor } from './AudioEncryptor';
+import { AudioFileEncryptor } from './AudioFileEncryptor';
 import { ScenarioException } from './Exception/ScenarioException';
 import { IngestJournal } from './IngestJournal';
 import { PackLocation } from './PackLocation';
@@ -113,7 +113,7 @@ export class Ingestor {
         const encounter = Encounter.create(therapistUuid);
         encounter.setCreatedAt(session.recordedAt);
         encounter.setStatus(EncounterStatus.ToProcess);
-        const encrypted = await this.packAudioSource.audioEncryptor.encrypt(
+        const encrypted = await this.packAudioSource.audioFileEncryptor.encryptForSession(
             this.packAudioSource.packLocation.getFilePath(session.file),
             encounter.getSessionId(),
         );
@@ -136,7 +136,7 @@ Container.register(
     Ingestor,
     () =>
         new Ingestor(
-            new PackAudioSource(Container.get(PackLocation), Container.get(AudioEncryptor)),
+            new PackAudioSource(Container.get(PackLocation), Container.get(AudioFileEncryptor)),
             new IngestPersistence(
                 Container.get(EncounterRepository),
                 Container.get(TherapistRepository),

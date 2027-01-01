@@ -20,10 +20,10 @@ export class PatientSearchLoader {
         if (patient === null) {
             throw new PatientNotFoundException(patientUuid);
         }
-        const subject = await this.identityReader.readFor(patient);
+        const encounterPatient = await this.identityReader.readFor(patient);
         const encounters = await this.encounterRepository.findByPatient(patientUuid);
 
-        return new LoadedPatientSearch(subject, encounters);
+        return new LoadedPatientSearch(encounterPatient, encounters);
     }
 }
 

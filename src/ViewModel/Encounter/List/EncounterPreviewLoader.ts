@@ -37,13 +37,13 @@ export class EncounterPreviewLoader {
             const encounter = entry.encounter;
             const transcription = await this.encounterRepository.findTranscription(encounter);
             const patientId = encounter.getPatientId();
-            const subject = patientId === null ? null : (identities.get(patientId) ?? null);
+            const patient = patientId === null ? null : (identities.get(patientId) ?? null);
             sources.push(
                 new LoadedEncounterPreview(
                     encounter.getUuid(),
                     encounter.getCreatedAt(),
                     transcription?.getOpeningWords() ?? '',
-                    subject,
+                    patient,
                     !entry.readiness.isAnalysisComplete,
                 ),
             );

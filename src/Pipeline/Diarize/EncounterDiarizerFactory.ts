@@ -1,11 +1,11 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
+import { VoiceprintExtractor } from '@/InferenceModel/SpeakerRecognition';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
+import type { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
 import { RecordingCutter } from '../Cut/RecordingCutter';
 import { AudioCutterPolicy } from '../Cut/Value/AudioCutterPolicy';
-import type { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
 import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import { EncounterDiarizer } from './EncounterDiarizer';
 import { VoiceRecognizer } from './VoiceRecognizer';
@@ -33,7 +33,7 @@ export class EncounterDiarizerFactory {
             AudioCutterPolicy.createForDiarization(),
             probabilityTrack,
         );
-        const voiceRecognizer = new VoiceRecognizer(inputSource, Container.get(SpeakerVectorExtractor), this.logger);
+        const voiceRecognizer = new VoiceRecognizer(inputSource, Container.get(VoiceprintExtractor), this.logger);
 
         return new EncounterDiarizer(voiceRecognizer, this.logger);
     }

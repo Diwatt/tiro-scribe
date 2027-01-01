@@ -659,7 +659,7 @@ type RootTranslation = {
         /** {size} GB free */
         freeSpace: RequiredParams<'size'>;
     };
-    homeSubjectCard: {
+    homePatientCard: {
         /** New subject to identify */
         newVoiceTitle: string;
         /** The closest is {name}, without certainty. */
@@ -877,7 +877,7 @@ type RootTranslation = {
         /** Other subject… */
         other: string;
         /** Choose a subject… */
-        chooseSubject: string;
+        choosePatient: string;
         /** Recognition compares the voice print, never the content. You can correct it later from the encounter. */
         footnote: string;
         /** Identify and name */
@@ -889,7 +889,7 @@ type RootTranslation = {
         /** As soon as the voice is measured */
         destroyedWaiting: string;
     };
-    voiceIdentification: {
+    patientIdentification: {
         /** Identify the voice */
         title: string;
         /** The encounter could not be loaded. */
@@ -935,7 +935,7 @@ type RootTranslation = {
         /** Choose a subject… */
         chooseAny: string;
         /** It is a new subject */
-        newSubject: string;
+        newPatient: string;
         /** Recognition compares the voiceprint, never the content. */
         footnote: string;
         /** Or write your own */
@@ -1045,9 +1045,9 @@ type RootTranslation = {
         /** The subject sheet could not be loaded. */
         loadFailed: string;
         /** Name this subject */
-        nameSubject: string;
+        namePatient: string;
         /** A symbolic name, never an identity. */
-        nameSubjectHint: string;
+        namePatientHint: string;
         /** Every {count} days */
         rhythmDays: RequiredParams<'count'>;
         /** Every day */
@@ -1554,8 +1554,10 @@ type RootTranslation = {
         momentsLabel: string;
         /** See the transcript */
         momentsAction: string;
-        /** Sample positions: the moments of the encounter are not recorded yet. */
-        momentsSample: string;
+        /** 1 long pause in the encounter. */
+        momentsOne: string;
+        /** {count} long pauses in the encounter. */
+        momentsMany: RequiredParams<'count'>;
         /** {first}. */
         headlineOne: RequiredParams<'first'>;
         /** Compared with their {count} earlier encounters */
@@ -1778,7 +1780,7 @@ type RootTranslation = {
         /** {name}, {count} of {total} sessions */
         themeLabel: RequiredParams<'name' | 'count' | 'total'>;
     };
-    subjectSearch: {
+    patientSearch: {
         /** Search their sessions */
         open: string;
         /** Find what was said, and when */
@@ -2581,7 +2583,7 @@ export type TranslationFunctions = {
         /** {size} GB free */
         freeSpace: (arg: { size: unknown }) => LocalizedString;
     };
-    homeSubjectCard: {
+    homePatientCard: {
         /** New subject to identify */
         newVoiceTitle: () => LocalizedString;
         /** The closest is {name}, without certainty. */
@@ -2799,7 +2801,7 @@ export type TranslationFunctions = {
         /** Other subject… */
         other: () => LocalizedString;
         /** Choose a subject… */
-        chooseSubject: () => LocalizedString;
+        choosePatient: () => LocalizedString;
         /** Recognition compares the voice print, never the content. You can correct it later from the encounter. */
         footnote: () => LocalizedString;
         /** Identify and name */
@@ -2811,7 +2813,7 @@ export type TranslationFunctions = {
         /** As soon as the voice is measured */
         destroyedWaiting: () => LocalizedString;
     };
-    voiceIdentification: {
+    patientIdentification: {
         /** Identify the voice */
         title: () => LocalizedString;
         /** The encounter could not be loaded. */
@@ -2857,7 +2859,7 @@ export type TranslationFunctions = {
         /** Choose a subject… */
         chooseAny: () => LocalizedString;
         /** It is a new subject */
-        newSubject: () => LocalizedString;
+        newPatient: () => LocalizedString;
         /** Recognition compares the voiceprint, never the content. */
         footnote: () => LocalizedString;
         /** Or write your own */
@@ -2961,9 +2963,9 @@ export type TranslationFunctions = {
         /** The subject sheet could not be loaded. */
         loadFailed: () => LocalizedString;
         /** Name this subject */
-        nameSubject: () => LocalizedString;
+        namePatient: () => LocalizedString;
         /** A symbolic name, never an identity. */
-        nameSubjectHint: () => LocalizedString;
+        namePatientHint: () => LocalizedString;
         /** Every {count} days */
         rhythmDays: (arg: { count: unknown }) => LocalizedString;
         /** Every day */
@@ -3464,8 +3466,10 @@ export type TranslationFunctions = {
         momentsLabel: () => LocalizedString;
         /** See the transcript */
         momentsAction: () => LocalizedString;
-        /** Sample positions: the moments of the encounter are not recorded yet. */
-        momentsSample: () => LocalizedString;
+        /** 1 long pause in the encounter. */
+        momentsOne: () => LocalizedString;
+        /** {count} long pauses in the encounter. */
+        momentsMany: (arg: { count: unknown }) => LocalizedString;
         /** {first}. */
         headlineOne: (arg: { first: unknown }) => LocalizedString;
         /** Compared with their {count} earlier encounters */
@@ -3688,7 +3692,7 @@ export type TranslationFunctions = {
         /** {name}, {count} of {total} sessions */
         themeLabel: (arg: { name: unknown; count: unknown; total: unknown }) => LocalizedString;
     };
-    subjectSearch: {
+    patientSearch: {
         /** Search their sessions */
         open: () => LocalizedString;
         /** Find what was said, and when */

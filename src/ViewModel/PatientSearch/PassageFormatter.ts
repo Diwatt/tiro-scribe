@@ -6,9 +6,9 @@ import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { TranscriptChunkAssembler } from '@/Pipeline';
 import {
+    type Passage,
+    type PassageCollection,
     PatientSearchRequest,
-    type TranscriptSearchHit,
-    type TranscriptSearchResult,
 } from '@/Retrieval';
 import { TimecodeFormatter } from '../Wording/TimecodeFormatter';
 import { DateFormatter } from './DateFormatter';
@@ -36,7 +36,7 @@ export class PassageFormatter {
     ) {}
 
     public getPassageView(
-        hit: TranscriptSearchHit,
+        hit: Passage,
         encounter: Encounter | null,
         isYearShown = false,
         query = '',
@@ -50,7 +50,7 @@ export class PassageFormatter {
         );
         const voices = PassageFormatter.getVoices(hit.text, speakerLabel, Ll);
         const languageTag = encounter === null ? this.localization.getLocale() : encounter.getLanguageTag();
-        const badgeLabel = hit.score.isExactMatch ? Ll.subjectSearch.exactMatch() : Ll.subjectSearch.nearMeaning();
+        const badgeLabel = hit.score.isExactMatch ? Ll.patientSearch.exactMatch() : Ll.patientSearch.nearMeaning();
 
         return new PassageView(
             new PassageTarget(hit.provenance.chunkId, hit.provenance.encounterId, hit.provenance.startMs),
@@ -59,12 +59,12 @@ export class PassageFormatter {
             this.getQuote(voices, query, languageTag, Ll),
             badgeLabel,
             hit.score.isExactMatch,
-            Ll.subjectSearch.openAt({ time: TimecodeFormatter.getTimecode(hit.provenance.startMs) }),
+            Ll.patientSearch.openAt({ time: TimecodeFormatter.getTimecode(hit.provenance.startMs) }),
         );
     }
 
     public getPassagesView(
-        result: TranscriptSearchResult,
+        result: PassageCollection,
         encountersById: ReadonlyMap<string, Encounter>,
         query = '',
     ): PassagesView {
@@ -86,10 +86,10 @@ export class PassageFormatter {
     private static getRemainingLabel(nbPassages: number, Ll: TranslationFunctions): string | null {
         const remainingCount = Math.max(0, nbPassages - PassagesView.VISIBLE_PASSAGE_COUNT);
         if (remainingCount === 1) {
-            return Ll.subjectSearch.seeOtherPassageOne();
+            return Ll.patientSearch.seeOtherPassageOne();
         }
         if (remainingCount > 1) {
-            return Ll.subjectSearch.seeOtherPassages({ count: remainingCount });
+            return Ll.patientSearch.seeOtherPassages({ count: remainingCount });
         }
 
         return null;
@@ -136,7 +136,7 @@ export class PassageFormatter {
     }
 
     private static getHitDates(
-        hits: readonly TranscriptSearchHit[],
+        hits: readonly Passage[],
         encountersById: ReadonlyMap<string, Encounter>,
     ): Dayjs[] {
         const dates: Dayjs[] = [];
@@ -152,14 +152,14 @@ export class PassageFormatter {
 
     private static getNbEncountersLabel(nbEncounters: number, Ll: TranslationFunctions): string {
         return nbEncounters === 1
-            ? Ll.subjectSearch.nbEncountersOne()
-            : Ll.subjectSearch.nbEncountersMany({ count: nbEncounters });
+            ? Ll.patientSearch.nbEncountersOne()
+            : Ll.patientSearch.nbEncountersMany({ count: nbEncounters });
     }
 
     private static getNbPassagesLabel(nbPassages: number, Ll: TranslationFunctions): string {
         return nbPassages === 1
-            ? Ll.subjectSearch.nbPassagesOne()
-            : Ll.subjectSearch.nbPassagesMany({ count: nbPassages });
+            ? Ll.patientSearch.nbPassagesOne()
+            : Ll.patientSearch.nbPassagesMany({ count: nbPassages });
     }
 
     private static getSpeakerLabel(isTherapist: boolean, Ll: TranslationFunctions): string {
@@ -167,13 +167,13 @@ export class PassageFormatter {
     }
 
     /** At the search cap the total is unknown: the title names the closest passages, never a total. */
-    private static getTitle(hits: readonly TranscriptSearchHit[], Ll: TranslationFunctions): string {
+    private static getTitle(hits: readonly Passage[], Ll: TranslationFunctions): string {
         if (hits.length >= PatientSearchRequest.DEFAULT_TOP_K) {
-            return Ll.subjectSearch.closestPassages({ count: hits.length });
+            return Ll.patientSearch.closestPassages({ count: hits.length });
         }
         const nbEncounters = new Set(hits.map((hit) => hit.provenance.encounterId)).size;
 
-        return Ll.subjectSearch.passageSummary({
+        return Ll.patientSearch.passageSummary({
             passages: PassageFormatter.getNbPassagesLabel(hits.length, Ll),
             encounters: PassageFormatter.getNbEncountersLabel(nbEncounters, Ll),
         });
@@ -187,8 +187,8 @@ export class PassageFormatter {
     ): { prefix: string; suffix: string } {
         const rendered =
             speakerLabel === null
-                ? Ll.subjectSearch.quote({ text: PassageFormatter.QUOTE_MARKER })
-                : Ll.subjectSearch.voicedQuote({ speaker: speakerLabel, text: PassageFormatter.QUOTE_MARKER });
+                ? Ll.patientSearch.quote({ text: PassageFormatter.QUOTE_MARKER })
+                : Ll.patientSearch.voicedQuote({ speaker: speakerLabel, text: PassageFormatter.QUOTE_MARKER });
         const [prefix = '', suffix = ''] = rendered.split(PassageFormatter.QUOTE_MARKER);
 
         return { prefix, suffix };
@@ -235,7 +235,7 @@ export class PassageFormatter {
     }
 
     private getPeriodLabel(
-        hits: readonly TranscriptSearchHit[],
+        hits: readonly Passage[],
         encountersById: ReadonlyMap<string, Encounter>,
         isYearShown: boolean,
         Ll: TranslationFunctions,
@@ -249,10 +249,10 @@ export class PassageFormatter {
             return null;
         }
         if (range.isSingleDay()) {
-            return Ll.subjectSearch.periodSingle({ date: range.firstLabel });
+            return Ll.patientSearch.periodSingle({ date: range.firstLabel });
         }
 
-        return Ll.subjectSearch.periodRange({ first: range.firstLabel, last: range.lastLabel });
+        return Ll.patientSearch.periodRange({ first: range.firstLabel, last: range.lastLabel });
     }
 }
 

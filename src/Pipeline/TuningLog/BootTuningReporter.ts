@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
 import { BootTuningEvent } from './Value/BootTuningEvent';
 
@@ -15,7 +15,7 @@ export class BootTuningReporter {
         private readonly deviceStateReader: SystemDeviceStateReader,
     ) {}
 
-    public async report(loadedCalibration: AdaptiveDutyCycleCalibration | null): Promise<BootTuningEvent> {
+    public async report(loadedCalibration: CooldownCalibration | null): Promise<BootTuningEvent> {
         let totalMemoryMb: number | null = null;
         let isLowRamDevice: boolean | null = null;
         try {

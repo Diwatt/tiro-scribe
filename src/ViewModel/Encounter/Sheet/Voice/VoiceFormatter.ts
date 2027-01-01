@@ -227,6 +227,16 @@ export class VoiceFormatter {
         return VoiceFormatter.getRequired(VoiceFormatter.UNITS, kind)(Ll);
     }
 
+    /** The value with its unit, as the cards and the history rows read it. */
+    public static getValueLabel(
+        Ll: TranslationFunctions,
+        kind: ProsodyMeasureKind,
+        value: number,
+        locale: string,
+    ): string {
+        return `${VoiceFormatter.formatValue(kind, value, locale)} ${VoiceFormatter.getUnit(Ll, kind)}`;
+    }
+
     public static lowerFirst(text: string): string {
         return text.length === 0 ? text : text.charAt(0).toLowerCase() + text.slice(1);
     }

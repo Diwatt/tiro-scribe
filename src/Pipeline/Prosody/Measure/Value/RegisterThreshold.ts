@@ -5,7 +5,7 @@
  */
 export class RegisterThreshold {
     public constructor(
-        public readonly minRegistryPhonationMs: number,
+        public readonly minRegisterPhonationMs: number,
         public readonly fragmentedPauseRatio: number,
         public readonly activatedMinArticulationRate: number,
         public readonly activatedMinPitchVariabilitySt: number,

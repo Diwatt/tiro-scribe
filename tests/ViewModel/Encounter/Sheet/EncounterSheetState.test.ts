@@ -7,7 +7,6 @@ jest.mock('@/Core/Container', () => ({
 
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import type { AppConfig } from '@/Core/AppConfig';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
 import {
@@ -60,7 +59,7 @@ import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
 import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
 import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
-import { SampleContent } from '@/ViewModel/Preview/SampleContent';
+import { ChangeRanker } from '@/ViewModel/Encounter/Sheet/Voice/ChangeRanker';
 import { EncounterSheetPresenter } from '@/ViewModel/Encounter/Sheet/EncounterSheetPresenter';
 import { FormatterCollection } from '@/ViewModel/Encounter/Sheet/Value/FormatterCollection';
 import { PipelineWatchCollection } from '@/ViewModel/Encounter/Sheet/Value/PipelineWatchCollection';
@@ -99,7 +98,7 @@ const presenter = new EncounterSheetPresenter(
         localization,
         new EarlierEncounterFormatter(localization),
         new EarlierValueComparator(),
-    new SampleContent({ isDev: false } as unknown as AppConfig),
+        new ChangeRanker(),
     ),
 );
 
@@ -285,7 +284,7 @@ describe('EncounterSheetState', () => {
 
             const view = viewOf(state);
             expect(encounterRepositoryMock.findOne).toHaveBeenCalledWith({ uuid: ENCOUNTER_UUID });
-            expect(view.heading.subject.patientName).toBe(localization.getLL().encounterScreen.defaultPatientName());
+            expect(view.heading.patient.patientName).toBe(localization.getLL().encounterScreen.defaultPatientName());
             expect(view.heading.title).toBe(headingFormatter.getTitle(makeEncounter().getCreatedAt()));
             expect(view.heading.duration).toBe(headingFormatter.getDuration(3_120_000));
             expect(view.transcriptTab.lines).toHaveLength(1);
@@ -467,6 +466,38 @@ describe('EncounterSheetState', () => {
             state.closeVoiceChange();
 
             expect(state.selectedVoiceKind$.get()).toBeNull();
+        });
+
+        it('opens the transcription on the first counted moment', async () => {
+            const state = buildState();
+            encounterRepositoryMock.findOne.mockResolvedValue(makeEncounter());
+            encounterRepositoryMock.findTranscription.mockResolvedValue(
+                new Transcription({
+                    encounterId: ENCOUNTER_UUID,
+                    speechTurns: [
+                        makeSpeechTurn('patient', 0, 'Rather better.'),
+                        makeSpeechTurn('therapist', 10_000, 'Good.'),
+                    ],
+                }),
+            );
+            queueItemRepositoryMock.findByEncounter.mockResolvedValue([]);
+            await state.load(ENCOUNTER_UUID);
+            state.selectTab(EncounterTab.Voice);
+
+            state.openVoiceMoment(10_000);
+
+            expect(state.selectedTab$.get()).toBe(EncounterTab.Transcript);
+            expect(viewOf(state).transcriptTab.focusLineId).toBe('turn-10000');
+        });
+
+        it('keeps the moment switch silent before any load', () => {
+            const state = buildState();
+            state.selectTab(EncounterTab.Voice);
+
+            state.openVoiceMoment(4_000);
+
+            expect(state.selectedTab$.get()).toBe(EncounterTab.Transcript);
+            expect(state.view$.get().verdict).toBe(ScreenLoadVerdict.Loading);
         });
     });
 

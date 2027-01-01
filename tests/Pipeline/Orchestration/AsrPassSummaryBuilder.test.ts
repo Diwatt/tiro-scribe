@@ -1,4 +1,4 @@
-import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { AsrPassSummaryBuilder } from '@/Pipeline/Orchestration/AsrPassSummaryBuilder';
 import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
@@ -9,7 +9,7 @@ const makeReport = (): PassReport =>
     new PassReport(
         { [ThermalStatus.Nominal]: 4 } as Readonly<Record<ThermalStatus, number>>,
         0.2,
-        new AdaptiveDutyCycleCalibration({ modelId: 'iPad8,10', platform: 'iPadOS' }),
+        new CooldownCalibration({ modelId: 'iPad8,10', platform: 'iPadOS' }),
     );
 
 describe('AsrPassSummaryBuilder', () => {

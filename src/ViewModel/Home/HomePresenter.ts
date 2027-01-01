@@ -27,7 +27,7 @@ export class HomePresenter {
         return this.previewFormatter.getPreviews(sources);
     }
 
-    public getSubjectCard(loaded: LoadedHomePatientCard | null): HomePatientCard | null {
+    public getPatientCard(loaded: LoadedHomePatientCard | null): HomePatientCard | null {
         if (loaded === null) {
             return null;
         }
@@ -39,7 +39,7 @@ export class HomePresenter {
             loaded.encounter.getUuid(),
             `${date} · ${duration}`,
             loaded.excerpt,
-            loaded.closest === null ? null : this.patientFormatter.getSubjectName(loaded.closest),
+            loaded.closest === null ? null : this.patientFormatter.getPatientName(loaded.closest),
         );
     }
 
@@ -60,7 +60,7 @@ export class HomePresenter {
         return new HomeScreenView(
             this.homeFormatter.getDateLabel(loaded.nowMs),
             loaded.recent,
-            this.getSubjectCard(loaded.patientCard),
+            this.getPatientCard(loaded.patientCard),
             new QueuePanelView(
                 queueContent.waiting.length,
                 loaded.isCharging,

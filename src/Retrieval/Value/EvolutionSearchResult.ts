@@ -1,4 +1,4 @@
-import type { EncounterThemePresence } from './EncounterThemePresence';
+import type { EncounterPassageCollection } from './EncounterPassageCollection';
 
 /**
  * EvolutionSearchResult - the chronological theme presence of every encounter
@@ -7,7 +7,7 @@ import type { EncounterThemePresence } from './EncounterThemePresence';
  */
 export class EvolutionSearchResult {
     public constructor(
-        public readonly encounters: readonly EncounterThemePresence[],
+        public readonly encounters: readonly EncounterPassageCollection[],
         public readonly indexedEncounterCount: number,
         public readonly totalEncounterCount: number,
     ) {}

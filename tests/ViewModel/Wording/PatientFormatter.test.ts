@@ -92,15 +92,15 @@ describe('PatientFormatter', () => {
     });
 
     it('names a loaded encounter subject by its memorable label when named', () => {
-        expect(display.getSubjectName(new NamedPatient('patient-a', 'The Wolf Man'))).toBe('The Wolf Man');
+        expect(display.getPatientName(new NamedPatient('patient-a', 'The Wolf Man'))).toBe('The Wolf Man');
     });
 
     it('names a loaded encounter subject by its pseudonym when numbered', () => {
-        expect(display.getSubjectName(new NumberedPatient('patient-a', 3))).toBe(display.getPseudonym(3));
+        expect(display.getPatientName(new NumberedPatient('patient-a', 3))).toBe(display.getPseudonym(3));
     });
 
     it('falls back to the generic subject label when the encounter has no subject', () => {
-        expect(display.getSubjectName(null)).toBe(
+        expect(display.getPatientName(null)).toBe(
             localized((translation) => translation.encounterScreen.defaultPatientName()),
         );
     });

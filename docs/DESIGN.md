@@ -24,9 +24,8 @@ Ces écrans existent, mais leur contenu est inventé en tout ou partie. Ils ne s
 | Écran | Ce qui est vrai | Ce qui est inventé | Il manque | Fichier |
 |---|---|---|---|---|
 | F7 Comparer | les lignes des notes, les citations, les horodatages | les rapprochements et les thèmes | le moteur de comparaison, **l'avis MDR** | `ComparisonSample` |
-| G7 Synthèse | la base annoncée, les sources, la réponse écrite sur le téléphone | rien | **l'avis MDR** (affiché en développement seulement) | `Synthesis/StageState` |
+| G7 Synthèse | la base annoncée, les sources, la réponse écrite sur le téléphone | rien | **l'avis MDR** (affiché en développement seulement) | `Synthesis/SynthesisState` |
 | G7 Thèmes | le nombre de séances et les mois | les noms et les barres | les thèmes par séance, **l'avis MDR** | `ThemeFormatter` |
-| F3 Quand dans la séance | la mesure qui change | les positions sur la ligne | les moments de la séance, à enregistrer pendant l'analyse | `VoiceTabPresenter` |
 
 **L'avis MDR reste obligatoire avant toute diffusion** de F7 et de G7. Les écrans d'exemple n'y changent rien.
 
@@ -69,12 +68,12 @@ Le code garde le choix de la première colonne tant que rien n'est tranché.
 | 2.3 Suivi de l'analyse et confirmation du sujet | `analysis/[id].tsx`, `AnalysisState` |
 | 2.4 Modèles, blocage de l'enregistrement | `app/main/(settings)/models.tsx`, `ModelsScreenState` |
 | 2.5 Sa voix au fil des séances : codé, à vérifier dans l'app | `voice-history/[id].tsx`, `VoiceHistoryPresenter`, `EarlierValueComparator`, `VoiceHistoryScreen` |
-| 2.6 Identification et nommage | `identify/[encounterId].tsx`, `VoiceIdentificationState`, `HomeSubjectCardLoader`, `PseudonymSuggester` |
+| 2.6 Identification et nommage | `identify/[encounterId].tsx`, `PatientIdentificationState`, `HomePatientCardLoader`, `PseudonymSuggester` |
 | 2.7 Cercle de voix | `RecordingLayout`, `VoiceLevelTracker`, `VoiceLevelCircle` |
 | 2.8 Recherche, lot A | `patient-search/[id].tsx`, `PatientSearchState` |
-| 2.8 Synthèse (réelle, développement seulement) | `Synthesis/StageState`, `StageSection` |
+| 2.8 Synthèse (réelle, développement seulement) | `Synthesis/SynthesisState`, `SynthesisSection` |
 | 2.8 Thèmes (**exemples**, développement seulement) | `ThemeFormatter`, `PatientThemeList` |
-| 2.9 Vos notes | `encounter-note/[id].tsx`, `DraftState`, `DraftStore`, `EncounterNote`, `EncounterNoteRepository` |
+| 2.9 Vos notes | `encounter-note/[id].tsx`, `NoteState`, `NoteStore`, `EncounterNote`, `EncounterNoteRepository` |
 | 2.9 Comparaison (**exemple**, développement seulement) | `note-comparison/[id].tsx`, `ComparisonState` |
 | 2.10 Rouvrir avec le kit | `kit-code.tsx`, `kit-new-password.tsx`, `kit-missing.tsx`, `KitRecoveryState` |
 | 3.3 Onglet Voix sans courbes (codé, à vérifier dans l'app) | `VoiceTabPresenter`, `VoiceEarlierOverview`, `VoiceLearningCard`, `EarlierValueComparator`, `EarlierEncounterFormatter` |
@@ -167,7 +166,7 @@ Relevé du 31/12/2026. « Exemple » : écran codé, contenu inventé en tout ou
 | F2 | Voix | `prosody/CSummary` | Codé, à vérifier dans l’app | 3.3 |
 | F2 | Voix — pas encore assez de séances | `prosody/VoiceLearning` | Codé, à vérifier dans l’app | 3.3 |
 | F2 | Voix — autres cas | `prosody/CStates` | Codé, à vérifier dans l’app | 3.3 |
-| F3 | Détail d’un changement | `prosody/CDetail` | Livré ; « Quand dans la séance » : exemple | 3.3 |
+| F3 | Détail d’un changement | `prosody/CDetail` | Livré | 3.3 |
 | F4 | Résumé | `app/EncounterSummary` | Livré | 2.9 |
 | F4 | Résumé — autres cas | `app/SummaryStates` | Livré | 2.12 |
 | F5 | Exporter | `v1/Export` | Livré, reste : masquage des noms propres, pas dessiné | 2.2 |
@@ -450,7 +449,7 @@ L'index de recherche (`EmbeddingIndex`) n'est jamais annoncé : s'il ne reste qu
 
 ### 2.6 Bloc Accueil « Nouveau sujet à identifier » et nommage symbolique (*« L'homme aux loups »*)
 
-**Statut (27/12/2026) : livré** (branche `feat/voice-identification`) — `SubjectCardPanel`, `HomeSubjectCardLoader`, `VoiceIdentificationScreen`, `VoiceIdentificationState`, `PseudonymSuggester` / `PseudonymPrompt`, `Patient.memorableLabel`.
+**Statut (27/12/2026) : livré** (branche `feat/voice-identification`) — `PatientCardPanel`, `HomePatientCardLoader`, `PatientIdentificationScreen`, `PatientIdentificationState`, `PseudonymSuggester` / `PseudonymPrompt`, `Patient.memorableLabel`.
 
 **But.** Rendre la confirmation d'une nouvelle voix visible depuis l'accueil, et donner au sujet un nom symbolique choisi par le thérapeute, jamais une identité.
 
@@ -490,7 +489,7 @@ Précisions apportées par les maquettes :
 - Aucun provisoire et aucun sujet sans nom : rien.
 - LLM indisponible : le bloc n'en dépend pas (il ne lit que le résumé persisté).
 
-#### B. Écran `VoiceIdentificationScreen` (`/main/identify/[encounterId]`)
+#### B. Écran `PatientIdentificationScreen` (`/main/identify/[encounterId]`)
 
 **Contenu, de haut en bas : trois zones**
 
@@ -624,7 +623,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 | Préparation | `PatientPreparationNotice` | Réduire à une ligne |
 | Autres cas | `Panel` | Dans la page, à la place de `PatientNoticeScreen` |
 | Écran | `PatientSearchScreen` | Réunit départ, passages et chronologie |
-| Synthèse (lot B) | `src/Screen/PatientSearch/Synthesis/`, réuni par `StageSection` | Codé |
+| Synthèse (lot B) | `src/Screen/PatientSearch/Synthesis/`, réuni par `SynthesisSection` | Codé |
 | Thèmes | `PatientThemeList` | Codé, exemples |
 
 #### Textes
@@ -674,7 +673,7 @@ Les nombres et les dates sont des exemples. L'interface n'emploie ni « IA », n
 
 **Statut (01/01/2027) : notes livrées ; la comparaison reste un exemple, en développement seulement** ([EMBEDDINGS.md](EMBEDDINGS.md) § 8, résumé comparé).
 
-- **Notes** (`EncounterNote`, `EncounterNoteRepository`, `DraftStore`) : une ligne chiffrée par séance, dans la même base que le reste, effacée avec la séance par la cascade. Chaque frappe est écrite à la suite des autres ; une note vidée perd sa ligne. « Enregistré » et le pied de la maquette disent vrai, et F6 s'ouvre dans toutes les versions.
+- **Notes** (`EncounterNote`, `EncounterNoteRepository`, `NoteStore`) : une ligne chiffrée par séance, dans la même base que le reste, effacée avec la séance par la cascade. Chaque frappe est écrite à la suite des autres ; une note vidée perd sa ligne. « Enregistré » et le pied de la maquette disent vrai, et F6 s'ouvre dans toutes les versions.
 - **Comparaison** (`ComparisonSample`) : citations et horodatages viennent de la transcription ; les rapprochements et les thèmes sont inventés. « Ouvrir dans la séance » et « Ajouter à mes notes » fonctionnent ; la ligne ajoutée rejoint la note enregistrée. F7, faute d'avis MDR, reste réservé aux versions de développement.
 - Écart voulu avec la maquette : un indicateur d'attente au lieu d'une barre à 40 %, faute d'avancement réel.
 
@@ -808,7 +807,7 @@ Les écarts relevés le 27/12 sont corrigés. Il reste les points ci-dessous, et
 6. **Les chiffres, une fois ouverts** : « Hauteur de voix » et non « Hauteur médiane », « Débit de parole » avec « sans compter les pauses », « Longues pauses » avec « plus de 2 secondes ». Pas de « méd. », « articulation » ni « relatif » dans l'onglet.
 7. **Rien ne change** : « Hauteur, débit, pauses et qualité de la voix dans son habitude. » Volume et échanges ne sont pas comparés, le texte ne les cite plus.
 
-**« Quand dans la séance »** (`prosody/CDetail`) : la ligne est dessinée avec des positions d'exemple, pour les longues pauses et en développement seulement. Il manque les moments de la séance.
+**« Quand dans la séance »** (`prosody/CDetail`) : les longues pauses du patient sont recalculées à chaque lecture depuis les intervalles de voix enregistrés par l'analyse (`voiceActivityIntervals`), avec le filtre du taux affiché (patient seulement, plus de 2 s et jusqu'à 30 s). Chaque trait est le milieu d'une pause ; le bouton ouvre la transcription sur la première. Les séances analysées avant l'enregistrement des intervalles n'ont pas de moments.
 
 **Règles en place** : pas de registre de parole ni de mot qui juge la personne. Deux changements se nomment dans une phrase ; à partir de trois, « et 2 autres changements ». Rien ne change : coche verte et une phrase.
 
@@ -821,7 +820,7 @@ Les écarts relevés le 27/12 sont corrigés. Il reste les points ci-dessous, et
 Rien ne reste. Règles en place :
 
 - Biométrie active : elle est le bouton principal, le mot de passe est en lien. Sinon, le champ directement.
-- Le coffre qui ne s'ouvre pas et la configuration inachevée ont deux textes différents (`VaultRecoveryCause`). « Réessayer » passe avant l'effacement, et l'effacement se confirme.
+- Le coffre qui ne s'ouvre pas et la configuration inachevée ont deux textes différents (`BrokenVaultCause`). « Réessayer » passe avant l'effacement, et l'effacement se confirme.
 - Aucun message technique à l'écran : il va dans les journaux.
 
 ### 3.6 Textes

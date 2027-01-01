@@ -3,17 +3,17 @@ import { useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { useEffect } from 'react';
 import { Container } from '@/Core/Container';
-import { VoiceIdentificationScreen } from '@/Screen/Encounter/Identify/VoiceIdentificationScreen';
+import { PatientIdentificationScreen } from '@/Screen/PatientIdentification/PatientIdentificationScreen';
 import { ScreenLoadFrame } from '@/Screen/ScreenLoadFrame';
-import { VoiceIdentificationState } from '@/ViewModel/Voice/Identification/VoiceIdentificationState';
+import { PatientIdentificationState } from '@/ViewModel/PatientIdentification/PatientIdentificationState';
 
 /**
- * Voice identification route – identify a provisional voice or name the first
- * subject; param: encounterId.
+ * Patient identification route – attach a provisional voice to a patient or
+ * name a new one; param: encounterId.
  */
-function VoiceIdentificationRoute(): React.JSX.Element {
+function PatientIdentificationRoute(): React.JSX.Element {
     const { encounterId } = useLocalSearchParams<{ encounterId?: string }>();
-    const state = Container.get(VoiceIdentificationState);
+    const state = Container.get(PatientIdentificationState);
     const load = state.view$.get();
     const isSelectorOpen = state.isSelectorOpen$.get();
     const query = state.query$.get();
@@ -40,7 +40,7 @@ function VoiceIdentificationRoute(): React.JSX.Element {
     return (
         <ScreenLoadFrame load={load} onRetry={() => void state.retry()} onBack={() => state.goBack()}>
             {(view) => (
-                <VoiceIdentificationScreen
+                <PatientIdentificationScreen
                     encounterTitle={view.encounterTitle}
                     durationLabel={view.durationLabel}
                     summaryParagraphs={view.summaryParagraphs}
@@ -61,10 +61,10 @@ function VoiceIdentificationRoute(): React.JSX.Element {
                     error={error}
                     onBack={() => state.goBack()}
                     onAssignToClosest={() => void state.assignToClosest()}
-                    onChooseOtherSubject={() => void state.openSelector()}
-                    onSelectSubject={(patientId) => void state.assignToPatient(patientId)}
-                    onCloseSubjectSelector={() => state.closeSelector()}
-                    onSubjectQueryChange={(nextQuery) => state.setQuery(nextQuery)}
+                    onChooseOtherPatient={() => void state.openSelector()}
+                    onSelectPatient={(patientId) => void state.assignToPatient(patientId)}
+                    onClosePatientSelector={() => state.closeSelector()}
+                    onPatientQueryChange={(nextQuery) => state.setQuery(nextQuery)}
                     onOpenNameZone={() => void state.openNameZone()}
                     onSelectProposal={(name) => state.selectProposal(name)}
                     onFreeNameChange={(value) => state.setFreeName(value)}
@@ -77,4 +77,4 @@ function VoiceIdentificationRoute(): React.JSX.Element {
     );
 }
 
-export default observer(VoiceIdentificationRoute);
+export default observer(PatientIdentificationRoute);

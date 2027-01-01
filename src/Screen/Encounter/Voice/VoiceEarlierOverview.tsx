@@ -9,7 +9,7 @@ import { VoiceDifferenceRow } from './VoiceDifferenceRow';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceLearningCard } from './VoiceLearningCard';
 import { VoiceMeasureList } from './VoiceMeasureList';
-import { VoiceUsualList } from './VoiceUsualList';
+import { VoiceUnchangedList } from './VoiceUnchangedList';
 
 interface Props {
     view: BuildingVoiceView;
@@ -39,7 +39,7 @@ export function VoiceEarlierOverview({ view, onSelect, onOpenVoiceHistory }: Pro
             {view.earlier.alikeAspects.length > 0 ? (
                 <>
                     <SectionLabel label={LL.voiceTab.alikeSection()} />
-                    <VoiceUsualList aspects={view.earlier.alikeAspects} onSelect={onSelect} />
+                    <VoiceUnchangedList aspects={view.earlier.alikeAspects} onSelect={onSelect} />
                 </>
             ) : null}
             <VoiceMeasureList measures={view.measures} />

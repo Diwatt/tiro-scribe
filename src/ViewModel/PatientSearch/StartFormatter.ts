@@ -21,15 +21,15 @@ export class StartFormatter {
         const Ll = this.localization.getLL();
 
         return new StartView(
-            Ll.subjectSearch.title(),
+            Ll.patientSearch.title(),
             this.getSubtitle(encounters, Ll),
-            Ll.subjectSearch.suggestions(),
+            Ll.patientSearch.suggestions(),
             [
-                Ll.subjectSearch.suggestionSleep(),
-                Ll.subjectSearch.suggestionWork(),
-                Ll.subjectSearch.suggestionFamily(),
+                Ll.patientSearch.suggestionSleep(),
+                Ll.patientSearch.suggestionWork(),
+                Ll.patientSearch.suggestionFamily(),
             ],
-            Ll.subjectSearch.privacyNote(),
+            Ll.patientSearch.privacyNote(),
             this.themeFormatter.getSection(encounters),
         );
     }
@@ -48,17 +48,17 @@ export class StartFormatter {
     private getSubtitle(encounters: readonly Encounter[], Ll: TranslationFunctions): string {
         const earliest = this.getEarliestEncounter(encounters);
         if (earliest === null) {
-            return Ll.subjectSearch.subtitleEmpty();
+            return Ll.patientSearch.subtitleEmpty();
         }
         const isYearShown = this.dateFormatter.isYearShown(
             encounters.map((encounter) => encounter.getCreatedAt()),
         );
         const date = this.dateFormatter.getDateLabel(earliest.getCreatedAt(), isYearShown);
         if (encounters.length === 1) {
-            return Ll.subjectSearch.subtitleOne({ date });
+            return Ll.patientSearch.subtitleOne({ date });
         }
 
-        return Ll.subjectSearch.subtitleMany({ count: encounters.length, date });
+        return Ll.patientSearch.subtitleMany({ count: encounters.length, date });
     }
 }
 

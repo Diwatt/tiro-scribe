@@ -1,7 +1,7 @@
 import { VectorLengthMismatchException } from '@/Exception';
 import { ProjectionMatrix } from '@/Math';
 import { Biocode } from '@/InferenceModel/SpeakerRecognition/Biocode';
-import { SpeakerVector } from '@/InferenceModel/SpeakerRecognition/SpeakerVector';
+import { Voiceprint } from '@/InferenceModel/SpeakerRecognition/Value/Voiceprint';
 
 describe('Biocode', () => {
     it('hands back its identity only through its getters', () => {
@@ -14,20 +14,20 @@ describe('Biocode', () => {
         expect(biocode.getConfidence()).toBe(confidence);
     });
 
-    it('of wraps the raw speaker vector of the therapist', () => {
-        const speakerVector = new SpeakerVector([0.1, 0.2, 0.3, 0.4, 0.5], 0.95);
+    it('of wraps the raw voiceprint of the therapist', () => {
+        const voiceprint = new Voiceprint([0.1, 0.2, 0.3, 0.4, 0.5], 0.95);
 
-        const biocode = Biocode.of(speakerVector);
+        const biocode = Biocode.of(voiceprint);
 
-        expect(biocode.getVector()).toEqual(speakerVector.vector);
-        expect(biocode.getConfidence()).toBe(speakerVector.confidence);
+        expect(biocode.getVector()).toEqual(voiceprint.vector);
+        expect(biocode.getConfidence()).toBe(voiceprint.confidence);
     });
 
-    it('of copies the speaker vector (the biocode owns its vector)', () => {
-        const speakerVector = new SpeakerVector([0.1, 0.2, 0.3], 0.95);
-        const biocode = Biocode.of(speakerVector);
+    it('of copies the voiceprint (the biocode owns its vector)', () => {
+        const voiceprint = new Voiceprint([0.1, 0.2, 0.3], 0.95);
+        const biocode = Biocode.of(voiceprint);
 
-        speakerVector.vector[0] = 9;
+        voiceprint.vector[0] = 9;
 
         expect(biocode.getVector()[0]).toBe(0.1);
     });

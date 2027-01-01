@@ -6,28 +6,23 @@ import { Container } from '@/Core/Container';
 import type { Encounter, EncounterPatient } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
 import { RoutePath } from '@/Navigation';
-import {
-    PatientIndexPreparation,
-    PatientSearchRequest,
-    type PatientSearchResult,
-    TranscriptSearch,
-} from '@/Retrieval';
+import { PatientIndexPreparation, PatientSearchRequest, type PatientSearchResult, TranscriptSearch } from '@/Retrieval';
 import type { ScreenLoad } from '../ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '../ScreenLoad/ScreenLoadState';
 import { ScreenLoadVerdict } from '../ScreenLoad/ScreenLoadVerdict';
 import { PatientSearchLoader } from './PatientSearchLoader';
+import { PatientSearchPresenter } from './PatientSearchPresenter';
 import { SearchPreparation } from './SearchPreparation';
 import { SearchQueue } from './SearchQueue';
-import { PatientSearchPresenter } from './PatientSearchPresenter';
-import { StageState } from './Synthesis/StageState';
+import { SynthesisState } from './Synthesis/SynthesisState';
 import type { SourceView } from './Synthesis/Value/SourceView';
 import { NoticeKind } from './Value/NoticeKind';
-import { SearchCollection } from './Value/SearchCollection';
 import type { PatientSearchScreenView } from './Value/PatientSearchScreenView';
 import type { PatientSearchView } from './Value/PatientSearchView';
 import { PatientSearchViewKind } from './Value/PatientSearchViewKind';
 import type { PreparationView } from './Value/PreparationView';
 import { ResultTab } from './Value/ResultTab';
+import { SearchCollection } from './Value/SearchCollection';
 
 /**
  * PatientSearchState - the search screen of one subject: prepares the
@@ -50,7 +45,7 @@ export class PatientSearchState {
     private preparation: PreparationView | null = null;
     private result: PatientSearchResult | null = null;
     private searchedQuery = '';
-    private subject: EncounterPatient | null = null;
+    private patient: EncounterPatient | null = null;
 
     public constructor(
         private readonly loader: PatientSearchLoader,
@@ -58,7 +53,7 @@ export class PatientSearchState {
         private readonly searchRun: SearchCollection,
         private readonly appRouter: AppRouter,
         private readonly logger: AppLogger,
-        public readonly synthesis: StageState,
+        public readonly synthesis: SynthesisState,
     ) {
         this.view$ = this.loadState.load$;
     }
@@ -103,7 +98,7 @@ export class PatientSearchState {
             if (this.patientId !== patientUuid) {
                 return;
             }
-            this.subject = loaded.subject;
+            this.patient = loaded.patient;
             this.encounters = loaded.encounters;
             this.encountersById = new Map(
                 loaded.encounters.map((encounter) => [encounter.getUuid(), encounter] as const),
@@ -271,7 +266,7 @@ export class PatientSearchState {
     }
 
     private publish(content: PatientSearchView): void {
-        this.loadState.showReady(this.presenter.getScreenView(this.subject, content, this.preparation));
+        this.loadState.showReady(this.presenter.getScreenView(this.patient, content, this.preparation));
     }
 
     private publishFailure(label: string, patientUuid: string, error: unknown): void {
@@ -330,7 +325,7 @@ export class PatientSearchState {
         this.encounters = [];
         this.encountersById = new Map();
         this.preparation = null;
-        this.subject = null;
+        this.patient = null;
         this.forgetSearch();
         this.loadState.showLoading();
     }
@@ -389,6 +384,6 @@ Container.register(
             ),
             Container.get(AppRouter),
             Container.get(AppLogger),
-            Container.get(StageState),
+            Container.get(SynthesisState),
         ),
 );

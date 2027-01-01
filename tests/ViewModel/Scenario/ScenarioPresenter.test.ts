@@ -101,7 +101,7 @@ describe('ScenarioPresenter', () => {
         expect(view.therapist?.actionLabel).toBeNull();
     });
 
-    it('offers the enrollment action while the practitioner voice is missing', () => {
+    it('offers the enrollment action while the therapist voice is missing', () => {
         const view = formatter.getPackView(
             '/dir',
             new PackSnapshot(makePack(), new Set(), false, false, ScenarioRunPhase.Idle, null, null),

@@ -1,7 +1,7 @@
 // dayjs utc plugin: the persisted stamp is built as UTC, like the entity's
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import type { PassAccumulator } from '../PassAccumulator';
 import { LearnedRatio } from './LearnedRatio';
 import { RtfBaseline } from './RtfBaseline';
@@ -41,14 +41,14 @@ export class LearnedCalibration {
 
     /** Seeds the state from a persisted calibration: clamped ratios, whole
      * sessions, a seeded baseline already frozen. */
-    public static fromCalibration(calibration: AdaptiveDutyCycleCalibration | null): LearnedCalibration {
+    public static fromCalibration(calibration: CooldownCalibration | null): LearnedCalibration {
         if (calibration === null) {
             return LearnedCalibration.neutral();
         }
         const chargingRatio = LearnedCalibration.clampRatio(calibration.getChargingRatio());
         const batteryRatio = LearnedCalibration.clampRatio(calibration.getBatteryRatio());
-        const chargingSessions = Math.max(0, Math.floor(calibration.getChargingSessionsObserved()));
-        const batterySessions = Math.max(0, Math.floor(calibration.getBatterySessionsObserved()));
+        const chargingSessions = Math.max(0, Math.floor(calibration.getNbChargingPasses()));
+        const batterySessions = Math.max(0, Math.floor(calibration.getNbBatteryPasses()));
         const updatedAtMs = calibration.getUpdatedAt()?.valueOf() ?? null;
 
         return new LearnedCalibration(
@@ -71,20 +71,20 @@ export class LearnedCalibration {
 
     /** The persisted calibration of this state: the stamp is the last
      * finalization, or now when none ran yet. */
-    public toCalibration(modelId: string, platform: string): AdaptiveDutyCycleCalibration {
+    public toCalibration(modelId: string, platform: string): CooldownCalibration {
         let updatedAt = dayjs.utc();
         if (this.updatedAtMs !== null) {
             updatedAt = dayjs.utc(this.updatedAtMs);
         }
 
-        return new AdaptiveDutyCycleCalibration({
+        return new CooldownCalibration({
             modelId,
             platform,
             updatedAt,
             chargingRatio: this.chargingRatio,
-            chargingSessionsObserved: this.persistedCharging.sessionsObserved,
+            nbChargingPasses: this.persistedCharging.sessionsObserved,
             batteryRatio: this.batteryRatio,
-            batterySessionsObserved: this.persistedBattery.sessionsObserved,
+            nbBatteryPasses: this.persistedBattery.sessionsObserved,
             baselineLongRtf: this.baseline.rtf,
         });
     }

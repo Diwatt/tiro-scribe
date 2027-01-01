@@ -25,7 +25,7 @@ import {
     TurnCoverage,
     VoiceHistoryLoader,
 } from '@/Pipeline';
-import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
+import type { EncounterProsodyMeasurementLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyMeasurementLoader';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 
 dayjs.extend(utc);
@@ -148,14 +148,14 @@ const makeLoader = (
         findByPatient,
         findMostRecentComparableDeviceModel,
     } as unknown as EncounterRepository;
-    const readingLoader = { load: read } as unknown as EncounterProsodyReadingLoader;
+    const measurementLoader = { load: read } as unknown as EncounterProsodyMeasurementLoader;
     const comparability = new EncounterComparability();
-    const habitHistoryLoader = new PatientHabitHistoryLoader(encounterRepository, readingLoader, comparability);
+    const habitHistoryLoader = new PatientHabitHistoryLoader(encounterRepository, measurementLoader, comparability);
 
     return {
         loader: new VoiceHistoryLoader(
             encounterRepository,
-            readingLoader,
+            measurementLoader,
             comparability,
             new MeasureHabitComparator(),
             habitHistoryLoader,
@@ -204,8 +204,8 @@ describe('VoiceHistoryLoader', () => {
         const series = history.getSeries(ProsodyMeasureKind.ArticulationRate);
 
         expect(history.habitStatus.hasHabit()).toBe(true);
-        expect(series?.habit?.lower).toBe(expected?.low);
-        expect(series?.habit?.upper).toBe(expected?.high);
+        expect(series?.habit?.low).toBe(expected?.low);
+        expect(series?.habit?.high).toBe(expected?.high);
     });
 
     it('leaves the habit band null and keeps excluded encounters with their reason', async () => {

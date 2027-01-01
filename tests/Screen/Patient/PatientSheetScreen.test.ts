@@ -39,7 +39,7 @@ const renderSheet = (options: {
     previous?: readonly EncounterRow[];
     lastSummary?: string;
     onOpenVoiceHistory?: () => void;
-    onOpenSubjectSearch?: () => void;
+    onOpenPatientSearch?: () => void;
     onName?: () => void;
 } = {}) =>
     PatientSheetScreen({
@@ -54,7 +54,7 @@ const renderSheet = (options: {
         previous: options.previous ?? [],
         onBack: jest.fn(),
         onOpenVoiceHistory: options.onOpenVoiceHistory,
-        onOpenSubjectSearch: options.onOpenSubjectSearch,
+        onOpenPatientSearch: options.onOpenPatientSearch,
         onName: options.onName,
     });
 
@@ -100,30 +100,30 @@ describe('PatientSheetScreen', () => {
     });
 
     it('opens the subject search from its sheet row', () => {
-        const element = renderSheet({ onOpenSubjectSearch: jest.fn() });
+        const element = renderSheet({ onOpenPatientSearch: jest.fn() });
         const texts = collectText(element);
 
-        expect(texts).toContain(LL.subjectSearch.open());
-        expect(texts).toContain(LL.subjectSearch.openHint());
+        expect(texts).toContain(LL.patientSearch.open());
+        expect(texts).toContain(LL.patientSearch.openHint());
     });
 
     it('hides the subject search row without the callback', () => {
         const element = renderSheet();
 
-        expect(collectText(element)).not.toContain(LL.subjectSearch.open());
+        expect(collectText(element)).not.toContain(LL.patientSearch.open());
     });
 
     it('offers the name-subject row when the callback is bound', () => {
         const element = renderSheet({ onName: jest.fn() });
         const texts = collectText(element);
 
-        expect(texts).toContain(LL.patientSheet.nameSubject());
-        expect(texts).toContain(LL.patientSheet.nameSubjectHint());
+        expect(texts).toContain(LL.patientSheet.namePatient());
+        expect(texts).toContain(LL.patientSheet.namePatientHint());
     });
 
     it('hides the name-subject row without the callback', () => {
         const element = renderSheet();
 
-        expect(collectText(element)).not.toContain(LL.patientSheet.nameSubject());
+        expect(collectText(element)).not.toContain(LL.patientSheet.namePatient());
     });
 });

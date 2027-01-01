@@ -10,7 +10,6 @@ import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { QueueItem } from '@/Entity/QueueItem';
-import { PipelineStage } from '@/Entity/Value/PipelineStage';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
 jest.mock('@/Core/AppLogger', () => {
@@ -35,7 +34,6 @@ describe('QueueItem', () => {
 
             expect(item.getEncounterId()).toBe('encounter-1');
             expect(item.getStatus()).toBe(QueueItemStatus.Pending);
-            expect(item.getPipelineStage()).toBe(PipelineStage.Waiting);
             expect(item.getStep()).toBe(StepKey.Vad);
             expect(item.getCursorUnit()).toBe(CursorUnit.Ms);
             expect(item.getExecutionMode()).toBe(ExecutionMode.Background);
@@ -125,16 +123,6 @@ describe('QueueItem', () => {
             item.setMaxRetries(1);
 
             expect(item.isProcessable).toBe(false);
-        });
-    });
-
-    describe('setPipelineStage', () => {
-        it('stores the stage returned by getPipelineStage', () => {
-            const item = new QueueItem({ encounterId: 'encounter-1' });
-
-            item.setPipelineStage(PipelineStage.Transcribing);
-
-            expect(item.getPipelineStage()).toBe(PipelineStage.Transcribing);
         });
     });
 

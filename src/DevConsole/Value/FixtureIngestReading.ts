@@ -1,4 +1,4 @@
-import type { AudioEncryptionResult } from './AudioEncryptionResult';
+import type { AudioEncryptionResult } from '../../Scenario/Value/AudioEncryptionResult';
 import type { ConsoleNotification } from './ConsoleNotification';
 import type { ScannedAudioFile } from './ScannedAudioFile';
 import type { SeededEncounter } from './SeededEncounter';

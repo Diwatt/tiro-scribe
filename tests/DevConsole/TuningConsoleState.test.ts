@@ -17,11 +17,11 @@ import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { DeviceLogLocation } from '@/Core/DeviceLogLocation';
 import { TuningConsoleState } from '@/DevConsole/State/TuningConsoleState';
-import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import { BootTuningReporter } from '@/Pipeline/TuningLog/BootTuningReporter';
 import { BootTuningEvent } from '@/Pipeline/TuningLog/Value/BootTuningEvent';
 import type { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
-import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import type { CooldownCalibrationRepository } from '@/Repository/CooldownCalibrationRepository';
 
 const waitForLines = async (file: File, nbLines: number): Promise<string> => {
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -43,19 +43,19 @@ const parseLines = (raw: string): Array<Record<string, unknown>> =>
         .filter((line) => line.length > 0)
         .map((line) => JSON.parse(line) as Record<string, unknown>);
 
-const makeCalibration = (): AdaptiveDutyCycleCalibration =>
-    new AdaptiveDutyCycleCalibration({
+const makeCalibration = (): CooldownCalibration =>
+    new CooldownCalibration({
         modelId: 'iPad8,10',
         platform: 'iPadOS',
         chargingRatio: 0.2,
-        chargingSessionsObserved: 3,
+        nbChargingPasses: 3,
         batteryRatio: 0.1,
-        batterySessionsObserved: 1,
+        nbBatteryPasses: 1,
         baselineLongRtf: 0.85,
     });
 
-const makeResetCalibration = (): AdaptiveDutyCycleCalibration =>
-    new AdaptiveDutyCycleCalibration({ modelId: 'iPad8,10', platform: 'iPadOS' });
+const makeResetCalibration = (): CooldownCalibration =>
+    new CooldownCalibration({ modelId: 'iPad8,10', platform: 'iPadOS' });
 
 const makeBootReporter = (logger: AppLogger): BootTuningReporter =>
     new BootTuningReporter(
@@ -74,7 +74,7 @@ describe('TuningConsoleState', () => {
         }
         const state = new TuningConsoleState(
             logger,
-            { deleteCalibration: jest.fn(async (): Promise<void> => undefined) } as unknown as AdaptiveDutyCycleCalibrationRepository,
+            { deleteCalibration: jest.fn(async (): Promise<void> => undefined) } as unknown as CooldownCalibrationRepository,
             {
                 getCalibration: makeCalibration,
                 resetLearning: jest.fn(),
@@ -110,7 +110,7 @@ describe('TuningConsoleState', () => {
         });
         const state = new TuningConsoleState(
             logger,
-            { deleteCalibration } as unknown as AdaptiveDutyCycleCalibrationRepository,
+            { deleteCalibration } as unknown as CooldownCalibrationRepository,
             { getCalibration: () => calibration, resetLearning } as unknown as StepJobThrottler,
             makeBootReporter(logger),
         );
@@ -139,9 +139,9 @@ describe('TuningConsoleState', () => {
         expect(lines[0].loadedCalibration).toEqual(
             expect.objectContaining({
                 chargingRatio: 0.1,
-                chargingSessionsObserved: 0,
+                nbChargingPasses: 0,
                 batteryRatio: 0.1,
-                batterySessionsObserved: 0,
+                nbBatteryPasses: 0,
                 baselineLongRtf: null,
             }),
         );
@@ -157,7 +157,7 @@ describe('TuningConsoleState', () => {
         let calibration = makeCalibration();
         const state = new TuningConsoleState(
             logger,
-            { deleteCalibration: jest.fn(async (): Promise<void> => undefined) } as unknown as AdaptiveDutyCycleCalibrationRepository,
+            { deleteCalibration: jest.fn(async (): Promise<void> => undefined) } as unknown as CooldownCalibrationRepository,
             {
                 getCalibration: () => calibration,
                 resetLearning: jest.fn(() => {
@@ -183,9 +183,9 @@ describe('TuningConsoleState', () => {
         expect(lines[1].loadedCalibration).toEqual(
             expect.objectContaining({
                 chargingRatio: 0.1,
-                chargingSessionsObserved: 0,
+                nbChargingPasses: 0,
                 batteryRatio: 0.1,
-                batterySessionsObserved: 0,
+                nbBatteryPasses: 0,
             }),
         );
     });

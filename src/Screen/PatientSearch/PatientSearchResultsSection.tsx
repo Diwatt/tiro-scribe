@@ -1,15 +1,15 @@
 import type React from 'react';
 import type { ReactNode } from 'react';
-import { StageKind } from '@/ViewModel/PatientSearch/Synthesis/Value/StageKind';
-import type { StageView } from '@/ViewModel/PatientSearch/Synthesis/Value/StageView';
+import type { SynthesisView } from '@/ViewModel/PatientSearch/Synthesis/Value/SynthesisView';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
 import type { ResultsView } from '@/ViewModel/PatientSearch/Value/ResultsView';
 import type { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
+import { SynthesisPhase } from '@/ViewModel/PatientSearch/Value/SynthesisPhase';
 import { PatientSearchResults } from './PatientSearchResults';
 
 interface Props {
     view: ResultsView;
-    stage: StageView | null;
+    synthesisView: SynthesisView | null;
     synthesis: ReactNode;
     selectedTab: ResultTab;
     isPassagesExpanded: boolean;
@@ -21,16 +21,17 @@ interface Props {
 
 /** The results, with the synthesis above them once it is under way rather than only offered. */
 export function PatientSearchResultsSection(props: Props): React.JSX.Element {
-    const isStageOnTop = props.stage !== null && props.stage.kind !== StageKind.Launch;
+    const isSynthesisViewOnTop =
+        props.synthesisView !== null && props.synthesisView.kind !== SynthesisPhase.Launch;
 
     return (
         <>
-            {isStageOnTop ? props.synthesis : null}
+            {isSynthesisViewOnTop ? props.synthesis : null}
             <PatientSearchResults
                 view={props.view}
                 selectedTab={props.selectedTab}
                 isPassagesExpanded={props.isPassagesExpanded}
-                synthesis={isStageOnTop ? null : props.synthesis}
+                synthesis={isSynthesisViewOnTop ? null : props.synthesis}
                 onSelectTab={props.onSelectTab}
                 onToggleExpanded={props.onToggleExpanded}
                 onOpenPassage={props.onOpenPassage}

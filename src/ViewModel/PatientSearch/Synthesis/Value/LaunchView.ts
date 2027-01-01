@@ -1,8 +1,8 @@
-import { StageKind } from './StageKind';
+import { SynthesisPhase } from '../../Value/SynthesisPhase';
 
 /** The offer: what would be summarised, from which sources, and about how long it takes. */
 export class LaunchView {
-    public readonly kind = StageKind.Launch;
+    public readonly kind = SynthesisPhase.Launch;
 
     public constructor(
         public readonly title: string,

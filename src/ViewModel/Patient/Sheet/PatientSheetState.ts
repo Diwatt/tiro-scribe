@@ -84,7 +84,7 @@ export class PatientSheetState {
         this.appRouter.open(RoutePath.IDENTIFICATION, { encounterUuid: lastEncounter.encounter.getUuid() });
     }
 
-    public openSubjectSearch(): void {
+    public openPatientSearch(): void {
         if (this.patientUuid === null) {
             return;
         }

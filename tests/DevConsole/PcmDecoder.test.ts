@@ -80,6 +80,14 @@ describe('PcmDecoder', () => {
             expect(Array.from(pcm)).toEqual([0.5, 0]);
         });
 
+        it('wraps a WAV without a data chunk in an AudioIngestException', () => {
+            const decoder = new PcmDecoder(createLogger(), new PcmSampleConverter());
+            const headerOnly = Uint8Array.from([82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69]);
+
+            expect(() => decoder.decode(headerOnly, '/audio/header.wav')).toThrow(AudioIngestException);
+            expect(() => decoder.decode(headerOnly, '/audio/header.wav')).toThrow('WAV file has no data chunk');
+        });
+
         it('rejects bytes that are neither WAV nor a raw PCM extension', () => {
             const decoder = new PcmDecoder(createLogger(), new PcmSampleConverter());
             const unknownBytes = Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);

@@ -1,8 +1,9 @@
-import type { DiarizationCalibration } from './Value/DiarizationCalibration';
-import type { PhraseVoiceprint, VoiceprintVector } from './Value/PhraseVoiceprint';
-import { VoiceAssignment } from './Value/VoiceAssignment';
-import { VoiceSplit } from './Value/VoiceSplit';
 import { TwoVoiceClusterer } from './TwoVoiceClusterer';
+import type { DiarizationCalibration } from './Value/DiarizationCalibration';
+import type { PhraseVoiceprint } from './Value/PhraseVoiceprint';
+import { VoiceAssignment } from './Value/VoiceAssignment';
+import { VoiceprintVector } from './Value/VoiceprintVector';
+import { VoiceSplit } from './Value/VoiceSplit';
 
 /**
  * VoiceSplitter - splits the encounter's phrases across its own voices,
@@ -11,26 +12,6 @@ import { TwoVoiceClusterer } from './TwoVoiceClusterer';
  * split; two centroids too close mean one voice and the split is not forced.
  */
 export class VoiceSplitter {
-    /** The normalized mean of the given vectors, null when there is none. */
-    public static getNormalizedMean(vectors: readonly VoiceprintVector[]): VoiceprintVector | null {
-        if (vectors.length === 0) {
-            return null;
-        }
-        const nbDimensions = vectors[0].length;
-        const mean = new Array<number>(nbDimensions).fill(0);
-        for (const vector of vectors) {
-            for (let dimension = 0; dimension < nbDimensions; dimension += 1) {
-                mean[dimension] += vector[dimension];
-            }
-        }
-        const norm = Math.sqrt(mean.reduce((sum, value) => sum + value * value, 0));
-        if (norm === 0) {
-            return mean;
-        }
-
-        return mean.map((value) => value / norm);
-    }
-
     /** Splits the phrase voiceprints across the encounter's voices; the
      * voiced speech of each phrase gates which voiceprints are reliable
      * enough to shape the split. */
@@ -64,10 +45,10 @@ export class VoiceSplitter {
                 return new VoiceAssignment(0, 0, 0.5, 0);
             }
             if (centroids.length === 1) {
-                return new VoiceAssignment(0, VoiceSplitter.getDotProduct(vector, centroids[0]), 1, 0);
+                return new VoiceAssignment(0, vector.getCosine(centroids[0]), 1, 0);
             }
-            const similarity0 = VoiceSplitter.getDotProduct(vector, centroids[0]);
-            const similarity1 = VoiceSplitter.getDotProduct(vector, centroids[1]);
+            const similarity0 = vector.getCosine(centroids[0]);
+            const similarity1 = vector.getCosine(centroids[1]);
 
             return new VoiceAssignment(
                 VoiceSplitter.getWinningSide(similarity0, similarity1),
@@ -83,7 +64,7 @@ export class VoiceSplitter {
         calibration: DiarizationCalibration,
     ): readonly VoiceprintVector[] {
         if (eligibleVectors.length === 1) {
-            const centroid = VoiceSplitter.getNormalizedMean(eligibleVectors);
+            const centroid = VoiceprintVector.mean(eligibleVectors);
 
             return centroid === null ? [] : [centroid];
         }
@@ -97,9 +78,7 @@ export class VoiceSplitter {
     ): readonly VoiceprintVector[] {
         const centroids: VoiceprintVector[] = [];
         for (let nbVoice = 0; nbVoice < 2; nbVoice += 1) {
-            const centroid = VoiceSplitter.getNormalizedMean(
-                eligibleVectors.filter((_, index) => sides[index] === nbVoice),
-            );
+            const centroid = VoiceprintVector.mean(eligibleVectors.filter((_, index) => sides[index] === nbVoice));
             if (centroid !== null) {
                 centroids.push(centroid);
             }
@@ -115,26 +94,17 @@ export class VoiceSplitter {
         eligibleVectors: readonly VoiceprintVector[],
         calibration: DiarizationCalibration,
     ): readonly VoiceprintVector[] {
-        const allVoiceCentroid = VoiceSplitter.getNormalizedMean(eligibleVectors);
+        const allVoiceCentroid = VoiceprintVector.mean(eligibleVectors);
         if (allVoiceCentroid === null) {
             return [];
         }
         const sides = TwoVoiceClusterer.getClusterSides(eligibleVectors);
         const centroids = VoiceSplitter.determineCentroidsPerSide(eligibleVectors, sides);
-        if (centroids.length < 2 || VoiceSplitter.getDotProduct(centroids[0], centroids[1]) >= calibration.monoSpeakerAbove) {
+        if (centroids.length < 2 || centroids[0].getCosine(centroids[1]) >= calibration.monoSpeakerAbove) {
             return [allVoiceCentroid];
         }
 
         return centroids;
-    }
-
-    private static getDotProduct(left: VoiceprintVector, right: VoiceprintVector): number {
-        let sum = 0;
-        for (let dimension = 0; dimension < left.length; dimension += 1) {
-            sum += left[dimension] * right[dimension];
-        }
-
-        return sum;
     }
 
     /** Rebuilds the flipped phrases on the majority voice their neighbourhood
@@ -152,7 +122,12 @@ export class VoiceSplitter {
         return assignments.map((assignment, index) =>
             smoothedSides[index] === assignment.voiceIndex
                 ? assignment
-                : new VoiceAssignment(smoothedSides[index], assignment.similarity, assignment.confidence, assignment.margin),
+                : new VoiceAssignment(
+                      smoothedSides[index],
+                      assignment.similarity,
+                      assignment.confidence,
+                      assignment.margin,
+                  ),
         );
     }
 

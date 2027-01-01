@@ -6,7 +6,7 @@ import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { ErrorMessage } from '@/Exception';
 import {
-    EncounterProsodyReader,
+    EncounterProsodyMeasurer,
     ProsodyMeasureKind,
     VoiceActivityTrace,
     type EncounterProsodyMeasurement,
@@ -22,15 +22,15 @@ import { SpeakerProsodySummary } from './Value/SpeakerProsodySummary';
  */
 export class EncounterProsodyExporter {
     public constructor(
-        private readonly turnProsodyMetricsRepository: TurnProsodyRecordRepository,
+        private readonly turnProsodyRecordRepository: TurnProsodyRecordRepository,
         private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
-        private readonly prosodyReader: EncounterProsodyReader,
+        private readonly prosodyMeasurer: EncounterProsodyMeasurer,
         private readonly logger: AppLogger,
     ) {}
 
     public async exportSection(encounter: Encounter, speechTurns: readonly SpeechTurn[]) {
         const encounterId = encounter.getUuid();
-        const rows = await this.turnProsodyMetricsRepository.findByEncounter(encounterId);
+        const rows = await this.turnProsodyRecordRepository.findByEncounter(encounterId);
         const acousticQuality = await this.acousticQualityRepository.findByEncounter(encounterId);
         const measurement = this.readMeasurement(encounter, rows, speechTurns, acousticQuality);
 
@@ -49,7 +49,7 @@ export class EncounterProsodyExporter {
         try {
             const trace = VoiceActivityTrace.fromJson(acousticQuality?.getVoiceActivityIntervals() ?? null);
 
-            return this.prosodyReader.read(encounter, rows, speechTurns, trace);
+            return this.prosodyMeasurer.read(encounter, rows, speechTurns, trace);
         } catch (error) {
             this.logger.warn('[EncounterProsodyExporter] prosody reading failed, measures left empty', {
                 message: ErrorMessage.describe(error),
@@ -157,7 +157,7 @@ Container.register(
         new EncounterProsodyExporter(
             Container.get(TurnProsodyRecordRepository),
             Container.get(EncounterAcousticQualityRepository),
-            Container.get(EncounterProsodyReader),
+            Container.get(EncounterProsodyMeasurer),
             Container.get(AppLogger),
         ),
 );

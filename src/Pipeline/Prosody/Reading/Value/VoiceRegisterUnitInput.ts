@@ -1,5 +1,5 @@
 /**
- * VoiceRegisterUnitInput - the per-turn facts one registry decision reads:
+ * VoiceRegisterUnitInput - the per-turn facts one register decision reads:
  * phonation time and syllable count for tempo, pause durations for the cuts,
  * pitch variation for modulation, voice periodicity for the regularity badge.
  */

@@ -1,5 +1,5 @@
 import type { EvolutionSearchResult } from './EvolutionSearchResult';
-import type { TranscriptSearchResult } from './TranscriptSearchResult';
+import type { PassageCollection } from './PassageCollection';
 
 /**
  * PatientSearchResult - one patient search pass: the ranked passages of the
@@ -8,7 +8,7 @@ import type { TranscriptSearchResult } from './TranscriptSearchResult';
  */
 export class PatientSearchResult {
     public constructor(
-        public readonly passages: TranscriptSearchResult,
+        public readonly passages: PassageCollection,
         public readonly evolution: EvolutionSearchResult,
     ) {}
 }

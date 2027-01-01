@@ -1,10 +1,10 @@
 import type { ProsodyMeasureKind, VoiceRegisterDistribution } from '@/Pipeline';
 import type { HabitBasis } from './HabitBasis';
+import type { UnchangedAspectView } from './UnchangedAspectView';
 import type { VoiceChangeView } from './VoiceChangeView';
 import { VoiceComparisonVerdict } from './VoiceComparisonVerdict';
 import type { VoiceHeadline } from './VoiceHeadline';
 import type { VoiceMeasureValue } from './VoiceMeasureValue';
-import type { VoiceUsualAspectView } from './VoiceUsualAspectView';
 
 /** The encounter against the patient's habit: what changes (strongest first), what stays usual and the opening sentence. */
 export class ComparedVoiceView {
@@ -12,11 +12,11 @@ export class ComparedVoiceView {
 
     public constructor(
         public readonly changes: readonly VoiceChangeView[],
-        public readonly usualAspects: readonly VoiceUsualAspectView[],
+        public readonly usualAspects: readonly UnchangedAspectView[],
         public readonly headline: VoiceHeadline,
         public readonly basis: HabitBasis,
         public readonly measures: readonly VoiceMeasureValue[],
-        public readonly voiceRegistries: VoiceRegisterDistribution | null = null,
+        public readonly voiceRegisterDistribution: VoiceRegisterDistribution | null = null,
     ) {}
 
     public findChange(kind: ProsodyMeasureKind): VoiceChangeView | null {

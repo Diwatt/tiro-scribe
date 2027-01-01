@@ -11,7 +11,7 @@ import { RoutePath } from '@/Navigation';
 import { DatabaseKeyCipher, type DatabaseKeyfileContent, DatabaseKeyfileStore, RecoveryCode } from '@/Security';
 import { OnboardingSchema } from '@/ViewModel/Onboarding/OnboardingSchema';
 import { AppStartup, StartupState } from '../AppStartup';
-import { VaultRecoveryState } from '../Recovery/VaultRecoveryState';
+import { BrokenVaultState } from '../Recovery/BrokenVaultState';
 import { KitRecoveryPresenter } from './KitRecoveryPresenter';
 import { KitCodeResult } from './Value/KitCodeResult';
 import type { KitCodeView } from './Value/KitCodeView';
@@ -40,7 +40,7 @@ export class KitRecoveryState {
         private readonly keyEncryption: DatabaseKeyCipher,
         private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
-        private readonly orphanVaultReset: VaultRecoveryState,
+        private readonly orphanVaultReset: BrokenVaultState,
         private readonly presenter: KitRecoveryPresenter,
     ) {
         this.codeView$ = computed(() => this.presenter.getCodeView(this.code$.get(), this.codeResult$.get()));
@@ -257,7 +257,7 @@ Container.register(
             Container.get(DatabaseKeyCipher),
             Container.get(AppStartup),
             Container.get(AppRouter),
-            Container.get(VaultRecoveryState),
+            Container.get(BrokenVaultState),
             Container.get(KitRecoveryPresenter),
         ),
 );

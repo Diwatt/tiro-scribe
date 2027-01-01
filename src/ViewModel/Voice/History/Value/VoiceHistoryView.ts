@@ -4,14 +4,14 @@ import type { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/Voic
 import type { AspectView } from './AspectView';
 import type { HabitProgressView } from './HabitProgressView';
 import type { MeasureView } from './MeasureView';
-import type { SubjectHeadingView } from './SubjectHeadingView';
+import type { PatientHeadingView } from './PatientHeadingView';
 import type { TimelineView } from './TimelineView';
 
 /** The "voice over time" screen model: the patient heading, the headline
  * card, the encounter timeline and one row per aspect of the voice. */
 export class VoiceHistoryView {
     public constructor(
-        public readonly heading: SubjectHeadingView,
+        public readonly heading: PatientHeadingView,
         public readonly headline: VoiceHeadline,
         /** Null once the habit exists, or when the read encounter is set aside. */
         public readonly progress: HabitProgressView | null,

@@ -119,13 +119,13 @@ const buildLoader = (options: { encryptedAudioPresence?: unknown } = {}): Encoun
     );
 };
 
-const getNumberedSubject = (loaded: LoadedEncounter): NumberedPatient => {
-    const subject = loaded.attributedSubject.subject;
-    if (!(subject instanceof NumberedPatient)) {
+const getNumberedPatient = (loaded: LoadedEncounter): NumberedPatient => {
+    const patient = loaded.attributedPatient.patient;
+    if (!(patient instanceof NumberedPatient)) {
         throw new Error('Expected a numbered subject');
     }
 
-    return subject;
+    return patient;
 };
 
 const getWrittenSummary = (loaded: { summary: { verdict: SummaryVerdict; summary?: EncounterSummary } }) => {
@@ -252,7 +252,7 @@ describe('EncounterSheetLoader', () => {
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
         expect(patientRepositoryMock.getCreationRank).toHaveBeenCalledWith('patient-a');
-        expect(getNumberedSubject(loaded).patientRank).toBe(4);
+        expect(getNumberedPatient(loaded).patientRank).toBe(4);
     });
 
     it('leaves no subject when the encounter has no patient', async () => {
@@ -263,7 +263,7 @@ describe('EncounterSheetLoader', () => {
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
         expect(patientRepositoryMock.getCreationRank).not.toHaveBeenCalled();
-        expect(loaded.attributedSubject.subject).toBeNull();
+        expect(loaded.attributedPatient.patient).toBeNull();
     });
 
     it('leaves no subject when the patient row is missing', async () => {
@@ -274,7 +274,7 @@ describe('EncounterSheetLoader', () => {
 
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
-        expect(loaded.attributedSubject.subject).toBeNull();
+        expect(loaded.attributedPatient.patient).toBeNull();
     });
 
     it('leaves no subject when the patient rank cannot be read', async () => {
@@ -286,7 +286,7 @@ describe('EncounterSheetLoader', () => {
 
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
-        expect(loaded.attributedSubject.subject).toBeNull();
+        expect(loaded.attributedPatient.patient).toBeNull();
     });
 
     it('reads the subject by the memorable label of its patient', async () => {
@@ -300,9 +300,9 @@ describe('EncounterSheetLoader', () => {
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
         expect(patientRepositoryMock.findOne).toHaveBeenCalledWith({ uuid: 'patient-a' });
-        expect(loaded.attributedSubject.subject).toBeInstanceOf(NamedPatient);
-        expect((loaded.attributedSubject.subject as NamedPatient).label).toBe("L'homme aux loups");
-        expect(loaded.attributedSubject.subject?.verdict).toBe(EncounterPatientVerdict.Named);
+        expect(loaded.attributedPatient.patient).toBeInstanceOf(NamedPatient);
+        expect((loaded.attributedPatient.patient as NamedPatient).label).toBe("L'homme aux loups");
+        expect(loaded.attributedPatient.patient?.verdict).toBe(EncounterPatientVerdict.Named);
     });
 
     it('keeps the numbered subject when the memorable label is blank', async () => {
@@ -314,7 +314,7 @@ describe('EncounterSheetLoader', () => {
 
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
-        expect(getNumberedSubject(loaded).patientRank).toBe(4);
+        expect(getNumberedPatient(loaded).patientRank).toBe(4);
     });
 
     it('exposes the encounter rank its patient reached', async () => {
@@ -327,7 +327,7 @@ describe('EncounterSheetLoader', () => {
 
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
-        expect(loaded.attributedSubject.rank).toBe(12);
+        expect(loaded.attributedPatient.rank).toBe(12);
     });
 
     it('keeps empty turns when the encounter has no transcription yet', async () => {

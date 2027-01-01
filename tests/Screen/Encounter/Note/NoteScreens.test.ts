@@ -1,10 +1,10 @@
 import { Localization } from '@/Localization';
 import { ComparisonScreen } from '@/Screen/Encounter/Note/ComparisonScreen';
-import { DraftScreen } from '@/Screen/Encounter/Note/DraftScreen';
+import { NoteScreen } from '@/Screen/Encounter/Note/NoteScreen';
 import { ComparisonKind } from '@/ViewModel/Encounter/Note/Value/ComparisonKind';
 import { ComparisonResultView } from '@/ViewModel/Encounter/Note/Value/ComparisonResultView';
 import { ComparisonStatusView } from '@/ViewModel/Encounter/Note/Value/ComparisonStatusView';
-import { DraftView } from '@/ViewModel/Encounter/Note/Value/DraftView';
+import { NoteView } from '@/ViewModel/Encounter/Note/Value/NoteView';
 import { MatchedNoteView } from '@/ViewModel/Encounter/Note/Value/MatchedNoteView';
 import { SaidPassageView } from '@/ViewModel/Encounter/Note/Value/SaidPassageView';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../../helpers/renderTree';
@@ -13,9 +13,9 @@ const LL = new Localization().getLL();
 const press = (element: { props: Record<string, unknown> } | undefined): void =>
     (element?.props.onPress as () => void)();
 
-describe('DraftScreen', () => {
+describe('NoteScreen', () => {
     const render = (text: string, hasComparison = true, handlers = {}): unknown =>
-        expandTree(DraftScreen({ view: new DraftView('Lotus', hasComparison), text, ...handlers }));
+        expandTree(NoteScreen({ view: new NoteView('Lotus', hasComparison), text, ...handlers }));
 
     it('shows the encounter, the saved state and the encrypted footnote', () => {
         const texts = collectText(render('A note'));

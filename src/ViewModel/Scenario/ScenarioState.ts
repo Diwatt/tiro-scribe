@@ -175,7 +175,7 @@ export class ScenarioState {
 
     /** At most one enrollment in flight: a reload or the enroll action joins it. */
     private async enrollPackTherapist(): Promise<void> {
-        const sample = this.pack?.practitionerSample ?? null;
+        const sample = this.pack?.therapistSample ?? null;
         if (sample === null) {
             return;
         }
@@ -183,7 +183,7 @@ export class ScenarioState {
         await this.enrollment;
     }
 
-    /** Enrolls the pack's practitioner voice after the view is published: its
+    /** Enrolls the pack's therapist voice after the view is published: its
      * windows queue behind the pipeline jobs on the shared native worker. */
     private async runEnrollment(sample: TherapistSample): Promise<void> {
         this.failureMessage = null;

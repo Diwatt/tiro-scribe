@@ -1,10 +1,10 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { type MergedRank, ReciprocalRankMerger } from '@/Search';
+import type { Passage } from './Value/Passage';
+import { PassageCollection } from './Value/PassageCollection';
 import type { SearchCandidate } from './Value/SearchCandidate';
 import type { SearchCandidateCollection } from './Value/SearchCandidateCollection';
-import type { TranscriptSearchHit } from './Value/TranscriptSearchHit';
-import { TranscriptSearchResult } from './Value/TranscriptSearchResult';
 
 /**
  * PassageRanker - the Passages tab of a patient search: the dense and lexical
@@ -20,12 +20,12 @@ export class PassageRanker {
         candidates: SearchCandidateCollection,
         encounters: readonly Encounter[],
         topK: number,
-    ): TranscriptSearchResult {
+    ): PassageCollection {
         const mergedRanks = PassageRanker.getMergedRanks(candidates, topK);
         const patientIdByEncounterId = PassageRanker.getPatientIdByEncounterId(encounters);
         const hits = this.getHits(mergedRanks, candidates, patientIdByEncounterId, topK);
 
-        return new TranscriptSearchResult(hits, candidates.getNbChunks(), candidates.getNbEncounters());
+        return new PassageCollection(hits, candidates.getNbChunks(), candidates.getNbEncounters());
     }
 
     private static getMergedRanks(candidates: SearchCandidateCollection, topK: number): MergedRank[] {
@@ -48,10 +48,10 @@ export class PassageRanker {
         candidate: SearchCandidate,
         rrfScore: number,
         patientIdByEncounterId: ReadonlyMap<string, string | null>,
-    ): TranscriptSearchHit {
+    ): Passage {
         const patientId = patientIdByEncounterId.get(candidate.chunk.getEncounterId()) ?? null;
 
-        return candidate.toHit(patientId, rrfScore);
+        return candidate.toPassage(patientId, rrfScore);
     }
 
     private getHits(
@@ -59,8 +59,8 @@ export class PassageRanker {
         candidates: SearchCandidateCollection,
         patientIdByEncounterId: ReadonlyMap<string, string | null>,
         topK: number,
-    ): TranscriptSearchHit[] {
-        const hits: TranscriptSearchHit[] = [];
+    ): Passage[] {
+        const hits: Passage[] = [];
         for (const mergedRank of mergedRanks) {
             if (hits.length >= topK) {
                 break;

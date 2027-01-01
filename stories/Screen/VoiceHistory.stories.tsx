@@ -4,10 +4,10 @@ import utc from 'dayjs/plugin/utc';
 import { Localization } from '../../src/Localization';
 import {
     EncounterComparabilityIssue,
+    HabitRange,
     HabitStatus,
     ProsodyMeasureKind,
     VoiceHistory,
-    VoiceHistoryBand,
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '../../src/Pipeline';
@@ -32,13 +32,13 @@ const display = new VoiceHistoryPresenter(
     new EarlierEncounterFormatter(localization),
     new EarlierValueComparator(),
 );
-const SUBJECT = new NamedPatient('patient-2', 'Subject 2');
+const PATIENT = new NamedPatient('patient-2', 'Subject 2');
 
 /** One invented point a week from 2 September, the last one being the read encounter. */
 const seriesOf = (
     kind: ProsodyMeasureKind,
     values: readonly number[],
-    band: VoiceHistoryBand | null,
+    band: HabitRange | null,
     excludedIndexes: readonly number[] = [],
 ): VoiceHistorySeries =>
     new VoiceHistorySeries(
@@ -60,7 +60,7 @@ const seriesOf = (
 
 const viewOf = (series: VoiceHistorySeries[], status: HabitStatus) =>
     display.getView(
-        SUBJECT,
+        PATIENT,
         new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current'),
     );
 
@@ -69,25 +69,25 @@ const ESTABLISHED = viewOf(
         seriesOf(
             ProsodyMeasureKind.MedianPitch,
             [154, 158, 150, 155, 149, 190, 153, 156, 154, 160, 182, 184, 120, 186],
-            new VoiceHistoryBand(140, 170),
+            new HabitRange(140, 170, 155, 4.05),
             [5, 12],
         ),
         seriesOf(
             ProsodyMeasureKind.LongPauses,
             [0.8, 0.7, 0.9, 0.8, 0.7, 2, 0.9, 0.8, 0.7, 0.9, 1, 1.7, 2, 1.8],
-            new VoiceHistoryBand(0.4, 1.3),
+            new HabitRange(0.4, 1.3, 0.85, 0.122),
             [5, 12],
         ),
         seriesOf(
             ProsodyMeasureKind.ArticulationRate,
             [4.6, 4.5, 4.7, 4.6, 4.8, 4, 4.5, 4.6, 4.7, 4.6, 4.5, 4.7, 4, 4.6],
-            new VoiceHistoryBand(3.9, 5.3),
+            new HabitRange(3.9, 5.3, 4.6, 0.189),
             [5, 12],
         ),
         seriesOf(
             ProsodyMeasureKind.VoicePeriodicity,
             [12, 12.3, 11.9, 12.1, 12.4, 8, 12, 12.2, 11.8, 12.1, 12, 12.3, 9, 12.1],
-            new VoiceHistoryBand(10.5, 13.5),
+            new HabitRange(10.5, 13.5, 12, 0.405),
             [5, 12],
         ),
     ],

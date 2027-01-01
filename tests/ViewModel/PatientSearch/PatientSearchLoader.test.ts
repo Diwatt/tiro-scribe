@@ -6,7 +6,7 @@ import { PatientSearchLoader } from '@/ViewModel/PatientSearch/PatientSearchLoad
 
 const ENCOUNTER = new Encounter({ therapistId: 'therapist-1', uuid: 'enc-1', patientId: 'patient-1' });
 
-const SUBJECT = new NamedPatient('patient-1', 'Subject Lotus');
+const PATIENT = new NamedPatient('patient-1', 'Subject Lotus');
 
 const makeLoader = (patientUuids: readonly string[]) => {
     const patientRepository = {
@@ -18,7 +18,7 @@ const makeLoader = (patientUuids: readonly string[]) => {
     const loader = new PatientSearchLoader(
         patientRepository as unknown as PatientRepository,
         encounterRepository as unknown as EncounterRepository,
-        { readFor: async () => SUBJECT } as unknown as PatientIdentityReader,
+        { readFor: async () => PATIENT } as unknown as PatientIdentityReader,
     );
 
     return { loader, encounterRepository };
@@ -28,7 +28,7 @@ describe('PatientSearchLoader', () => {
     it('returns the existing subject and its encounters', async () => {
         const { loader, encounterRepository } = makeLoader(['patient-1']);
 
-        await expect(loader.load('patient-1')).resolves.toEqual({ subject: SUBJECT, encounters: [ENCOUNTER] });
+        await expect(loader.load('patient-1')).resolves.toEqual({ patient: PATIENT, encounters: [ENCOUNTER] });
         expect(encounterRepository.findByPatient).toHaveBeenCalledWith('patient-1');
     });
 

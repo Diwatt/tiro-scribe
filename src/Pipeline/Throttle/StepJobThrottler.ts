@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import type { ExecutionMode } from '@/Entity/Value/ExecutionMode';
-import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import { CooldownCalibrationRepository } from '@/Repository/CooldownCalibrationRepository';
 import { StepDurationCalibrationRepository } from '@/Repository/StepDurationCalibrationRepository';
 import type { Clock } from '../Clock';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
@@ -160,7 +160,7 @@ export class StepJobThrottler {
     }
 
     /** The loaded calibration seeds the learning; null starts neutral. */
-    public restoreCalibration(calibration: AdaptiveDutyCycleCalibration | null): void {
+    public restoreCalibration(calibration: CooldownCalibration | null): void {
         this.learnedCalibration = LearnedCalibration.fromCalibration(calibration);
     }
 
@@ -173,7 +173,7 @@ export class StepJobThrottler {
 
     /** The learned calibration as the persisted entity, stamped with this
      * device identity. */
-    public getCalibration(): AdaptiveDutyCycleCalibration {
+    public getCalibration(): CooldownCalibration {
         return this.learnedCalibration.toCalibration(
             this.learning.calibrationRepository.getModelId(),
             this.learning.calibrationRepository.getPlatform(),
@@ -320,7 +320,7 @@ Container.register(
             new CooldownLearning(
                 Container.get(Calculator),
                 Container.get(RatioAdjuster),
-                Container.get(AdaptiveDutyCycleCalibrationRepository),
+                Container.get(CooldownCalibrationRepository),
                 Container.get(StepDurationCalibrationRepository),
                 Container.factory(PassAccumulator),
             ),

@@ -49,7 +49,7 @@ const policyWith = (overrides: Partial<Record<string, number>> = {}): ProsodyMea
             resolution.trackPadding,
         ),
         new RegisterThreshold(
-            overrides.minRegistryPhonationMs ?? register.minRegistryPhonationMs,
+            overrides.minRegisterPhonationMs ?? register.minRegisterPhonationMs,
             overrides.fragmentedPauseRatio ?? register.fragmentedPauseRatio,
             overrides.activatedMinArticulationRate ?? register.activatedMinArticulationRate,
             overrides.activatedMinPitchVariabilitySt ?? register.activatedMinPitchVariabilitySt,
@@ -81,7 +81,7 @@ describe('ProsodyMeasurePolicy', () => {
         expect(policy.curveResolution.minArticulationScaleMax).toBe(8);
         expect(policy.curveResolution.articulationPadding).toBe(1);
         expect(policy.curveResolution.trackPadding).toBe(10);
-        expect(policy.registerThreshold.minRegistryPhonationMs).toBe(500);
+        expect(policy.registerThreshold.minRegisterPhonationMs).toBe(500);
         expect(policy.registerThreshold.fragmentedPauseRatio).toBe(0.35);
         expect(policy.registerThreshold.activatedMinArticulationRate).toBe(5.5);
         expect(policy.registerThreshold.activatedMinPitchVariabilitySt).toBe(3.0);
@@ -96,12 +96,12 @@ describe('ProsodyMeasurePolicy', () => {
         expect(() => policyWith({ minVoicedMs: 0 })).toThrow('voiced speech floor');
     });
 
-    it('rejects a non-positive registry phonation floor', () => {
-        expect(() => policyWith({ minRegistryPhonationMs: 0 })).toThrow(PipelineException);
-        expect(() => policyWith({ minRegistryPhonationMs: 0 })).toThrow('registry phonation floor');
+    it('rejects a non-positive register phonation floor', () => {
+        expect(() => policyWith({ minRegisterPhonationMs: 0 })).toThrow(PipelineException);
+        expect(() => policyWith({ minRegisterPhonationMs: 0 })).toThrow('register phonation floor');
     });
 
-    it('rejects registry pause ratios outside [0, 1]', () => {
+    it('rejects register pause ratios outside [0, 1]', () => {
         expect(() => policyWith({ fragmentedPauseRatio: -0.1 })).toThrow(PipelineException);
         expect(() => policyWith({ fragmentedPauseRatio: -0.1 })).toThrow('pause ratios');
         expect(() => policyWith({ slowMinPauseRatio: 1.1 })).toThrow(PipelineException);

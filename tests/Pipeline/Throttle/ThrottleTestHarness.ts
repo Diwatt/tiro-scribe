@@ -19,9 +19,9 @@ import { SystemDeviceStateReader } from '@/Pipeline/DeviceState/SystemDeviceStat
 import type { Clock } from '@/Pipeline/Clock';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { ThermalStatusMapper } from '@/Pipeline/DeviceState/ThermalStatusMapper';
-import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
+import type { CooldownCalibrationRepository } from '@/Repository/CooldownCalibrationRepository';
 import type { StepDurationCalibrationRepository } from '@/Repository/StepDurationCalibrationRepository';
-import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
+import type { CooldownCalibration } from '@/Entity/CooldownCalibration';
 import type { StepKey } from '@/Entity/Value/StepKey';
 
 /**
@@ -264,14 +264,14 @@ export const memoryOf = (availableBytes: number, isUnderMemoryPressure = false):
 export const pressuredMemory = (): DeviceMemory => memoryOf(3_000_000_000, true);
 
 /** A profile store that never persists: load answers null, save echoes. */
-export const makeSilentAdaptiveDutyCycleCalibrationRepository = (): AdaptiveDutyCycleCalibrationRepository =>
+export const makeSilentCooldownCalibrationRepository = (): CooldownCalibrationRepository =>
     ({
         getModelId: jest.fn((): string => 'test-model'),
         getPlatform: jest.fn((): string => 'test-platform'),
-        loadCalibration: jest.fn(async (): Promise<AdaptiveDutyCycleCalibration | null> => null),
-        saveCalibration: jest.fn(async (profile: AdaptiveDutyCycleCalibration): Promise<AdaptiveDutyCycleCalibration> => profile),
+        loadCalibration: jest.fn(async (): Promise<CooldownCalibration | null> => null),
+        saveCalibration: jest.fn(async (profile: CooldownCalibration): Promise<CooldownCalibration> => profile),
         deleteCalibration: jest.fn(async (): Promise<void> => undefined),
-    }) as unknown as AdaptiveDutyCycleCalibrationRepository;
+    }) as unknown as CooldownCalibrationRepository;
 
 /** A duration store that never persists: medians stay empty, records vanish. */
 export const makeSilentStepDurationCalibrationRepository = (): StepDurationCalibrationRepository =>
@@ -292,7 +292,7 @@ export const makeStepJobThrottlerParts = (
     reserver: Reserver,
     logger: AppLogger,
     activity?: PipelineActivity,
-    repository: AdaptiveDutyCycleCalibrationRepository = makeSilentAdaptiveDutyCycleCalibrationRepository(),
+    repository: CooldownCalibrationRepository = makeSilentCooldownCalibrationRepository(),
     stepDurationRepository: StepDurationCalibrationRepository = makeSilentStepDurationCalibrationRepository(),
 ): ThrottleParts => {
     const stepJobThrottler = new StepJobThrottler(
@@ -319,5 +319,5 @@ export const makeStepJobThrottler = (
     reserver: Reserver,
     logger: AppLogger,
     activity?: PipelineActivity,
-    repository?: AdaptiveDutyCycleCalibrationRepository,
+    repository?: CooldownCalibrationRepository,
 ): StepJobThrottler => makeStepJobThrottlerParts(signals, pacePolicy, clock, reserver, logger, activity, repository).stepJobThrottler;

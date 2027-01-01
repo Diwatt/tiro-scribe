@@ -61,15 +61,15 @@ export class PatientFormatter {
     /** The name a loaded encounter's subject reads by: the label the therapist gave
      * its patient, the patient's numbered pseudonym, or the generic subject label
      * while no patient is attached. */
-    public getSubjectName(subject: EncounterPatient | null): string {
-        if (subject === null) {
+    public getPatientName(patient: EncounterPatient | null): string {
+        if (patient === null) {
             return this.localization.getLL().encounterScreen.defaultPatientName();
         }
-        if (subject.verdict === EncounterPatientVerdict.Named) {
-            return subject.label;
+        if (patient.verdict === EncounterPatientVerdict.Named) {
+            return patient.label;
         }
 
-        return this.getPseudonym(subject.patientRank);
+        return this.getPseudonym(patient.patientRank);
     }
 
     /** The two letters shown on the patient avatar: the first letter of the first
@@ -154,14 +154,14 @@ export class PatientFormatter {
      * otherwise a patient whose encounters still wait for their passes reads as analysing. */
     public getSummary(
         patientUuid: string,
-        subject: EncounterPatient | null,
+        patient: EncounterPatient | null,
         encountersNewestFirst: readonly Encounter[],
         isAnalysing: boolean,
         isNewVoice = false,
     ): PatientRowView {
         const patientList = this.localization.getLL().patientList;
         const lastEncounter = encountersNewestFirst[0];
-        const displayName = this.getSubjectName(subject);
+        const displayName = this.getPatientName(patient);
         let status = PatientStatus.None;
         if (isNewVoice) {
             status = PatientStatus.NewVoice;

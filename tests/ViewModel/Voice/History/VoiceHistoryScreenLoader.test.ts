@@ -71,7 +71,7 @@ describe('VoiceHistoryScreenLoader', () => {
 
         const loaded = await loader.load('patient-b');
 
-        expect(loaded.subject?.verdict).toBe(EncounterPatientVerdict.Numbered);
+        expect(loaded.patient?.verdict).toBe(EncounterPatientVerdict.Numbered);
         expect(loaded.history).toBe(HISTORY);
         expect(voiceHistoryLoader.load).toHaveBeenCalledWith(
             ENCOUNTER_NEW,
@@ -84,7 +84,7 @@ describe('VoiceHistoryScreenLoader', () => {
 
         const loaded = await loader.load('patient-b');
 
-        expect(loaded.subject).toEqual(new NamedPatient('patient-b', 'Marc'));
+        expect(loaded.patient).toEqual(new NamedPatient('patient-b', 'Marc'));
     });
 
     it('anchors the history on the requested encounter when one is given', async () => {

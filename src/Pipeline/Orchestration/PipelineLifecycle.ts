@@ -6,10 +6,10 @@ import { ModelInstallationAnnouncer } from '@/InferenceModel';
 import { ErrorMessage } from '@/Exception';
 import { BackgroundLeaseCoordinator } from '../Background/BackgroundLeaseCoordinator';
 import { BackgroundLeaseJournal } from '../Background/BackgroundLeaseJournal';
-import { BackgroundLeaseSession } from '../Background/BackgroundLeaseSession';
 import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
 import { AppStateObserver } from '../DeviceState/AppStateObserver';
 import { SystemClock } from '../SystemClock';
+import { BackgroundLease } from './BackgroundLease';
 import { FailedStepRetrier } from './FailedStepRetrier';
 import { PipelineBootstrapper } from './PipelineBootstrapper';
 import { ProcessingLoop } from './ProcessingLoop';
@@ -25,8 +25,8 @@ import { ProcessingSignal } from './Value/ProcessingSignal';
  */
 export class PipelineLifecycle {
     private readonly unsubscribers: Array<() => void> = [];
-    private countedLeaseSession: BackgroundLeaseSession | null = null;
-    private finalizingLeaseSession: BackgroundLeaseSession | null = null;
+    private countedLease: BackgroundLease | null = null;
+    private finalizingLease: BackgroundLease | null = null;
 
     public constructor(
         private readonly boot: PipelineBootstrapper,
@@ -46,9 +46,7 @@ export class PipelineLifecycle {
         // the finished passes count for the live grant period, or for the
         // one settling: a pass finishing after its period closed still lands
         // in that period's count, a reopened period takes the new jobs over
-        this.loop.onFinished((nbJobs: number) =>
-            (this.countedLeaseSession ?? this.finalizingLeaseSession)?.addJobs(nbJobs),
-        );
+        this.loop.onFinished((nbJobs: number) => (this.countedLease ?? this.finalizingLease)?.addJobs(nbJobs));
     }
 
     /** Fire-and-forget: subscribes to the announcement signals, runs the boot
@@ -61,11 +59,9 @@ export class PipelineLifecycle {
             this.processingSignal.recordingStatus.onRecordingStopped(() => this.resumeAfterAnnouncement()),
             this.processingSignal.modelInstallationAnnouncer.onModelInstalled(() => this.resumeAfterAnnouncement()),
             this.processingSignal.appStateObserver.onForeground(() => this.resumeAfterAnnouncement()),
-            this.backgroundGrantAccounting.leaseCoordinator.onLeaseOpened((source) =>
-                this.openBackgroundLeaseSession(source),
-            ),
+            this.backgroundGrantAccounting.leaseCoordinator.onLeaseOpened((source) => this.openBackgroundLease(source)),
             this.backgroundGrantAccounting.leaseCoordinator.onLeaseClosing((release) =>
-                this.closeBackgroundLeaseSession(release),
+                this.closeBackgroundLease(release),
             ),
         );
         this.loop.trackPendingTask(this.prepareProcessing('boot', () => this.boot.run()));
@@ -115,37 +111,37 @@ export class PipelineLifecycle {
     /** The grant period opened: the processing resumes for as long as it stays
      * open, its finished jobs counted for the report. A fresh period is a fresh
      * event: any scheduled retry dies with it, the backoff resets. */
-    private openBackgroundLeaseSession(source: string): void {
-        this.countedLeaseSession = new BackgroundLeaseSession(source, this.backgroundGrantAccounting.clock.now());
+    private openBackgroundLease(source: string): void {
+        this.countedLease = new BackgroundLease(source, this.backgroundGrantAccounting.clock.now());
         this.resumeAfterAnnouncement();
     }
 
     /** The grant period is closing: the current job finishes and the processing
      * pauses. The period keeps counting until its report lands, so a second
      * grant closing is a no-op, one report per period. */
-    private closeBackgroundLeaseSession(release: Release): void {
+    private closeBackgroundLease(release: Release): void {
         this.loop.pause();
-        const leaseSession = this.countedLeaseSession;
-        if (leaseSession == null) {
+        const lease = this.countedLease;
+        if (lease == null) {
             return;
         }
-        this.countedLeaseSession = null;
-        this.finalizingLeaseSession = leaseSession;
-        void this.finalizeBackgroundLeaseSession(leaseSession, this.backgroundGrantAccounting.clock.now(), release);
+        this.countedLease = null;
+        this.finalizingLease = lease;
+        void this.finalizeBackgroundLease(lease, this.backgroundGrantAccounting.clock.now(), release);
     }
 
     /** Fire-and-forget, the same shape as the boot and the enqueue: the feed's
      * grant closing is a synchronous notification. The report lands on idle -
      * the run harness reads the journal only after its own waitUntilIdle(). */
-    private async finalizeBackgroundLeaseSession(
-        leaseSession: BackgroundLeaseSession,
+    private async finalizeBackgroundLease(
+        lease: BackgroundLease,
         closedAtMs: number,
         release: Release,
     ): Promise<void> {
         await this.loop.waitUntilIdle();
-        this.backgroundGrantAccounting.leaseJournal.log(leaseSession.close(closedAtMs, release));
-        if (this.finalizingLeaseSession === leaseSession) {
-            this.finalizingLeaseSession = null;
+        this.backgroundGrantAccounting.leaseJournal.log(lease.close(closedAtMs, release));
+        if (this.finalizingLease === lease) {
+            this.finalizingLease = null;
         }
     }
 

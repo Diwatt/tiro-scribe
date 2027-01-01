@@ -1,6 +1,6 @@
 import type { ProjectionMatrix } from '@/Math';
 import { VectorMath } from '@/Math/VectorMath';
-import type { SpeakerVector } from './SpeakerVector';
+import type { Voiceprint } from './Value/Voiceprint';
 
 /**
  * Biocode - the persistable voice identity: the therapist carries the raw
@@ -11,8 +11,8 @@ import type { SpeakerVector } from './SpeakerVector';
 export class Biocode {
     /** The therapist's identity: the raw unit-length embedding, copied out of
      * the extraction result (the biocode owns its vector). */
-    public static of(speakerVector: SpeakerVector): Biocode {
-        return new Biocode([...speakerVector.vector], speakerVector.confidence);
+    public static of(voiceprint: Voiceprint): Biocode {
+        return new Biocode([...voiceprint.vector], voiceprint.confidence);
     }
 
     /** The patient's identity: the session centroid rotated by the master-key

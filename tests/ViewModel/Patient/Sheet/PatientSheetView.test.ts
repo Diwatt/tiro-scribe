@@ -1,6 +1,6 @@
 import { PatientSheetView } from '@/ViewModel/Patient/Sheet/Value/PatientSheetView';
 import { LastEncounterView } from '@/ViewModel/Patient/Sheet/Value/LastEncounterView';
-import { SubjectIdentityView } from '@/ViewModel/Patient/Sheet/Value/SubjectIdentityView';
+import { PatientIdentityView } from '@/ViewModel/PatientIdentity/Value/PatientIdentityView';
 
 const viewOf = (
     nbEncounters: number,
@@ -8,7 +8,7 @@ const viewOf = (
     memorableLabel: string | null = null,
 ): PatientSheetView =>
     new PatientSheetView(
-        new SubjectIdentityView('patient-a', 'Subject 1', 'S', 'recognised once'),
+        new PatientIdentityView('patient-a', 'Subject 1', 'S', 'recognised once'),
         nbEncounters,
         [],
         new LastEncounterView(lastEncounterId, '3 days ago', 'Today', ''),

@@ -8,8 +8,8 @@ import { Biocode } from '../InferenceModel/SpeakerRecognition/Biocode';
 import { CalibrationSampleQuality } from '../InferenceModel/SpeakerRecognition/CalibrationSampleQuality';
 import { ReferenceDistance } from '../InferenceModel/SpeakerRecognition/ReferenceDistance';
 import { SpeakerId } from '../InferenceModel/SpeakerRecognition/SpeakerId';
-import type { SpeakerVector } from '../InferenceModel/SpeakerRecognition/SpeakerVector';
-import { SpeakerVectorExtractor } from '../InferenceModel/SpeakerRecognition/SpeakerVectorExtractor';
+import type { Voiceprint } from '../InferenceModel/SpeakerRecognition/Value/Voiceprint';
+import { VoiceprintExtractor } from '../InferenceModel/SpeakerRecognition/VoiceprintExtractor';
 
 /**
  * VoiceCalibrator – Unified voice calibration service
@@ -22,7 +22,7 @@ export class VoiceCalibrator {
 
     public constructor(
         private readonly recorder: VoiceCalibrationRecorder,
-        private readonly speakerVectorExtractor: SpeakerVectorExtractor,
+        private readonly voiceprintExtractor: VoiceprintExtractor,
         private readonly runtime: InferenceModelRegistry,
         private readonly logger: AppLogger,
         private readonly isRealDevice: boolean,
@@ -67,10 +67,10 @@ export class VoiceCalibrator {
             this.assertUsableSample(pcm, distance);
             await this.ensureModel(SpeakerId.CAPABILITY);
 
-            const speakerVector = await this.speakerVectorExtractor.extract(pcm);
-            this.assertUsableVector(speakerVector);
+            const voiceprint = await this.voiceprintExtractor.extract(pcm);
+            this.assertUsableVector(voiceprint);
 
-            return Biocode.of(speakerVector);
+            return Biocode.of(voiceprint);
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : undefined;
             const errorStack = error instanceof Error ? error.stack : undefined;
@@ -124,8 +124,8 @@ export class VoiceCalibrator {
 
     /** A degenerate embedding is rejected everywhere: a zero or non-finite
      * biocode would poison the diarization matching silently. */
-    private assertUsableVector(speakerVector: SpeakerVector): void {
-        const vector = speakerVector.vector;
+    private assertUsableVector(voiceprint: Voiceprint): void {
+        const vector = voiceprint.vector;
         const isFiniteVector = vector.every((value) => Number.isFinite(value));
         const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
         if (vector.length === 0 || !isFiniteVector || norm < VoiceCalibrator.DEGENERATE_VECTOR_NORM_BELOW) {
@@ -143,7 +143,7 @@ Container.register(
     () =>
         new VoiceCalibrator(
             Container.get(VoiceCalibrationRecorder),
-            Container.get(SpeakerVectorExtractor),
+            Container.get(VoiceprintExtractor),
             Container.get(InferenceModelRegistry),
             Container.get(AppLogger),
             VoiceCalibrationRecorder.isRealDevice(),

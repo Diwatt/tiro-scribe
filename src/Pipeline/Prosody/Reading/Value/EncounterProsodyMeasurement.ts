@@ -2,6 +2,7 @@ import type { ProsodyAggregate } from '../../Measure/Value/ProsodyAggregate';
 import type { ProsodyMeasureKind } from '../../Measure/Value/ProsodyMeasureKind';
 import type { ProsodyTrackSet } from '../../Measure/Value/ProsodyTrackSet';
 import type { RejectedMeasure } from '../../Measure/Value/RejectedMeasure';
+import type { PauseInterval } from '../../MergedTurn/Value/PauseInterval';
 import type { EncounterTimeline } from './EncounterTimeline';
 import type { MeasureProvenance } from './MeasureProvenance';
 import type { TurnCoverage } from './TurnCoverage';
@@ -9,8 +10,9 @@ import type { VoiceRegisterDistribution } from './VoiceRegisterDistribution';
 
 /**
  * EncounterProsodyMeasurement - the acoustic measurement of one encounter,
- * before the habit comparison: measure values, rejected samples, speech counts
- * and curves. Missing samples leave a measure absent, never a zero.
+ * before the habit comparison: measure values, rejected samples, speech counts,
+ * curves and the counted long pauses with their place in the encounter.
+ * Missing samples leave a measure absent, never a zero.
  */
 export class EncounterProsodyMeasurement {
     public static readonly MILLISECONDS_PER_MINUTE = 60_000;
@@ -22,8 +24,13 @@ export class EncounterProsodyMeasurement {
         public readonly turnCoverage: TurnCoverage,
         public readonly provenance: MeasureProvenance,
         public readonly tracks: ProsodyTrackSet,
-        public readonly voiceRegistries: VoiceRegisterDistribution | null,
+        public readonly voiceRegisterDistribution: VoiceRegisterDistribution | null,
     ) {}
+
+    /** The counted long pauses of the patient, the ones behind the LongPauses rate. */
+    public getLongPauses(): readonly PauseInterval[] {
+        return this.aggregate.longPauses;
+    }
 
     public getSpokenMinutes(): number {
         return Math.floor(this.timeline.spokenMs / EncounterProsodyMeasurement.MILLISECONDS_PER_MINUTE);
@@ -42,7 +49,7 @@ export class EncounterProsodyMeasurement {
             this.turnCoverage,
             this.provenance.withAcousticQuality(signalToNoiseDb, deviceModel),
             this.tracks,
-            this.voiceRegistries,
+            this.voiceRegisterDistribution,
         );
     }
 }

@@ -65,7 +65,7 @@ All inference runs locally through **ExecuTorch** (`.pte` graphs with frozen inp
 | Embeddings (RAG) | multilingual, catalogue model TBD | 🔜 Next (J6) |
 | PII anonymization (coherent per patient) | `.pte` ExecuTorch only, zero ONNX — model TBD | 🔜 Next (ExecuTorch `.pte`) |
 
-**Patient biocode:** instead of storing a hashable speaker fingerprint, the voice vector is projected through a therapist-derived matrix (`Biocode = ProjectionMatrix × SpeakerVector`). Sessions are matched across time by cosine similarity, without ever being re-identifiable without the therapist's secret.
+**Patient biocode:** instead of storing a hashable speaker fingerprint, the voiceprint is projected through a therapist-derived matrix (`Biocode = ProjectionMatrix × Voiceprint`). Sessions are matched across time by cosine similarity, without ever being re-identifiable without the therapist's secret.
 
 **Model catalogue:** models are described by a versioned catalogue (role, id, version, files, size, sha256) distributed separately from the source tree. The app installs a model only through its role in the catalogue, never by file name.
 

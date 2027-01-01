@@ -26,7 +26,7 @@ export class EncounterPreviewView {
             when,
             source.excerpt,
             new PreviewBadge(source.isAnalysisInProgress),
-            source.subject?.patientId ?? '',
+            source.patient?.patientId ?? '',
         );
     }
 }

@@ -1,12 +1,12 @@
 import { DecimalLabel, Localization } from '@/Localization';
 import {
+    EncounterContext,
     EncounterProsodyComparison,
     HabitStatus,
     ProsodyMeasureKind,
     ProsodyTrack,
     ProsodyTrackSet,
     RecordingContext,
-    SessionContext,
     ShiftDirection,
 } from '@/Pipeline';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
@@ -40,7 +40,7 @@ const reportOf = (): EncounterProsodyComparison =>
         new ProsodyTrackSet(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK),
         new RecordingContext(null, '', ''),
         2,
-        new SessionContext(30, null, null),
+        new EncounterContext(30 * 60_000, null, null),
         [],
     );
 

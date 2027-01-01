@@ -15,11 +15,11 @@ export class NoticeFormatter {
     public getEmptyView(): NoticeView {
         const Ll = this.localization.getLL();
 
-        return new NoticeView(NoticeKind.Empty, Ll.subjectSearch.emptyTitle(), Ll.subjectSearch.emptyBody());
+        return new NoticeView(NoticeKind.Empty, Ll.patientSearch.emptyTitle(), Ll.patientSearch.emptyBody());
     }
 
     public getFailureTitle(): string {
-        return this.localization.getLL().subjectSearch.failureTitle();
+        return this.localization.getLL().patientSearch.failureTitle();
     }
 
     public getFailureView(): NoticeView {
@@ -27,8 +27,8 @@ export class NoticeFormatter {
 
         return new NoticeView(
             NoticeKind.Failure,
-            Ll.subjectSearch.failureTitle(),
-            Ll.subjectSearch.failureBody(),
+            Ll.patientSearch.failureTitle(),
+            Ll.patientSearch.failureBody(),
             Ll.shell.retry(),
         );
     }
@@ -38,9 +38,9 @@ export class NoticeFormatter {
 
         return new NoticeView(
             NoticeKind.ModelUnavailable,
-            Ll.subjectSearch.modelUnavailableTitle(),
-            Ll.subjectSearch.modelUnavailableBody(),
-            Ll.subjectSearch.openModels(),
+            Ll.patientSearch.modelUnavailableTitle(),
+            Ll.patientSearch.modelUnavailableBody(),
+            Ll.patientSearch.openModels(),
         );
     }
 
@@ -51,8 +51,8 @@ export class NoticeFormatter {
         const Ll = this.localization.getLL();
         const label =
             preparation.nbIndexedEncounters === 1
-                ? Ll.subjectSearch.partialOne({ total: preparation.nbTotalEncounters })
-                : Ll.subjectSearch.partialMany({
+                ? Ll.patientSearch.partialOne({ total: preparation.nbTotalEncounters })
+                : Ll.patientSearch.partialMany({
                       ready: preparation.nbIndexedEncounters,
                       total: preparation.nbTotalEncounters,
                   });
@@ -61,7 +61,7 @@ export class NoticeFormatter {
     }
 
     public getPreparingNotice(): PreparationView {
-        return new PreparationView(this.localization.getLL().subjectSearch.preparing(), true);
+        return new PreparationView(this.localization.getLL().patientSearch.preparing(), true);
     }
 }
 

@@ -86,7 +86,7 @@ describe('PatientSheetLoader', () => {
         const loaded = await loader.load('patient-b');
 
         expect(loaded.patientUuid).toBe('patient-b');
-        expect(loaded.subject).toEqual(new NumberedPatient('patient-b', 2));
+        expect(loaded.patient).toEqual(new NumberedPatient('patient-b', 2));
         expect(loaded.isConfirmed).toBe(true);
         expect(loaded.memorableLabel).toBeNull();
         expect(loaded.encounters.map((candidate) => candidate.encounter.getUuid())).toEqual(['enc-new', 'enc-old']);
@@ -118,7 +118,7 @@ describe('PatientSheetLoader', () => {
 
         const loaded = await loader.load('patient-b');
 
-        expect(loaded.subject).toEqual(new NumberedPatient('patient-b', 4));
+        expect(loaded.patient).toEqual(new NumberedPatient('patient-b', 4));
     });
 
     it('reads the memorable label the therapist gave the patient', async () => {

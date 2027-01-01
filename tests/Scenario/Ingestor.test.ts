@@ -18,7 +18,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TherapistRepository } from '@/Repository/TherapistRepository';
 import { ScenarioException } from '@/Scenario/Exception/ScenarioException';
 import { Ingestor } from '@/Scenario/Ingestor';
-import type { AudioEncryptor } from '@/Scenario/AudioEncryptor';
+import type { AudioFileEncryptor } from '@/Scenario/AudioFileEncryptor';
 import type { IngestJournal } from '@/Scenario/IngestJournal';
 import type { PackLocation } from '@/Scenario/PackLocation';
 import { EncryptedAudio } from '@/Scenario/Value/EncryptedAudio';
@@ -75,7 +75,7 @@ const makeHarness = (options: { ingestedIds?: string[]; therapist?: { getUuid: (
         }),
     };
     const encryptor = {
-        encrypt: jest.fn(async (sourcePath: string, sessionId: string) => {
+        encryptForSession: jest.fn(async (sourcePath: string, sessionId: string) => {
             events.push(`encrypt:${sourcePath}`);
 
             return new EncryptedAudio(`/documents/${sessionId}.dat`, 60_000);
@@ -103,7 +103,7 @@ const makeHarness = (options: { ingestedIds?: string[]; therapist?: { getUuid: (
     const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
     const packLocation = { getFilePath: jest.fn((relative: string) => `/pack/${relative}`) };
     const ingestor = new Ingestor(
-        new PackAudioSource(packLocation as unknown as PackLocation, encryptor as unknown as AudioEncryptor),
+        new PackAudioSource(packLocation as unknown as PackLocation, encryptor as unknown as AudioFileEncryptor),
         new IngestPersistence(
             encounterRepository as unknown as EncounterRepository,
             therapistRepository as unknown as TherapistRepository,
@@ -135,7 +135,7 @@ describe('Ingestor', () => {
 
         expect(result.isPaused).toBe(false);
         expect(result.nbIngestedSessions).toBe(3);
-        expect(harness.encryptor.encrypt.mock.calls.map((call) => call[0])).toEqual([
+        expect(harness.encryptor.encryptForSession.mock.calls.map((call) => call[0])).toEqual([
             '/pack/guest-1/s1.wav',
             '/pack/guest-1/s2.wav',
             '/pack/guest-2/s1.wav',
@@ -186,14 +186,14 @@ describe('Ingestor', () => {
         const result = await harness.ingestor.ingestAll(makePack(), jest.fn());
 
         expect(result.nbIngestedSessions).toBe(1);
-        expect(harness.encryptor.encrypt.mock.calls.map((call) => call[0])).toEqual(['/pack/guest-2/s1.wav']);
+        expect(harness.encryptor.encryptForSession.mock.calls.map((call) => call[0])).toEqual(['/pack/guest-2/s1.wav']);
         expect(harness.journal.add).toHaveBeenCalledTimes(1);
     });
 
     it('stops at the next session boundary when paused, and resumes without duplicating', async () => {
         const harness = makeHarness();
-        const originalEncrypt = harness.encryptor.encrypt.getMockImplementation();
-        harness.encryptor.encrypt.mockImplementationOnce(async (sourcePath: string, sessionId: string) => {
+        const originalEncrypt = harness.encryptor.encryptForSession.getMockImplementation();
+        harness.encryptor.encryptForSession.mockImplementationOnce(async (sourcePath: string, sessionId: string) => {
             harness.ingestor.pause();
 
             return originalEncrypt?.(sourcePath, sessionId) as Promise<EncryptedAudio>;
@@ -203,14 +203,14 @@ describe('Ingestor', () => {
 
         expect(paused.isPaused).toBe(true);
         expect(paused.nbIngestedSessions).toBe(1);
-        expect(harness.encryptor.encrypt).toHaveBeenCalledTimes(1);
+        expect(harness.encryptor.encryptForSession).toHaveBeenCalledTimes(1);
 
         harness.ingestor.resume();
         const resumed = await harness.ingestor.ingestAll(makePack(), jest.fn());
 
         expect(resumed.isPaused).toBe(false);
         expect(resumed.nbIngestedSessions).toBe(2);
-        expect(harness.encryptor.encrypt).toHaveBeenCalledTimes(3);
+        expect(harness.encryptor.encryptForSession).toHaveBeenCalledTimes(3);
     });
 
     it('ingests only the requested guest', async () => {
@@ -219,7 +219,7 @@ describe('Ingestor', () => {
         const result = await harness.ingestor.ingestGuest(makePack(), 'guest-2', jest.fn());
 
         expect(result.nbIngestedSessions).toBe(1);
-        expect(harness.encryptor.encrypt.mock.calls.map((call) => call[0])).toEqual(['/pack/guest-2/s1.wav']);
+        expect(harness.encryptor.encryptForSession.mock.calls.map((call) => call[0])).toEqual(['/pack/guest-2/s1.wav']);
     });
 
     it('rejects an unknown guest id', async () => {
@@ -232,6 +232,6 @@ describe('Ingestor', () => {
         const harness = makeHarness({ therapist: null });
 
         await expect(harness.ingestor.ingestAll(makePack(), jest.fn())).rejects.toThrow(ScenarioException);
-        expect(harness.encryptor.encrypt).not.toHaveBeenCalled();
+        expect(harness.encryptor.encryptForSession).not.toHaveBeenCalled();
     });
 });

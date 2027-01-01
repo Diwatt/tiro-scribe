@@ -1,6 +1,6 @@
 import { Speaker } from '@/Entity/Value/Speaker';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
-import { AnalysisStatus, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatus';
+import { AnalysisStatusView, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatusView';
 import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
 import { ModelRow, ModelRowState } from '@/ViewModel/Model/Value/ModelRow';
 import { DeviceRequirement } from '@/Service/Value/DeviceRequirement';
@@ -83,10 +83,10 @@ describe('ModelRow', () => {
     });
 });
 
-describe('AnalysisStatus', () => {
+describe('AnalysisStatusView', () => {
     it('is active only when the analysis runs now', () => {
-        expect(new AnalysisStatus(AnalysisStatusKind.Active, 'Analyzing', null).isActive()).toBe(true);
-        expect(new AnalysisStatus(AnalysisStatusKind.Waiting, 'In the queue', null).isActive()).toBe(false);
+        expect(new AnalysisStatusView(AnalysisStatusKind.Active, 'Analyzing', null).isActive()).toBe(true);
+        expect(new AnalysisStatusView(AnalysisStatusKind.Waiting, 'In the queue', null).isActive()).toBe(false);
     });
 });
 

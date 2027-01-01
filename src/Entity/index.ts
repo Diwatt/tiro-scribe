@@ -1,6 +1,6 @@
 import type { Options } from '@mikro-orm/core';
-import { AdaptiveDutyCycleCalibration } from './AdaptiveDutyCycleCalibration';
 import { AsrSegment } from './AsrSegment';
+import { CooldownCalibration } from './CooldownCalibration';
 import { Encounter } from './Encounter';
 import { EncounterAcousticQuality } from './EncounterAcousticQuality';
 import { EncounterNote } from './EncounterNote';
@@ -36,7 +36,7 @@ export const ENTITY_CLASSES: Options['entities'] = [
     EncounterAcousticQuality,
     EncounterVadTrack,
     TurnProsodyRecord,
-    AdaptiveDutyCycleCalibration,
+    CooldownCalibration,
     StepDurationCalibration,
     TranscriptChunk,
     TranscriptSearchToken,
@@ -57,7 +57,6 @@ export { MeasuredSpeechEvidence } from './Value/MeasuredSpeechEvidence';
 export { ModelDownloadTaskStatus } from './Value/ModelDownloadTaskStatus';
 export { NamedPatient } from './Value/NamedPatient';
 export { NumberedPatient } from './Value/NumberedPatient';
-export { PipelineStage } from './Value/PipelineStage';
 export { PitchMeasure } from './Value/PitchMeasure';
 export { QueueItemStatus } from './Value/QueueItemStatus';
 export { RecoveryStatus } from './Value/RecoveryStatus';
@@ -69,11 +68,11 @@ export { SummaryBlock } from './Value/SummaryBlock';
 export { TranscriptionTiming } from './Value/TranscriptionTiming';
 export { TurnProsodyMeasure } from './Value/TurnProsodyMeasure';
 export { VadProbabilityTrack } from './Value/VadProbabilityTrack';
-export { VoicedCoverage } from './Value/VoicedCoverage';
+export { VoicedFrameShare } from './Value/VoicedFrameShare';
 export { VoiceQuality } from './Value/VoiceQuality';
 export {
-    AdaptiveDutyCycleCalibration,
     AsrSegment,
+    CooldownCalibration,
     Encounter,
     EncounterAcousticQuality,
     EncounterNote,

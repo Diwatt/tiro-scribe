@@ -60,7 +60,7 @@ import type { MikroORM } from '@mikro-orm/sql';
 import type { Clock } from '@/Pipeline/Clock';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
-import { ManualClock, FakeDeviceStateReader, nominalState, makeSilentAdaptiveDutyCycleCalibrationRepository, makeStepJobThrottlerParts, type ThrottleParts } from '../Throttle/ThrottleTestHarness';
+import { ManualClock, FakeDeviceStateReader, nominalState, makeSilentCooldownCalibrationRepository, makeStepJobThrottlerParts, type ThrottleParts } from '../Throttle/ThrottleTestHarness';
 import { FakeStep, StepTestEngine, StepTestReader, StepTestVad, TestPolicyVadStep, TWO_RUN_SCRIPT, SEGMENT_MS, makeStreamChunks } from '../Step/StepTestHarness';
 
 jest.mock('secure-recorder', () => ({

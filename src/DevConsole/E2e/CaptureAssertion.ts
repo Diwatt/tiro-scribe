@@ -1,8 +1,8 @@
 import QuickCrypto, { Buffer } from 'react-native-quick-crypto';
 import { SecureRecorder } from 'secure-recorder';
 import { Container } from '@/Core/Container';
+import { WavHeader } from '@/Scenario/Value/WavHeader';
 import { AudioFileReader } from '../Ingest/AudioFileReader';
-import { WavHeader } from '../Ingest/WavHeader';
 import { AssertionResult } from './AssertionResult';
 
 /**
@@ -69,7 +69,11 @@ export class CaptureAssertion {
         const expectedSha256 = CaptureAssertion.getSha256([this.expectedData]);
         const capturedSha256 = CaptureAssertion.getSha256(this.capturedChunks);
 
-        return new AssertionResult('captureSha256', expectedSha256 === capturedSha256, `wav ${expectedSha256}, captured ${capturedSha256}`);
+        return new AssertionResult(
+            'captureSha256',
+            expectedSha256 === capturedSha256,
+            `wav ${expectedSha256}, captured ${capturedSha256}`,
+        );
     }
 
     private static getNbBytes(chunks: readonly Uint8Array[]): number {

@@ -24,7 +24,7 @@ import {
     ProsodyTrackSet,
     TurnCoverage,
 } from '@/Pipeline';
-import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
+import type { EncounterProsodyMeasurementLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyMeasurementLoader';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 
 dayjs.extend(utc);
@@ -139,7 +139,7 @@ const makeLoader = (
     return {
         loader: new PatientHabitHistoryLoader(
             { findComparableHistory, findMostRecentComparableDeviceModel } as unknown as EncounterRepository,
-            { load: read } as unknown as EncounterProsodyReadingLoader,
+            { load: read } as unknown as EncounterProsodyMeasurementLoader,
             new EncounterComparability(),
         ),
         read,

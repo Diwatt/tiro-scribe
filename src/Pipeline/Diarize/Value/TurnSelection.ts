@@ -2,7 +2,7 @@ import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { TurnVoiceprintCollection } from './TurnVoiceprintCollection';
 import type { VoiceCentroidPair, VoiceCluster } from './VoiceCentroidPair';
 import { VoiceLabel } from './VoiceLabel';
-import type { VoiceVector } from './VoiceVector';
+import type { VoiceprintVector } from './VoiceprintVector';
 
 /**
  * TurnSelection - the long turns a session-wide pass may relabel: the ones at
@@ -14,7 +14,7 @@ export class TurnSelection {
     private constructor(
         private readonly turns: readonly SpeechTurn[],
         private readonly indexes: readonly number[],
-        private readonly vectorsByIndex: ReadonlyMap<number, VoiceVector>,
+        private readonly vectorsByIndex: ReadonlyMap<number, VoiceprintVector>,
     ) {}
 
     public static of(
@@ -23,7 +23,7 @@ export class TurnSelection {
         minTurnMs: number,
     ): TurnSelection {
         const indexes: number[] = [];
-        const vectorsByIndex = new Map<number, VoiceVector>();
+        const vectorsByIndex = new Map<number, VoiceprintVector>();
         turns.forEach((turn, index) => {
             const voiceprint = voiceprints.getVector(index);
             if (voiceprint === undefined || turn.endTime - turn.startTime < minTurnMs) {
@@ -40,14 +40,14 @@ export class TurnSelection {
         return this.indexes.length;
     }
 
-    public getVectors(): readonly VoiceVector[] {
-        return this.indexes.map((index) => this.vectorsByIndex.get(index) as VoiceVector);
+    public getVectors(): readonly VoiceprintVector[] {
+        return this.indexes.map((index) => this.vectorsByIndex.get(index) as VoiceprintVector);
     }
 
-    public getVectorsWithLabel(label: string): readonly VoiceVector[] {
+    public getVectorsWithLabel(label: string): readonly VoiceprintVector[] {
         return this.indexes
             .filter((index) => (this.turns[index] as SpeechTurn).speakerLabel === label)
-            .map((index) => this.vectorsByIndex.get(index) as VoiceVector);
+            .map((index) => this.vectorsByIndex.get(index) as VoiceprintVector);
     }
 
     /** Revised labels by turn index; a turn already carrying its cluster's label stays out. */
@@ -58,7 +58,7 @@ export class TurnSelection {
         const revised = new Map<number, string>();
         for (const index of this.indexes) {
             const isTherapist =
-                centroids.getCluster(this.vectorsByIndex.get(index) as VoiceVector) === therapistCluster;
+                centroids.getCluster(this.vectorsByIndex.get(index) as VoiceprintVector) === therapistCluster;
             const label = isTherapist ? VoiceLabel.THERAPIST : VoiceLabel.PATIENT;
             if (label !== (this.turns[index] as SpeechTurn).speakerLabel) {
                 revised.set(index, label);

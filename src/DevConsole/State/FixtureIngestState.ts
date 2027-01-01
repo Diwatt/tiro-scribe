@@ -1,16 +1,17 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import { ErrorMessage } from '@/Exception';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
+import { AudioFileEncryptor } from '@/Scenario/AudioFileEncryptor';
+import { ScenarioException } from '@/Scenario/Exception/ScenarioException';
+import type { AudioEncryptionResult } from '../../Scenario/Value/AudioEncryptionResult';
 import { AudioIngestException } from '../Exception/AudioIngestException';
 import { FixtureException } from '../Exception/FixtureException';
-import { AudioFileEncryptor } from '../Ingest/AudioFileEncryptor';
 import { AudioScanner } from '../Ingest/AudioScanner';
 import { EncounterSeeder } from '../Seed/EncounterSeeder';
-import type { AudioEncryptionResult } from '../Value/AudioEncryptionResult';
 import { ConsoleNotification, NotificationKind } from '../Value/ConsoleNotification';
 import { FixtureIngestReading } from '../Value/FixtureIngestReading';
-import { ErrorMessage } from '@/Exception';
 
 /** ViewModel of the Ingest tab: scan a device directory, encrypt raw audio to .dat, seed an encounter from a .dat. */
 export class FixtureIngestState {
@@ -143,6 +144,9 @@ export class FixtureIngestState {
             if (error instanceof AudioIngestException) {
                 throw error;
             }
+            if (error instanceof ScenarioException) {
+                throw new AudioIngestException(error.message, error.code, error.originalError);
+            }
             throw new AudioIngestException(ErrorMessage.describe(error), 'UNKNOWN_ERROR');
         } finally {
             this.state$.isLoading.set(false);
@@ -170,7 +174,6 @@ export class FixtureIngestState {
                 ),
         );
     }
-
 }
 
 Container.register(

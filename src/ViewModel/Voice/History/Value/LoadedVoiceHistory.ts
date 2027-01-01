@@ -5,7 +5,7 @@ import type { VoiceHistory } from '@/Pipeline';
  * voice series up to the reference encounter. */
 export class LoadedVoiceHistory {
     public constructor(
-        public readonly subject: EncounterPatient | null,
+        public readonly patient: EncounterPatient | null,
         public readonly history: VoiceHistory,
     ) {}
 }

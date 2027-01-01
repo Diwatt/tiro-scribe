@@ -42,18 +42,18 @@ describe('Pack.fromJson', () => {
         expect(pack.guests[0]?.sessions[0]?.durationSec).toBe(1500);
     });
 
-    it('reads the optional practitioner sample', () => {
+    it('reads the optional therapist sample', () => {
         const pack = Pack.fromJson(VALID_MANIFEST);
 
-        expect(pack.practitionerSample?.file).toBe('practitioner.wav');
-        expect(pack.practitionerSample?.durationSec).toBe(45);
+        expect(pack.therapistSample?.file).toBe('practitioner.wav');
+        expect(pack.therapistSample?.durationSec).toBe(45);
     });
 
-    it('leaves the practitioner sample null when the manifest carries none', () => {
+    it('leaves the therapist sample null when the manifest carries none', () => {
         const withoutSample: unknown = { ...VALID_MANIFEST, practitionerSample: undefined };
         const pack = Pack.fromJson(withoutSample);
 
-        expect(pack.practitionerSample).toBeNull();
+        expect(pack.therapistSample).toBeNull();
     });
 
     it('accepts a bare manifest without version or packId', () => {

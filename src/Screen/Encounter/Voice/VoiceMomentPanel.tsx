@@ -1,18 +1,17 @@
 import { ChevronRight } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Panel, Tag, Text } from '@/Components';
+import { Panel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import { Tone } from '@/theme/Tone';
 import type { MomentTimelineView } from '@/ViewModel/Encounter/Sheet/Voice/Value/MomentTimelineView';
 
 interface Props {
     moments: MomentTimelineView;
-    onOpenTranscript?: () => void;
+    onOpenTranscript?: (startMs: number) => void;
 }
 
-/** When the counted events fall in the encounter. TODO(data): the sample tag goes with the real moments. */
+/** When the counted events fall in the encounter. */
 export function VoiceMomentPanel({ moments, onOpenTranscript }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
@@ -20,7 +19,6 @@ export function VoiceMomentPanel({ moments, onOpenTranscript }: Props): React.JS
         <Panel style={STYLES.panel}>
             <View style={STYLES.head}>
                 <Text style={STYLES.title}>{LL.voiceTab.momentsTitle()}</Text>
-                <Tag label={LL.sampleContent.tag()} tone={Tone.Pending} />
             </View>
             <View style={STYLES.timeline} accessible accessibilityLabel={LL.voiceTab.momentsLabel()}>
                 <View style={STYLES.track} />
@@ -34,7 +32,12 @@ export function VoiceMomentPanel({ moments, onOpenTranscript }: Props): React.JS
             </View>
             <Text style={STYLES.sentence}>{moments.sentence}</Text>
             {onOpenTranscript === undefined ? null : (
-                <Pressable onPress={onOpenTranscript} accessibilityRole="button" hitSlop={6} style={STYLES.action}>
+                <Pressable
+                    onPress={() => onOpenTranscript(moments.firstStartMs)}
+                    accessibilityRole="button"
+                    hitSlop={6}
+                    style={STYLES.action}
+                >
                     <Text style={STYLES.actionLabel}>{LL.voiceTab.momentsAction()}</Text>
                     <ChevronRight size={14} color={PaperInk.INK} strokeWidth={2.6} />
                 </Pressable>

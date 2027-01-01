@@ -23,7 +23,7 @@ import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary
 import { QueueBannerView, QueueStatusKind } from '@/ViewModel/Queue/Value/QueueBannerView';
 import { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
 import { HeadingView } from '../../src/ViewModel/Encounter/Sheet/Value/HeadingView';
-import { SubjectChipView } from '../../src/ViewModel/Encounter/Sheet/Value/SubjectChipView';
+import { PatientChipView } from '../../src/ViewModel/Encounter/Sheet/Value/PatientChipView';
 import { EncounterSheetView } from '../../src/ViewModel/Encounter/Sheet/Value/EncounterSheetView';
 import { SummaryTabView } from '../../src/ViewModel/Encounter/Sheet/Value/SummaryTabView';
 import { TranscriptTabView } from '../../src/ViewModel/Encounter/Sheet/Value/TranscriptTabView';
@@ -268,7 +268,7 @@ function ScreenStory({
 
     const view = new EncounterSheetView(
         new HeadingView(
-            new SubjectChipView(
+            new PatientChipView(
                 EncounterSample.PATIENT_NAME,
                 'patient-demo',
                 'L',

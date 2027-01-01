@@ -1,7 +1,7 @@
 import { TranscriptChunk } from '@/Entity/TranscriptChunk';
 import { Float32VectorCodec } from '@/Entity/Value/Float32VectorCodec';
 import { TranscriptChunkMatch } from '@/Repository';
-import { ChunkProvenance, PassageScore, SearchCandidate, TranscriptSearchHit } from '@/Retrieval';
+import { Passage, PassageProvenance, PassageScore, SearchCandidate } from '@/Retrieval';
 
 const chunkOf = (uuid: string): TranscriptChunk => {
     const embedding = Float32VectorCodec.encode(Float32Array.of(0.5));
@@ -37,11 +37,11 @@ describe('SearchCandidate', () => {
     it('builds the hit from the chunk bounds, the similarity, the exact flag and the fusion score', () => {
         const chunk = chunkOf('chunk-1');
 
-        const hit = new SearchCandidate(chunk, 0.8, new TranscriptChunkMatch(chunk, true)).toHit('patient-1', 0.03);
+        const hit = new SearchCandidate(chunk, 0.8, new TranscriptChunkMatch(chunk, true)).toPassage('patient-1', 0.03);
 
         expect(hit).toEqual(
-            new TranscriptSearchHit(
-                new ChunkProvenance('chunk-1', 'encounter-1', 1_000, 4_000),
+            new Passage(
+                new PassageProvenance('chunk-1', 'encounter-1', 1_000, 4_000),
                 'patient-1',
                 'texte chunk-1',
                 'patient',

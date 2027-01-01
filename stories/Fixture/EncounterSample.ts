@@ -4,6 +4,7 @@ import { Container } from '@/Core/Container';
 import { SpeakerAttribution, SpeechTurn } from '@/Entity';
 import {
     EncounterComparabilityIssue,
+    EncounterContext,
     EncounterProsodyComparison,
     HabitRange,
     HabitStatus,
@@ -15,7 +16,6 @@ import {
     ProsodyTrackSet,
     RecentMark,
     RecordingContext,
-    SessionContext,
     VoiceHistory,
     VoiceHistoryPoint,
     VoiceHistorySeries,
@@ -225,7 +225,7 @@ export class EncounterSample {
             new ProsodyTrackSet(pitch, articulation, intensity),
             new RecordingContext(30, '', ''),
             4,
-            new SessionContext(52, null, null),
+            new EncounterContext(52, null, null),
             comparabilityIssues,
         );
 

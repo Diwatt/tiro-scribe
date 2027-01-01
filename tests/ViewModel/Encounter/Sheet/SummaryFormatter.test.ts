@@ -1,7 +1,7 @@
 import { WaitReason } from '@/Pipeline';
 import { EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
-import { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
-import { PassStanding } from '@/ViewModel/Encounter/Sheet/Value/PassStanding';
+import { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
+import { PassSnapshot } from '@/ViewModel/Encounter/Sheet/Value/PassSnapshot';
 import { MissingSummary } from '@/ViewModel/Encounter/Sheet/Value/MissingSummary';
 import { WrittenSummary } from '@/ViewModel/Encounter/Sheet/Value/WrittenSummary';
 import { EncounterSummaryAction, EncounterSummaryKind } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
@@ -17,19 +17,19 @@ const localized = (label: (translation: TranslationFunctions) => string): string
     return label(localization.getTranslationFunctions(localization.getLocale()));
 };
 
-const makeStanding = (options: Partial<Record<string, unknown>> = {}): AnalysisStanding =>
-    new AnalysisStanding(
+const makeSnapshot = (options: Partial<Record<string, unknown>> = {}): AnalysisSnapshot =>
+    new AnalysisSnapshot(
         (options.isReadable as boolean) ?? true,
         (options.isVoiceMeasured as boolean) ?? true,
         (options.isSummaryWritten as boolean) ?? true,
         (options.isAudioDestroyed as boolean) ?? false,
         (options.needsVoiceConfirmation as boolean) ?? false,
         (options.hasSpeech as boolean) ?? true,
-        new PassStanding(
+        new PassSnapshot(
             (options.summaryJob as EncounterSummaryJobState) ?? EncounterSummaryJobState.Missing,
             (options.waitReason as WaitReason | null) ?? null,
             (options.isCharging as boolean) ?? false,
-            (options.progress as PassStanding['progress']) ?? null,
+            (options.progress as PassSnapshot['progress']) ?? null,
         ),
     );
 
@@ -41,7 +41,7 @@ describe('SummaryFormatter', () => {
             blocks: [],
             isComplete: true,
         });
-        const reading = display.getSummaryView(new WrittenSummary(summary), makeStanding());
+        const reading = display.getSummaryView(new WrittenSummary(summary), makeSnapshot());
 
         expect(reading.kind).toBe(EncounterSummaryKind.Ready);
         expect(reading.paragraphs).toEqual(['Le patient dort mal.', 'Il craint l\'abandon.']);
@@ -49,7 +49,7 @@ describe('SummaryFormatter', () => {
     });
 
     it('says no speech was detected when the encounter holds none', () => {
-        const reading = display.getSummaryView(new MissingSummary(), makeStanding({ hasSpeech: false }));
+        const reading = display.getSummaryView(new MissingSummary(), makeSnapshot({ hasSpeech: false }));
 
         expect(reading.kind).toBe(EncounterSummaryKind.NothingToSummarize);
         expect(reading.title).toBe(localized((translation) => translation.encounterScreen.summaryNothingTitle()));
@@ -60,14 +60,14 @@ describe('SummaryFormatter', () => {
 
     it('says there is nothing to summarize when a complete summary is empty', () => {
         const summary = new EncounterSummary({ encounterId: 'encounter-1', text: '', blocks: [], isComplete: true });
-        const reading = display.getSummaryView(new WrittenSummary(summary), makeStanding());
+        const reading = display.getSummaryView(new WrittenSummary(summary), makeSnapshot());
 
         expect(reading.kind).toBe(EncounterSummaryKind.NothingToSummarize);
         expect(reading.body).toBeNull();
     });
 
     it('offers to prepare the summary when nothing was queued', () => {
-        const reading = display.getSummaryView(new MissingSummary(), makeStanding());
+        const reading = display.getSummaryView(new MissingSummary(), makeSnapshot());
 
         expect(reading.kind).toBe(EncounterSummaryKind.OnDemand);
         expect(reading.action).toBe(EncounterSummaryAction.Prepare);
@@ -78,7 +78,7 @@ describe('SummaryFormatter', () => {
     it('reads a queued summary as being prepared', () => {
         const reading = display.getSummaryView(
             new MissingSummary(),
-            makeStanding({ summaryJob: EncounterSummaryJobState.Queued }),
+            makeSnapshot({ summaryJob: EncounterSummaryJobState.Queued }),
         );
 
         expect(reading.kind).toBe(EncounterSummaryKind.Preparing);
@@ -88,7 +88,7 @@ describe('SummaryFormatter', () => {
     it('reads a queued summary held by the charger as waiting for the next charge', () => {
         const reading = display.getSummaryView(
             new MissingSummary(),
-            makeStanding({
+            makeSnapshot({
                 summaryJob: EncounterSummaryJobState.Queued,
                 waitReason: WaitReason.ChargingRequired,
                 isCharging: false,
@@ -103,7 +103,7 @@ describe('SummaryFormatter', () => {
     it('reads a summary that exhausted its retries as failed', () => {
         const reading = display.getSummaryView(
             new MissingSummary(),
-            makeStanding({ summaryJob: EncounterSummaryJobState.Exhausted }),
+            makeSnapshot({ summaryJob: EncounterSummaryJobState.Exhausted }),
         );
 
         expect(reading.kind).toBe(EncounterSummaryKind.Failed);

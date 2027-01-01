@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { ProsodyMeasurePolicy } from '../Measure/Value/ProsodyMeasurePolicy';
 import type { ProsodyTurn } from './Value/ProsodyTurn';
-import { VoicedCoverage } from './Value/VoicedCoverage';
+import { VoicedTurnCoverage } from './Value/VoicedTurnCoverage';
 
 /**
  * VoicedCoverageMeasurer - checks whether the patient's retained turns are
@@ -15,14 +15,14 @@ export class VoicedCoverageMeasurer {
 
     public constructor(private readonly policy: ProsodyMeasurePolicy) {}
 
-    public measure(patientTurns: readonly SpeechTurn[], prosodyTurns: readonly ProsodyTurn[]): VoicedCoverage {
+    public measure(patientTurns: readonly SpeechTurn[], prosodyTurns: readonly ProsodyTurn[]): VoicedTurnCoverage {
         const nbVoicedPatientTurns = prosodyTurns.filter((turn) => turn.isVoiced()).length;
         if (patientTurns.length === 0) {
-            return new VoicedCoverage(nbVoicedPatientTurns, false);
+            return new VoicedTurnCoverage(nbVoicedPatientTurns, false);
         }
         const measuredTurns = prosodyTurns.filter((turn) => turn.isMeasured());
         if (measuredTurns.length / patientTurns.length < this.policy.coverageFloor.minMeasuredTurnRatio) {
-            return new VoicedCoverage(nbVoicedPatientTurns, false);
+            return new VoicedTurnCoverage(nbVoicedPatientTurns, false);
         }
         let totalFrames = 0;
         let voicedFrames = 0;
@@ -35,7 +35,7 @@ export class VoicedCoverageMeasurer {
         const hasSufficientCoverage =
             weightedVoicedRatio >= this.policy.coverageFloor.minVoicedRatio && voicedMs >= this.policy.coverageFloor.minVoicedMs;
 
-        return new VoicedCoverage(nbVoicedPatientTurns, hasSufficientCoverage);
+        return new VoicedTurnCoverage(nbVoicedPatientTurns, hasSufficientCoverage);
     }
 }
 

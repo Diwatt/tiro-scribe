@@ -7,7 +7,7 @@ import {
     SpeechTurn,
     TurnProsodyMeasure,
     VoiceQuality,
-    VoicedCoverage,
+    VoicedFrameShare,
 } from '@/Entity';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 
@@ -80,7 +80,7 @@ describe('TurnProsodyRecord (entity)', () => {
     it('builds a full turn row from a turn and its measure', () => {
         const turn = new SpeechTurn('turn-1', 1_000, 2_000, 'texte', 0.9, new SpeakerAttribution('patient', 1), new AsrOrigin('fr', 2));
         const measure = new TurnProsodyMeasure(
-            new VoicedCoverage(15, 0.6),
+            new VoicedFrameShare(15, 0.6),
             new PitchMeasure(185, 1.8, [1, 2, 3]),
             new IntensityMeasure(-26.3, 2.2),
             new SpeechRateMeasure(144, 17),

@@ -3,7 +3,7 @@ import { Localization } from '@/Localization';
 import type { StorageFootprint } from '@/Service/Value/StorageFootprint';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import type { LoadedSettingsProfile } from './Value/LoadedSettingsProfile';
-import { HomeView } from './Value/HomeView';
+import { SettingsView } from './Value/SettingsView';
 import { ProfileView } from './Value/ProfileView';
 import type { LoadedSettings } from './Value/LoadedSettings';
 import { SecurityView } from './Value/SecurityView';
@@ -18,8 +18,8 @@ export class SettingsPresenter {
         private readonly settingsFormatter: SettingsFormatter,
     ) {}
 
-    public getHomeView(loaded: LoadedSettings): HomeView {
-        return new HomeView(
+    public getSettingsView(loaded: LoadedSettings): SettingsView {
+        return new SettingsView(
             loaded.profile === null ? '' : this.settingsFormatter.getInitials(loaded.profile.name),
             loaded.profile === null
                 ? ''

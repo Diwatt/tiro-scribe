@@ -7,7 +7,6 @@
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
 import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
-import { PipelineStage } from '@/Entity/Value/PipelineStage';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 
@@ -94,7 +93,6 @@ export class FakeQueueItem {
         private readonly encounterId: string,
         private readonly encryptedAudioPath: string,
         private readonly step: StepKey = StepKey.Vad,
-        private readonly pipelineStage: PipelineStage = PipelineStage.Waiting,
         private readonly status: QueueItemStatus = QueueItemStatus.Pending,
     ) {
         FakeQueueItem.sequence += 1;
@@ -121,10 +119,6 @@ export class FakeQueueItem {
 
     public getStep(): StepKey {
         return this.step;
-    }
-
-    public getPipelineStage(): PipelineStage {
-        return this.pipelineStage;
     }
 
     public getStatus(): QueueItemStatus {

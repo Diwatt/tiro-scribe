@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import type { EncounterThemePresence, EvolutionSearchResult } from '@/Retrieval';
+import type { EncounterPassageCollection, EvolutionSearchResult } from '@/Retrieval';
 import { DateFormatter } from './DateFormatter';
 import { PassageFormatter } from './PassageFormatter';
 import { EvolutionEntryKind } from './Value/EvolutionEntryKind';
@@ -34,8 +34,8 @@ export class EvolutionFormatter {
         const presentPresences = result.encounters.filter((presence) => presence.isPresent);
         const title =
             presentPresences.length === 1
-                ? Ll.subjectSearch.evolutionTitleOne({ total: result.totalEncounterCount })
-                : Ll.subjectSearch.evolutionTitleMany({
+                ? Ll.patientSearch.evolutionTitleOne({ total: result.totalEncounterCount })
+                : Ll.patientSearch.evolutionTitleMany({
                       present: presentPresences.length,
                       total: result.totalEncounterCount,
                   });
@@ -56,7 +56,7 @@ export class EvolutionFormatter {
 
     private appendAbsentEntries(
         entries: EvolutionEntryView[],
-        absentPresences: readonly EncounterThemePresence[],
+        absentPresences: readonly EncounterPassageCollection[],
         encountersById: ReadonlyMap<string, Encounter>,
         isYearShown: boolean,
         Ll: TranslationFunctions,
@@ -64,7 +64,7 @@ export class EvolutionFormatter {
         if (absentPresences.length === 0) {
             return;
         }
-        const firstPresence = absentPresences[0] as EncounterThemePresence;
+        const firstPresence = absentPresences[0] as EncounterPassageCollection;
         if (absentPresences.length === 1) {
             entries.push(
                 new EvolutionEntryView(
@@ -74,13 +74,13 @@ export class EvolutionFormatter {
                     this.getEncounterDateLabel(firstPresence.encounterId, encountersById, isYearShown),
                     [],
                     null,
-                    Ll.subjectSearch.absentOne(),
+                    Ll.patientSearch.absentOne(),
                 ),
             );
 
             return;
         }
-        const lastPresence = absentPresences[absentPresences.length - 1] as EncounterThemePresence;
+        const lastPresence = absentPresences[absentPresences.length - 1] as EncounterPassageCollection;
         const firstDate = this.getEncounterDateLabel(firstPresence.encounterId, encountersById, isYearShown);
         const lastDate = this.getEncounterDateLabel(lastPresence.encounterId, encountersById, isYearShown);
         entries.push(
@@ -88,10 +88,10 @@ export class EvolutionFormatter {
                 `absent-${firstPresence.encounterId}-${lastPresence.encounterId}`,
                 EvolutionEntryKind.AbsentGroup,
                 null,
-                Ll.subjectSearch.absentRange({ first: firstDate, last: lastDate }),
+                Ll.patientSearch.absentRange({ first: firstDate, last: lastDate }),
                 [],
                 null,
-                Ll.subjectSearch.absentMany({ count: absentPresences.length }),
+                Ll.patientSearch.absentMany({ count: absentPresences.length }),
             ),
         );
     }
@@ -110,7 +110,7 @@ export class EvolutionFormatter {
     }
 
     private getEvolutionEntries(
-        presences: readonly EncounterThemePresence[],
+        presences: readonly EncounterPassageCollection[],
         encountersById: ReadonlyMap<string, Encounter>,
         expandedEncounterIds: ReadonlySet<string>,
         isYearShown: boolean,
@@ -118,7 +118,7 @@ export class EvolutionFormatter {
         Ll: TranslationFunctions,
     ): EvolutionEntryView[] {
         const entries: EvolutionEntryView[] = [];
-        const absentPresences: EncounterThemePresence[] = [];
+        const absentPresences: EncounterPassageCollection[] = [];
         for (const presence of presences) {
             if (presence.isIndexed && !presence.isPresent) {
                 absentPresences.push(presence);
@@ -145,7 +145,7 @@ export class EvolutionFormatter {
     }
 
     private getFirstLastMention(
-        presentPresences: readonly EncounterThemePresence[],
+        presentPresences: readonly EncounterPassageCollection[],
         encountersById: ReadonlyMap<string, Encounter>,
         isYearShown: boolean,
         Ll: TranslationFunctions,
@@ -159,14 +159,14 @@ export class EvolutionFormatter {
             return null;
         }
         if (range.isSingleDay()) {
-            return Ll.subjectSearch.singleMention({ date: range.firstLabel });
+            return Ll.patientSearch.singleMention({ date: range.firstLabel });
         }
 
-        return Ll.subjectSearch.firstLastMention({ first: range.firstLabel, last: range.lastLabel });
+        return Ll.patientSearch.firstLastMention({ first: range.firstLabel, last: range.lastLabel });
     }
 
     private getNotReadyEntry(
-        presence: EncounterThemePresence,
+        presence: EncounterPassageCollection,
         encountersById: ReadonlyMap<string, Encounter>,
         isYearShown: boolean,
         Ll: TranslationFunctions,
@@ -178,13 +178,13 @@ export class EvolutionFormatter {
             this.getEncounterDateLabel(presence.encounterId, encountersById, isYearShown),
             [],
             null,
-            Ll.subjectSearch.notReady(),
+            Ll.patientSearch.notReady(),
         );
     }
 
     /** The closest passage with the count of the others, or every relevant passage once the row is opened. */
     private getPresentEntry(
-        presence: EncounterThemePresence,
+        presence: EncounterPassageCollection,
         encountersById: ReadonlyMap<string, Encounter>,
         isExpanded: boolean,
         isYearShown: boolean,
@@ -195,7 +195,7 @@ export class EvolutionFormatter {
         const displayedHits = isExpanded ? presence.hits : presence.hits.slice(0, 1);
         const passageCountLabel =
             !isExpanded && presence.hits.length > 1
-                ? Ll.subjectSearch.seePassages({ count: presence.hits.length })
+                ? Ll.patientSearch.seePassages({ count: presence.hits.length })
                 : null;
 
         return new EvolutionEntryView(

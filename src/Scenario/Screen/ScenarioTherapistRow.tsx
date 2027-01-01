@@ -10,7 +10,7 @@ interface Props {
     onEnroll?: () => void;
 }
 
-/** Practitioner enrollment line of the pack: the state, and the enroll action while no voice reference exists. */
+/** Therapist enrollment line of the pack: the state, and the enroll action while no voice reference exists. */
 export function ScenarioTherapistRow({ view, isDisabled = false, onEnroll }: Props): React.JSX.Element {
     return (
         <Panel isTonal style={STYLES.panel}>

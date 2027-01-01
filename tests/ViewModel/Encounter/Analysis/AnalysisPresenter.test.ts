@@ -22,7 +22,7 @@ import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { AnalysisPresenter } from '@/ViewModel/Encounter/Analysis/AnalysisPresenter';
-import { AttachedSubject } from '@/ViewModel/Encounter/Analysis/Value/AttachedSubject';
+import { AttachedPatient } from '@/ViewModel/Encounter/Analysis/Value/AttachedPatient';
 import { LoadedAnalysis } from '@/ViewModel/Encounter/Analysis/Value/LoadedAnalysis';
 import { LoadedPatientConfirmation } from '@/ViewModel/Encounter/Analysis/Value/LoadedPatientConfirmation';
 
@@ -50,7 +50,7 @@ const makeEncounter = (): Encounter =>
 
 const makeAnalyzed = (options: {
     items?: QueueItem[];
-    subject?: LoadedAnalysis['attachedSubject']['subject'];
+    patient?: LoadedAnalysis['attachedPatient']['patient'];
     patientConfirmation?: LoadedPatientConfirmation | null;
 } = {}): LoadedAnalysis => {
     const items = options.items ?? [];
@@ -60,7 +60,7 @@ const makeAnalyzed = (options: {
         EncounterProgress.fromQueueItems(items, new EncounterProgressInput(DURATION_MS, 4)),
         EncounterReadiness.fromQueueItems(items),
         null,
-        new AttachedSubject(options.subject ?? null, options.patientConfirmation ?? null),
+        new AttachedPatient(options.patient ?? null, options.patientConfirmation ?? null),
         false,
     );
 };
@@ -102,7 +102,7 @@ describe('AnalysisPresenter', () => {
     it('names the recognised subject by its numbered pseudonym on the subject stage', () => {
         const analyzed = makeAnalyzed({
             items: [makeItem(StepKey.Vad, QueueItemStatus.Completed)],
-            subject: new NumberedPatient('patient-a', 3),
+            patient: new NumberedPatient('patient-a', 3),
         });
         const view = presenter.getView(analyzed, QueueContent.EMPTY, PipelineActivityReading.initial());
 
