@@ -59,10 +59,10 @@ describe('EvolutionBuilder', () => {
             'encounter-late',
         ]);
         expect(result.encounters[0]?.isIndexed).toBe(false);
-        expect(result.encounters[0]?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-early']);
-        expect(result.encounters[0]?.hits[0]?.patientId).toBe('patient-1');
+        expect(result.encounters[0]?.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-early']);
+        expect(result.encounters[0]?.results[0]?.patientId).toBe('patient-1');
         expect(result.encounters[1]?.isIndexed).toBe(true);
-        expect(result.encounters[1]?.hits[0]?.patientId).toBe('patient-2');
+        expect(result.encounters[1]?.results[0]?.patientId).toBe('patient-2');
         expect(result.indexedEncounterCount).toBe(1);
         expect(result.totalEncounterCount).toBe(2);
     });

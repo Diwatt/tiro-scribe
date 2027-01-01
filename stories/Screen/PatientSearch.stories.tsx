@@ -5,26 +5,26 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '../../src/Entity';
 import { Localization } from '../../src/Localization';
 import {
-    EncounterPassageCollection,
-    EvolutionSearchResult,
-    Passage,
-    PassageCollection,
-    PassageProvenance,
-    PassageScore,
+    EncounterSearchResultCollection,
+    PatientEvolution,
+    SearchResult,
+    SearchResultCollection,
+    SearchResultProvenance,
+    SearchResultScore,
 } from '../../src/Retrieval';
 import { PatientSearchScreen } from '../../src/Screen/PatientSearch/PatientSearchScreen';
 import { DateFormatter } from '../../src/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '../../src/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '../../src/ViewModel/PatientSearch/NoticeFormatter';
-import { PassageFormatter } from '../../src/ViewModel/PatientSearch/PassageFormatter';
-import { PassageQuoteFormatter } from '../../src/ViewModel/PatientSearch/PassageQuoteFormatter';
+import { SearchResultFormatter } from '../../src/ViewModel/PatientSearch/SearchResultFormatter';
+import { SearchResultQuoteFormatter } from '../../src/ViewModel/PatientSearch/SearchResultQuoteFormatter';
 import type { SampleContent } from '../../src/ViewModel/Preview/SampleContent';
 import { ThemeFormatter } from '../../src/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '../../src/ViewModel/PatientSearch/StartFormatter';
 import { PatientSearchScreenView } from '../../src/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import type { PatientSearchView } from '../../src/ViewModel/PatientSearch/Value/PatientSearchView';
 import type { PreparationView } from '../../src/ViewModel/PatientSearch/Value/PreparationView';
-import { ResultsView } from '../../src/ViewModel/PatientSearch/Value/ResultsView';
+import { CompletedSearchView } from '../../src/ViewModel/PatientSearch/Value/CompletedSearchView';
 import { ResultTab } from '../../src/ViewModel/PatientSearch/Value/ResultTab';
 
 dayjs.extend(utc);
@@ -34,7 +34,7 @@ const dateFormatter = new DateFormatter(localization);
 const startFormatter = new StartFormatter(localization, dateFormatter,
     new ThemeFormatter(localization, { isShown: () => true } as SampleContent),
 );
-const passageFormatter = new PassageFormatter(localization, dateFormatter, new PassageQuoteFormatter());
+const passageFormatter = new SearchResultFormatter(localization, dateFormatter, new SearchResultQuoteFormatter());
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
 
@@ -84,13 +84,13 @@ const hitOf = (
     startMs: number,
     text: string,
     options: { isExactMatch?: boolean; speakerLabel?: string } = {},
-): Passage =>
-    new Passage(
-        new PassageProvenance(chunkId, encounterId, startMs, startMs + 8_000),
+): SearchResult =>
+    new SearchResult(
+        new SearchResultProvenance(chunkId, encounterId, startMs, startMs + 8_000),
         'patient-lotus',
         text,
         options.speakerLabel ?? 'patient',
-        new PassageScore(options.isExactMatch ?? true, 0.8, 0.03),
+        new SearchResultScore(options.isExactMatch ?? true, 0.8, 0.03),
     );
 
 const HITS = [
@@ -102,16 +102,16 @@ const HITS = [
 ];
 
 const START_VIEW = startFormatter.getStartView(ENCOUNTERS);
-const PASSAGES_VIEW = passageFormatter.getPassagesView(new PassageCollection(HITS, 40, 5), ENCOUNTER_MAP, 'sister');
+const PASSAGES_VIEW = passageFormatter.getSearchResultListView(new SearchResultCollection(HITS, 40, 5), ENCOUNTER_MAP, 'sister');
 const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
-    new EvolutionSearchResult(
+    new PatientEvolution(
         [
-            new EncounterPassageCollection('enc-1', true, []),
-            new EncounterPassageCollection('enc-2', true, HITS.slice(0, 1)),
-            new EncounterPassageCollection('enc-3', true, []),
-            new EncounterPassageCollection('enc-4', true, []),
-            new EncounterPassageCollection('enc-5', true, HITS.slice(3, 4)),
-            new EncounterPassageCollection('enc-6', false, []),
+            new EncounterSearchResultCollection('enc-1', true, []),
+            new EncounterSearchResultCollection('enc-2', true, HITS.slice(0, 1)),
+            new EncounterSearchResultCollection('enc-3', true, []),
+            new EncounterSearchResultCollection('enc-4', true, []),
+            new EncounterSearchResultCollection('enc-5', true, HITS.slice(3, 4)),
+            new EncounterSearchResultCollection('enc-6', false, []),
         ],
         5,
         6,
@@ -120,7 +120,7 @@ const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
     new Set(),
     'sister',
 );
-const RESULTS_VIEW = new ResultsView(PASSAGES_VIEW, EVOLUTION_VIEW);
+const RESULTS_VIEW = new CompletedSearchView(PASSAGES_VIEW, EVOLUTION_VIEW);
 
 const renderSearch = (
     content: PatientSearchView,
@@ -161,7 +161,7 @@ export const Passages: Story = { render: () => renderSearch(RESULTS_VIEW, 'siste
 export const Evolution: Story = { render: () => renderSearch(RESULTS_VIEW, 'sister', ResultTab.Evolution) };
 
 export const SingleEncounter: Story = {
-    render: () => renderSearch(new ResultsView(PASSAGES_VIEW, null), 'sister'),
+    render: () => renderSearch(new CompletedSearchView(PASSAGES_VIEW, null), 'sister'),
 };
 
 export const NothingFound: Story = { render: () => renderSearch(noticeFormatter.getEmptyView(), 'sister') };

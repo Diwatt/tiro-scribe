@@ -3,7 +3,7 @@ import { SpeechTurn } from '@/Entity';
 import { Localization } from '@/Localization';
 import { ComparisonResult } from './Value/ComparisonResult';
 import { MatchedNote } from './Value/MatchedNote';
-import { SaidPassage } from './Value/SaidPassage';
+import { SaidQuote } from './Value/SaidQuote';
 
 // TODO(data) - the comparison is a sample (DESIGN.md 2.9, frame F7): the
 // on-device comparison between the notes and the transcript (EMBEDDINGS.md 8),
@@ -38,7 +38,7 @@ export class ComparisonSample {
         return new ComparisonResult(
             otherTurns
                 .slice(0, ComparisonSample.NB_SAID_ONLY)
-                .map((turn) => new SaidPassage(topic, turn.text, turn.startTime)),
+                .map((turn) => new SaidQuote(topic, turn.text, turn.startTime)),
             matchedTurn === undefined ? lines : otherLines,
             matchedTurn === undefined || matchedLine === undefined
                 ? []

@@ -4,17 +4,17 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Tag, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
-import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
-import { PatientPassageQuote } from './PatientPassageQuote';
+import type { SearchResultView } from '@/ViewModel/PatientSearch/Value/SearchResultView';
+import { SearchResultText } from './SearchResultText';
 
 interface Props {
-    passage: PassageView;
+    passage: SearchResultView;
     isDateShown?: boolean;
-    onOpen?: (passage: PassageView) => void;
+    onOpen?: (passage: SearchResultView) => void;
 }
 
 /** One passage: date, speaker, how it matched, its quote, then the way into the encounter. */
-export function PatientPassageCard({ passage, isDateShown = true, onOpen }: Props): React.JSX.Element {
+export function SearchResultCard({ passage, isDateShown = true, onOpen }: Props): React.JSX.Element {
     const origins = [isDateShown ? passage.dateLabel : null, passage.speakerLabel].filter(
         (label) => label !== null && label !== '',
     );
@@ -30,7 +30,7 @@ export function PatientPassageCard({ passage, isDateShown = true, onOpen }: Prop
                         <Text style={STYLES.nearMeaning}>{passage.badgeLabel}</Text>
                     )}
                 </View>
-                <PatientPassageQuote quote={passage.quote} />
+                <SearchResultText quote={passage.quote} />
             </View>
             {onOpen === undefined ? null : (
                 <Pressable

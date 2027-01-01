@@ -1,7 +1,7 @@
 import React from 'react';
-import { PatientPassageQuote } from '@/Screen/PatientSearch/PatientPassageQuote';
-import { PassageQuote } from '@/ViewModel/PatientSearch/Value/PassageQuote';
-import { PassageSegment } from '@/ViewModel/PatientSearch/Value/PassageSegment';
+import { SearchResultText } from '@/Screen/PatientSearch/SearchResultText';
+import { SearchResultQuote } from '@/ViewModel/PatientSearch/Value/SearchResultQuote';
+import { SearchResultSegment } from '@/ViewModel/PatientSearch/Value/SearchResultSegment';
 
 type Node = { type: unknown; props: Record<string, unknown> };
 
@@ -9,28 +9,28 @@ jest.mock('@/Localization', () => ({
     useLocalization: () => ({ LL: { patientSearch: { readMore: () => 'Read more' } } }),
 }));
 
-const collapsedSegments = (): PassageSegment[] => [
-    new PassageSegment('…son nom, ', false),
-    new PassageSegment('Marc', true),
-    new PassageSegment(' ', false),
-    new PassageSegment('Aurèle', true),
-    new PassageSegment(' est venu…', false),
+const collapsedSegments = (): SearchResultSegment[] => [
+    new SearchResultSegment('…son nom, ', false),
+    new SearchResultSegment('Marc', true),
+    new SearchResultSegment(' ', false),
+    new SearchResultSegment('Aurèle', true),
+    new SearchResultSegment(' est venu…', false),
 ];
 
-const fullSegments = (): PassageSegment[] => [
-    new PassageSegment('Voici son nom, ', false),
-    new PassageSegment('Marc', true),
-    new PassageSegment(' ', false),
-    new PassageSegment('Aurèle', true),
-    new PassageSegment(' est venu trois fois.', false),
+const fullSegments = (): SearchResultSegment[] => [
+    new SearchResultSegment('Voici son nom, ', false),
+    new SearchResultSegment('Marc', true),
+    new SearchResultSegment(' ', false),
+    new SearchResultSegment('Aurèle', true),
+    new SearchResultSegment(' est venu trois fois.', false),
 ];
 
-const quoteOf = (hasMore: boolean): PassageQuote => new PassageQuote(collapsedSegments(), fullSegments(), hasMore);
+const quoteOf = (hasMore: boolean): SearchResultQuote => new SearchResultQuote(collapsedSegments(), fullSegments(), hasMore);
 
-const render = (quote: PassageQuote, isOpen = false) => {
+const render = (quote: SearchResultQuote, isOpen = false) => {
     const setIsOpen = jest.fn();
     jest.spyOn(React, 'useState').mockImplementationOnce(() => [isOpen, setIsOpen]);
-    const fragment = PatientPassageQuote({ quote }) as unknown as {
+    const fragment = SearchResultText({ quote }) as unknown as {
         props: { children: [Node, Node | null] };
     };
     const [text, readMore] = fragment.props.children;
@@ -50,7 +50,7 @@ const boldTextsOf = (node: Node): string[] =>
         .filter((child): child is Node => typeof child !== 'string')
         .map((child) => String(child.props.children));
 
-describe('PatientPassageQuote', () => {
+describe('SearchResultText', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it('renders the visible window with the matched words in bold', () => {

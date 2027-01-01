@@ -4,13 +4,13 @@ import { Encounter } from '@/Entity/Encounter';
 import { TranscriptChunk } from '@/Entity/TranscriptChunk';
 import { Float32VectorCodec } from '@/Entity/Value/Float32VectorCodec';
 import { TranscriptChunkMatch } from '@/Repository';
-import { PassageRanker, SearchCandidateCollection } from '@/Retrieval';
+import { SearchResultRanker, SearchCandidateCollection } from '@/Retrieval';
 import { ChunkVector } from '@/Service';
 
 dayjs.extend(utc);
 
 const QUERY_VECTOR = Float32Array.of(1);
-const ranker = new PassageRanker();
+const ranker = new SearchResultRanker();
 const ENCOUNTERS = [encounterOf('encounter-1', 'patient-1')];
 
 function encounterOf(uuid: string, patientId: string | null): Encounter {
@@ -47,7 +47,7 @@ function matchOf(uuid: string, hasExactMatch: boolean, encounterId = 'encounter-
     return new TranscriptChunkMatch(chunkOf(uuid, encounterId), hasExactMatch);
 }
 
-describe('PassageRanker', () => {
+describe('SearchResultRanker', () => {
     it('fuses the dense and lexical rankings by RRF, a chunk found by both paths first', () => {
         const candidates = new SearchCandidateCollection(
             QUERY_VECTOR,
@@ -57,9 +57,9 @@ describe('PassageRanker', () => {
 
         const result = ranker.rank(candidates, ENCOUNTERS, 10);
 
-        expect(result.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-both', 'chunk-dense', 'chunk-lexical']);
-        expect(result.hits[0]?.score.rrfScore).toBeGreaterThan(result.hits[1]?.score.rrfScore ?? 0);
-        expect(result.hits[0]?.score.denseSimilarity).toBeCloseTo(0.6);
+        expect(result.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-both', 'chunk-dense', 'chunk-lexical']);
+        expect(result.results[0]?.score.rrfScore).toBeGreaterThan(result.results[1]?.score.rrfScore ?? 0);
+        expect(result.results[0]?.score.denseSimilarity).toBeCloseTo(0.6);
     });
 
     it('caps the hits at topK while counting the whole searched scope', () => {
@@ -71,7 +71,7 @@ describe('PassageRanker', () => {
 
         const result = ranker.rank(candidates, ENCOUNTERS, 2);
 
-        expect(result.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-1', 'chunk-2']);
+        expect(result.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-1', 'chunk-2']);
         expect(result.totalPassageCount).toBe(3);
         expect(result.totalEncounterCount).toBe(1);
     });
@@ -85,7 +85,7 @@ describe('PassageRanker', () => {
 
         const result = ranker.rank(candidates, ENCOUNTERS, 1);
 
-        expect(result.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-z']);
+        expect(result.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-z']);
     });
 
     it('stamps each hit with the patient of its encounter, null when the encounter is not loaded', () => {
@@ -97,13 +97,13 @@ describe('PassageRanker', () => {
 
         const result = ranker.rank(candidates, ENCOUNTERS, 10);
 
-        expect(result.hits.map((hit) => hit.patientId)).toEqual(['patient-1', null]);
+        expect(result.results.map((hit) => hit.patientId)).toEqual(['patient-1', null]);
     });
 
     it('answers no hit and zero counts without any candidate', () => {
         const result = ranker.rank(new SearchCandidateCollection(QUERY_VECTOR, [], []), ENCOUNTERS, 10);
 
-        expect(result.hits).toEqual([]);
+        expect(result.results).toEqual([]);
         expect(result.totalPassageCount).toBe(0);
         expect(result.totalEncounterCount).toBe(0);
     });

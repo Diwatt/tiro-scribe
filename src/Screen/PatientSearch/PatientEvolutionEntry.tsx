@@ -4,12 +4,12 @@ import { ButtonKind, PillButton, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
 import { EvolutionEntryKind } from '@/ViewModel/PatientSearch/Value/EvolutionEntryKind';
 import type { EvolutionEntryView } from '@/ViewModel/PatientSearch/Value/EvolutionEntryView';
-import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
-import { PatientPassageCard } from './PatientPassageCard';
+import type { SearchResultView } from '@/ViewModel/PatientSearch/Value/SearchResultView';
+import { SearchResultCard } from './SearchResultCard';
 
 interface Props {
     entry: EvolutionEntryView;
-    onOpenPassage?: (passage: PassageView) => void;
+    onOpenPassage?: (passage: SearchResultView) => void;
     onSeePassages?: (encounterId: string) => void;
 }
 
@@ -33,7 +33,7 @@ export function PatientEvolutionEntry({ entry, onOpenPassage, onSeePassages }: P
             <View style={STYLES.present}>
                 <Text style={STYLES.date}>{entry.dateLabel}</Text>
                 {entry.passages.map((passage) => (
-                    <PatientPassageCard
+                    <SearchResultCard
                         key={passage.target.chunkId}
                         passage={passage}
                         isDateShown={false}

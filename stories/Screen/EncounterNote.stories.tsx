@@ -8,7 +8,7 @@ import { ComparisonResultView } from '../../src/ViewModel/Encounter/Note/Value/C
 import { ComparisonStatusView } from '../../src/ViewModel/Encounter/Note/Value/ComparisonStatusView';
 import { NoteView } from '../../src/ViewModel/Encounter/Note/Value/NoteView';
 import { MatchedNoteView } from '../../src/ViewModel/Encounter/Note/Value/MatchedNoteView';
-import { SaidPassageView } from '../../src/ViewModel/Encounter/Note/Value/SaidPassageView';
+import { SaidQuoteView } from '../../src/ViewModel/Encounter/Note/Value/SaidQuoteView';
 
 const LL = new Localization().getLL();
 const SUBTITLE = 'Sujet Lotus · mercredi 4 nov.';
@@ -34,7 +34,7 @@ export const Result: StoryObj = {
             view={
                 new ComparisonResultView(
                     SUBTITLE,
-                    [new SaidPassageView('Travail', '03:26', '« Je n’ai pas répondu à ses messages. »', 206_000, false)],
+                    [new SaidQuoteView('Travail', '03:26', '« Je n’ai pas répondu à ses messages. »', 206_000, false)],
                     ['Penser à proposer un carnet.'],
                     [new MatchedNoteView('Sommeil en progrès.', '01:12 · « Je dors un peu mieux. »')],
                     true,

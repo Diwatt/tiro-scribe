@@ -3,7 +3,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import { LlmRunner, ModelConfigResolver } from '@/InferenceModel';
 import { ActivityPhase, PipelineActivity } from '@/Pipeline';
-import type { Passage } from '@/Retrieval';
+import type { SearchResult } from '@/Retrieval';
 import { SampleContent } from '../../Preview/SampleContent';
 import { AnswerWriter } from './AnswerWriter';
 import { SummarySourceLoader } from './SummarySourceLoader';
@@ -114,7 +114,7 @@ export class SynthesisState {
     }
 
     /** Offers to start from the closest passages of a search, else from the newest summaries. */
-    public async offer(encounters: readonly Encounter[], query = '', hits: readonly Passage[] = []): Promise<void> {
+    public async offer(encounters: readonly Encounter[], query = '', hits: readonly SearchResult[] = []): Promise<void> {
         this.clear();
         this.encounters = encounters;
         if (!this.sampleContent.isShown() || encounters.length < 2) {
@@ -156,7 +156,7 @@ export class SynthesisState {
         return (await this.modelConfigResolver.isInstalled(LlmRunner.CAPABILITY)) ? null : ObstacleKind.ModelMissing;
     }
 
-    private offerPassages(query: string, hits: readonly Passage[]): void {
+    private offerPassages(query: string, hits: readonly SearchResult[]): void {
         const encountersById = new Map(this.encounters.map((encounter) => [encounter.getUuid(), encounter] as const));
         const sources: BasisSource[] = [];
         const texts: string[] = [];

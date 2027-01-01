@@ -10,7 +10,7 @@ import { ComparisonStatusView } from './Value/ComparisonStatusView';
 import type { ComparisonView } from './Value/ComparisonView';
 import type { LoadedNote } from './Value/LoadedNote';
 import { MatchedNoteView } from './Value/MatchedNoteView';
-import { SaidPassageView } from './Value/SaidPassageView';
+import { SaidQuoteView } from './Value/SaidQuoteView';
 
 /** ComparisonPresenter - words the comparison as differences, never as something forgotten or missed. */
 export class ComparisonPresenter {
@@ -59,7 +59,7 @@ export class ComparisonPresenter {
             subtitle,
             result.saidOnly.map(
                 (passage) =>
-                    new SaidPassageView(
+                    new SaidQuoteView(
                         passage.topic,
                         TimecodeFormatter.getTimecode(passage.startMs),
                         this.getQuote(passage.text),

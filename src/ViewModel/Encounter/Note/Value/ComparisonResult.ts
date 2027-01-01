@@ -1,10 +1,10 @@
 import type { MatchedNote } from './MatchedNote';
-import type { SaidPassage } from './SaidPassage';
+import type { SaidQuote } from './SaidQuote';
 
 /** What the notes and the transcript share or not, in the order of the encounter, never ranked. */
 export class ComparisonResult {
     public constructor(
-        public readonly saidOnly: readonly SaidPassage[],
+        public readonly saidOnly: readonly SaidQuote[],
         public readonly notedOnly: readonly string[],
         public readonly matched: readonly MatchedNote[],
     ) {}

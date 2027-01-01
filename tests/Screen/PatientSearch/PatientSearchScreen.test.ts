@@ -3,20 +3,20 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
-    EncounterPassageCollection,
-    EvolutionSearchResult,
-    Passage,
-    PassageCollection,
-    PassageProvenance,
-    PassageScore,
+    EncounterSearchResultCollection,
+    PatientEvolution,
+    SearchResult,
+    SearchResultCollection,
+    SearchResultProvenance,
+    SearchResultScore,
     PatientIndexPreparation,
 } from '@/Retrieval';
 import { PatientSearchScreen } from '@/Screen/PatientSearch/PatientSearchScreen';
 import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
-import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
-import { PassageQuoteFormatter } from '@/ViewModel/PatientSearch/PassageQuoteFormatter';
+import { SearchResultFormatter } from '@/ViewModel/PatientSearch/SearchResultFormatter';
+import { SearchResultQuoteFormatter } from '@/ViewModel/PatientSearch/SearchResultQuoteFormatter';
 import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
 import { LaunchView } from '@/ViewModel/PatientSearch/Synthesis/Value/LaunchView';
@@ -25,8 +25,8 @@ import type { SynthesisView } from '@/ViewModel/PatientSearch/Synthesis/Value/Sy
 import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
 import type { PreparationView } from '@/ViewModel/PatientSearch/Value/PreparationView';
-import { ResultsView } from '@/ViewModel/PatientSearch/Value/ResultsView';
-import type { PassageQuote } from '@/ViewModel/PatientSearch/Value/PassageQuote';
+import { CompletedSearchView } from '@/ViewModel/PatientSearch/Value/CompletedSearchView';
+import type { SearchResultQuote } from '@/ViewModel/PatientSearch/Value/SearchResultQuote';
 import { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
 
 dayjs.extend(utc);
@@ -36,7 +36,7 @@ type Node = { type: unknown; props: Record<string, unknown> };
 const localization = new Localization();
 const LL = localization.getLL();
 const dateFormatter = new DateFormatter(localization);
-const passageFormatter = new PassageFormatter(localization, dateFormatter, new PassageQuoteFormatter());
+const passageFormatter = new SearchResultFormatter(localization, dateFormatter, new SearchResultQuoteFormatter());
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
 
@@ -51,26 +51,26 @@ const ENCOUNTERS = [
 const ENCOUNTERS_BY_ID = new Map(ENCOUNTERS.map((encounter) => [encounter.getUuid(), encounter] as const));
 const HITS = [1, 2, 3, 4, 5].map(
     (index) =>
-        new Passage(
-            new PassageProvenance(
+        new SearchResult(
+            new SearchResultProvenance(
                 `chunk-${index}`,
                 index < 4 ? 'enc-1' : 'enc-3',
                 60_000 * index,
                 60_000 * index + 5_000,
             ),
             'patient-1',
-            `Passage number ${index}`,
+            `SearchResult number ${index}`,
             'patient',
-            new PassageScore(index === 1, 0.8, 0.03),
+            new SearchResultScore(index === 1, 0.8, 0.03),
         ),
 );
-const PASSAGES = passageFormatter.getPassagesView(new PassageCollection(HITS, 40, 2), ENCOUNTERS_BY_ID);
+const PASSAGES = passageFormatter.getSearchResultListView(new SearchResultCollection(HITS, 40, 2), ENCOUNTERS_BY_ID);
 const EVOLUTION = evolutionFormatter.getEvolutionView(
-    new EvolutionSearchResult(
+    new PatientEvolution(
         [
-            new EncounterPassageCollection('enc-1', true, HITS.slice(0, 3)),
-            new EncounterPassageCollection('enc-2', true, []),
-            new EncounterPassageCollection('enc-3', false, []),
+            new EncounterSearchResultCollection('enc-1', true, HITS.slice(0, 3)),
+            new EncounterSearchResultCollection('enc-2', true, []),
+            new EncounterSearchResultCollection('enc-3', false, []),
         ],
         2,
         3,
@@ -79,9 +79,12 @@ const EVOLUTION = evolutionFormatter.getEvolutionView(
     new Set(),
 );
 const START = new StartFormatter(localization, dateFormatter, { getSection: () => null } as unknown as ThemeFormatter).getStartView(ENCOUNTERS);
-const RESULTS = new ResultsView(PASSAGES, EVOLUTION);
+const RESULTS = new CompletedSearchView(PASSAGES, EVOLUTION);
 
-const isLeaf = (name: string): boolean => !name.startsWith('Patient') || name === 'PatientPassageQuote';
+/** The screen's own components expand down to their props; the quote card stays whole. */
+const isLeaf = (name: string): boolean =>
+    name === 'SearchResultText' ||
+    !(name.startsWith('Patient') || name.startsWith('CompletedSearch') || name.startsWith('SearchResult'));
 
 const expand = (node: unknown): unknown => {
     if (Array.isArray(node)) {
@@ -172,7 +175,7 @@ const render = (
         node.props.quote === undefined
             ? []
             : [
-                  (node.props.quote as PassageQuote).collapsed
+                  (node.props.quote as SearchResultQuote).collapsed
                       .map((segment) => segment.text)
                       .join(''),
               ],
@@ -186,7 +189,7 @@ const render = (
     return { ...handlers, texts, find, press, quotes, findSynthesisIndex, findTitleIndex };
 };
 
-const quoteOf = (index: number): string => LL.patientSearch.quote({ text: `Passage number ${index}` });
+const quoteOf = (index: number): string => LL.patientSearch.quote({ text: `SearchResult number ${index}` });
 
 describe('PatientSearchScreen', () => {
     it('names the subject on the way back', () => {
@@ -280,7 +283,7 @@ describe('PatientSearchScreen', () => {
     });
 
     it('has no tabs for a single encounter', () => {
-        const { find, quotes } = render(new ResultsView(PASSAGES, null), { selectedTab: ResultTab.Evolution });
+        const { find, quotes } = render(new CompletedSearchView(PASSAGES, null), { selectedTab: ResultTab.Evolution });
 
         expect(find('label', LL.patientSearch.tabs())).toBeNull();
         expect(quotes).toHaveLength(3);

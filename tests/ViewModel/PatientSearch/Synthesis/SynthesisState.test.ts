@@ -4,7 +4,7 @@ import { Encounter } from '@/Entity';
 import type { ModelConfigResolver } from '@/InferenceModel';
 import { Localization } from '@/Localization';
 import { ActivityPhase, type PipelineActivity, PipelineActivityReading } from '@/Pipeline';
-import type { Passage } from '@/Retrieval';
+import type { SearchResult } from '@/Retrieval';
 import type { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import type { AnswerWriter } from '@/ViewModel/PatientSearch/Synthesis/AnswerWriter';
@@ -32,8 +32,8 @@ const ENCOUNTERS = [1, 2, 3, 4, 5, 6].map(
 );
 const SUMMARY_OF = (encounterId: string): SummarySource =>
     new SummarySource(encounterId, dayjs.utc('2026-01-10T10:00:00Z'), `résumé ${encounterId}`);
-const hit = (encounterId: string, text = `texte ${encounterId}`): Passage =>
-    ({ provenance: { encounterId, startMs: 134_000 }, text }) as unknown as Passage;
+const hit = (encounterId: string, text = `texte ${encounterId}`): SearchResult =>
+    ({ provenance: { encounterId, startMs: 134_000 }, text }) as unknown as SearchResult;
 
 interface StateOptions {
     isShown?: boolean;

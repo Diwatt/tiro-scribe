@@ -2,21 +2,21 @@ import type React from 'react';
 import type { ReactNode } from 'react';
 import { ButtonKind, PillButton } from '@/Components';
 import { Metric } from '@/theme/Metric';
-import type { PassagesView } from '@/ViewModel/PatientSearch/Value/PassagesView';
-import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
-import { PatientPassageCard } from './PatientPassageCard';
+import type { SearchResultListView } from '@/ViewModel/PatientSearch/Value/SearchResultListView';
+import type { SearchResultView } from '@/ViewModel/PatientSearch/Value/SearchResultView';
+import { SearchResultCard } from './SearchResultCard';
 import { PatientResultHeading } from './PatientResultHeading';
 
 interface Props {
-    view: PassagesView;
+    view: SearchResultListView;
     isExpanded: boolean;
     synthesis?: ReactNode;
     onToggleExpanded?: () => void;
-    onOpenPassage?: (passage: PassageView) => void;
+    onOpenPassage?: (passage: SearchResultView) => void;
 }
 
 /** The ranked passages: counts, the first three cards, then the others on demand. */
-export function PatientPassageList({
+export function SearchResultList({
     view,
     isExpanded,
     synthesis,
@@ -29,7 +29,7 @@ export function PatientPassageList({
         <>
             <PatientResultHeading title={view.title} detail={view.periodLabel} />
             {view.getVisiblePassages(isExpanded).map((passage) => (
-                <PatientPassageCard key={passage.target.chunkId} passage={passage} onOpen={onOpenPassage} />
+                <SearchResultCard key={passage.target.chunkId} passage={passage} onOpen={onOpenPassage} />
             ))}
             {remainingLabel === null ? null : (
                 <PillButton

@@ -8,7 +8,7 @@ import type { TextEmbedderRunner } from '@/InferenceModel';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TranscriptChunkRepository, TranscriptChunkMatch } from '@/Repository';
 import type { LexicalSearchScope } from '@/Repository/Value/LexicalSearchScope';
-import { EvolutionBuilder, PassageRanker, PatientSearchRequest, SearchCandidateCollection, TranscriptSearch } from '@/Retrieval';
+import { EvolutionBuilder, SearchResultRanker, PatientSearchRequest, SearchCandidateCollection, TranscriptSearch } from '@/Retrieval';
 import { ChunkVector, PatientChunkVectorLoader } from '@/Service';
 
 dayjs.extend(utc);
@@ -97,7 +97,7 @@ const makeHarness = (queryVector: Float32Array = QUERY_VECTOR) => {
         vectorLoader as unknown as PatientChunkVectorLoader,
         encounterRepository as unknown as EncounterRepository,
         embedder as unknown as TextEmbedderRunner,
-        new PassageRanker(),
+        new SearchResultRanker(),
         new EvolutionBuilder(),
         makeLogger(),
     );
@@ -132,7 +132,7 @@ describe(TranscriptSearch, () => {
             expect(harness.vectorLoader.getVectors).toHaveBeenCalledWith('patient-1');
             expect(harness.encounterRepository.findByPatient).toHaveBeenCalledTimes(1);
             expect(harness.chunkRepository.searchLexical).toHaveBeenCalledTimes(1);
-            expect(result.passages.hits.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-first', 'chunk-second']);
+            expect(result.passages.results.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-first', 'chunk-second']);
             expect(result.evolution.encounters.map((presence) => presence.encounterId)).toEqual([
                 'encounter-1',
                 'encounter-2',
@@ -154,17 +154,17 @@ describe(TranscriptSearch, () => {
 
             const result = await harness.service.searchPatient('mere', patientRequestOf(5));
 
-            expect(result.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-b', 'chunk-c', 'chunk-a']);
-            const lexicalHit = result.passages.hits[0] as (typeof result.passages.hits)[number];
+            expect(result.passages.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-b', 'chunk-c', 'chunk-a']);
+            const lexicalHit = result.passages.results[0] as (typeof result.passages.results)[number];
             expect(lexicalHit.provenance.encounterId).toBe('encounter-2');
             expect(lexicalHit.patientId).toBe('patient-1');
             expect(lexicalHit.score.isExactMatch).toBe(true);
             expect(lexicalHit.score.denseSimilarity).toBeCloseTo(0.8, 6);
             expect(lexicalHit.score.rrfScore).toBeCloseTo(1 / 61 + 1 / 62, 10);
-            const fusedHit = result.passages.hits[1] as (typeof result.passages.hits)[number];
+            const fusedHit = result.passages.results[1] as (typeof result.passages.results)[number];
             expect(fusedHit.score.isExactMatch).toBe(false);
             expect(fusedHit.score.rrfScore).toBeCloseTo(1 / 63 + 1 / 62, 10);
-            const denseOnlyHit = result.passages.hits[2] as (typeof result.passages.hits)[number];
+            const denseOnlyHit = result.passages.results[2] as (typeof result.passages.results)[number];
             expect(denseOnlyHit.score.isExactMatch).toBe(false);
             expect(denseOnlyHit.score.rrfScore).toBeCloseTo(1 / 61, 10);
             expect(denseOnlyHit.provenance.startMs).toBe(10);
@@ -187,10 +187,10 @@ describe(TranscriptSearch, () => {
 
             const result = await harness.service.searchPatient('mere', patientRequestOf(2));
 
-            expect(result.passages.hits).toHaveLength(2);
+            expect(result.passages.results).toHaveLength(2);
             expect(result.passages.totalPassageCount).toBe(3);
             expect(result.passages.totalEncounterCount).toBe(1);
-            expect(result.evolution.encounters[0]?.hits).toHaveLength(3);
+            expect(result.evolution.encounters[0]?.results).toHaveLength(3);
         });
 
         it('applies the 0.42 and 0.55 dense floors', () => {
@@ -209,7 +209,7 @@ describe(TranscriptSearch, () => {
 
             const result = await harness.service.searchPatient('mere', patientRequestOf());
 
-            expect(result.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-close']);
+            expect(result.passages.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-close']);
         });
 
         it('keeps a phonetically matched chunk below the dense floor when no exact word answered', async () => {
@@ -222,7 +222,7 @@ describe(TranscriptSearch, () => {
 
             const result = await harness.service.searchPatient('mere', patientRequestOf());
 
-            expect(result.passages.hits.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-close', 'chunk-lexical']);
+            expect(result.passages.results.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-close', 'chunk-lexical']);
         });
 
         it('drops a weak close meaning once exact words answer the query', async () => {
@@ -236,7 +236,7 @@ describe(TranscriptSearch, () => {
 
             const result = await harness.service.searchPatient('marc aurel', patientRequestOf());
 
-            expect(result.passages.hits.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-exact', 'chunk-strong-dense']);
+            expect(result.passages.results.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-exact', 'chunk-strong-dense']);
         });
 
         it('drops a phonetic-only match below the strong floor beside exact words', async () => {
@@ -249,7 +249,7 @@ describe(TranscriptSearch, () => {
 
             const result = await harness.service.searchPatient('marc aurel', patientRequestOf());
 
-            expect(result.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-exact']);
+            expect(result.passages.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-exact']);
         });
 
         it('keeps the speaker filter on the vectors and on the lexical scope', async () => {
@@ -263,14 +263,14 @@ describe(TranscriptSearch, () => {
             harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf([patientChunk, therapistChunk]));
 
             const everySpeaker = await harness.service.searchPatient('mere', patientRequestOf());
-            expect(everySpeaker.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-therapist', 'chunk-patient']);
+            expect(everySpeaker.passages.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-therapist', 'chunk-patient']);
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.speakerLabel).toBeNull();
 
             harness.chunkRepository.searchLexical.mockClear();
             const patientsOnly = await harness.service.searchPatient('mere', patientRequestOf(undefined, 'patient'));
-            expect(patientsOnly.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-patient']);
+            expect(patientsOnly.passages.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-patient']);
             expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.speakerLabel).toBe('patient');
-            expect(patientsOnly.evolution.encounters[0]?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-patient']);
+            expect(patientsOnly.evolution.encounters[0]?.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-patient']);
         });
 
         it('narrows the lexical scope to the patient and the searched passages', async () => {
@@ -313,19 +313,19 @@ describe(TranscriptSearch, () => {
             const first = result.evolution.encounters[0];
             expect(first?.isIndexed).toBe(true);
             expect(first?.isPresent).toBe(true);
-            expect(first?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-other']);
+            expect(first?.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-other']);
             const second = result.evolution.encounters[1];
             expect(second?.isIndexed).toBe(true);
             expect(second?.isPresent).toBe(true);
-            expect(second?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-best']);
-            expect(second?.hits[0]?.patientId).toBe('patient-1');
-            expect(second?.hits[0]?.score.denseSimilarity).toBeCloseTo(0.8, 6);
-            expect(second?.hits[0]?.score.rrfScore).toBeNull();
-            expect(second?.hits[0]?.provenance.startMs).toBe(100);
+            expect(second?.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-best']);
+            expect(second?.results[0]?.patientId).toBe('patient-1');
+            expect(second?.results[0]?.score.denseSimilarity).toBeCloseTo(0.8, 6);
+            expect(second?.results[0]?.score.rrfScore).toBeNull();
+            expect(second?.results[0]?.provenance.startMs).toBe(100);
             const third = result.evolution.encounters[2];
             expect(third?.isIndexed).toBe(false);
             expect(third?.isPresent).toBe(false);
-            expect(third?.hits).toEqual([]);
+            expect(third?.results).toEqual([]);
             expect(result.evolution.indexedEncounterCount).toBe(2);
             expect(result.evolution.totalEncounterCount).toBe(3);
         });
@@ -345,9 +345,9 @@ describe(TranscriptSearch, () => {
             const result = await harness.service.searchPatient('marc aurel', patientRequestOf());
             const presence = result.evolution.encounters[0];
 
-            expect(presence?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-exact', 'chunk-dense']);
-            expect(presence?.hits[0]?.score.isExactMatch).toBe(true);
-            expect(presence?.hits[1]?.score.isExactMatch).toBe(false);
+            expect(presence?.results.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-exact', 'chunk-dense']);
+            expect(presence?.results[0]?.score.isExactMatch).toBe(true);
+            expect(presence?.results[1]?.score.isExactMatch).toBe(false);
         });
 
         it('reads the two tabs from the same filtered passages', async () => {
@@ -369,7 +369,7 @@ describe(TranscriptSearch, () => {
             const result = await harness.service.searchPatient('marc aurel', patientRequestOf());
 
             const hitEncounterIds = [
-                ...new Set(result.passages.hits.map((hit) => hit.provenance.encounterId)),
+                ...new Set(result.passages.results.map((hit) => hit.provenance.encounterId)),
             ].sort();
             const presentEncounterIds = result.evolution.encounters
                 .filter((presence) => presence.isPresent)
@@ -377,7 +377,7 @@ describe(TranscriptSearch, () => {
                 .sort();
             expect(hitEncounterIds).toEqual(['encounter-1', 'encounter-3']);
             expect(presentEncounterIds).toEqual(hitEncounterIds);
-            expect(result.passages.hits.some((hit) => hit.score.isExactMatch)).toBe(true);
+            expect(result.passages.results.some((hit) => hit.score.isExactMatch)).toBe(true);
         });
 
         it('answers empty passages and unindexed presences when the patient has no chunk', async () => {
@@ -389,7 +389,7 @@ describe(TranscriptSearch, () => {
             expect(harness.vectorLoader.getVectors).toHaveBeenCalledTimes(1);
             expect(harness.chunkRepository.searchLexical).toHaveBeenCalledTimes(1);
             expect((harness.chunkRepository.searchLexical.mock.calls[0]?.[1] as LexicalSearchScope).limit).toBe(1);
-            expect(result.passages.hits).toEqual([]);
+            expect(result.passages.results).toEqual([]);
             expect(result.passages.totalPassageCount).toBe(0);
             expect(result.evolution.encounters[0]?.isIndexed).toBe(false);
             expect(result.evolution.indexedEncounterCount).toBe(0);

@@ -2,20 +2,20 @@ import { NoticeKind } from '@/ViewModel/PatientSearch/Value/NoticeKind';
 import { NoticeView } from '@/ViewModel/PatientSearch/Value/NoticeView';
 import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import { StartView } from '@/ViewModel/PatientSearch/Value/StartView';
-import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
-import { PassageTarget } from '@/ViewModel/PatientSearch/Value/PassageTarget';
-import { PassagesView } from '@/ViewModel/PatientSearch/Value/PassagesView';
+import type { SearchResultView } from '@/ViewModel/PatientSearch/Value/SearchResultView';
+import { SearchResultTarget } from '@/ViewModel/PatientSearch/Value/SearchResultTarget';
+import { SearchResultListView } from '@/ViewModel/PatientSearch/Value/SearchResultListView';
 
-const passageOf = (chunkId: string): PassageView =>
+const passageOf = (chunkId: string): SearchResultView =>
     ({
-        target: new PassageTarget(chunkId, 'enc-1', 0),
+        target: new SearchResultTarget(chunkId, 'enc-1', 0),
         dateLabel: '',
         speakerLabel: '',
         quote: 'words',
         badgeLabel: '',
         isExactMatch: false,
         openLabel: '',
-    }) as unknown as PassageView;
+    }) as unknown as SearchResultView;
 
 const PASSAGES = [
     passageOf('chunk-1'),
@@ -25,11 +25,11 @@ const PASSAGES = [
     passageOf('chunk-5'),
 ];
 
-const passagesViewOf = (remainingLabel: string | null = 'See 2 more passages'): PassagesView =>
-    new PassagesView('title', null, PASSAGES, remainingLabel);
+const passagesViewOf = (remainingLabel: string | null = 'See 2 more passages'): SearchResultListView =>
+    new SearchResultListView('title', null, PASSAGES, remainingLabel);
 
 
-describe('PassagesView', () => {
+describe('SearchResultListView', () => {
     it('lists only the first three passages while collapsed', () => {
         const visible = passagesViewOf().getVisiblePassages(false);
 

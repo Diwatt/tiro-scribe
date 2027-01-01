@@ -7,7 +7,7 @@ import { ComparisonResult } from '@/ViewModel/Encounter/Note/Value/ComparisonRes
 import { ComparisonResultView } from '@/ViewModel/Encounter/Note/Value/ComparisonResultView';
 import type { LoadedNote } from '@/ViewModel/Encounter/Note/Value/LoadedNote';
 import { MatchedNote } from '@/ViewModel/Encounter/Note/Value/MatchedNote';
-import { SaidPassage } from '@/ViewModel/Encounter/Note/Value/SaidPassage';
+import { SaidQuote } from '@/ViewModel/Encounter/Note/Value/SaidQuote';
 import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 
 const localization = new Localization();
@@ -42,7 +42,7 @@ describe('ComparisonPresenter', () => {
 
     it('gives each difference its quote, its time and its added state', () => {
         const result = new ComparisonResult(
-            [new SaidPassage('Topic', 'One sentence', 61_000), new SaidPassage('Topic', 'Another', 62_000)],
+            [new SaidQuote('Topic', 'One sentence', 61_000), new SaidQuote('Topic', 'Another', 62_000)],
             ['My idea'],
             [new MatchedNote('My line', 'Same words', 5_000)],
         );
@@ -71,7 +71,7 @@ describe('ComparisonPresenter', () => {
         expect(
             release.getResultView(
                 LOADED,
-                new ComparisonResult([new SaidPassage('Topic', 'One sentence', 61_000)], [], []),
+                new ComparisonResult([new SaidQuote('Topic', 'One sentence', 61_000)], [], []),
                 new Set(),
             ).isSample,
         ).toBe(false);

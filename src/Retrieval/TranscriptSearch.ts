@@ -12,10 +12,10 @@ import {
 } from '@/Search';
 import { PatientChunkVectorLoader } from '@/Service';
 import { EvolutionBuilder } from './EvolutionBuilder';
-import { PassageRanker } from './PassageRanker';
+import { SearchResultRanker } from './SearchResultRanker';
 import { MatchedRange } from './Value/MatchedRange';
 import type { PatientSearchRequest } from './Value/PatientSearchRequest';
-import { PatientSearchResult } from './Value/PatientSearchResult';
+import { CompletedSearch } from './Value/CompletedSearch';
 import { SearchCandidateCollection } from './Value/SearchCandidateCollection';
 
 /**
@@ -30,7 +30,7 @@ export class TranscriptSearch {
         private readonly vectorLoader: PatientChunkVectorLoader,
         private readonly encounterRepository: EncounterRepository,
         private readonly embedder: TextEmbedderRunner,
-        private readonly passageRanker: PassageRanker,
+        private readonly passageRanker: SearchResultRanker,
         private readonly evolutionBuilder: EvolutionBuilder,
         private readonly logger: AppLogger,
     ) {}
@@ -54,7 +54,7 @@ export class TranscriptSearch {
 
     /** One patient search pass: a single embed, a single vectors read, a single
      * lexical search; the ranked passages and the chronology share the candidates. */
-    public async searchPatient(query: string, request: PatientSearchRequest): Promise<PatientSearchResult> {
+    public async searchPatient(query: string, request: PatientSearchRequest): Promise<CompletedSearch> {
         const queryVector = await this.embedder.embed(query);
         const [vectors, encounters] = await Promise.all([
             this.vectorLoader.getVectors(request.patientId),
@@ -71,12 +71,12 @@ export class TranscriptSearch {
         this.logger.debug('[TranscriptSearch] patient search', {
             patientUuid: request.patientId,
             topK: request.topK,
-            nbHits: passages.hits.length,
+            nbResults: passages.results.length,
             totalPassageCount: passages.totalPassageCount,
             totalEncounterCount: passages.totalEncounterCount,
         });
 
-        return new PatientSearchResult(passages, evolution);
+        return new CompletedSearch(passages, evolution);
     }
 
     private static isMatchedToken(token: string, lexicalQuery: LexicalQuery): boolean {
@@ -112,7 +112,7 @@ Container.register(
             Container.get(PatientChunkVectorLoader),
             Container.get(EncounterRepository),
             Container.get(TextEmbedderRunner),
-            Container.get(PassageRanker),
+            Container.get(SearchResultRanker),
             Container.get(EvolutionBuilder),
             Container.get(AppLogger),
         ),

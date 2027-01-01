@@ -3,16 +3,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Panel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import type { SaidPassageView } from '@/ViewModel/Encounter/Note/Value/SaidPassageView';
+import type { SaidQuoteView } from '@/ViewModel/Encounter/Note/Value/SaidQuoteView';
 
 interface Props {
-    passage: SaidPassageView;
+    passage: SaidQuoteView;
     onOpen?: (startMs: number) => void;
     onAdd?: (startMs: number) => void;
 }
 
 /** One passage said in the encounter and absent from the notes: open it, or add its words. */
-export function SaidPassageCard({ passage, onOpen, onAdd }: Props): React.JSX.Element {
+export function SaidQuoteCard({ passage, onOpen, onAdd }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (

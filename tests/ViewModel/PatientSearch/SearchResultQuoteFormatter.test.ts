@@ -1,25 +1,25 @@
-import { PassageQuoteFormatter } from '@/ViewModel/PatientSearch/PassageQuoteFormatter';
-import type { PassageQuote } from '@/ViewModel/PatientSearch/Value/PassageQuote';
-import type { PassageSegment } from '@/ViewModel/PatientSearch/Value/PassageSegment';
+import { SearchResultQuoteFormatter } from '@/ViewModel/PatientSearch/SearchResultQuoteFormatter';
+import type { SearchResultQuote } from '@/ViewModel/PatientSearch/Value/SearchResultQuote';
+import type { SearchResultSegment } from '@/ViewModel/PatientSearch/Value/SearchResultSegment';
 
-const quoteFormatter = new PassageQuoteFormatter();
+const quoteFormatter = new SearchResultQuoteFormatter();
 const FRENCH = 'fr';
 const LONG_TEXT =
     `${'Nous avons parlé de beaucoup de choses sans importance pendant longtemps. '.repeat(4)}` +
     'Son nom, Marc Aurèle, est revenu plusieurs fois. ' +
     'Ensuite nous avons parlé de la pluie et du beau temps. '.repeat(4);
 
-const segmentsTextOf = (segments: readonly PassageSegment[]): string =>
+const segmentsTextOf = (segments: readonly SearchResultSegment[]): string =>
     segments.map((segment) => segment.text).join('');
 
-const collapsedTextOf = (quote: PassageQuote): string => segmentsTextOf(quote.collapsed);
+const collapsedTextOf = (quote: SearchResultQuote): string => segmentsTextOf(quote.collapsed);
 
-const fullTextOf = (quote: PassageQuote): string => segmentsTextOf(quote.full);
+const fullTextOf = (quote: SearchResultQuote): string => segmentsTextOf(quote.full);
 
-const boldTextsOf = (quote: PassageQuote): string[] =>
+const boldTextsOf = (quote: SearchResultQuote): string[] =>
     quote.full.filter((segment) => segment.isMatch).map((segment) => segment.text);
 
-describe('PassageQuoteFormatter', () => {
+describe('SearchResultQuoteFormatter', () => {
     it('keeps a short wording whole and marks its matched words', () => {
         const text = 'Son nom, Marc Aurèle, est revenu.';
 
@@ -88,7 +88,7 @@ describe('PassageQuoteFormatter', () => {
 
         const quote = quoteFormatter.getQuote(text, 'mot', FRENCH);
 
-        expect(text.length).toBe(PassageQuoteFormatter.WINDOW_MAX_CHARS);
+        expect(text.length).toBe(SearchResultQuoteFormatter.WINDOW_MAX_CHARS);
         expect(quote.hasMore).toBe(false);
         expect(collapsedTextOf(quote)).toBe(text);
     });

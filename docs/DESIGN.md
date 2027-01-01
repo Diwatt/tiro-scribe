@@ -618,7 +618,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 | Barre de recherche | `SearchField` | Ajouter le bouton effacer |
 | Deux lectures | `SegmentedControl` | Tel quel |
 | Suggestions | `PillButton` compact, contour | Tel quel |
-| Carte de passage | `PatientPassageCard` | « Sens proche » en texte, 4 lignes, « Lire la suite » |
+| Carte de passage | `SearchResultCard` | « Sens proche » en texte, 4 lignes, « Lire la suite » |
 | Chronologie | `PatientEvolutionEntry` | Ajouter « pas encore prête » |
 | Préparation | `PatientPreparationNotice` | Réduire à une ligne |
 | Autres cas | `Panel` | Dans la page, à la place de `PatientNoticeScreen` |

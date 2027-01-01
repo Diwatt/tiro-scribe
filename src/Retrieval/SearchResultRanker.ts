@@ -1,17 +1,17 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { type MergedRank, ReciprocalRankMerger } from '@/Search';
-import type { Passage } from './Value/Passage';
-import { PassageCollection } from './Value/PassageCollection';
+import type { SearchResult } from './Value/SearchResult';
+import { SearchResultCollection } from './Value/SearchResultCollection';
 import type { SearchCandidate } from './Value/SearchCandidate';
 import type { SearchCandidateCollection } from './Value/SearchCandidateCollection';
 
 /**
- * PassageRanker - the Passages tab of a patient search: the dense and lexical
+ * SearchResultRanker - the Passages tab of a patient search: the dense and lexical
  * rankings fused by RRF, then the one relevance rule of the candidates, capped
  * at the requested top-k with the counts of the whole searched scope.
  */
-export class PassageRanker {
+export class SearchResultRanker {
     /** Each path contributes a wider candidate pool than the returned top-k so
      * a chunk ranked just past the top-k on one path still gains a score. */
     private static readonly CANDIDATE_MULTIPLIER = 4;
@@ -20,16 +20,16 @@ export class PassageRanker {
         candidates: SearchCandidateCollection,
         encounters: readonly Encounter[],
         topK: number,
-    ): PassageCollection {
-        const mergedRanks = PassageRanker.getMergedRanks(candidates, topK);
-        const patientIdByEncounterId = PassageRanker.getPatientIdByEncounterId(encounters);
+    ): SearchResultCollection {
+        const mergedRanks = SearchResultRanker.getMergedRanks(candidates, topK);
+        const patientIdByEncounterId = SearchResultRanker.getPatientIdByEncounterId(encounters);
         const hits = this.getHits(mergedRanks, candidates, patientIdByEncounterId, topK);
 
-        return new PassageCollection(hits, candidates.getNbChunks(), candidates.getNbEncounters());
+        return new SearchResultCollection(hits, candidates.getNbChunks(), candidates.getNbEncounters());
     }
 
     private static getMergedRanks(candidates: SearchCandidateCollection, topK: number): MergedRank[] {
-        const candidateLimit = Math.max(topK * PassageRanker.CANDIDATE_MULTIPLIER, topK);
+        const candidateLimit = Math.max(topK * SearchResultRanker.CANDIDATE_MULTIPLIER, topK);
         const denseRanking = candidates.getDenseRanking(candidateLimit);
 
         return ReciprocalRankMerger.merge([denseRanking, candidates.getLexicalRanking()]);
@@ -48,10 +48,10 @@ export class PassageRanker {
         candidate: SearchCandidate,
         rrfScore: number,
         patientIdByEncounterId: ReadonlyMap<string, string | null>,
-    ): Passage {
+    ): SearchResult {
         const patientId = patientIdByEncounterId.get(candidate.chunk.getEncounterId()) ?? null;
 
-        return candidate.toPassage(patientId, rrfScore);
+        return candidate.toSearchResult(patientId, rrfScore);
     }
 
     private getHits(
@@ -59,8 +59,8 @@ export class PassageRanker {
         candidates: SearchCandidateCollection,
         patientIdByEncounterId: ReadonlyMap<string, string | null>,
         topK: number,
-    ): Passage[] {
-        const hits: Passage[] = [];
+    ): SearchResult[] {
+        const hits: SearchResult[] = [];
         for (const mergedRank of mergedRanks) {
             if (hits.length >= topK) {
                 break;
@@ -76,4 +76,4 @@ export class PassageRanker {
     }
 }
 
-Container.register(PassageRanker, () => new PassageRanker());
+Container.register(SearchResultRanker, () => new SearchResultRanker());

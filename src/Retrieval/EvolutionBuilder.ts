@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
-import { EncounterPassageCollection } from './Value/EncounterPassageCollection';
-import { EvolutionSearchResult } from './Value/EvolutionSearchResult';
+import { EncounterSearchResultCollection } from './Value/EncounterSearchResultCollection';
+import { PatientEvolution } from './Value/PatientEvolution';
 import type { SearchCandidateCollection } from './Value/SearchCandidateCollection';
 
 /**
@@ -14,14 +14,14 @@ export class EvolutionBuilder {
         encounters: readonly Encounter[],
         indexedEncounterIds: ReadonlySet<string>,
         candidates: SearchCandidateCollection,
-    ): EvolutionSearchResult {
+    ): PatientEvolution {
         const chronological = EvolutionBuilder.sortChronologically(encounters);
         const presences = chronological.map((encounter) =>
             this.getPresence(encounter, indexedEncounterIds.has(encounter.getUuid()), candidates),
         );
         const nbIndexedEncounters = presences.filter((presence) => presence.isIndexed).length;
 
-        return new EvolutionSearchResult(presences, nbIndexedEncounters, presences.length);
+        return new PatientEvolution(presences, nbIndexedEncounters, presences.length);
     }
 
     private static sortChronologically(encounters: readonly Encounter[]): Encounter[] {
@@ -34,12 +34,12 @@ export class EvolutionBuilder {
         encounter: Encounter,
         isIndexed: boolean,
         candidates: SearchCandidateCollection,
-    ): EncounterPassageCollection {
+    ): EncounterSearchResultCollection {
         const hits = candidates
             .getRelevantIn(encounter.getUuid())
-            .map((candidate) => candidate.toPassage(encounter.getPatientId(), null));
+            .map((candidate) => candidate.toSearchResult(encounter.getPatientId(), null));
 
-        return new EncounterPassageCollection(encounter.getUuid(), isIndexed, hits);
+        return new EncounterSearchResultCollection(encounter.getUuid(), isIndexed, hits);
     }
 }
 

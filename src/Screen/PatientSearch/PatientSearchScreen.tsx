@@ -3,14 +3,14 @@ import { NavigationBar, ScreenFrame, SearchField } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
 import type { SynthesisView } from '@/ViewModel/PatientSearch/Synthesis/Value/SynthesisView';
-import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
+import type { SearchResultView } from '@/ViewModel/PatientSearch/Value/SearchResultView';
 import type { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import { PatientSearchViewKind } from '@/ViewModel/PatientSearch/Value/PatientSearchViewKind';
 import type { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
 import { PatientPreparationNotice } from './PatientPreparationNotice';
 import { PatientSearchHeading } from './PatientSearchHeading';
 import { PatientSearchNoticeSection } from './PatientSearchNoticeSection';
-import { PatientSearchResultsSection } from './PatientSearchResultsSection';
+import { CompletedSearchSection } from './CompletedSearchSection';
 import { PatientSearchStart } from './PatientSearchStart';
 import { SynthesisSection } from './SynthesisSection';
 
@@ -26,7 +26,7 @@ interface Props {
     onSearch?: (query: string) => void;
     onSelectTab?: (tab: ResultTab) => void;
     onToggleExpanded?: () => void;
-    onOpenPassage?: (passage: PassageView) => void;
+    onOpenPassage?: (passage: SearchResultView) => void;
     onSeePassages?: (encounterId: string) => void;
     onOpenModels?: () => void;
     onLaunchSynthesis?: () => void;
@@ -75,7 +75,7 @@ export function PatientSearchScreen(props: Props): React.JSX.Element {
                 <PatientSearchStart view={content} synthesis={synthesis} onPickSuggestion={props.onSearch} />
             ) : null}
             {content.kind === PatientSearchViewKind.Results ? (
-                <PatientSearchResultsSection
+                <CompletedSearchSection
                     view={content}
                     synthesisView={synthesisView}
                     synthesis={synthesis}

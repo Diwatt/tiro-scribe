@@ -6,54 +6,54 @@ import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { TranscriptChunkAssembler } from '@/Pipeline';
 import {
-    type Passage,
-    type PassageCollection,
+    type SearchResult,
+    type SearchResultCollection,
     PatientSearchRequest,
 } from '@/Retrieval';
 import { TimecodeFormatter } from '../Wording/TimecodeFormatter';
 import { DateFormatter } from './DateFormatter';
-import { PassageQuoteFormatter } from './PassageQuoteFormatter';
-import { PassageQuote } from './Value/PassageQuote';
-import { PassageSegment } from './Value/PassageSegment';
-import { PassagesView } from './Value/PassagesView';
-import { PassageTarget } from './Value/PassageTarget';
-import { PassageView } from './Value/PassageView';
-import { PassageVoice } from './Value/PassageVoice';
+import { SearchResultQuoteFormatter } from './SearchResultQuoteFormatter';
+import { SearchResultQuote } from './Value/SearchResultQuote';
+import { SearchResultSegment } from './Value/SearchResultSegment';
+import { SearchResultListView } from './Value/SearchResultListView';
+import { SearchResultTarget } from './Value/SearchResultTarget';
+import { SearchResultView } from './Value/SearchResultView';
+import { SearchResultVoice } from './Value/SearchResultVoice';
 
 /**
- * PassageFormatter - the passages (G5) of docs/DESIGN.md § 2.8: the
+ * SearchResultFormatter - the passages (G5) of docs/DESIGN.md § 2.8: the
  * code-counted title, the dated cards, the exact/near-meaning badges and the
  * period the hits span. Each card quotes its voices, the matched words bold,
  * and the whole passage on demand.
  */
-export class PassageFormatter {
+export class SearchResultFormatter {
     private static readonly QUOTE_MARKER = '\u0000';
 
     public constructor(
         private readonly localization: Localization,
         private readonly dateFormatter: DateFormatter,
-        private readonly quoteFormatter: PassageQuoteFormatter,
+        private readonly quoteFormatter: SearchResultQuoteFormatter,
     ) {}
 
-    public getPassageView(
-        hit: Passage,
+    public getSearchResultView(
+        hit: SearchResult,
         encounter: Encounter | null,
         isYearShown = false,
         query = '',
-    ): PassageView {
+    ): SearchResultView {
         const Ll = this.localization.getLL();
         const dateLabel =
             encounter === null ? '' : this.dateFormatter.getDateLabel(encounter.getCreatedAt(), isYearShown);
-        const speakerLabel = PassageFormatter.getSpeakerLabel(
+        const speakerLabel = SearchResultFormatter.getSpeakerLabel(
             hit.speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL,
             Ll,
         );
-        const voices = PassageFormatter.getVoices(hit.text, speakerLabel, Ll);
+        const voices = SearchResultFormatter.getVoices(hit.text, speakerLabel, Ll);
         const languageTag = encounter === null ? this.localization.getLocale() : encounter.getLanguageTag();
         const badgeLabel = hit.score.isExactMatch ? Ll.patientSearch.exactMatch() : Ll.patientSearch.nearMeaning();
 
-        return new PassageView(
-            new PassageTarget(hit.provenance.chunkId, hit.provenance.encounterId, hit.provenance.startMs),
+        return new SearchResultView(
+            new SearchResultTarget(hit.provenance.chunkId, hit.provenance.encounterId, hit.provenance.startMs),
             dateLabel,
             voices.length > 1 ? null : speakerLabel,
             this.getQuote(voices, query, languageTag, Ll),
@@ -63,28 +63,28 @@ export class PassageFormatter {
         );
     }
 
-    public getPassagesView(
-        result: PassageCollection,
+    public getSearchResultListView(
+        result: SearchResultCollection,
         encountersById: ReadonlyMap<string, Encounter>,
         query = '',
-    ): PassagesView {
+    ): SearchResultListView {
         const Ll = this.localization.getLL();
-        const nbPassages = result.hits.length;
-        const isYearShown = this.dateFormatter.isYearShown(PassageFormatter.getHitDates(result.hits, encountersById));
-        const passages = result.hits.map((hit) =>
-            this.getPassageView(hit, encountersById.get(hit.provenance.encounterId) ?? null, isYearShown, query),
+        const nbPassages = result.results.length;
+        const isYearShown = this.dateFormatter.isYearShown(SearchResultFormatter.getHitDates(result.results, encountersById));
+        const passages = result.results.map((hit) =>
+            this.getSearchResultView(hit, encountersById.get(hit.provenance.encounterId) ?? null, isYearShown, query),
         );
 
-        return new PassagesView(
-            PassageFormatter.getTitle(result.hits, Ll),
-            this.getPeriodLabel(result.hits, encountersById, isYearShown, Ll),
+        return new SearchResultListView(
+            SearchResultFormatter.getTitle(result.results, Ll),
+            this.getPeriodLabel(result.results, encountersById, isYearShown, Ll),
             passages,
-            PassageFormatter.getRemainingLabel(nbPassages, Ll),
+            SearchResultFormatter.getRemainingLabel(nbPassages, Ll),
         );
     }
 
     private static getRemainingLabel(nbPassages: number, Ll: TranslationFunctions): string | null {
-        const remainingCount = Math.max(0, nbPassages - PassagesView.VISIBLE_PASSAGE_COUNT);
+        const remainingCount = Math.max(0, nbPassages - SearchResultListView.VISIBLE_PASSAGE_COUNT);
         if (remainingCount === 1) {
             return Ll.patientSearch.seeOtherPassageOne();
         }
@@ -97,10 +97,10 @@ export class PassageFormatter {
 
     /** The words of each voice in turn: the P:/T: prefixes are dropped and the
      * consecutive lines of one voice merge. */
-    private static getVoices(text: string, defaultSpeakerLabel: string, Ll: TranslationFunctions): PassageVoice[] {
-        const voices: PassageVoice[] = [];
+    private static getVoices(text: string, defaultSpeakerLabel: string, Ll: TranslationFunctions): SearchResultVoice[] {
+        const voices: SearchResultVoice[] = [];
         for (const line of text.split('\n')) {
-            const prefix = PassageFormatter.getVoicePrefix(line);
+            const prefix = SearchResultFormatter.getVoicePrefix(line);
             const content = line.slice(prefix.length).trim();
             if (content === '') {
                 continue;
@@ -108,15 +108,15 @@ export class PassageFormatter {
             const speakerLabel =
                 prefix === ''
                     ? defaultSpeakerLabel
-                    : PassageFormatter.getSpeakerLabel(
+                    : SearchResultFormatter.getSpeakerLabel(
                           prefix === TranscriptChunkAssembler.THERAPIST_PREFIX,
                           Ll,
                       );
             const previous = voices[voices.length - 1];
             if (previous !== undefined && previous.speakerLabel === speakerLabel) {
-                voices[voices.length - 1] = new PassageVoice(speakerLabel, `${previous.text} ${content}`);
+                voices[voices.length - 1] = new SearchResultVoice(speakerLabel, `${previous.text} ${content}`);
             } else {
-                voices.push(new PassageVoice(speakerLabel, content));
+                voices.push(new SearchResultVoice(speakerLabel, content));
             }
         }
 
@@ -136,7 +136,7 @@ export class PassageFormatter {
     }
 
     private static getHitDates(
-        hits: readonly Passage[],
+        hits: readonly SearchResult[],
         encountersById: ReadonlyMap<string, Encounter>,
     ): Dayjs[] {
         const dates: Dayjs[] = [];
@@ -167,15 +167,15 @@ export class PassageFormatter {
     }
 
     /** At the search cap the total is unknown: the title names the closest passages, never a total. */
-    private static getTitle(hits: readonly Passage[], Ll: TranslationFunctions): string {
+    private static getTitle(hits: readonly SearchResult[], Ll: TranslationFunctions): string {
         if (hits.length >= PatientSearchRequest.DEFAULT_TOP_K) {
             return Ll.patientSearch.closestPassages({ count: hits.length });
         }
         const nbEncounters = new Set(hits.map((hit) => hit.provenance.encounterId)).size;
 
         return Ll.patientSearch.passageSummary({
-            passages: PassageFormatter.getNbPassagesLabel(hits.length, Ll),
-            encounters: PassageFormatter.getNbEncountersLabel(nbEncounters, Ll),
+            passages: SearchResultFormatter.getNbPassagesLabel(hits.length, Ll),
+            encounters: SearchResultFormatter.getNbEncountersLabel(nbEncounters, Ll),
         });
     }
 
@@ -187,55 +187,55 @@ export class PassageFormatter {
     ): { prefix: string; suffix: string } {
         const rendered =
             speakerLabel === null
-                ? Ll.patientSearch.quote({ text: PassageFormatter.QUOTE_MARKER })
-                : Ll.patientSearch.voicedQuote({ speaker: speakerLabel, text: PassageFormatter.QUOTE_MARKER });
-        const [prefix = '', suffix = ''] = rendered.split(PassageFormatter.QUOTE_MARKER);
+                ? Ll.patientSearch.quote({ text: SearchResultFormatter.QUOTE_MARKER })
+                : Ll.patientSearch.voicedQuote({ speaker: speakerLabel, text: SearchResultFormatter.QUOTE_MARKER });
+        const [prefix = '', suffix = ''] = rendered.split(SearchResultFormatter.QUOTE_MARKER);
 
         return { prefix, suffix };
     }
 
     private static decorate(
-        voice: PassageVoice,
-        segments: readonly PassageSegment[],
+        voice: SearchResultVoice,
+        segments: readonly SearchResultSegment[],
         hasVoices: boolean,
         Ll: TranslationFunctions,
-    ): PassageSegment[] {
-        const affixes = PassageFormatter.getAffixes(hasVoices ? voice.speakerLabel : null, Ll);
+    ): SearchResultSegment[] {
+        const affixes = SearchResultFormatter.getAffixes(hasVoices ? voice.speakerLabel : null, Ll);
 
-        return [new PassageSegment(affixes.prefix, false), ...segments, new PassageSegment(affixes.suffix, false)];
+        return [new SearchResultSegment(affixes.prefix, false), ...segments, new SearchResultSegment(affixes.suffix, false)];
     }
 
     /** The visible window of the passage the query hits, else of its first
      * voice, and every voice once the card is opened. */
     private getQuote(
-        voices: readonly PassageVoice[],
+        voices: readonly SearchResultVoice[],
         query: string,
         languageTag: string,
         Ll: TranslationFunctions,
-    ): PassageQuote {
-        const visibleVoices = voices.length === 0 ? [new PassageVoice('', '')] : voices;
+    ): SearchResultQuote {
+        const visibleVoices = voices.length === 0 ? [new SearchResultVoice('', '')] : voices;
         const quotes = visibleVoices.map((voice) => this.quoteFormatter.getQuote(voice.text, query, languageTag));
         const matchedIndex = quotes.findIndex((quote) => quote.full.some((segment) => segment.isMatch));
         const visibleIndex = Math.max(matchedIndex, 0);
         const hasVoices = voices.length > 1;
-        const visibleVoice = visibleVoices[visibleIndex] as PassageVoice;
-        const visibleQuote = quotes[visibleIndex] as PassageQuote;
-        const collapsed = PassageFormatter.decorate(visibleVoice, visibleQuote.collapsed, hasVoices, Ll);
-        const full: PassageSegment[] = [];
+        const visibleVoice = visibleVoices[visibleIndex] as SearchResultVoice;
+        const visibleQuote = quotes[visibleIndex] as SearchResultQuote;
+        const collapsed = SearchResultFormatter.decorate(visibleVoice, visibleQuote.collapsed, hasVoices, Ll);
+        const full: SearchResultSegment[] = [];
         visibleVoices.forEach((voice, index) => {
             if (index > 0) {
-                full.push(new PassageSegment('\n', false));
+                full.push(new SearchResultSegment('\n', false));
             }
-            full.push(...PassageFormatter.decorate(voice, (quotes[index] as PassageQuote).full, hasVoices, Ll));
+            full.push(...SearchResultFormatter.decorate(voice, (quotes[index] as SearchResultQuote).full, hasVoices, Ll));
         });
         const collapsedText = collapsed.map((segment) => segment.text).join('');
         const fullText = full.map((segment) => segment.text).join('');
 
-        return new PassageQuote(collapsed, full, collapsedText !== fullText);
+        return new SearchResultQuote(collapsed, full, collapsedText !== fullText);
     }
 
     private getPeriodLabel(
-        hits: readonly Passage[],
+        hits: readonly SearchResult[],
         encountersById: ReadonlyMap<string, Encounter>,
         isYearShown: boolean,
         Ll: TranslationFunctions,
@@ -257,11 +257,11 @@ export class PassageFormatter {
 }
 
 Container.register(
-    PassageFormatter,
+    SearchResultFormatter,
     () =>
-        new PassageFormatter(
+        new SearchResultFormatter(
             Container.get(Localization),
             Container.get(DateFormatter),
-            Container.get(PassageQuoteFormatter),
+            Container.get(SearchResultQuoteFormatter),
         ),
 );

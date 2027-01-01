@@ -1,12 +1,12 @@
 import type React from 'react';
 import type { EvolutionView } from '@/ViewModel/PatientSearch/Value/EvolutionView';
-import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
+import type { SearchResultView } from '@/ViewModel/PatientSearch/Value/SearchResultView';
 import { PatientEvolutionEntry } from './PatientEvolutionEntry';
 import { PatientResultHeading } from './PatientResultHeading';
 
 interface Props {
     view: EvolutionView;
-    onOpenPassage?: (passage: PassageView) => void;
+    onOpenPassage?: (passage: SearchResultView) => void;
     onSeePassages?: (encounterId: string) => void;
 }
 

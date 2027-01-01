@@ -1,8 +1,8 @@
 /**
- * PassageProvenance - where a retrieved passage comes from: its chunk, the
+ * SearchResultProvenance - where a retrieved passage comes from: its chunk, the
  * encounter that holds it and its time span inside that encounter.
  */
-export class PassageProvenance {
+export class SearchResultProvenance {
     public constructor(
         public readonly chunkId: string,
         public readonly encounterId: string,

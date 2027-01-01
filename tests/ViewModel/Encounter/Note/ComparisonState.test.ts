@@ -16,7 +16,7 @@ import { NoteStore } from '@/ViewModel/Encounter/Note/NoteStore';
 import { ComparisonKind } from '@/ViewModel/Encounter/Note/Value/ComparisonKind';
 import { ComparisonResult } from '@/ViewModel/Encounter/Note/Value/ComparisonResult';
 import type { ComparisonResultView } from '@/ViewModel/Encounter/Note/Value/ComparisonResultView';
-import { SaidPassage } from '@/ViewModel/Encounter/Note/Value/SaidPassage';
+import { SaidQuote } from '@/ViewModel/Encounter/Note/Value/SaidQuote';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
 import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 
@@ -56,7 +56,7 @@ const makeState = (isReadable = true, isDev = true) => {
         } as unknown as NotePresenter,
         sampleContent,
     );
-    const compare = jest.fn(() => new ComparisonResult([new SaidPassage('Topic', 'One sentence', 61_000)], [], []));
+    const compare = jest.fn(() => new ComparisonResult([new SaidQuote('Topic', 'One sentence', 61_000)], [], []));
     const state = new ComparisonState(
         loader as unknown as NoteLoader,
         presenter,

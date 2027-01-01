@@ -6,7 +6,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter, EncounterPatient } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
 import { RoutePath } from '@/Navigation';
-import { PatientIndexPreparation, PatientSearchRequest, type PatientSearchResult, TranscriptSearch } from '@/Retrieval';
+import { PatientIndexPreparation, PatientSearchRequest, type CompletedSearch, TranscriptSearch } from '@/Retrieval';
 import type { ScreenLoad } from '../ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '../ScreenLoad/ScreenLoadState';
 import { ScreenLoadVerdict } from '../ScreenLoad/ScreenLoadVerdict';
@@ -43,7 +43,7 @@ export class PatientSearchState {
     private isFocused = false;
     private patientId: string | null = null;
     private preparation: PreparationView | null = null;
-    private result: PatientSearchResult | null = null;
+    private result: CompletedSearch | null = null;
     private searchedQuery = '';
     private patient: EncounterPatient | null = null;
 
@@ -214,7 +214,7 @@ export class PatientSearchState {
         this.expandedEncounterIds = new Set();
         this.isPassagesExpanded$.set(false);
         this.selectedTab$.set(ResultTab.Passages);
-        if (this.encounters.length > 1 && result.passages.hits.length > 0) {
+        if (this.encounters.length > 1 && result.passages.results.length > 0) {
             this.preparation = this.presenter.getPreparationNotice(
                 new PatientIndexPreparation(
                     true,
@@ -224,11 +224,11 @@ export class PatientSearchState {
             );
         }
         this.publishResults();
-        await this.synthesis.offer(this.encounters, query, result.passages.hits);
+        await this.synthesis.offer(this.encounters, query, result.passages.results);
         this.logger.debug('[PatientSearchState] results loaded', {
             patientUuid: patientId,
-            nbHits: result.passages.hits.length,
-            nbEncounters: new Set(result.passages.hits.map((hit) => hit.provenance.encounterId)).size,
+            nbResults: result.passages.results.length,
+            nbEncounters: new Set(result.passages.results.map((hit) => hit.provenance.encounterId)).size,
         });
     }
 
@@ -286,13 +286,13 @@ export class PatientSearchState {
 
     private publishResults(): void {
         const result = this.result;
-        if (result === null || result.passages.hits.length === 0) {
+        if (result === null || result.passages.results.length === 0) {
             this.publish(this.presenter.getEmptyView());
 
             return;
         }
         this.publish(
-            this.presenter.getResultsView(
+            this.presenter.getCompletedSearchView(
                 result.passages,
                 this.encounters.length > 1 ? result.evolution : null,
                 this.encountersById,

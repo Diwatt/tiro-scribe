@@ -4,7 +4,7 @@ import { Panel, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import type { ComparisonResultView } from '@/ViewModel/Encounter/Note/Value/ComparisonResultView';
-import { SaidPassageCard } from './SaidPassageCard';
+import { SaidQuoteCard } from './SaidQuoteCard';
 
 interface Props {
     view: ComparisonResultView;
@@ -22,7 +22,7 @@ export function ComparisonResultList({ view, onOpen, onAdd }: Props): React.JSX.
                 <SectionLabel label={LL.noteComparison.saidOnly()} detail={String(view.saidOnly.length)} />
             )}
             {view.saidOnly.map((passage) => (
-                <SaidPassageCard key={passage.startMs} passage={passage} onOpen={onOpen} onAdd={onAdd} />
+                <SaidQuoteCard key={passage.startMs} passage={passage} onOpen={onOpen} onAdd={onAdd} />
             ))}
             {view.notedOnly.length === 0 ? null : (
                 <>

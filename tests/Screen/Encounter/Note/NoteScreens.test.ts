@@ -6,7 +6,7 @@ import { ComparisonResultView } from '@/ViewModel/Encounter/Note/Value/Compariso
 import { ComparisonStatusView } from '@/ViewModel/Encounter/Note/Value/ComparisonStatusView';
 import { NoteView } from '@/ViewModel/Encounter/Note/Value/NoteView';
 import { MatchedNoteView } from '@/ViewModel/Encounter/Note/Value/MatchedNoteView';
-import { SaidPassageView } from '@/ViewModel/Encounter/Note/Value/SaidPassageView';
+import { SaidQuoteView } from '@/ViewModel/Encounter/Note/Value/SaidQuoteView';
 import { collectText, expandTree, findElements, findElementsByProp } from '../../../helpers/renderTree';
 
 const LL = new Localization().getLL();
@@ -46,8 +46,8 @@ describe('NoteScreen', () => {
 });
 
 describe('ComparisonScreen', () => {
-    const passage = (isAdded: boolean): SaidPassageView =>
-        new SaidPassageView('Topic', '01:01', '“Words”', 61_000, isAdded);
+    const passage = (isAdded: boolean): SaidQuoteView =>
+        new SaidQuoteView('Topic', '01:01', '“Words”', 61_000, isAdded);
 
     it('lists the three groups', () => {
         const view = new ComparisonResultView(

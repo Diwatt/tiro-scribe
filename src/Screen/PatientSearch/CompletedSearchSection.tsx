@@ -1,33 +1,33 @@
 import type React from 'react';
 import type { ReactNode } from 'react';
 import type { SynthesisView } from '@/ViewModel/PatientSearch/Synthesis/Value/SynthesisView';
-import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
-import type { ResultsView } from '@/ViewModel/PatientSearch/Value/ResultsView';
+import type { SearchResultView } from '@/ViewModel/PatientSearch/Value/SearchResultView';
+import type { CompletedSearchView } from '@/ViewModel/PatientSearch/Value/CompletedSearchView';
 import type { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
 import { SynthesisPhase } from '@/ViewModel/PatientSearch/Value/SynthesisPhase';
-import { PatientSearchResults } from './PatientSearchResults';
+import { CompletedSearchPanel } from './CompletedSearchPanel';
 
 interface Props {
-    view: ResultsView;
+    view: CompletedSearchView;
     synthesisView: SynthesisView | null;
     synthesis: ReactNode;
     selectedTab: ResultTab;
     isPassagesExpanded: boolean;
     onSelectTab?: (tab: ResultTab) => void;
     onToggleExpanded?: () => void;
-    onOpenPassage?: (passage: PassageView) => void;
+    onOpenPassage?: (passage: SearchResultView) => void;
     onSeePassages?: (encounterId: string) => void;
 }
 
 /** The results, with the synthesis above them once it is under way rather than only offered. */
-export function PatientSearchResultsSection(props: Props): React.JSX.Element {
+export function CompletedSearchSection(props: Props): React.JSX.Element {
     const isSynthesisViewOnTop =
         props.synthesisView !== null && props.synthesisView.kind !== SynthesisPhase.Launch;
 
     return (
         <>
             {isSynthesisViewOnTop ? props.synthesis : null}
-            <PatientSearchResults
+            <CompletedSearchPanel
                 view={props.view}
                 selectedTab={props.selectedTab}
                 isPassagesExpanded={props.isPassagesExpanded}

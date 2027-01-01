@@ -1,13 +1,13 @@
-import type { EncounterPassageCollection } from './EncounterPassageCollection';
+import type { EncounterSearchResultCollection } from './EncounterSearchResultCollection';
 
 /**
- * EvolutionSearchResult - the chronological theme presence of every encounter
+ * PatientEvolution - the chronological theme presence of every encounter
  * of one patient with the indexed and total encounter counters the UI shows
  * before any comparison ("9 of 12 encounters ready").
  */
-export class EvolutionSearchResult {
+export class PatientEvolution {
     public constructor(
-        public readonly encounters: readonly EncounterPassageCollection[],
+        public readonly encounters: readonly EncounterSearchResultCollection[],
         public readonly indexedEncounterCount: number,
         public readonly totalEncounterCount: number,
     ) {}

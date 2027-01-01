@@ -4,14 +4,14 @@ import { Pressable, StyleSheet } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import type { PassageQuote } from '@/ViewModel/PatientSearch/Value/PassageQuote';
+import type { SearchResultQuote } from '@/ViewModel/PatientSearch/Value/SearchResultQuote';
 
 interface Props {
-    quote: PassageQuote;
+    quote: SearchResultQuote;
 }
 
 /** A passage quote: the window around its matched words, the whole passage on demand. */
-export function PatientPassageQuote({ quote }: Props): React.JSX.Element {
+export function SearchResultText({ quote }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const [isOpen, setIsOpen] = useState(false);
     const segments = quote.getSegments(isOpen);

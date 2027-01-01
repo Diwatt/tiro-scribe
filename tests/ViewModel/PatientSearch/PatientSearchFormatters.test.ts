@@ -3,18 +3,18 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter, SpeechTurn } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
-    EncounterPassageCollection,
-    EvolutionSearchResult,
-    Passage,
-    PassageCollection,
-    PassageProvenance,
-    PassageScore,
+    EncounterSearchResultCollection,
+    PatientEvolution,
+    SearchResult,
+    SearchResultCollection,
+    SearchResultProvenance,
+    SearchResultScore,
     PatientIndexPreparation,
     PatientSearchRequest,
 } from '@/Retrieval';
 import { EvolutionEntryKind } from '@/ViewModel/PatientSearch/Value/EvolutionEntryKind';
-import type { PassageQuote } from '@/ViewModel/PatientSearch/Value/PassageQuote';
-import type { PassageSegment } from '@/ViewModel/PatientSearch/Value/PassageSegment';
+import type { SearchResultQuote } from '@/ViewModel/PatientSearch/Value/SearchResultQuote';
+import type { SearchResultSegment } from '@/ViewModel/PatientSearch/Value/SearchResultSegment';
 import { NoticeKind } from '@/ViewModel/PatientSearch/Value/NoticeKind';
 import { PatientSearchViewKind } from '@/ViewModel/PatientSearch/Value/PatientSearchViewKind';
 import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
@@ -22,8 +22,8 @@ import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
 import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
-import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
-import { PassageQuoteFormatter } from '@/ViewModel/PatientSearch/PassageQuoteFormatter';
+import { SearchResultFormatter } from '@/ViewModel/PatientSearch/SearchResultFormatter';
+import { SearchResultQuoteFormatter } from '@/ViewModel/PatientSearch/SearchResultQuoteFormatter';
 
 dayjs.extend(utc);
 
@@ -31,7 +31,7 @@ const localization = new Localization();
 const LL = localization.getLL();
 const dateFormatter = new DateFormatter(localization);
 const startDisplay = new StartFormatter(localization, dateFormatter, { getSection: () => null } as unknown as ThemeFormatter);
-const passageDisplay = new PassageFormatter(localization, dateFormatter, new PassageQuoteFormatter());
+const passageDisplay = new SearchResultFormatter(localization, dateFormatter, new SearchResultQuoteFormatter());
 const evolutionDisplay = new EvolutionFormatter(localization, dateFormatter, passageDisplay);
 const noticeDisplay = new NoticeFormatter(localization);
 
@@ -69,9 +69,9 @@ const hitOf = (
         speakerLabel?: string;
         isExactMatch?: boolean;
     } = {},
-): Passage =>
-    new Passage(
-        new PassageProvenance(
+): SearchResult =>
+    new SearchResult(
+        new SearchResultProvenance(
             options.chunkId ?? 'chunk-1',
             options.encounterId ?? 'enc-1',
             options.startMs ?? 134_000,
@@ -80,23 +80,23 @@ const hitOf = (
         'patient-1',
         options.text ?? 'We met on Sunday, it was tense.',
         options.speakerLabel ?? 'patient',
-        new PassageScore(options.isExactMatch ?? true, 0.8, 0.03),
+        new SearchResultScore(options.isExactMatch ?? true, 0.8, 0.03),
     );
 
 const presenceOf = (
     encounterId: string,
-    hits: readonly Passage[],
+    hits: readonly SearchResult[],
     isIndexed = true,
-): EncounterPassageCollection => new EncounterPassageCollection(encounterId, isIndexed, hits);
+): EncounterSearchResultCollection => new EncounterSearchResultCollection(encounterId, isIndexed, hits);
 
-const segmentsTextOf = (segments: readonly PassageSegment[]): string =>
+const segmentsTextOf = (segments: readonly SearchResultSegment[]): string =>
     segments.map((segment) => segment.text).join('');
 
-const quoteTextOf = (quote: PassageQuote): string => segmentsTextOf(quote.full);
+const quoteTextOf = (quote: SearchResultQuote): string => segmentsTextOf(quote.full);
 
-const collapsedTextOf = (quote: PassageQuote): string => segmentsTextOf(quote.collapsed);
+const collapsedTextOf = (quote: SearchResultQuote): string => segmentsTextOf(quote.collapsed);
 
-const boldTextsOf = (quote: PassageQuote): string[] =>
+const boldTextsOf = (quote: SearchResultQuote): string[] =>
     quote.full.filter((segment) => segment.isMatch).map((segment) => segment.text);
 
 const LONG_PASSAGE =
@@ -176,11 +176,11 @@ describe('PatientSearchFormatters', () => {
         });
     });
 
-    describe('getPassageView', () => {
+    describe('getSearchResultView', () => {
         it('maps a patient hit with date, speaker, timestamp, exact badge and open label', () => {
             const encounter = encounterOf('enc-1', encounterDate('06-24'));
 
-            const reading = passageDisplay.getPassageView(hitOf(), encounter);
+            const reading = passageDisplay.getSearchResultView(hitOf(), encounter);
 
             expect(reading.target.chunkId).toBe('chunk-1');
             expect(reading.target.encounterId).toBe('enc-1');
@@ -195,7 +195,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('marks a therapist phonetic hit as a close meaning without exact match', () => {
-            const reading = passageDisplay.getPassageView(
+            const reading = passageDisplay.getSearchResultView(
                 hitOf({
                     speakerLabel: SpeechTurn.THERAPIST_SPEAKER_LABEL,
                     isExactMatch: false,
@@ -209,13 +209,13 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('leaves the date label empty when the encounter is missing', () => {
-            const reading = passageDisplay.getPassageView(hitOf(), null);
+            const reading = passageDisplay.getSearchResultView(hitOf(), null);
 
             expect(reading.dateLabel).toBe('');
         });
 
         it('names each voice of a passage held by two voices and merges the consecutive turns of one', () => {
-            const reading = passageDisplay.getPassageView(
+            const reading = passageDisplay.getSearchResultView(
                 hitOf({ text: 'T: How did the week go?\nP: Rather well.\nP: I slept better.\nT: Good.' }),
                 encounterOf('enc-1', encounterDate('06-24')),
             );
@@ -239,7 +239,7 @@ describe('PatientSearchFormatters', () => {
 
         it('bolds the matched words of a multi-voice passage after cleaning the P:/T: prefixes', () => {
             const text = 'T: Bonjour.\nP: Son nom, Marc Aurèle, est revenu.';
-            const reading = passageDisplay.getPassageView(
+            const reading = passageDisplay.getSearchResultView(
                 hitOf({ text }),
                 encounterOf('enc-1', encounterDate('06-24')),
                 false,
@@ -267,7 +267,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('keeps a prefixed single turn without its prefix', () => {
-            const reading = passageDisplay.getPassageView(
+            const reading = passageDisplay.getSearchResultView(
                 hitOf({ text: 'P: I slept better.' }),
                 encounterOf('enc-1', encounterDate('06-24')),
             );
@@ -277,7 +277,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('keeps an empty quote for a passage without words', () => {
-            const reading = passageDisplay.getPassageView(
+            const reading = passageDisplay.getSearchResultView(
                 hitOf({ text: 'P: \n' }),
                 encounterOf('enc-1', encounterDate('06-24')),
             );
@@ -286,7 +286,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('windows a long turn around the first matched words with ellipses on both sides', () => {
-            const reading = passageDisplay.getPassageView(
+            const reading = passageDisplay.getSearchResultView(
                 hitOf({ text: LONG_PASSAGE }),
                 encounterOf('enc-1', encounterDate('06-24')),
                 false,
@@ -306,7 +306,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('bolds the matched words regardless of case and accents, never the stop words', () => {
-            const reading = passageDisplay.getPassageView(
+            const reading = passageDisplay.getSearchResultView(
                 hitOf({ text: 'Il a parlé de Marc Aurel, puis de Marc Aurèle, longuement.' }),
                 encounterOf('enc-1', encounterDate('06-24')),
                 false,
@@ -320,7 +320,7 @@ describe('PatientSearchFormatters', () => {
         });
     });
 
-    describe('getPassagesView', () => {
+    describe('getSearchResultListView', () => {
         it('counts passages and distinct encounters and offers the remaining ones', () => {
             const encounters = encounterMapOf([
                 encounterOf('enc-1', encounterDate('06-24')),
@@ -333,9 +333,9 @@ describe('PatientSearchFormatters', () => {
                 hitOf({ chunkId: 'chunk-4', encounterId: 'enc-2' }),
                 hitOf({ chunkId: 'chunk-5', encounterId: 'enc-2' }),
             ];
-            const result = new PassageCollection(hits, 40, 2);
+            const result = new SearchResultCollection(hits, 40, 2);
 
-            const view = passageDisplay.getPassagesView(result, encounters);
+            const view = passageDisplay.getSearchResultListView(result, encounters);
 
             expect(view.title).toBe(
                 LL.patientSearch.passageSummary({
@@ -359,7 +359,7 @@ describe('PatientSearchFormatters', () => {
                 hitOf({ chunkId: `chunk-${index}`, encounterId: 'enc-1' }),
             );
 
-            const view = passageDisplay.getPassagesView(new PassageCollection(hits, 40, 1), encounters);
+            const view = passageDisplay.getSearchResultListView(new SearchResultCollection(hits, 40, 1), encounters);
 
             expect(view.title).toBe(
                 LL.patientSearch.closestPassages({ count: PatientSearchRequest.DEFAULT_TOP_K }),
@@ -370,7 +370,7 @@ describe('PatientSearchFormatters', () => {
             const encounters = encounterMapOf([encounterOf('enc-1', encounterDate('06-24'))]);
             const hits = [1, 2, 3, 4].map((index) => hitOf({ chunkId: `chunk-${index}`, encounterId: 'enc-1' }));
 
-            const view = passageDisplay.getPassagesView(new PassageCollection(hits, 4, 1), encounters);
+            const view = passageDisplay.getSearchResultListView(new SearchResultCollection(hits, 4, 1), encounters);
 
             expect(view.remainingLabel).toBe(LL.patientSearch.seeOtherPassageOne());
             expect(view.periodLabel).toBe(
@@ -382,7 +382,7 @@ describe('PatientSearchFormatters', () => {
             const encounters = encounterMapOf([encounterOf('enc-1', encounterDate('06-24'))]);
             const hits = [hitOf({ chunkId: 'chunk-1', encounterId: 'enc-1' })];
 
-            const view = passageDisplay.getPassagesView(new PassageCollection(hits, 1, 1), encounters);
+            const view = passageDisplay.getSearchResultListView(new SearchResultCollection(hits, 1, 1), encounters);
 
             expect(view.remainingLabel).toBeNull();
             expect(view.title).toBe(
@@ -394,7 +394,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('leaves the period label null when no hit maps to a loaded encounter', () => {
-            const view = passageDisplay.getPassagesView(new PassageCollection([hitOf({ chunkId: 'chunk-1', encounterId: 'enc-unknown' })], 1, 1),
+            const view = passageDisplay.getSearchResultListView(new SearchResultCollection([hitOf({ chunkId: 'chunk-1', encounterId: 'enc-unknown' })], 1, 1),
                 new Map(),
             );
 
@@ -413,7 +413,7 @@ describe('PatientSearchFormatters', () => {
                 hitOf({ chunkId: 'chunk-2', encounterId: 'enc-2' }),
             ];
 
-            const view = passageDisplay.getPassagesView(new PassageCollection(hits, 2, 2),
+            const view = passageDisplay.getSearchResultListView(new SearchResultCollection(hits, 2, 2),
                 encounters,
             );
 
@@ -432,7 +432,7 @@ describe('PatientSearchFormatters', () => {
             const encounters = encounterMapOf([encounterOf('enc-1', lastYearIso)]);
             const hits = [hitOf({ chunkId: 'chunk-1', encounterId: 'enc-1' })];
 
-            const view = passageDisplay.getPassagesView(new PassageCollection(hits, 1, 1),
+            const view = passageDisplay.getSearchResultListView(new SearchResultCollection(hits, 1, 1),
                 encounters,
             );
 
@@ -454,7 +454,7 @@ describe('PatientSearchFormatters', () => {
         const NOTHING_EXPANDED: ReadonlySet<string> = new Set();
 
         it('titles the topic with its present and total encounter counts', () => {
-            const result = new EvolutionSearchResult(
+            const result = new PatientEvolution(
                 [
                     presenceOf('enc-1', [hitOf({ encounterId: 'enc-1' })]),
                     presenceOf('enc-5', [hitOf({ encounterId: 'enc-5' })]),
@@ -469,7 +469,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('uses the singular title for one present encounter', () => {
-            const result = new EvolutionSearchResult([presenceOf('enc-1', [hitOf({ encounterId: 'enc-1' })])], 1, 12);
+            const result = new PatientEvolution([presenceOf('enc-1', [hitOf({ encounterId: 'enc-1' })])], 1, 12);
 
             const view = evolutionDisplay.getEvolutionView(result, encounters, NOTHING_EXPANDED);
 
@@ -477,7 +477,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('states the first and last mention between two present dates', () => {
-            const result = new EvolutionSearchResult(
+            const result = new PatientEvolution(
                 [
                     presenceOf('enc-1', [hitOf({ encounterId: 'enc-1' })]),
                     presenceOf('enc-5', [hitOf({ encounterId: 'enc-5' })]),
@@ -501,14 +501,14 @@ describe('PatientSearchFormatters', () => {
                 hitOf({ chunkId: 'chunk-1', encounterId: 'enc-1' }),
                 hitOf({ chunkId: 'chunk-2', encounterId: 'enc-5' }),
             ];
-            const passages = passageDisplay.getPassagesView(new PassageCollection(hits, 2, 5), encounters);
-            const result = new EvolutionSearchResult(
+            const passages = passageDisplay.getSearchResultListView(new SearchResultCollection(hits, 2, 5), encounters);
+            const result = new PatientEvolution(
                 [
-                    presenceOf('enc-1', [hits[0] as Passage]),
+                    presenceOf('enc-1', [hits[0] as SearchResult]),
                     presenceOf('enc-2', []),
                     presenceOf('enc-3', []),
                     presenceOf('enc-4', []),
-                    presenceOf('enc-5', [hits[1] as Passage]),
+                    presenceOf('enc-5', [hits[1] as SearchResult]),
                 ],
                 5,
                 5,
@@ -531,7 +531,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('states a single mention when every presence shares the same date', () => {
-            const result = new EvolutionSearchResult([presenceOf('enc-1', [hitOf({ encounterId: 'enc-1' })])], 1, 5);
+            const result = new PatientEvolution([presenceOf('enc-1', [hitOf({ encounterId: 'enc-1' })])], 1, 5);
 
             const view = evolutionDisplay.getEvolutionView(result, encounters, NOTHING_EXPANDED);
 
@@ -541,7 +541,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('leaves the first and last mention null without any present encounter', () => {
-            const result = new EvolutionSearchResult([presenceOf('enc-1', [])], 1, 1);
+            const result = new PatientEvolution([presenceOf('enc-1', [])], 1, 1);
 
             const view = evolutionDisplay.getEvolutionView(result, encounters, NOTHING_EXPANDED);
 
@@ -549,7 +549,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('lists present rows with their passage and folds consecutive absences into one row', () => {
-            const result = new EvolutionSearchResult(
+            const result = new PatientEvolution(
                 [
                     presenceOf('enc-1', []),
                     presenceOf('enc-2', []),
@@ -589,7 +589,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('folds a single absence without neighbors and omits the passage count label for one passage', () => {
-            const result = new EvolutionSearchResult(
+            const result = new PatientEvolution(
                 [presenceOf('enc-1', []), presenceOf('enc-2', [hitOf({ encounterId: 'enc-2' })])],
                 2,
                 2,
@@ -603,7 +603,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('reads an encounter that is not indexed as not ready, never as absent', () => {
-            const result = new EvolutionSearchResult(
+            const result = new PatientEvolution(
                 [presenceOf('enc-1', []), presenceOf('enc-2', [], false), presenceOf('enc-3', [])],
                 2,
                 3,
@@ -625,7 +625,7 @@ describe('PatientSearchFormatters', () => {
                 hitOf({ encounterId: 'enc-1', chunkId: 'chunk-a' }),
                 hitOf({ encounterId: 'enc-1', chunkId: 'chunk-b' }),
             ];
-            const result = new EvolutionSearchResult([presenceOf('enc-1', hits)], 1, 1);
+            const result = new PatientEvolution([presenceOf('enc-1', hits)], 1, 1);
 
             const view = evolutionDisplay.getEvolutionView(result, encounters, NOTHING_EXPANDED);
 
@@ -638,7 +638,7 @@ describe('PatientSearchFormatters', () => {
                 hitOf({ encounterId: 'enc-1', chunkId: 'chunk-a' }),
                 hitOf({ encounterId: 'enc-1', chunkId: 'chunk-b' }),
             ];
-            const result = new EvolutionSearchResult([presenceOf('enc-1', hits)], 1, 1);
+            const result = new PatientEvolution([presenceOf('enc-1', hits)], 1, 1);
 
             const view = evolutionDisplay.getEvolutionView(result, encounters, new Set(['enc-1']));
 
@@ -647,7 +647,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('bolds the matched words in the evolution passages too', () => {
-            const result = new EvolutionSearchResult(
+            const result = new PatientEvolution(
                 [
                     presenceOf('enc-1', [
                         hitOf({ encounterId: 'enc-1', text: 'Son nom, Marc Aurèle, est revenu.' }),
@@ -663,7 +663,7 @@ describe('PatientSearchFormatters', () => {
         });
 
         it('keeps an empty date label when an absence maps to no loaded encounter', () => {
-            const result = new EvolutionSearchResult([presenceOf('enc-missing', [])], 1, 1);
+            const result = new PatientEvolution([presenceOf('enc-missing', [])], 1, 1);
 
             const view = evolutionDisplay.getEvolutionView(result, new Map(), NOTHING_EXPANDED);
 

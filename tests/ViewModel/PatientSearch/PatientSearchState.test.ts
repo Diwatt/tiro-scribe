@@ -14,15 +14,15 @@ import { Encounter, NamedPatient, Patient } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
     type EmbeddingIndexPreparer,
-    EncounterPassageCollection,
-    EvolutionSearchResult,
-    Passage,
-    PassageCollection,
-    PassageProvenance,
-    PassageScore,
+    EncounterSearchResultCollection,
+    PatientEvolution,
+    SearchResult,
+    SearchResultCollection,
+    SearchResultProvenance,
+    SearchResultScore,
     PatientIndexPreparation,
     PatientSearchRequest,
-    PatientSearchResult,
+    CompletedSearch,
     type TranscriptSearch,
 } from '@/Retrieval';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
@@ -35,8 +35,8 @@ import { SearchQueue } from '@/ViewModel/PatientSearch/SearchQueue';
 import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
-import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
-import { PassageQuoteFormatter } from '@/ViewModel/PatientSearch/PassageQuoteFormatter';
+import { SearchResultFormatter } from '@/ViewModel/PatientSearch/SearchResultFormatter';
+import { SearchResultQuoteFormatter } from '@/ViewModel/PatientSearch/SearchResultQuoteFormatter';
 import type { SynthesisState } from '@/ViewModel/PatientSearch/Synthesis/SynthesisState';
 import { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
 import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
@@ -49,7 +49,7 @@ import { NoticeKind } from '@/ViewModel/PatientSearch/Value/NoticeKind';
 import { NoticeView } from '@/ViewModel/PatientSearch/Value/NoticeView';
 import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
-import { ResultsView } from '@/ViewModel/PatientSearch/Value/ResultsView';
+import { CompletedSearchView } from '@/ViewModel/PatientSearch/Value/CompletedSearchView';
 import { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
 import { StartView } from '@/ViewModel/PatientSearch/Value/StartView';
 import { FailedScreen } from '@/ViewModel/ScreenLoad/FailedScreen';
@@ -63,7 +63,7 @@ const LL = localization.getLL();
 
 const dateFormatter = new DateFormatter(localization);
 const startFormatter = new StartFormatter(localization, dateFormatter, { getSection: () => null } as unknown as ThemeFormatter);
-const passageFormatter = new PassageFormatter(localization, dateFormatter, new PassageQuoteFormatter());
+const passageFormatter = new SearchResultFormatter(localization, dateFormatter, new SearchResultQuoteFormatter());
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
 const presenter = new PatientSearchPresenter(
@@ -108,9 +108,9 @@ const ENCOUNTER_SINGLE = new Encounter({
     createdAt: dayjs.utc('2026-06-24T10:00:00Z'),
 });
 
-const hitOf = (options: { chunkId?: string; encounterId?: string; startMs?: number } = {}): Passage =>
-    new Passage(
-        new PassageProvenance(
+const hitOf = (options: { chunkId?: string; encounterId?: string; startMs?: number } = {}): SearchResult =>
+    new SearchResult(
+        new SearchResultProvenance(
             options.chunkId ?? 'chunk-1',
             options.encounterId ?? 'enc-old',
             options.startMs ?? 134_000,
@@ -119,21 +119,21 @@ const hitOf = (options: { chunkId?: string; encounterId?: string; startMs?: numb
         'patient-1',
         'We met on Sunday, it was tense.',
         'patient',
-        new PassageScore(true, 0.8, 0.03),
+        new SearchResultScore(true, 0.8, 0.03),
     );
 
 const searchResultOf = (
-    options: { hits?: Passage[]; evolutionHits?: Passage[] } = {},
-): PatientSearchResult => {
+    options: { hits?: SearchResult[]; evolutionHits?: SearchResult[] } = {},
+): CompletedSearch => {
     const hits = options.hits ?? [hitOf()];
     const evolutionHits = options.evolutionHits ?? [hitOf({ encounterId: 'enc-old' })];
 
-    return new PatientSearchResult(
-        new PassageCollection(hits, 10, 2),
-        new EvolutionSearchResult(
+    return new CompletedSearch(
+        new SearchResultCollection(hits, 10, 2),
+        new PatientEvolution(
             [
-                new EncounterPassageCollection('enc-old', true, evolutionHits),
-                new EncounterPassageCollection('enc-new', true, []),
+                new EncounterSearchResultCollection('enc-old', true, evolutionHits),
+                new EncounterSearchResultCollection('enc-new', true, []),
             ],
             2,
             2,
@@ -147,7 +147,7 @@ const makeState = (
         patients?: Patient[];
         preparation?: PatientIndexPreparation;
         prepareError?: Error;
-        searchResult?: PatientSearchResult;
+        searchResult?: CompletedSearch;
         searchError?: Error;
     } = {},
 ) => {
@@ -210,9 +210,9 @@ const makeState = (
     };
 };
 
-const resultsOf = (state: PatientSearchState): ResultsView => {
+const resultsOf = (state: PatientSearchState): CompletedSearchView => {
     const content = contentOf(state);
-    if (!(content instanceof ResultsView)) {
+    if (!(content instanceof CompletedSearchView)) {
         throw new Error(`Expected results, got ${content.kind}`);
     }
 
@@ -372,12 +372,12 @@ describe('PatientSearchState', () => {
             const resuming = state.load('patient-1');
             await flush();
 
-            expect(contentOf(state)).toBeInstanceOf(ResultsView);
+            expect(contentOf(state)).toBeInstanceOf(CompletedSearchView);
             expect(screenOf(state).preparation).toBeNull();
             preparation.resolve(new PatientIndexPreparation(true, 2, 2));
             await resuming;
             expect(prepare).toHaveBeenCalledTimes(2);
-            expect(contentOf(state)).toBeInstanceOf(ResultsView);
+            expect(contentOf(state)).toBeInstanceOf(CompletedSearchView);
             expect(state.selectedTab$.get()).toBe(ResultTab.Evolution);
             expect(state.isPassagesExpanded$.get()).toBe(true);
             expect(state.query$.get()).toBe('sister');
@@ -443,12 +443,12 @@ describe('PatientSearchState', () => {
 
         it('shows both tabs from the single search result', async () => {
             const { state } = makeState({
-                searchResult: new PatientSearchResult(
-                    new PassageCollection([hitOf({ encounterId: 'enc-new' })], 10, 2),
-                    new EvolutionSearchResult(
+                searchResult: new CompletedSearch(
+                    new SearchResultCollection([hitOf({ encounterId: 'enc-new' })], 10, 2),
+                    new PatientEvolution(
                         [
-                            new EncounterPassageCollection('enc-old', true, []),
-                            new EncounterPassageCollection('enc-new', true, [
+                            new EncounterSearchResultCollection('enc-old', true, []),
+                            new EncounterSearchResultCollection('enc-new', true, [
                                 hitOf({ encounterId: 'enc-new', chunkId: 'chunk-new' }),
                             ]),
                         ],
@@ -479,10 +479,10 @@ describe('PatientSearchState', () => {
 
         it('derives the covered encounters from the evolution counts', async () => {
             const { state } = makeState({
-                searchResult: new PatientSearchResult(
-                    new PassageCollection([hitOf()], 10, 2),
-                    new EvolutionSearchResult(
-                        [new EncounterPassageCollection('enc-old', true, [hitOf()])],
+                searchResult: new CompletedSearch(
+                    new SearchResultCollection([hitOf()], 10, 2),
+                    new PatientEvolution(
+                        [new EncounterSearchResultCollection('enc-old', true, [hitOf()])],
                         1,
                         2,
                     ),
@@ -507,9 +507,9 @@ describe('PatientSearchState', () => {
 
         it('shows the empty notice when no passage is found', async () => {
             const { state, searchPatient } = makeState({
-                searchResult: new PatientSearchResult(
-                    new PassageCollection([], 0, 0),
-                    new EvolutionSearchResult([], 0, 2),
+                searchResult: new CompletedSearch(
+                    new SearchResultCollection([], 0, 0),
+                    new PatientEvolution([], 0, 2),
                 ),
             });
             await state.load('patient-1');
@@ -579,7 +579,7 @@ describe('PatientSearchState', () => {
         it('never overlaps two searches and drops the overtaken result', async () => {
             const { state, searchPatient } = makeState();
             await state.load('patient-1');
-            const firstResult = new Deferred<PatientSearchResult>();
+            const firstResult = new Deferred<CompletedSearch>();
             searchPatient.mockReturnValueOnce(firstResult.promise);
 
             const first = state.search('sister');
@@ -634,7 +634,7 @@ describe('PatientSearchState', () => {
         it('drops the search still running', async () => {
             const { state, searchPatient } = makeState();
             await state.load('patient-1');
-            const result = new Deferred<PatientSearchResult>();
+            const result = new Deferred<CompletedSearch>();
             searchPatient.mockReturnValue(result.promise);
 
             const searching = state.search('sister');
@@ -680,7 +680,7 @@ describe('PatientSearchState', () => {
     });
 
     describe('showEncounterPassages', () => {
-        const twoHitsResult = (): PatientSearchResult =>
+        const twoHitsResult = (): CompletedSearch =>
             searchResultOf({ evolutionHits: [hitOf({ chunkId: 'chunk-a' }), hitOf({ chunkId: 'chunk-b' })] });
 
         it('expands the passages of one encounter already loaded, without searching again', async () => {
@@ -794,7 +794,7 @@ describe('PatientSearchState', () => {
 
             await state.retry();
 
-            expect(contentOf(state)).toBeInstanceOf(ResultsView);
+            expect(contentOf(state)).toBeInstanceOf(CompletedSearchView);
         });
 
         it('prepares again after a failed preparation', async () => {

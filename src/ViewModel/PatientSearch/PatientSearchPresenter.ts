@@ -2,20 +2,20 @@ import { Container } from '@/Core/Container';
 import type { Encounter, EncounterPatient } from '@/Entity';
 import { Localization } from '@/Localization';
 import type {
-    EvolutionSearchResult,
-    PassageCollection,
+    PatientEvolution,
+    SearchResultCollection,
     PatientIndexPreparation,
 } from '@/Retrieval';
 import { PatientFormatter } from '../Wording/PatientFormatter';
 import { EvolutionFormatter } from './EvolutionFormatter';
 import { NoticeFormatter } from './NoticeFormatter';
-import { PassageFormatter } from './PassageFormatter';
+import { SearchResultFormatter } from './SearchResultFormatter';
 import { StartFormatter } from './StartFormatter';
 import type { NoticeView } from './Value/NoticeView';
 import { PatientSearchScreenView } from './Value/PatientSearchScreenView';
 import type { PatientSearchView } from './Value/PatientSearchView';
 import type { PreparationView } from './Value/PreparationView';
-import { ResultsView } from './Value/ResultsView';
+import { CompletedSearchView } from './Value/CompletedSearchView';
 import type { StartView } from './Value/StartView';
 
 /**
@@ -29,7 +29,7 @@ export class PatientSearchPresenter {
         private readonly startFormatter: StartFormatter,
         private readonly evolutionFormatter: EvolutionFormatter,
         private readonly noticeFormatter: NoticeFormatter,
-        private readonly passageFormatter: PassageFormatter,
+        private readonly passageFormatter: SearchResultFormatter,
         private readonly patientFormatter: PatientFormatter,
     ) {}
 
@@ -57,15 +57,15 @@ export class PatientSearchPresenter {
         return this.noticeFormatter.getPreparingNotice();
     }
 
-    public getResultsView(
-        passages: PassageCollection,
-        evolution: EvolutionSearchResult | null,
+    public getCompletedSearchView(
+        passages: SearchResultCollection,
+        evolution: PatientEvolution | null,
         encountersById: ReadonlyMap<string, Encounter>,
         expandedEncounterIds: ReadonlySet<string>,
         query = '',
-    ): ResultsView {
-        return new ResultsView(
-            this.passageFormatter.getPassagesView(passages, encountersById, query),
+    ): CompletedSearchView {
+        return new CompletedSearchView(
+            this.passageFormatter.getSearchResultListView(passages, encountersById, query),
             evolution === null
                 ? null
                 : this.evolutionFormatter.getEvolutionView(evolution, encountersById, expandedEncounterIds, query),
@@ -98,7 +98,7 @@ Container.register(
             Container.get(StartFormatter),
             Container.get(EvolutionFormatter),
             Container.get(NoticeFormatter),
-            Container.get(PassageFormatter),
+            Container.get(SearchResultFormatter),
             Container.get(PatientFormatter),
         ),
 );
