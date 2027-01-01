@@ -25,7 +25,7 @@ import { EarlierDifferenceView } from './Value/EarlierDifferenceView';
 import { HabitBasis } from './Value/HabitBasis';
 import { NotComparableVoiceView } from './Value/NotComparableVoiceView';
 import { ProcessingVoiceView } from './Value/ProcessingVoiceView';
-import { RecentMarksView } from './Value/RecentMarksView';
+import { RecentMarkListView } from './Value/RecentMarkListView';
 import { ShiftHeadingView } from './Value/ShiftHeadingView';
 import { UnavailableVoiceView } from './Value/UnavailableVoiceView';
 import { UnchangedAspectView } from './Value/UnchangedAspectView';
@@ -149,7 +149,7 @@ export class VoiceTabPresenter {
             ),
             new BeforeAfterView(usual, value, unit),
             new VoiceGapView(change.shift.level, VoiceFormatter.getLevelName(Ll, change.shift.level)),
-            new RecentMarksView(
+            new RecentMarkListView(
                 change.recent,
                 VoiceFormatter.getRecentSince(Ll, change.nbEncounters),
                 Ll.voiceTab.recentLabel({ count: change.getNbRecentOut(), total: change.recent.length }),

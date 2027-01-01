@@ -16,7 +16,7 @@ import { EncounterNoteLink } from './EncounterNoteLink';
 import { EncounterProgressBanner } from './EncounterProgressBanner';
 import { EncounterSummaryTab } from './EncounterSummaryTab';
 import { EncounterTranscriptTab } from './EncounterTranscriptTab';
-import { EncounterVoiceChangesBanner } from './EncounterVoiceChangesBanner';
+import { EncounterVoiceChangeBanner } from './EncounterVoiceChangeBanner';
 import { EncounterVoiceTab } from './EncounterVoiceTab';
 
 interface Props {
@@ -63,7 +63,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 onOpenPatient={props.onOpenPatient}
             />
             {view.progressLine === null ? (
-                <EncounterVoiceChangesBanner
+                <EncounterVoiceChangeBanner
                     label={view.voiceChangesBanner}
                     isVisible={props.selectedTab === EncounterTab.Transcript}
                     onPress={() => props.onSelectTab?.(EncounterTab.Voice)}

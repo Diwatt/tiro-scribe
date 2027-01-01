@@ -20,18 +20,18 @@ export function SmokeCheckList({ verdict, checks }: Props): React.JSX.Element {
             <Tag label={`Verdict: ${verdict.toUpperCase()}`} tone={SmokeCheckTone.getTone(verdict)} />
             <View style={STYLES.checkList}>
                 {checks.map((check) => (
-                    <SmokeCheckRow key={check.id} check={check} />
+                    <SmokeCheckEntry key={check.id} check={check} />
                 ))}
             </View>
         </>
     );
 }
 
-interface RowProps {
+interface SmokeCheckEntryProps {
     readonly check: SmokeCheck;
 }
 
-function SmokeCheckRow({ check }: RowProps): React.JSX.Element {
+function SmokeCheckEntry({ check }: SmokeCheckEntryProps): React.JSX.Element {
     const tone = SmokeCheckTone.getTone(check.status);
     const getStatusIcon = (status: SmokeCheckStatus): typeof Circle => {
         switch (status) {

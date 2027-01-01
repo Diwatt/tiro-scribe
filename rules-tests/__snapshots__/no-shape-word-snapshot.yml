@@ -1,0 +1,144 @@
+id: no-shape-word
+snapshots:
+  "export class AnalysisSnapshot {}":
+    labels:
+    - source: class AnalysisSnapshot {}
+      style: primary
+      start: 7
+      end: 32
+    - source: AnalysisSnapshot
+      style: secondary
+      start: 13
+      end: 29
+  "export class EncounterRow {}":
+    labels:
+    - source: class EncounterRow {}
+      style: primary
+      start: 7
+      end: 28
+    - source: EncounterRow
+      style: secondary
+      start: 13
+      end: 25
+  "export class ModelStorageRow {}":
+    labels:
+    - source: class ModelStorageRow {}
+      style: primary
+      start: 7
+      end: 31
+    - source: ModelStorageRow
+      style: secondary
+      start: 13
+      end: 28
+  "export class PassSnapshot {}":
+    labels:
+    - source: class PassSnapshot {}
+      style: primary
+      start: 7
+      end: 28
+    - source: PassSnapshot
+      style: secondary
+      start: 13
+      end: 25
+  "export class PassageCollection {}":
+    labels:
+    - source: class PassageCollection {}
+      style: primary
+      start: 7
+      end: 33
+    - source: PassageCollection
+      style: secondary
+      start: 13
+      end: 30
+  "export class PassageScore {}":
+    labels:
+    - source: class PassageScore {}
+      style: primary
+      start: 7
+      end: 28
+    - source: PassageScore
+      style: secondary
+      start: 13
+      end: 25
+  "export class QueuedEncounterSnapshot {}":
+    labels:
+    - source: class QueuedEncounterSnapshot {}
+      style: primary
+      start: 7
+      end: 39
+    - source: QueuedEncounterSnapshot
+      style: secondary
+      start: 13
+      end: 36
+  "export class VoiceFigureView {}":
+    labels:
+    - source: class VoiceFigureView {}
+      style: primary
+      start: 7
+      end: 31
+    - source: VoiceFigureView
+      style: secondary
+      start: 13
+      end: 28
+  "export function EncounterVoiceChangesRow(): null { return null; }":
+    labels:
+    - source: "function EncounterVoiceChangesRow(): null { return null; }"
+      style: primary
+      start: 7
+      end: 65
+    - source: EncounterVoiceChangesRow
+      style: secondary
+      start: 16
+      end: 40
+    - source: EncounterVoiceChangesRow
+      style: secondary
+      start: 16
+      end: 40
+  "export function PatientRow(): null { return null; }":
+    labels:
+    - source: "function PatientRow(): null { return null; }"
+      style: primary
+      start: 7
+      end: 51
+    - source: PatientRow
+      style: secondary
+      start: 16
+      end: 26
+    - source: PatientRow
+      style: secondary
+      start: 16
+      end: 26
+  "export function SmokeCheckRow(): null { return null; }":
+    labels:
+    - source: "function SmokeCheckRow(): null { return null; }"
+      style: primary
+      start: 7
+      end: 54
+    - source: SmokeCheckRow
+      style: secondary
+      start: 16
+      end: 29
+    - source: SmokeCheckRow
+      style: secondary
+      start: 16
+      end: 29
+  "export type RowMap = Record<string, string>;":
+    labels:
+    - source: type RowMap = Record<string, string>;
+      style: primary
+      start: 7
+      end: 44
+    - source: RowMap
+      style: secondary
+      start: 12
+      end: 18
+  "interface RowProps { title: string }":
+    labels:
+    - source: "interface RowProps { title: string }"
+      style: primary
+      start: 0
+      end: 36
+    - source: RowProps
+      style: secondary
+      start: 10
+      end: 18

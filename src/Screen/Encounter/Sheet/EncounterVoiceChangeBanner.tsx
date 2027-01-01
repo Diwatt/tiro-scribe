@@ -11,7 +11,7 @@ interface Props {
 
 /** The voice-changes banner of the transcript tab: nothing while every measure
  * is ready or the tab is elsewhere. */
-export function EncounterVoiceChangesBanner({ label, isVisible, onPress }: Props): React.JSX.Element | null {
+export function EncounterVoiceChangeBanner({ label, isVisible, onPress }: Props): React.JSX.Element | null {
     if (!isVisible || label === null) {
         return null;
     }

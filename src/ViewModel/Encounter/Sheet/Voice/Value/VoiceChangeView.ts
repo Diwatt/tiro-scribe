@@ -1,5 +1,5 @@
 import type { ChangeExplanationView } from './ChangeExplanationView';
-import type { RecentMarksView } from './RecentMarksView';
+import type { RecentMarkListView } from './RecentMarkListView';
 import type { ShiftHeadingView } from './ShiftHeadingView';
 import type { BeforeAfterView } from './BeforeAfterView';
 import type { VoiceGapView } from './VoiceGapView';
@@ -10,7 +10,7 @@ export class VoiceChangeView {
         public readonly heading: ShiftHeadingView,
         public readonly figure: BeforeAfterView,
         public readonly gap: VoiceGapView,
-        public readonly recent: RecentMarksView,
+        public readonly recent: RecentMarkListView,
         public readonly explanation: ChangeExplanationView,
     ) {}
 }

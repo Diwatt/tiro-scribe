@@ -1,0 +1,30 @@
+id: no-shape-word
+language: TSX
+severity: error
+message: "A name says what it holds, not its shape or its place: Snapshot, Figure, Passage and Row are forbidden (CurrentAnalysis, CurrentPass, BeforeAfterView, SearchResult, VoiceTechnicalValue); the three generic list rows keep their name (ListRow, SwitchRow, CheckRow)"
+files:
+  - "src/**"
+  - "app/**"
+ignores:
+  - "src/Api/generated/**"
+  - "src/Api/hooks.ts"
+  - "src/Localization/i18n-types.ts"
+rule:
+  all:
+    - any:
+        - kind: class_declaration
+        - kind: interface_declaration
+        - kind: enum_declaration
+        - kind: type_alias_declaration
+        - all:
+            - kind: function_declaration
+            - has:
+                field: name
+                regex: '^[A-Z]'
+    - has:
+        field: name
+        regex: '(Snapshot|Figure|Passage|Row)'
+    - not:
+        has:
+          field: name
+          regex: '^(ListRow|SwitchRow|CheckRow)$'

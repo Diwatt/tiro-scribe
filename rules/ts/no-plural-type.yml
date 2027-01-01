@@ -1,7 +1,7 @@
 id: no-plural-type
 language: TSX
 severity: error
-message: "A type name is singular: a real collection is an XCollection (UnclaimedWordCollection), any other type names its singular role (StepDemand, Map, Palette)"
+message: "A type or component name is singular: a real collection is an XCollection (UnclaimedWordCollection), any other name states its singular role (StepDemand, Map, Palette); the plural words Models, Passages, Results, Encounters, Segments, Turns, Figures, Boxes, Rows, Marks and Changes stay out of a name"
 files:
   - "src/**"
   - "app/**"
@@ -16,9 +16,14 @@ rule:
         - kind: interface_declaration
         - kind: enum_declaration
         - kind: type_alias_declaration
+        - all:
+            - kind: function_declaration
+            - has:
+                field: name
+                regex: '^[A-Z]'
     - has:
         field: name
-        regex: '[a-z]s$'
+        regex: '([a-z]s$)|(Models|Passages|Results|Encounters|Segments|Turns|Figures|Boxes|Rows|Marks|Changes)'
     - not:
         has:
           field: name

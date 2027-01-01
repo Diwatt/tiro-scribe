@@ -14,7 +14,7 @@ import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/Compa
 import { EarlierComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/EarlierComparisonView';
 import { HabitBasis } from '@/ViewModel/Encounter/Sheet/Voice/Value/HabitBasis';
 import { ChangeExplanationView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ChangeExplanationView';
-import { RecentMarksView } from '@/ViewModel/Encounter/Sheet/Voice/Value/RecentMarksView';
+import { RecentMarkListView } from '@/ViewModel/Encounter/Sheet/Voice/Value/RecentMarkListView';
 import { ShiftHeadingView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ShiftHeadingView';
 import { VoiceChangeView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChangeView';
 import { BeforeAfterView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BeforeAfterView';
@@ -51,7 +51,7 @@ const changeOf = (kind: ProsodyMeasureKind): VoiceChangeView =>
         new ShiftHeadingView(kind, 'Voix plus aiguë', 'cette séance'),
         new BeforeAfterView('160', '186', 'Hz'),
         new VoiceGapView(VoiceGapLevel.Slight, 'léger'),
-        new RecentMarksView([], 'Hors de son habitude à cette séance.', '0 des 0 dernières séances hors de son habitude'),
+        new RecentMarkListView([], 'Hors de son habitude à cette séance.', '0 des 0 dernières séances hors de son habitude'),
         new ChangeExplanationView(
             'La hauteur habituelle de sa voix.',
             'Aujourd’hui 186 Hz, d’habitude autour de 160 Hz.',
