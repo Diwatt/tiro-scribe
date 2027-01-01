@@ -304,4 +304,89 @@ describe('SynthesisState', () => {
 
         expect(write).toHaveBeenCalledWith(['résumé enc-5'], 'fr', expect.anything(), expect.any(Function));
     });
+
+    it('offers a launch only while the offer card is on screen', async () => {
+        const { state } = makeState({ summaries: [SUMMARY_OF('enc-6')] });
+        await state.offer(ENCOUNTERS);
+        expect(state.hasOffer()).toBe(true);
+
+        await state.launch();
+        expect(state.hasOffer()).toBe(false);
+
+        state.clear();
+        expect(state.hasOffer()).toBe(false);
+    });
+
+    it('has no launchable offer when the synthesis model is missing', async () => {
+        const { state } = makeState({ summaries: [SUMMARY_OF('enc-6')], isModelInstalled: false });
+
+        await state.offer(ENCOUNTERS);
+
+        expect(state.hasOffer()).toBe(false);
+    });
+
+    it('sends only the first words of each passage to the model', async () => {
+        const longText = `${'mot '.repeat(200)}fin`;
+        const { state, write } = makeState({ summaries: [SUMMARY_OF('enc-6')] });
+
+        await state.offer(ENCOUNTERS, 'travail', [hit('enc-1', longText)]);
+        await state.launch();
+
+        const texts = write.mock.calls[0]?.[0] as readonly string[];
+        expect(texts).toHaveLength(1);
+        expect(texts[0]?.length).toBeLessThanOrEqual(SynthesisState.MAX_PASSAGE_CHARS);
+        expect(texts[0]?.endsWith('mot')).toBe(true);
+        expect(texts[0]).not.toContain('fin');
+    });
+
+    it('stops a write in flight when the screen is left and leaves the offer', async () => {
+        let notifyWriteCalled: () => void = () => undefined;
+        let releaseWrite: () => void = () => undefined;
+        const signals: AbortSignal[] = [];
+        const writeCalled = new Promise<void>((resolve) => {
+            notifyWriteCalled = resolve;
+        });
+        const gate = new Promise<void>((resolve) => {
+            releaseWrite = resolve;
+        });
+        const write = jest.fn(async (_texts, _languageTag, writeSignal: AbortSignal) => {
+            signals.push(writeSignal);
+            notifyWriteCalled();
+            await gate;
+
+            return [];
+        });
+        const { state } = makeState({ summaries: [SUMMARY_OF('enc-6')], write });
+        await state.offer(ENCOUNTERS);
+
+        const launching = state.launch();
+        await writeCalled;
+        state.stopWriting();
+
+        expect(signals[0]?.aborted).toBe(true);
+        expect(kindOf(state)).toBe(SynthesisPhase.Launch);
+
+        releaseWrite();
+        await launching;
+        expect(kindOf(state)).toBe(SynthesisPhase.Launch);
+    });
+
+    it('keeps a written answer when the screen is left', async () => {
+        const { state } = makeState({ summaries: [SUMMARY_OF('enc-6')] });
+        await state.offer(ENCOUNTERS);
+        await state.launch();
+
+        state.stopWriting();
+
+        expect(kindOf(state)).toBe(SynthesisPhase.Answer);
+    });
+
+    it('leaves the offer alone when no write is in flight', async () => {
+        const { state } = makeState({ summaries: [SUMMARY_OF('enc-6')] });
+        await state.offer(ENCOUNTERS);
+
+        state.stopWriting();
+
+        expect(kindOf(state)).toBe(SynthesisPhase.Launch);
+    });
 });

@@ -177,7 +177,13 @@ const makeState = (
     const releaseModel = jest.fn().mockResolvedValue(undefined);
     const indexPreparer = { prepare, releaseModel };
     const appRouter = { back: jest.fn(), open: jest.fn() };
-    const synthesis = { clear: jest.fn(), offer: jest.fn() };
+    const synthesis = {
+        clear: jest.fn(),
+        hasOffer: jest.fn(() => false),
+        launch: jest.fn(async () => undefined),
+        offer: jest.fn(),
+        stopWriting: jest.fn(),
+    };
     const loader = new PatientSearchLoader(
         patientRepository as unknown as PatientRepository,
         encounterRepository as unknown as EncounterRepository,
@@ -926,6 +932,164 @@ describe('PatientSearchState › synthesis', () => {
 
         expect(synthesis.clear).toHaveBeenCalledTimes(1);
         await search;
+    });
+
+    it('publishes the results, frees the embedding model, then writes the synthesis', async () => {
+        const { state, synthesis, releaseModel } = makeState();
+        synthesis.hasOffer.mockReturnValue(true);
+        const order: string[] = [];
+        let shownAtRelease: PatientSearchView | null = null;
+        let isSearchingAtRelease = true;
+        releaseModel.mockImplementation(async () => {
+            shownAtRelease = contentOf(state);
+            isSearchingAtRelease = state.isSearching$.get();
+            order.push('release');
+        });
+        synthesis.launch.mockImplementation(async () => {
+            order.push('launch');
+        });
+        await state.load('patient-1');
+
+        await state.search('sunday');
+        await flush();
+
+        expect(shownAtRelease).toBeInstanceOf(CompletedSearchView);
+        expect(isSearchingAtRelease).toBe(false);
+        expect(order).toEqual(['release', 'launch']);
+        expect(synthesis.offer).toHaveBeenLastCalledWith([ENCOUNTER_NEW, ENCOUNTER_OLD], 'sunday', [
+            expect.objectContaining({ provenance: expect.objectContaining({ chunkId: 'chunk-1' }) }),
+        ]);
+        expect(state.isSearching$.get()).toBe(false);
+    });
+
+    it('keeps the embedding model when the synthesis is not offered', async () => {
+        const { state, synthesis, releaseModel } = makeState();
+        await state.load('patient-1');
+        releaseModel.mockClear();
+
+        await state.search('sunday');
+        await flush();
+
+        expect(releaseModel).not.toHaveBeenCalled();
+        expect(synthesis.launch).not.toHaveBeenCalled();
+        expect(resultsOf(state).passages.passages).toHaveLength(1);
+    });
+
+    it('offers without writing when the search found nothing', async () => {
+        const { state, synthesis, releaseModel } = makeState({ searchResult: searchResultOf({ hits: [] }) });
+        synthesis.hasOffer.mockReturnValue(true);
+        await state.load('patient-1');
+        releaseModel.mockClear();
+
+        await state.search('sunday');
+        await flush();
+
+        expect(synthesis.offer).toHaveBeenLastCalledWith([ENCOUNTER_NEW, ENCOUNTER_OLD], 'sunday', []);
+        expect(releaseModel).not.toHaveBeenCalled();
+        expect(synthesis.launch).not.toHaveBeenCalled();
+    });
+
+    it('waits for the writing to stop before reloading the embedding model on a new search', async () => {
+        const { state, synthesis, prepare, searchPatient } = makeState();
+        synthesis.hasOffer.mockReturnValue(true);
+        let releaseWrite: () => void = () => undefined;
+        const writeGate = new Promise<void>((resolve) => {
+            releaseWrite = resolve;
+        });
+        synthesis.launch.mockImplementation(async () => {
+            await writeGate;
+        });
+        await state.load('patient-1');
+        prepare.mockClear();
+
+        await state.search('sunday');
+        await flush();
+        expect(synthesis.launch).toHaveBeenCalledTimes(1);
+        searchPatient.mockClear();
+
+        const second = state.search('monday');
+        await flush();
+        expect(searchPatient).not.toHaveBeenCalled();
+        expect(prepare).not.toHaveBeenCalled();
+
+        releaseWrite();
+        await second;
+        expect(prepare).toHaveBeenCalledTimes(1);
+        expect(searchPatient).toHaveBeenCalledTimes(1);
+        expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(searchPatient.mock.invocationCallOrder[0]);
+    });
+
+    it('stops the writing on dispose and frees the embedding model once the write is over', async () => {
+        const { state, synthesis, releaseModel } = makeState();
+        synthesis.hasOffer.mockReturnValue(true);
+        let releaseWrite: () => void = () => undefined;
+        const writeGate = new Promise<void>((resolve) => {
+            releaseWrite = resolve;
+        });
+        synthesis.launch.mockImplementation(async () => {
+            await writeGate;
+        });
+        await state.load('patient-1');
+
+        await state.search('sunday');
+        await flush();
+        releaseModel.mockClear();
+
+        const disposing = state.dispose();
+        expect(synthesis.stopWriting).toHaveBeenCalledTimes(1);
+        await flush();
+        expect(releaseModel).not.toHaveBeenCalled();
+
+        releaseWrite();
+        await disposing;
+        expect(releaseModel).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the results when the synthesis fails', async () => {
+        const { state, synthesis, logger } = makeState();
+        synthesis.hasOffer.mockReturnValue(true);
+        synthesis.launch.mockRejectedValue(new Error('gemma down'));
+        await state.load('patient-1');
+
+        await state.search('sunday');
+        await flush();
+
+        expect(logger.warn).toHaveBeenCalledWith('[PatientSearchState] synthesis failed', { message: 'gemma down' });
+        expect(resultsOf(state).passages.passages).toHaveLength(1);
+
+        await state.search('monday');
+
+        expect(resultsOf(state).passages.passages).toHaveLength(1);
+    });
+
+    it('frees the embedding model before the synthesis the therapist asks for', async () => {
+        const { state, synthesis, releaseModel } = makeState();
+        await state.load('patient-1');
+        const order: string[] = [];
+        releaseModel.mockImplementation(async () => {
+            order.push('release');
+        });
+        synthesis.launch.mockImplementation(async () => {
+            order.push('launch');
+        });
+
+        await state.launchSynthesis();
+
+        expect(order).toEqual(['release', 'launch']);
+    });
+
+    it('reloads the embedding model on the next search once the synthesis took its place', async () => {
+        const { state, prepare, searchPatient } = makeState();
+        await state.load('patient-1');
+        await state.launchSynthesis();
+        prepare.mockClear();
+        searchPatient.mockClear();
+
+        await state.search('sunday');
+
+        expect(prepare).toHaveBeenCalledTimes(1);
+        expect(searchPatient).toHaveBeenCalledTimes(1);
+        expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(searchPatient.mock.invocationCallOrder[0]);
     });
 
     it('opens a passage source at its time', () => {

@@ -51,7 +51,7 @@ function PatientSearchRoute(): React.JSX.Element {
                     onToggleExpanded={() => state.togglePassages()}
                     onOpenPassage={(passage) => state.openEncounterAt(passage.target.encounterId, passage.target.startMs)}
                     onSeePassages={(encounterId) => state.showEncounterPassages(encounterId)}
-                    onLaunchSynthesis={() => void state.synthesis.launch()}
+                    onLaunchSynthesis={() => void state.launchSynthesis()}
                     onCancelSynthesis={() => state.synthesis.cancel()}
                     onUseSummaries={() => void state.synthesis.preferSummaries()}
                     onOpenSource={(source) => state.openSource(source)}

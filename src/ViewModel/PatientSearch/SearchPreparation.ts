@@ -9,6 +9,7 @@ import { EmbeddingIndexPreparer, type PatientIndexPreparation } from '@/Retrieva
 export class SearchPreparation {
     private attemptNumber = 0;
     private isPrepared = false;
+    private isModelUnloaded = false;
     private task: Promise<void> = Promise.resolve();
 
     public constructor(private readonly indexPreparer: EmbeddingIndexPreparer) {}
@@ -22,7 +23,13 @@ export class SearchPreparation {
     public cancel(): void {
         this.attemptNumber += 1;
         this.isPrepared = false;
+        this.isModelUnloaded = false;
         this.task = Promise.resolve();
+    }
+
+    /** The embedding model was given back: the next search loads it again. */
+    public hasReleasedModel(): boolean {
+        return this.isModelUnloaded;
     }
 
     /** The model is loaded and the subject's chunks are indexed. */
@@ -35,6 +42,7 @@ export class SearchPreparation {
         this.attemptNumber += 1;
         const attemptNumber = this.attemptNumber;
         this.isPrepared = false;
+        this.isModelUnloaded = false;
         const attempt = this.runAttempt(patientUuid, attemptNumber);
         this.task = attempt.then(
             () => undefined,
@@ -45,6 +53,8 @@ export class SearchPreparation {
     }
 
     public async releaseModel(): Promise<void> {
+        this.isPrepared = false;
+        this.isModelUnloaded = true;
         await this.indexPreparer.releaseModel();
     }
 

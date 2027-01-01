@@ -110,4 +110,40 @@ describe('SearchPreparation', () => {
 
         expect(releaseModel).toHaveBeenCalledTimes(1);
     });
+
+    it('forgets the readiness and asks for a reload once the model is released', async () => {
+        const searchPreparation = new SearchPreparation(
+            preparerOf(jest.fn().mockResolvedValue(preparationOf(true))),
+        );
+        await searchPreparation.prepare('patient-1');
+        expect(searchPreparation.hasReleasedModel()).toBe(false);
+
+        await searchPreparation.releaseModel();
+
+        expect(searchPreparation.isReady()).toBe(false);
+        expect(searchPreparation.hasReleasedModel()).toBe(true);
+    });
+
+    it('loads the model again on the preparation that follows a release', async () => {
+        const searchPreparation = new SearchPreparation(
+            preparerOf(jest.fn().mockResolvedValue(preparationOf(true))),
+        );
+        await searchPreparation.releaseModel();
+
+        await searchPreparation.prepare('patient-1');
+
+        expect(searchPreparation.hasReleasedModel()).toBe(false);
+        expect(searchPreparation.isReady()).toBe(true);
+    });
+
+    it('forgets a release on cancel', async () => {
+        const searchPreparation = new SearchPreparation(
+            preparerOf(jest.fn().mockResolvedValue(preparationOf(true))),
+        );
+        await searchPreparation.releaseModel();
+
+        searchPreparation.cancel();
+
+        expect(searchPreparation.hasReleasedModel()).toBe(false);
+    });
 });

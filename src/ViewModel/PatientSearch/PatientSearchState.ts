@@ -6,7 +6,13 @@ import { Container } from '@/Core/Container';
 import type { Encounter, EncounterPatient } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
 import { RoutePath } from '@/Navigation';
-import { PatientIndexPreparation, PatientSearchRequest, type CompletedSearch, TranscriptSearch } from '@/Retrieval';
+import {
+    type CompletedSearch,
+    PatientIndexPreparation,
+    PatientSearchRequest,
+    type SearchResult,
+    TranscriptSearch,
+} from '@/Retrieval';
 import type { ScreenLoad } from '../ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '../ScreenLoad/ScreenLoadState';
 import { ScreenLoadVerdict } from '../ScreenLoad/ScreenLoadVerdict';
@@ -45,6 +51,7 @@ export class PatientSearchState {
     private preparation: PreparationView | null = null;
     private result: CompletedSearch | null = null;
     private searchedQuery = '';
+    private synthesisTask: Promise<void> = Promise.resolve();
     private patient: EncounterPatient | null = null;
 
     public constructor(
@@ -77,11 +84,18 @@ export class PatientSearchState {
     public async dispose(): Promise<void> {
         this.isFocused = false;
         this.searchRun.preparation.cancel();
+        this.synthesis.stopWriting();
+        await this.awaitSynthesisRelease();
         await this.releaseModel();
     }
 
     public goBack(): void {
         this.appRouter.back();
+    }
+
+    /** The synthesis gesture of the screen: the embedding model gives its RAM back first. */
+    public async launchSynthesis(): Promise<void> {
+        await this.queueSynthesis(() => this.writeAnswer());
     }
 
     /** Loads the subject, or resumes the search in place when the screen
@@ -224,7 +238,7 @@ export class PatientSearchState {
             );
         }
         this.publishResults();
-        await this.synthesis.offer(this.encounters, query, result.passages.results);
+        this.handOverToSynthesis(query, result.passages.results);
         this.logger.debug('[PatientSearchState] results loaded', {
             patientUuid: patientId,
             nbResults: result.passages.results.length,
@@ -236,6 +250,7 @@ export class PatientSearchState {
      * missing chunks; the first search waits for this attempt. */
     private async prepareIndex(patientUuid: string): Promise<void> {
         try {
+            await this.awaitSynthesisRelease();
             const preparation = await this.searchRun.preparation.prepare(patientUuid);
             if (!this.isFocused) {
                 await this.releaseModel();
@@ -338,6 +353,13 @@ export class PatientSearchState {
             return;
         }
         try {
+            await this.awaitSynthesisRelease();
+            if (!this.searchRun.queue.isCurrent(attemptNumber)) {
+                return;
+            }
+            if (this.searchRun.preparation.hasReleasedModel()) {
+                await this.reloadIndex(patientId);
+            }
             await this.searchRun.preparation.awaitReady();
             if (!this.searchRun.queue.isCurrent(attemptNumber)) {
                 return;
@@ -368,6 +390,61 @@ export class PatientSearchState {
             await this.synthesis.offer(this.encounters);
         }
         await this.prepareIndex(patientUuid);
+    }
+
+    /** Gemma frees its reservation before the embedding model loads again: the
+     * two models never sit in RAM together. */
+    private async awaitSynthesisRelease(): Promise<void> {
+        await this.synthesisTask;
+    }
+
+    /** The passages are already on screen: the answer writes in the background,
+     * once the embedding model gave its RAM back. */
+    private handOverToSynthesis(query: string, results: readonly SearchResult[]): void {
+        void this.queueSynthesis(() => this.runSynthesis(query, results));
+    }
+
+    /** Runs one background synthesis after the previous one settled, a failure
+     * logged instead of reaching the search. */
+    private queueSynthesis(run: () => Promise<void>): Promise<void> {
+        const guarded = async (): Promise<void> => {
+            try {
+                await run();
+            } catch (error: unknown) {
+                this.logger.warn('[PatientSearchState] synthesis failed', {
+                    message: ErrorMessage.describe(error),
+                });
+            }
+        };
+        this.synthesisTask = this.synthesisTask.then(guarded);
+
+        return this.synthesisTask;
+    }
+
+    /** The embedding model gave way to the synthesis: the next search loads it
+     * again, the results staying on screen behind the preparation line. */
+    private async reloadIndex(patientId: string): Promise<void> {
+        this.preparation = this.presenter.getPreparingNotice();
+        const content = this.getContent();
+        if (content !== null) {
+            this.publish(content);
+        }
+        await this.prepareIndex(patientId);
+    }
+
+    /** Offers the synthesis of a search, then writes it on its own when nothing blocks it. */
+    private async runSynthesis(query: string, results: readonly SearchResult[]): Promise<void> {
+        await this.synthesis.offer(this.encounters, query, results);
+        if (results.length === 0 || !this.synthesis.hasOffer()) {
+            return;
+        }
+        await this.writeAnswer();
+    }
+
+    /** Frees the embedding model first: Gemma and MiniLM never share the RAM. */
+    private async writeAnswer(): Promise<void> {
+        await this.releaseModel();
+        await this.synthesis.launch();
     }
 }
 
