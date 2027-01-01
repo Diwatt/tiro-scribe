@@ -2,7 +2,7 @@ import type { Dayjs } from 'dayjs';
 import type { ProsodyMeasureKind } from '../../Measure/Value/ProsodyMeasureKind';
 import type { EncounterProsodyMeasurement } from '../../Reading/Value/EncounterProsodyMeasurement';
 import type { EncounterComparabilityIssue } from './EncounterComparabilityIssue';
-import { VoiceHistoryPoint } from './VoiceHistoryPoint';
+import { VoiceHistoryValue } from './VoiceHistoryValue';
 
 /** One encounter read for a voice history: its reading, its reference flag and its exclusion reason. */
 export class VoiceHistoryEntry {
@@ -14,8 +14,8 @@ export class VoiceHistoryEntry {
         public readonly exclusionReason: EncounterComparabilityIssue | null,
     ) {}
 
-    public getPoint(kind: ProsodyMeasureKind): VoiceHistoryPoint {
-        return new VoiceHistoryPoint(
+    public getPoint(kind: ProsodyMeasureKind): VoiceHistoryValue {
+        return new VoiceHistoryValue(
             this.encounterId,
             this.date,
             this.reading.getValue(kind),

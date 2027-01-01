@@ -8,7 +8,7 @@ import {
     ProsodyMeasureKind,
     ShiftDirection,
     type VoiceHistory,
-    type VoiceHistoryPoint,
+    type VoiceHistoryValue,
     type VoiceHistorySeries,
 } from '@/Pipeline';
 import { AspectCatalog } from '@/ViewModel/Encounter/Sheet/Voice/AspectCatalog';
@@ -23,8 +23,8 @@ import { HabitRangeView } from './Value/HabitRangeView';
 import type { MeasureComparison } from './Value/MeasureComparison';
 import { MeasureView } from './Value/MeasureView';
 import { PatientHeadingView } from './Value/PatientHeadingView';
-import { PointTone } from './Value/PointTone';
-import { PointView } from './Value/PointView';
+import { VoiceHistoryTone } from './Value/VoiceHistoryTone';
+import { MeasuredEncounterView } from './Value/MeasuredEncounterView';
 import { TimelineDot } from './Value/TimelineDot';
 import { TimelineView } from './Value/TimelineView';
 import { VoiceHistoryView } from './Value/VoiceHistoryView';
@@ -84,12 +84,12 @@ export class VoiceHistoryPresenter {
         );
     }
 
-    private static getCurrentPoint(points: readonly VoiceHistoryPoint[]): VoiceHistoryPoint | null {
+    private static getCurrentPoint(points: readonly VoiceHistoryValue[]): VoiceHistoryValue | null {
         return points.find((point) => point.isCurrentEncounter) ?? null;
     }
 
     /** Every series holds the same encounters: the first one gives their dates and reasons. */
-    private static getEncounterPoints(history: VoiceHistory): readonly VoiceHistoryPoint[] {
+    private static getEncounterPoints(history: VoiceHistory): readonly VoiceHistoryValue[] {
         const [series] = history.series.values();
 
         return series?.points ?? [];
@@ -123,7 +123,7 @@ export class VoiceHistoryPresenter {
                 aspect,
                 name,
                 this.getQuietStatus(measures, ownComparisons, history, isSetAside, Ll),
-                PointTone.Usual,
+                VoiceHistoryTone.Usual,
                 null,
                 firstMeasure,
                 measures,
@@ -134,7 +134,7 @@ export class VoiceHistoryPresenter {
             aspect,
             name,
             this.getDifferenceStatus(difference, history, Ll),
-            history.habitStatus.hasHabit() ? PointTone.Changed : PointTone.Different,
+            history.habitStatus.hasHabit() ? VoiceHistoryTone.Changed : VoiceHistoryTone.Different,
             this.getFigureLabel(difference, Ll),
             measures.find((measure) => measure.kind === difference.kind) ?? firstMeasure,
             measures,
@@ -161,7 +161,7 @@ export class VoiceHistoryPresenter {
     }
 
     private getContext(
-        points: readonly VoiceHistoryPoint[],
+        points: readonly VoiceHistoryValue[],
         isFromEncounter: boolean,
         Ll: TranslationFunctions,
     ): string {
@@ -215,7 +215,7 @@ export class VoiceHistoryPresenter {
 
     private getFigureLabel(difference: MeasureComparison, Ll: TranslationFunctions): string {
         const locale = this.localization.getLocale();
-        const usual = VoiceFormatter.formatValue(difference.kind, difference.usualValue, locale);
+        const usual = VoiceFormatter.formatValue(difference.kind, difference.habitValue, locale);
         const value = VoiceFormatter.getValueLabel(Ll, difference.kind, difference.value, locale);
 
         return `${usual} → ${value}`;
@@ -223,7 +223,7 @@ export class VoiceHistoryPresenter {
 
     private getFootnote(
         history: VoiceHistory,
-        points: readonly VoiceHistoryPoint[],
+        points: readonly VoiceHistoryValue[],
         isSetAside: boolean,
         Ll: TranslationFunctions,
     ): string | null {
@@ -302,7 +302,7 @@ export class VoiceHistoryPresenter {
         const differences = this.earlierValueComparator.getDifferences(comparisons);
         const hasQuietAspect = aspects.some(
             (aspect) =>
-                aspect.tone === PointTone.Usual && comparisons.some((comparison) => aspect.hasMeasure(comparison.kind)),
+                aspect.tone === VoiceHistoryTone.Usual && comparisons.some((comparison) => aspect.hasMeasure(comparison.kind)),
         );
         if (history.habitStatus.hasHabit()) {
             return this.getHabitHeadline(differences, hasQuietAspect, Ll);
@@ -348,17 +348,17 @@ export class VoiceHistoryPresenter {
     }
 
     private getPoint(
-        point: VoiceHistoryPoint,
+        point: VoiceHistoryValue,
         series: VoiceHistorySeries,
-        tone: PointTone,
+        tone: VoiceHistoryTone,
         isFromEncounter: boolean,
         Ll: TranslationFunctions,
-    ): PointView {
+    ): MeasuredEncounterView {
         const locale = this.localization.getLocale();
         const valueLabel =
             point.value === null ? '—' : VoiceFormatter.getValueLabel(Ll, series.kind, point.value, locale);
 
-        return new PointView(
+        return new MeasuredEncounterView(
             point.encounterId,
             this.earlierEncounterFormatter.getDate(point.date, series.points),
             point.value,
@@ -396,7 +396,7 @@ export class VoiceHistoryPresenter {
         return isNone ? Ll.voiceHistory.statusAlikeNone() : Ll.voiceHistory.statusAlike();
     }
 
-    private getSubtitle(points: readonly VoiceHistoryPoint[], Ll: TranslationFunctions): string {
+    private getSubtitle(points: readonly VoiceHistoryValue[], Ll: TranslationFunctions): string {
         const [firstPoint] = points;
         if (firstPoint === undefined) {
             return Ll.voiceHistory.noSessions();
@@ -409,19 +409,19 @@ export class VoiceHistoryPresenter {
     }
 
     private getTimeline(
-        points: readonly VoiceHistoryPoint[],
+        points: readonly VoiceHistoryValue[],
         measures: readonly MeasureView[],
         usualLabel: string,
         Ll: TranslationFunctions,
     ): TimelineView {
         const dots = points.map((point, index) => {
-            const tones = measures.map((measure) => measure.points[index]?.tone ?? PointTone.Usual);
-            const tone = tones.find((candidate) => candidate !== PointTone.Usual) ?? PointTone.Usual;
+            const tones = measures.map((measure) => measure.points[index]?.tone ?? VoiceHistoryTone.Usual);
+            const tone = tones.find((candidate) => candidate !== VoiceHistoryTone.Usual) ?? VoiceHistoryTone.Usual;
 
             return new TimelineDot(point.encounterId, tone);
         });
-        const nbExcluded = dots.filter((dot) => dot.tone === PointTone.Excluded).length;
-        const nbUsual = dots.filter((dot) => dot.tone === PointTone.Usual).length;
+        const nbExcluded = dots.filter((dot) => dot.tone === VoiceHistoryTone.Excluded).length;
+        const nbUsual = dots.filter((dot) => dot.tone === VoiceHistoryTone.Usual).length;
         const firstPoint = points[0];
         const lastPoint = points[points.length - 1];
 
@@ -439,20 +439,20 @@ export class VoiceHistoryPresenter {
     }
 
     private static getTone(
-        point: VoiceHistoryPoint,
+        point: VoiceHistoryValue,
         band: HabitRange | null,
         comparison: MeasureComparison | null,
-    ): PointTone {
+    ): VoiceHistoryTone {
         if (point.isExcluded) {
-            return PointTone.Excluded;
+            return VoiceHistoryTone.Excluded;
         }
         if (band !== null) {
-            return point.value !== null && band.isOutOfRange(point.value) ? PointTone.Changed : PointTone.Usual;
+            return point.value !== null && band.isOutOfRange(point.value) ? VoiceHistoryTone.Changed : VoiceHistoryTone.Usual;
         }
 
         return point.isCurrentEncounter && comparison !== null && comparison.direction !== null
-            ? PointTone.Different
-            : PointTone.Usual;
+            ? VoiceHistoryTone.Different
+            : VoiceHistoryTone.Usual;
     }
 
     /** A grey dot claims nothing more than "one encounter" until something was compared. */

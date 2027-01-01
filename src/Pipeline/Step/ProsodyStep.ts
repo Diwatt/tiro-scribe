@@ -33,6 +33,7 @@ import type { Step } from './Step';
 import { VadStep } from './VadStep';
 import { ProsodyInstrumentation } from './Value/ProsodyInstrumentation';
 import { ProsodyRecordStore } from './Value/ProsodyRecordStore';
+import { ProsodyTurnTotal } from './Value/ProsodyTurnTotal';
 
 /**
  * ProsodyStep - ONE attributed turn per job over the raw decrypted PCM: patient
@@ -64,6 +65,8 @@ export class ProsodyStep implements Step {
     private cachedOrderedTurns: SpeechTurn[] | null = null;
     private cachedPitchModelConfig: ModelConfig | null = null;
     private isPitchModelConfigResolved = false;
+    /** The measured turns of each encounter still in a pass, logged as one total per encounter. */
+    private readonly turnTotalsByEncounter = new Map<string, ProsodyTurnTotal>();
 
     public constructor(
         private readonly store: ProsodyRecordStore,
@@ -114,6 +117,7 @@ export class ProsodyStep implements Step {
      * the pass stops or finishes, and the pass cache goes with it. */
     public async releaseResources(): Promise<void> {
         this.invalidatePassCache();
+        this.turnTotalsByEncounter.clear();
         await this.instrumentation.heldReader.release();
     }
 
@@ -180,6 +184,11 @@ export class ProsodyStep implements Step {
         }
     }
 
+    private addMeasuredTurn(encounterUuid: string, mode: SpeechTurnProsodyMode, timing: SpeechTurnProsodyTiming): void {
+        const totals = this.turnTotalsByEncounter.get(encounterUuid) ?? new ProsodyTurnTotal();
+        this.turnTotalsByEncounter.set(encounterUuid, totals.withTurn(mode, timing));
+    }
+
     private invalidatePassCache(): void {
         this.cachedEncounterId = null;
         this.cachedOrderedTurns = null;
@@ -187,28 +196,22 @@ export class ProsodyStep implements Step {
         this.isPitchModelConfigResolved = false;
     }
 
-    private logTurnMeasured(
-        encounterUuid: string,
-        turnIndex: number,
-        speakerLabel: string,
-        mode: SpeechTurnProsodyMode,
-        timing: SpeechTurnProsodyTiming,
-        nbFrames: number,
-        voicedRatio: number,
-    ): void {
-        this.logger.debug('[ProsodyStep] turn measured', {
+    /** One line per encounter: the measured turns added up, with the time each
+     * stage took, instead of one line per turn. */
+    private logEncounterTurnsMeasured(encounterUuid: string): void {
+        const totals = this.turnTotalsByEncounter.get(encounterUuid) ?? new ProsodyTurnTotal();
+        this.turnTotalsByEncounter.delete(encounterUuid);
+        this.logger.debug('[ProsodyStep] encounter turns measured', {
             encounterUuid,
-            turnIndex,
-            mode,
-            speakerLabel,
-            nbFrames,
-            voicedRatio,
-            crepeMs: timing.crepeMs,
-            periodicityMs: timing.periodicityMs,
-            highFrequencyMs: timing.highFrequencyMs,
-            syllablesMs: timing.syllablesMs,
-            otherMs: timing.otherMs,
-            elapsedMs: timing.elapsedMs,
+            nbTurns: totals.getNbTurns(),
+            nbPatientTurns: totals.nbPatientTurns,
+            nbTherapistTurns: totals.nbTherapistTurns,
+            crepeMs: totals.timing.crepeMs,
+            periodicityMs: totals.timing.periodicityMs,
+            highFrequencyMs: totals.timing.highFrequencyMs,
+            syllablesMs: totals.timing.syllablesMs,
+            otherMs: totals.timing.otherMs,
+            elapsedMs: totals.timing.elapsedMs,
         });
     }
 
@@ -238,6 +241,7 @@ export class ProsodyStep implements Step {
             noiseFloorDbfs: signalToNoise?.noiseFloorDbfs ?? null,
             nbVoiceActivityIntervals: reading.trace.intervals.length,
         });
+        this.logEncounterTurnsMeasured(encounterId);
         this.invalidatePassCache();
 
         return cursor + 1;
@@ -266,15 +270,7 @@ export class ProsodyStep implements Step {
                 ProsodyStep.DSP_VERSION,
             ),
         );
-        this.logTurnMeasured(
-            encounter.getUuid(),
-            cursor,
-            turn.speakerLabel,
-            analysis.mode,
-            analysis.timing,
-            analysis.prosody.pitch.nbFrames,
-            analysis.prosody.pitch.voicedRatio,
-        );
+        this.addMeasuredTurn(encounter.getUuid(), analysis.mode, analysis.timing);
 
         return cursor + 1;
     }
@@ -291,15 +287,7 @@ export class ProsodyStep implements Step {
                 ProsodyStep.DSP_VERSION,
             ),
         );
-        this.logTurnMeasured(
-            encounter.getUuid(),
-            cursor,
-            turn.speakerLabel,
-            analysis.mode,
-            analysis.timing,
-            analysis.intensity.nbFrames,
-            0,
-        );
+        this.addMeasuredTurn(encounter.getUuid(), analysis.mode, analysis.timing);
 
         return cursor + 1;
     }

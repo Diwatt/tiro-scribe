@@ -1,21 +1,21 @@
 import type React from 'react';
 import { Circle } from 'react-native-svg';
-import type { PointView } from '@/ViewModel/Voice/History/Value/PointView';
-import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
+import type { MeasuredEncounterView } from '@/ViewModel/Voice/History/Value/MeasuredEncounterView';
+import { VoiceHistoryTone } from '@/ViewModel/Voice/History/Value/VoiceHistoryTone';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
-    point: PointView;
+    point: MeasuredEncounterView;
     centerX: number;
     centerY: number;
 }
 
 /** One dot of the voice history: usual grey, ink when to confirm, ochre out of habit, dashed when set aside, ringed on the current encounter. */
 export function VoiceHistoryDot({ point, centerX, centerY }: Props): React.JSX.Element | null {
-    if (point.value === null && point.tone !== PointTone.Excluded) {
+    if (point.value === null && point.tone !== VoiceHistoryTone.Excluded) {
         return null;
     }
-    if (point.tone === PointTone.Excluded) {
+    if (point.tone === VoiceHistoryTone.Excluded) {
         return (
             <>
                 <Circle
@@ -34,7 +34,7 @@ export function VoiceHistoryDot({ point, centerX, centerY }: Props): React.JSX.E
         );
     }
 
-    const quietColor = point.tone === PointTone.Different ? PaperInk.INK : PaperInk.VOICE_EARLIER;
+    const quietColor = point.tone === VoiceHistoryTone.Different ? PaperInk.INK : PaperInk.VOICE_EARLIER;
 
     return (
         <>
@@ -42,7 +42,7 @@ export function VoiceHistoryDot({ point, centerX, centerY }: Props): React.JSX.E
                 cx={centerX}
                 cy={centerY}
                 r={7}
-                fill={point.tone === PointTone.Changed ? PaperInk.OCHRE : quietColor}
+                fill={point.tone === VoiceHistoryTone.Changed ? PaperInk.OCHRE : quietColor}
             />
             {point.isCurrentEncounter ? (
                 <Circle cx={centerX} cy={centerY} r={11} fill="none" stroke={PaperInk.INK} strokeWidth={1.4} />

@@ -1,15 +1,15 @@
 import type React from 'react';
 import { StyleSheet } from 'react-native';
-import { PatientRow } from '@/Components';
+import { PatientPreview } from '@/Components';
 import { GroupedList, LargeTitle, ScreenFrame, SearchField, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 
 interface Props {
-    patients: readonly PatientRowView[];
+    patients: readonly PatientPreviewView[];
     query?: string;
     onQueryChange?: (query: string) => void;
     onSort?: () => void;
@@ -34,7 +34,7 @@ export function PatientListLayout({ patients, query, onQueryChange, onSort, onOp
             ) : (
                 <GroupedList>
                     {patients.map((patient) => (
-                                                <PatientRow
+                                                <PatientPreview
                             key={patient.id}
                             patientId={patient.id}
                             patientInitial={patient.patientInitial}

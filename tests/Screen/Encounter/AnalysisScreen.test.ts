@@ -4,14 +4,14 @@ jest.mock('@/Components', () => {
 
     return {
         ...actual,
-        PatientRow: (props: { name: string }) => React.createElement('mock-patient-row', props, props.name),
+        PatientPreview: (props: { name: string }) => React.createElement('mock-patient-row', props, props.name),
     };
 });
 
 import { ButtonKind } from '@/Components';
 import { Localization } from '@/Localization';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { AnalysisStatusView, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatusView';
@@ -45,8 +45,8 @@ const STAGES = [
 ];
 
 const PATIENTS = [
-    new PatientRowView('patient-a', 'Sujet 2', '2', '', '1 séance', PatientStatus.None, ''),
-    new PatientRowView('patient-b', 'Sujet 3', '3', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
+    new PatientPreviewView('patient-a', 'Sujet 2', '2', '', '1 séance', PatientStatus.None, ''),
+    new PatientPreviewView('patient-b', 'Sujet 3', '3', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
 ];
 
 describe('AnalysisScreen read transcript action', () => {

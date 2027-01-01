@@ -7,7 +7,7 @@ import {
     HabitStatus,
     ProsodyMeasureKind,
     VoiceHistory,
-    VoiceHistoryPoint,
+    VoiceHistoryValue,
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
@@ -20,14 +20,14 @@ import { VoiceHistoryScreen } from '@/Screen/Voice/VoiceHistoryScreen';
 
 const EXPANDABLE = new Set([
     'VoiceAspectExplanation',
-    'VoiceAspectRow',
+    'VoiceAspectSummary',
     'VoiceAspectScreen',
     'VoiceHabitProgress',
     'VoiceHistoryHeadlineCard',
     'VoiceHistoryLegend',
     'VoiceHistoryLegendItem',
     'VoiceHistoryMeasureCard',
-    'VoiceHistoryPointRow',
+    'VoiceHistoryEncounter',
     'VoiceHistoryTimeline',
 ]);
 
@@ -48,7 +48,7 @@ const PITCH = new VoiceHistorySeries(
     ProsodyMeasureKind.MedianPitch,
     [104, 106, 300, 108, 110, 119].map(
         (value, index) =>
-            new VoiceHistoryPoint(
+            new VoiceHistoryValue(
                 `enc-${index + 1}`,
                 dayjs.utc('2026-09-02T10:00:00Z').add(index * 7, 'day'),
                 value,

@@ -37,7 +37,7 @@ const makePackView = (options: { isRunning?: boolean; pauseLabel?: string | null
         ),
     );
 
-const EXPANDABLE = new Set(['ScenarioGuestRow', 'ScenarioProgressCard', 'ScenarioTherapistRow', 'PillButton']);
+const EXPANDABLE = new Set(['ScenarioGuest', 'ScenarioProgressCard', 'ScenarioTherapist', 'PillButton']);
 
 const expand = (node: unknown): unknown => {
     if (node === null || node === undefined || typeof node !== 'object') {

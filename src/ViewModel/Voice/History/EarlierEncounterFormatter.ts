@@ -1,7 +1,7 @@
 import type { Dayjs } from 'dayjs';
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
-import { HabitStatus, type VoiceHistory, type VoiceHistoryPoint } from '@/Pipeline';
+import { HabitStatus, type VoiceHistory, type VoiceHistoryValue } from '@/Pipeline';
 import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
 import { HabitProgressView } from './Value/HabitProgressView';
 
@@ -10,7 +10,7 @@ export class EarlierEncounterFormatter {
     public constructor(private readonly localization: Localization) {}
 
     /** The date carries its year as soon as the encounters span more than one. */
-    public getDate(date: Dayjs, points: readonly VoiceHistoryPoint[]): string {
+    public getDate(date: Dayjs, points: readonly VoiceHistoryValue[]): string {
         const Ll = this.localization.getLL();
         const years = new Set(points.map((point) => point.date.local().year()));
 

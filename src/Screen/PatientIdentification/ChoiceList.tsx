@@ -6,13 +6,13 @@ import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { PatientColor } from '@/theme/PatientColor';
 import { Tone } from '@/theme/Tone';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 
-import { ChoiceRow } from './ChoiceRow';
+import { PatientChoice } from './PatientChoice';
 
 interface Props {
     closestPatientName: string | null;
-    closestPatient: PatientRowView | null;
+    closestPatient: PatientPreviewView | null;
     onAssignToClosest?: () => void;
     onChooseOtherPatient?: () => void;
     onOpenNameZone?: () => void;
@@ -32,7 +32,7 @@ export function ChoiceList(props: Props): React.JSX.Element {
             {name === null ? null : <Text style={STYLES.hint}>{LL.patientIdentification.closest({ name })}</Text>}
             <GroupedList>
                 {name === null ? null : (
-                    <ChoiceRow
+                    <PatientChoice
                         leading={
                             <Text style={[STYLES.avatar, PatientColor.of(closest?.id ?? name).getAvatarStyle()]}>
                                 {closest?.patientInitial ?? name.charAt(0).toLocaleUpperCase()}
@@ -43,12 +43,12 @@ export function ChoiceList(props: Props): React.JSX.Element {
                         onPress={props.onAssignToClosest}
                     />
                 )}
-                <ChoiceRow
+                <PatientChoice
                     leading={<IconTile icon={Users} tone={Tone.Accent} size={40} isRound />}
                     label={name === null ? LL.patientIdentification.chooseAny() : LL.patientIdentification.chooseOther()}
                     onPress={props.onChooseOtherPatient}
                 />
-                <ChoiceRow
+                <PatientChoice
                     leading={<IconTile icon={UserPlus} tone={Tone.Accent} size={40} isRound />}
                     label={name === null ? LL.patientIdentification.newPatient() : LL.patientIdentification.noneOfThem()}
                     detail={name === null ? null : LL.patientIdentification.newPatient()}

@@ -6,7 +6,7 @@ import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import type { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
-import { VoiceAspectRow } from './VoiceAspectRow';
+import { VoiceAspectSummary } from './VoiceAspectSummary';
 import { VoiceAspectScreen } from './VoiceAspectScreen';
 import { VoiceHistoryHeadlineCard } from './VoiceHistoryHeadlineCard';
 import { VoiceHistoryTimeline } from './VoiceHistoryTimeline';
@@ -50,7 +50,7 @@ export function VoiceHistoryScreen({
                     <SectionLabel label={LL.voiceHistory.aspectsSection()} />
                     <GroupedList>
                         {view.aspects.map((aspect) => (
-                            <VoiceAspectRow
+                            <VoiceAspectSummary
                                 key={aspect.aspect}
                                 aspect={aspect}
                                 onPress={() => onOpenAspect?.(aspect.aspect)}

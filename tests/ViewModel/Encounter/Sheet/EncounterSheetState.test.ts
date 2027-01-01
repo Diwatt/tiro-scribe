@@ -24,7 +24,7 @@ import { ExecutionMode } from '@/Entity/Value/ExecutionMode';
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Localization } from '@/Localization';
 import { RoutePath } from '@/Navigation';
-import { type EncryptedAudioPresence, PipelineActivityReading } from '@/Pipeline';
+import { type EncryptedAudioPresence, EncounterProgress, EncounterProgressInput, EncounterReadiness, PipelineActivityReading } from '@/Pipeline';
 import type {
     EncounterProsodyComparator,
     EncounterProsodyComparison,
@@ -44,6 +44,7 @@ import { RepositoryCollection } from '@/ViewModel/Encounter/Sheet/Value/Reposito
 import { SummaryRequester } from '@/ViewModel/Encounter/Sheet/SummaryRequester';
 import type { QueueState } from '@/ViewModel/Queue/QueueState';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
+import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import {
     ProgressLineAction,
@@ -168,6 +169,36 @@ const tick = async (): Promise<void> => {
 };
 
 const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
+const OTHER_ENCOUNTER_UUID = '99999999-8888-7777-6666-555555555555';
+
+const queuedOf = (encounterUuid: string, isAsrDone: boolean): QueuedEncounterProgress => {
+    const items = [
+        new QueueItem({
+            encounterId: encounterUuid,
+            step: StepKey.Vad,
+            cursorUnit: CursorUnit.Ms,
+            status: QueueItemStatus.Completed,
+        }),
+        new QueueItem({
+            encounterId: encounterUuid,
+            step: StepKey.Asr,
+            cursorUnit: CursorUnit.SegmentIndex,
+            status: isAsrDone ? QueueItemStatus.Completed : QueueItemStatus.Pending,
+        }),
+    ];
+
+    return new QueuedEncounterProgress(
+        new Encounter({
+            therapistId: 'therapist-1',
+            uuid: encounterUuid,
+            createdAt: dayjs.utc('2026-11-04T10:30:00.000Z'),
+            totalDuration: 3_120_000,
+        }),
+        EncounterProgress.fromQueueItems(items, new EncounterProgressInput(3_120_000, 0)),
+        null,
+        EncounterReadiness.fromQueueItems(items),
+    );
+};
 
 const makeEncounter = (patientId: string | null = null): Encounter =>
     new Encounter({
@@ -330,11 +361,12 @@ describe('EncounterSheetState', () => {
             expect(viewOf(state).transcriptTab.lines).toHaveLength(1);
         });
 
-        it('rereads the encounter when the queue screen reports a finished step', async () => {
+        it('rereads the encounter when its own queue entry changes', async () => {
             const queueListeners: Array<() => void> = [];
+            let queueContent = new QueueContent(queuedOf(ENCOUNTER_UUID, false), []);
             const queueState = {
                 queue$: {
-                    get: jest.fn(() => QueueContent.EMPTY),
+                    get: jest.fn(() => queueContent),
                     onChange: jest.fn((listener: () => void) => {
                         queueListeners.push(listener);
 
@@ -354,10 +386,37 @@ describe('EncounterSheetState', () => {
                     status: QueueItemStatus.Completed,
                 }),
             ]);
+            queueContent = QueueContent.EMPTY;
             queueListeners[0]?.();
             await tick();
 
             expect(viewOf(state).voiceTab.notReady).not.toBeNull();
+        });
+
+        it('keeps the encounter untouched when the queue moves for another encounter', async () => {
+            const queueListeners: Array<() => void> = [];
+            let queueContent = new QueueContent(queuedOf(OTHER_ENCOUNTER_UUID, false), []);
+            const queueState = {
+                queue$: {
+                    get: jest.fn(() => queueContent),
+                    onChange: jest.fn((listener: () => void) => {
+                        queueListeners.push(listener);
+
+                        return jest.fn();
+                    }),
+                },
+            };
+            const state = buildState({ queueState });
+            await loadDefault(state);
+            encounterRepositoryMock.findOne.mockClear();
+            (mockLogger.debug as jest.Mock).mockClear();
+
+            queueContent = new QueueContent(queuedOf(OTHER_ENCOUNTER_UUID, true), []);
+            queueListeners[0]?.();
+            await tick();
+
+            expect(encounterRepositoryMock.findOne).not.toHaveBeenCalled();
+            expect(mockLogger.debug).not.toHaveBeenCalledWith('[EncounterSheetState] loaded', expect.anything());
         });
 
         it('republishes the view when the device state changes', async () => {

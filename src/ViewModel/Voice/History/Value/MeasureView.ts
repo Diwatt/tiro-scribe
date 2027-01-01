@@ -1,7 +1,7 @@
 import type { ProsodyMeasureKind } from '@/Pipeline';
 import type { HabitRangeView } from './HabitRangeView';
-import { PointTone } from './PointTone';
-import type { PointView } from './PointView';
+import { VoiceHistoryTone } from './VoiceHistoryTone';
+import type { MeasuredEncounterView } from './MeasuredEncounterView';
 
 /** One measure's voice history as the screens read it: the points, the habit
  * band and what the measure counts. */
@@ -10,7 +10,7 @@ export class MeasureView {
         public readonly kind: ProsodyMeasureKind,
         public readonly name: string,
         public readonly definition: string,
-        public readonly points: readonly PointView[],
+        public readonly points: readonly MeasuredEncounterView[],
         public readonly habit: HabitRangeView,
         public readonly firstDateLabel: string,
         public readonly lastDateLabel: string,
@@ -22,11 +22,11 @@ export class MeasureView {
     }
 
     /** The measured points that count, oldest first. */
-    public getComparablePoints(): readonly PointView[] {
-        return this.points.filter((point) => point.tone !== PointTone.Excluded && point.value !== null);
+    public getComparablePoints(): readonly MeasuredEncounterView[] {
+        return this.points.filter((point) => point.tone !== VoiceHistoryTone.Excluded && point.value !== null);
     }
 
-    public getPlottedPoints(): readonly PointView[] {
+    public getPlottedPoints(): readonly MeasuredEncounterView[] {
         return this.points.filter((point) => point.value !== null);
     }
 

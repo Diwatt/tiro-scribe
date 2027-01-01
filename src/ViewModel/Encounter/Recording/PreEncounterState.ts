@@ -11,7 +11,7 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PreEncounterPresenter } from './PreEncounterPresenter';
 import { DeviceCheckCollection } from './Value/DeviceCheckCollection';
 import type { PreEncounterView } from './Value/PreEncounterView';
@@ -19,7 +19,7 @@ import type { PreEncounterView } from './Value/PreEncounterView';
 /** PreEncounterState - the sheet shown before a capture: mode, chosen
  * subject with its last summary, real device checks and the recording start. */
 export class PreEncounterState {
-    public readonly patients$: Observable<PatientRowView[]>;
+    public readonly patients$: Observable<PatientPreviewView[]>;
     public readonly isManual$: Observable<boolean> = observable(false);
     public readonly isSelectorOpen$: Observable<boolean> = observable(false);
     public readonly selectedPatientId$: Observable<string | null> = observable<string | null>(null);

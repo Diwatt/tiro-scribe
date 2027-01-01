@@ -8,7 +8,7 @@ import {
     HabitStatus,
     ProsodyMeasureKind,
     VoiceHistory,
-    VoiceHistoryPoint,
+    VoiceHistoryValue,
     VoiceHistorySeries,
 } from '../../src/Pipeline';
 import { NamedPatient } from '../../src/Entity';
@@ -46,7 +46,7 @@ const seriesOf = (
         values.map((value, index) => {
             const isExcluded = excludedIndexes.includes(index);
 
-            return new VoiceHistoryPoint(
+            return new VoiceHistoryValue(
                 `enc-${index + 1}`,
                 dayjs.utc('2026-09-02T10:00:00Z').add(index * 7, 'day'),
                 value,

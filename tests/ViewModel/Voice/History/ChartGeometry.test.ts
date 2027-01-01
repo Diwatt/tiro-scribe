@@ -1,17 +1,17 @@
 import { ProsodyMeasureKind } from '@/Pipeline';
 import { HabitRangeView } from '@/ViewModel/Voice/History/Value/HabitRangeView';
 import { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
-import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
-import { PointView } from '@/ViewModel/Voice/History/Value/PointView';
+import { VoiceHistoryTone } from '@/ViewModel/Voice/History/Value/VoiceHistoryTone';
+import { MeasuredEncounterView } from '@/ViewModel/Voice/History/Value/MeasuredEncounterView';
 import { ChartGeometry } from '@/ViewModel/Voice/History/Value/ChartGeometry';
 
-const pointOf = (value: number | null, isExcluded = false): PointView =>
-    new PointView(
+const pointOf = (value: number | null, isExcluded = false): MeasuredEncounterView =>
+    new MeasuredEncounterView(
         'enc-1',
         '2 Sept.',
         value,
         value === null ? '—' : `${value}`,
-        isExcluded ? PointTone.Excluded : PointTone.Usual,
+        isExcluded ? VoiceHistoryTone.Excluded : VoiceHistoryTone.Usual,
         isExcluded ? 'Trop de bruit de fond' : null,
         false,
     );
@@ -77,7 +77,7 @@ describe('ChartGeometry', () => {
                 ProsodyMeasureKind.MedianPitch,
                 'Hauteur médiane',
                 'La hauteur de sa voix.',
-                [new PointView('enc-1', '2 Sept.', 154, '154 Hz', PointTone.Usual, null, false)],
+                [new MeasuredEncounterView('enc-1', '2 Sept.', 154, '154 Hz', VoiceHistoryTone.Usual, null, false)],
                 new HabitRangeView(140, 170, null, 'comme d’habitude'),
                 '',
                 '',

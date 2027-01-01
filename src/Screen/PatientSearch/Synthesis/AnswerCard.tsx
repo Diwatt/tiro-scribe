@@ -6,7 +6,7 @@ import { PaperInk } from '@/theme/PaperInk';
 import type { AnswerView } from '@/ViewModel/PatientSearch/Synthesis/Value/AnswerView';
 import type { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
 import { SourceBadge } from './SourceBadge';
-import { SourceRow } from './SourceRow';
+import { SourceLink } from './SourceLink';
 
 interface Props {
     view: AnswerView;
@@ -31,7 +31,7 @@ export function AnswerCard({ view, onOpenSource }: Props): React.JSX.Element {
             <View>
                 <Text style={[STYLES.label, STYLES.sourcesLabel]}>{LL.synthesis.sources()}</Text>
                 {view.sources.map((source) => (
-                    <SourceRow key={source.number} source={source} onOpen={onOpenSource} />
+                    <SourceLink key={source.number} source={source} onOpen={onOpenSource} />
                 ))}
             </View>
             <Text style={STYLES.disclaimer}>{LL.synthesis.disclaimer()}</Text>

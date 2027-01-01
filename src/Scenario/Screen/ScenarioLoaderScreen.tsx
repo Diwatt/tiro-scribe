@@ -6,9 +6,9 @@ import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import type { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
-import { ScenarioGuestRow } from './ScenarioGuestRow';
+import { ScenarioGuest } from './ScenarioGuest';
 import { ScenarioProgressCard } from './ScenarioProgressCard';
-import { ScenarioTherapistRow } from './ScenarioTherapistRow';
+import { ScenarioTherapist } from './ScenarioTherapist';
 
 interface Props {
     view: ScenarioPackView;
@@ -54,7 +54,7 @@ export function ScenarioLoaderScreen(props: Props): React.JSX.Element {
                 </Panel>
             ) : null}
             {view.therapist === null ? null : (
-                <ScenarioTherapistRow
+                <ScenarioTherapist
                     view={view.therapist}
                     isDisabled={view.control.isRunning}
                     onEnroll={props.onEnrollTherapist}
@@ -70,7 +70,7 @@ export function ScenarioLoaderScreen(props: Props): React.JSX.Element {
             )}
             <GroupedList>
                 {view.guests.map((guest) => (
-                    <ScenarioGuestRow
+                    <ScenarioGuest
                         key={guest.id}
                         guest={guest}
                         isDisabled={view.control.isRunning}

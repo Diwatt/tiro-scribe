@@ -3,7 +3,7 @@ import { Fact } from '../../src/ViewModel/Patient/Value/Fact';
 import { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 
 /** Sample data for stories only. Pseudonyms and excerpts are invented. */
 export class StoryFixture {
@@ -30,12 +30,12 @@ export class StoryFixture {
         new EncounterPreviewView('r3', 'Subject Lotus', 'L', '28 Oct.', 'Conflict with his sister, how it feels…'),
     ];
 
-    public static readonly PATIENTS: ReadonlyArray<PatientRowView> = [
-        new PatientRowView('a', 'Subject Lotus', 'L', '6 days ago', '12 encounters since March · every 15 days', PatientStatus.Analysing, 'Analysis running'),
-        new PatientRowView('b', 'Subject Cedar', 'C', '9 days ago', '1 encounter', PatientStatus.NewVoice, 'New voice to confirm'),
-        new PatientRowView('c', 'Subject Amber', 'A', '3 weeks ago', '7 encounters since January · every month'),
-        new PatientRowView('d', 'Subject Willow', 'W', '2 months ago', '3 encounters since May'),
-        new PatientRowView('e', 'Subject Elm', 'E', '6 months ago', '5 encounters since 2024 · every 6 months'),
+    public static readonly PATIENTS: ReadonlyArray<PatientPreviewView> = [
+        new PatientPreviewView('a', 'Subject Lotus', 'L', '6 days ago', '12 encounters since March · every 15 days', PatientStatus.Analysing, 'Analysis running'),
+        new PatientPreviewView('b', 'Subject Cedar', 'C', '9 days ago', '1 encounter', PatientStatus.NewVoice, 'New voice to confirm'),
+        new PatientPreviewView('c', 'Subject Amber', 'A', '3 weeks ago', '7 encounters since January · every month'),
+        new PatientPreviewView('d', 'Subject Willow', 'W', '2 months ago', '3 encounters since May'),
+        new PatientPreviewView('e', 'Subject Elm', 'E', '6 months ago', '5 encounters since 2024 · every 6 months'),
     ];
 
     public static readonly SUMMARY =

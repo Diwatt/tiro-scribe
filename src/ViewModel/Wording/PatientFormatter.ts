@@ -6,9 +6,9 @@ import type { Encounter, EncounterPatient } from '@/Entity';
 import { EncounterPatientVerdict } from '@/Entity';
 import { Localization } from '@/Localization';
 import { Fact } from '@/ViewModel/Patient/Value/Fact';
-import { EncounterRow } from '../Patient/Sheet/Value/EncounterRow';
+import { PastEncounterView } from '../Patient/Sheet/Value/PastEncounterView';
 import { PatientStatus } from '../Patient/Value/PatientStatus';
-import { PatientRowView } from '../Patient/Value/PatientRowView';
+import { PatientPreviewView } from '../Patient/Value/PatientPreviewView';
 import { EncounterHeadingFormatter } from './EncounterHeadingFormatter';
 
 dayjs.extend(relativeTime);
@@ -132,13 +132,13 @@ export class PatientFormatter {
         isReadable: boolean,
         next: Encounter,
         isYearShown: boolean,
-    ): EncounterRow {
+    ): PastEncounterView {
         const patientSheet = this.localization.getLL().patientSheet;
         const day = encounter.getCreatedAt().local();
         const duration = this.headingFormatter.getDuration(encounter.getTotalDuration());
         const nbDays = next.getCreatedAt().local().startOf('day').diff(day.startOf('day'), 'day');
 
-        return new EncounterRow(
+        return new PastEncounterView(
             encounter.getUuid(),
             EncounterHeadingFormatter.capitalizeFirst(
                 day.format(isYearShown ? patientSheet.rowYearFormat() : patientSheet.rowFormat()),
@@ -158,7 +158,7 @@ export class PatientFormatter {
         encountersNewestFirst: readonly Encounter[],
         isAnalysing: boolean,
         isNewVoice = false,
-    ): PatientRowView {
+    ): PatientPreviewView {
         const patientList = this.localization.getLL().patientList;
         const lastEncounter = encountersNewestFirst[0];
         const displayName = this.getPatientName(patient);
@@ -175,7 +175,7 @@ export class PatientFormatter {
             statusLabel = patientList.analysing();
         }
 
-        return new PatientRowView(
+        return new PatientPreviewView(
             patientUuid,
             displayName,
             this.getInitial(displayName),

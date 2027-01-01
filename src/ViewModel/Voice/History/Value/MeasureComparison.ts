@@ -6,7 +6,7 @@ export class MeasureComparison {
         public readonly kind: ProsodyMeasureKind,
         public readonly value: number,
         /** The median of the earlier values. */
-        public readonly usualValue: number,
+        public readonly habitValue: number,
         public readonly direction: ShiftDirection | null,
         /** Distance to the median, only meant to rank the differences. */
         public readonly gap: number,

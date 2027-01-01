@@ -5,7 +5,7 @@ import duration from 'dayjs/plugin/duration';
 import { Container } from '@/Core/Container';
 import { RecoveryStatus } from '@/Entity';
 import { Localization } from '@/Localization';
-import type { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
+import type { CurrentAnalysis } from '@/ViewModel/Encounter/Sheet/Value/CurrentAnalysis';
 
 dayjs.extend(duration);
 
@@ -18,9 +18,9 @@ export class EncounterHeadingFormatter {
     }
 
     /** The tag of the heading: transcribed on device, and the audio destruction once verified. */
-    public getDeviceTag(snapshot: AnalysisSnapshot): string {
+    public getDeviceTag(currentAnalysis: CurrentAnalysis): string {
         const screen = this.localization.getLL().encounterScreen;
-        if (!snapshot.isAudioDestroyed) {
+        if (!currentAnalysis.isAudioDestroyed) {
             return screen.processedOnDevice();
         }
 

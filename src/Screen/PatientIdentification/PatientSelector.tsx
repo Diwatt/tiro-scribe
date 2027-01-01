@@ -1,17 +1,17 @@
 import { X } from 'lucide-react-native';
 import type React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { GroupedList, PatientRow, RoundIconButton, SearchField, Text } from '@/Components';
+import { GroupedList, PatientPreview, RoundIconButton, SearchField, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 
 interface Props {
     query?: string;
-    patients: readonly PatientRowView[];
+    patients: readonly PatientPreviewView[];
     onClose?: () => void;
     onQueryChange?: (query: string) => void;
     onSelectPatient?: (patientId: string) => void;
@@ -54,7 +54,7 @@ export function PatientSelector({
                     ) : (
                         <GroupedList>
                             {patients.map((patient) => (
-                                <PatientRow
+                                <PatientPreview
                                     key={patient.id}
                                     patientId={patient.id}
                                     patientInitial={patient.patientInitial}

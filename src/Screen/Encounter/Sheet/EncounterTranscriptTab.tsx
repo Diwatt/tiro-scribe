@@ -9,7 +9,7 @@ import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine
 import { TurnCueKind } from '@/ViewModel/Encounter/Sheet/Value/TurnCue';
 import { SpeakerTimelineBar } from './SpeakerTimelineBar';
 import { TurnAccessory } from './TurnAccessory';
-import { TurnSegments } from './TurnSegments';
+import { TurnSegmentList } from './TurnSegmentList';
 
 interface Props {
     lines: readonly TranscriptLine[];
@@ -98,7 +98,7 @@ export function EncounterTranscriptTab({
                             isFirstOfGroup={TranscriptLine.isFirstOfGroup(lines, index)}
                             isLastOfGroup={TranscriptLine.isLastOfGroup(lines, index)}
                             headerAccessory={<TurnAccessory isUncertain={line.mark.isUncertain} pace={pace} />}
-                            content={<TurnSegments segments={line.segments} isInterrupted={isInterrupted} />}
+                            content={<TurnSegmentList segments={line.segments} isInterrupted={isInterrupted} />}
                         />
                     </View>
                 );

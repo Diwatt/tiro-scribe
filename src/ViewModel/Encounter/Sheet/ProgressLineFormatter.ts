@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import type { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
+import type { CurrentAnalysis } from '@/ViewModel/Encounter/Sheet/Value/CurrentAnalysis';
 import { WaitReasonCategory } from '../../Queue/Value/WaitReasonCategory';
 import { WaitReasonClassifier } from '../../Queue/WaitReasonClassifier';
 import { ProgressLine } from './Value/ProgressLine';
@@ -11,19 +11,19 @@ export class ProgressLineFormatter {
     public constructor(private readonly localization: Localization) {}
 
     /** The voice to confirm wins over everything; null once the voice is measured and no summary awaits. */
-    public getProgressLine(snapshot: AnalysisSnapshot): ProgressLine | null {
-        if (snapshot.needsVoiceConfirmation) {
+    public getProgressLine(currentAnalysis: CurrentAnalysis): ProgressLine | null {
+        if (currentAnalysis.needsVoiceConfirmation) {
             return ProgressLine.confirmVoice(this.getEncounterScreen().progressConfirmVoice());
         }
-        if (snapshot.isVoiceMeasured && snapshot.isSummaryWritten) {
+        if (currentAnalysis.isVoiceMeasured && currentAnalysis.isSummaryWritten) {
             return null;
         }
-        const waitingLine = this.getWaitingLine(snapshot);
+        const waitingLine = this.getWaitingLine(currentAnalysis);
         if (waitingLine !== null) {
             return waitingLine;
         }
 
-        return this.getRunningLine(snapshot);
+        return this.getRunningLine(currentAnalysis);
     }
 
     private getEncounterScreen(): TranslationFunctions['encounterScreen'] {
@@ -31,8 +31,8 @@ export class ProgressLineFormatter {
     }
 
     /** The two running phases: transcription until readable, then the summary. */
-    private getPhaseLine(snapshot: AnalysisSnapshot): ProgressLine | null {
-        const progress = snapshot.pass.progress;
+    private getPhaseLine(currentAnalysis: CurrentAnalysis): ProgressLine | null {
+        const progress = currentAnalysis.pass.progress;
         if (progress === null) {
             return null;
         }
@@ -43,7 +43,7 @@ export class ProgressLineFormatter {
         const screen = this.getEncounterScreen();
         const percent = progress.getPercent();
         const minutes = Math.max(1, Math.ceil(remainingMs / 60_000));
-        if (snapshot.isReadable) {
+        if (currentAnalysis.isReadable) {
             return ProgressLine.running(screen.progressSummaryPhase({ percent }), screen.progressMinutesLeft({ minutes }));
         }
 
@@ -53,35 +53,35 @@ export class ProgressLineFormatter {
         );
     }
 
-    private getRemainingLabel(snapshot: AnalysisSnapshot): string {
+    private getRemainingLabel(currentAnalysis: CurrentAnalysis): string {
         const screen = this.getEncounterScreen();
-        if (!snapshot.isVoiceMeasured && !snapshot.isSummaryWritten) {
+        if (!currentAnalysis.isVoiceMeasured && !currentAnalysis.isSummaryWritten) {
             return screen.progressRemainingBoth();
         }
-        if (snapshot.isSummaryWritten) {
+        if (currentAnalysis.isSummaryWritten) {
             return screen.progressRemainingVoice();
         }
 
         return screen.progressRemainingSummary();
     }
 
-    private getRunningLine(snapshot: AnalysisSnapshot): ProgressLine {
-        const phaseLine = this.getPhaseLine(snapshot);
+    private getRunningLine(currentAnalysis: CurrentAnalysis): ProgressLine {
+        const phaseLine = this.getPhaseLine(currentAnalysis);
         if (phaseLine !== null) {
             return phaseLine;
         }
 
-        return ProgressLine.running(this.getEncounterScreen().progressRunning(), this.getRemainingLabel(snapshot));
+        return ProgressLine.running(this.getEncounterScreen().progressRunning(), this.getRemainingLabel(currentAnalysis));
     }
 
-    private getWaitingLine(snapshot: AnalysisSnapshot): ProgressLine | null {
+    private getWaitingLine(currentAnalysis: CurrentAnalysis): ProgressLine | null {
         const screen = this.getEncounterScreen();
-        const category = WaitReasonClassifier.getCategory(snapshot.pass.waitReason, snapshot.pass.isCharging);
+        const category = WaitReasonClassifier.getCategory(currentAnalysis.pass.waitReason, currentAnalysis.pass.isCharging);
         if (category === WaitReasonCategory.CoolingDown || category === WaitReasonCategory.Retrying) {
             return ProgressLine.paused(screen.progressPaused(), screen.progressPausedDetail());
         }
         if (category === WaitReasonCategory.WaitingForCharge) {
-            return ProgressLine.waitingForCharge(screen.progressWaitingForCharge(), this.getRemainingLabel(snapshot));
+            return ProgressLine.waitingForCharge(screen.progressWaitingForCharge(), this.getRemainingLabel(currentAnalysis));
         }
 
         return null;

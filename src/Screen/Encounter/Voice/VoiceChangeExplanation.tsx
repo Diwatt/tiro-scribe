@@ -8,11 +8,11 @@ import { VoiceHistoryChart } from '@/Screen/Voice/VoiceHistoryChart';
 import { PaperInk } from '@/theme/PaperInk';
 import type { VoiceChangeView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChangeView';
 import type { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
-import { VoiceFigure } from './VoiceFigure';
+import { VoiceBeforeAfter } from './VoiceBeforeAfter';
 import { VoiceGapScale } from './VoiceGapScale';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceMomentPanel } from './VoiceMomentPanel';
-import { VoiceTechnicalFigures } from './VoiceTechnicalFigures';
+import { VoiceTechnicalTable } from './VoiceTechnicalTable';
 
 interface Props {
     change: VoiceChangeView;
@@ -51,7 +51,7 @@ export function VoiceChangeExplanation({
                     {change.heading.title}
                 </Text>
                 <View style={STYLES.figureLine}>
-                    <VoiceFigure figure={change.figure} isLarge />
+                    <VoiceBeforeAfter figure={change.figure} isLarge />
                     <VoiceGapScale gap={change.gap} isLarge />
                 </View>
                 <Text style={STYLES.sentence}>{change.explanation.todaySentence}</Text>
@@ -83,7 +83,7 @@ export function VoiceChangeExplanation({
                 <Text style={STYLES.definitionTitle}>{LL.voiceTab.definitionTitle()}</Text>
                 <Text style={STYLES.body}>{change.explanation.definition}</Text>
             </View>
-            <VoiceTechnicalFigures rows={change.explanation.technicalRows} />
+            <VoiceTechnicalTable rows={change.explanation.technicalRows} />
             <VoiceHistoryLink onPress={onOpenHistory} />
             <Text style={STYLES.footnote}>{LL.voiceTab.disclaimer()}</Text>
         </View>

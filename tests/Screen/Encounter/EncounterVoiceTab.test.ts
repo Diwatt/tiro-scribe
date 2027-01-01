@@ -7,7 +7,7 @@ import {
     ProsodyMeasureKind,
     VoiceHistory,
     HabitRange,
-    VoiceHistoryPoint,
+    VoiceHistoryValue,
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
@@ -17,7 +17,7 @@ import { ChangeExplanationView } from '@/ViewModel/Encounter/Sheet/Voice/Value/C
 import { RecentMarksView } from '@/ViewModel/Encounter/Sheet/Voice/Value/RecentMarksView';
 import { ShiftHeadingView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ShiftHeadingView';
 import { VoiceChangeView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChangeView';
-import { VoiceFigureView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceFigureView';
+import { BeforeAfterView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BeforeAfterView';
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
 import { VoiceGapView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapView';
 import { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline';
@@ -49,7 +49,7 @@ const PATIENT = new NamedPatient('patient-2', 'Sujet 2');
 const changeOf = (kind: ProsodyMeasureKind): VoiceChangeView =>
     new VoiceChangeView(
         new ShiftHeadingView(kind, 'Voix plus aiguë', 'cette séance'),
-        new VoiceFigureView('160', '186', 'Hz'),
+        new BeforeAfterView('160', '186', 'Hz'),
         new VoiceGapView(VoiceGapLevel.Slight, 'léger'),
         new RecentMarksView([], 'Hors de son habitude à cette séance.', '0 des 0 dernières séances hors de son habitude'),
         new ChangeExplanationView(
@@ -87,7 +87,7 @@ const viewOf = (kind: ProsodyMeasureKind) =>
                     new VoiceHistorySeries(
                         kind,
                         [
-                            new VoiceHistoryPoint(
+                            new VoiceHistoryValue(
                                 'enc-1',
                                 dayjs.utc('2026-09-02T10:00:00Z'),
                                 154,

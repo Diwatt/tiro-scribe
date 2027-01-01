@@ -9,7 +9,7 @@ import { QueuePanelView } from '@/ViewModel/Home/Value/QueuePanelView';
 import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
 import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { SettingsFormatter } from '../../src/ViewModel/Settings/SettingsFormatter';
 import { HomePatientCard } from '../../src/ViewModel/Home/Value/HomePatientCard';
 import { HomePatientCardKind } from '../../src/ViewModel/Home/Value/HomePatientCardKind';
@@ -26,9 +26,9 @@ type Story = StoryObj<typeof PatientIdentificationScreen>;
 const PROPOSALS = ['the open door', 'the long winter', 'the quiet shore'];
 
 const CONFIRMED_SUBJECTS = [
-    new PatientRowView('a', 'the wolf man', 'M', '6 days ago', '12 encounters', PatientStatus.None, ''),
-    new PatientRowView('b', 'Subject Cedar', 'C', '9 days ago', '1 encounter', PatientStatus.None, ''),
-    new PatientRowView('c', 'Subject Amber', 'A', '3 weeks ago', '7 encounters', PatientStatus.None, ''),
+    new PatientPreviewView('a', 'the wolf man', 'M', '6 days ago', '12 encounters', PatientStatus.None, ''),
+    new PatientPreviewView('b', 'Subject Cedar', 'C', '9 days ago', '1 encounter', PatientStatus.None, ''),
+    new PatientPreviewView('c', 'Subject Amber', 'A', '3 weeks ago', '7 encounters', PatientStatus.None, ''),
 ];
 
 const localization = new Localization();

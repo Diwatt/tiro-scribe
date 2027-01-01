@@ -7,7 +7,7 @@ import { PaperInk } from '@/theme/PaperInk';
 import type { QueueBannerView } from '@/ViewModel/Queue/Value/QueueBannerView';
 import type { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
 import { QueueStatusBanner } from './QueueStatusBanner';
-import { QueueWaitingEncounters } from './QueueWaitingEncounters';
+import { QueueWaitingList } from './QueueWaitingList';
 
 interface Props {
     /** Null when nothing waits. */
@@ -30,7 +30,7 @@ export function QueueScreen(props: Props): React.JSX.Element {
             {props.waiting.length === 0 ? (
                 <Text style={[STYLES.muted, STYLES.empty]}>{LL.queue.empty()}</Text>
             ) : (
-                <QueueWaitingEncounters
+                <QueueWaitingList
                     encounters={props.waiting}
                     onResume={props.onResume}
                     onOpen={props.onOpenEncounter}

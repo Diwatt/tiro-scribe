@@ -28,7 +28,7 @@ import { DeviceState, PowerReading, ThermalReading, ThermalStatus } from '@/Pipe
 import type { SystemDeviceStateReader } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
-import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import type { DiskSpaceAvailability } from '@/ViewModel/Device/DiskSpaceAvailability';
 import type { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
@@ -44,8 +44,8 @@ const display = new HomeFormatter(localization, new SettingsFormatter(localizati
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const PATIENT_A = new PatientRowView('patient-a', 'Subject 1', '1', '6 days ago', '2 encounters');
-const PATIENT_B = new PatientRowView('patient-b', 'Subject 2', '2', '2 months ago', '1 encounter');
+const PATIENT_A = new PatientPreviewView('patient-a', 'Subject 1', '1', '6 days ago', '2 encounters');
+const PATIENT_B = new PatientPreviewView('patient-b', 'Subject 2', '2', '2 months ago', '1 encounter');
 
 const makeDeviceState = (batteryLevel: number | null): DeviceState =>
     new DeviceState(
@@ -56,12 +56,12 @@ const makeDeviceState = (batteryLevel: number | null): DeviceState =>
     );
 
 const makeState = (options: {
-    patients?: PatientRowView[];
+    patients?: PatientPreviewView[];
     availableDiskBytes?: number | null;
     batteryLevel?: number | null;
     deviceReadError?: Error;
 } = {}) => {
-    const patients = observable<PatientRowView[]>(options.patients ?? [PATIENT_A, PATIENT_B]);
+    const patients = observable<PatientPreviewView[]>(options.patients ?? [PATIENT_A, PATIENT_B]);
     const availableDiskBytes = observable<number | null>(
         options.availableDiskBytes === undefined ? 41 * 1024 ** 3 : options.availableDiskBytes,
     );
@@ -371,7 +371,7 @@ describe('PreEncounterState.start', () => {
 
     it('passes the chosen patient id as is to the router', async () => {
         const { state, appRouter, patientList } = makeState();
-        patientList.patients$.set([new PatientRowView('patient/1', 'Subject 1', '1', '', '')]);
+        patientList.patients$.set([new PatientPreviewView('patient/1', 'Subject 1', '1', '', '')]);
         await state.selectPatient('patient/1');
 
         state.start();

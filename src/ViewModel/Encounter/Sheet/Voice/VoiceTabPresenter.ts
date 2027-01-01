@@ -33,7 +33,7 @@ import type { VoiceAspect } from './Value/VoiceAspect';
 import type { VoiceChange } from './Value/VoiceChange';
 import { VoiceChangeView } from './Value/VoiceChangeView';
 import type { VoiceComparisonView } from './Value/VoiceComparisonView';
-import { VoiceFigureView } from './Value/VoiceFigureView';
+import { BeforeAfterView } from './Value/BeforeAfterView';
 import { VoiceGapView } from './Value/VoiceGapView';
 import { VoiceHeadline } from './Value/VoiceHeadline';
 import { VoiceIssueView } from './Value/VoiceIssueView';
@@ -147,7 +147,7 @@ export class VoiceTabPresenter {
                 VoiceFormatter.getTitle(Ll, change.kind, change.shift.direction),
                 VoiceFormatter.getSince(Ll, change.nbEncounters),
             ),
-            new VoiceFigureView(usual, value, unit),
+            new BeforeAfterView(usual, value, unit),
             new VoiceGapView(change.shift.level, VoiceFormatter.getLevelName(Ll, change.shift.level)),
             new RecentMarksView(
                 change.recent,
@@ -189,8 +189,8 @@ export class VoiceTabPresenter {
         return new EarlierDifferenceView(
             difference.kind,
             VoiceFormatter.getTitle(Ll, difference.kind, difference.direction ?? ShiftDirection.Up),
-            new VoiceFigureView(
-                VoiceFormatter.formatValue(difference.kind, difference.usualValue, locale),
+            new BeforeAfterView(
+                VoiceFormatter.formatValue(difference.kind, difference.habitValue, locale),
                 VoiceFormatter.formatValue(difference.kind, difference.value, locale),
                 VoiceFormatter.getUnit(Ll, difference.kind),
             ),

@@ -7,7 +7,7 @@ import { KitCodeResult } from '@/ViewModel/Start/KitRecovery/Value/KitCodeResult
 import { PaperInk } from '@/theme/PaperInk';
 import { Typeface } from '@/theme/Typeface';
 import { TypeScale } from '@/theme/TypeScale';
-import { KitCodeBoxes } from './KitCodeBoxes';
+import { KitCodeDisplay } from './KitCodeDisplay';
 import { KitCodeMissingLink } from './KitCodeMissingLink';
 import { KitCodeRefusedNotice } from './KitCodeRefusedNotice';
 
@@ -76,7 +76,7 @@ export function KitCodeScreen(props: Props): React.JSX.Element {
                 />
             ) : null}
             <View style={STYLES.form}>
-                <KitCodeBoxes groups={props.codeGroups} />
+                <KitCodeDisplay groups={props.codeGroups} />
                 <TextInput
                     value={props.code}
                     onChangeText={props.onCodeChange}

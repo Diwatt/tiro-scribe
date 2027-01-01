@@ -9,7 +9,7 @@ import { PipelineActivity, PipelineLifecycle, type ProsodyMeasureKind } from '@/
 import { FailureNotifier } from '@/Service/FailureNotifier';
 import { EncounterSheetLoader } from '@/ViewModel/Encounter/Sheet/EncounterSheetLoader';
 import { SummaryRequester } from '@/ViewModel/Encounter/Sheet/SummaryRequester';
-import { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
+import { CurrentAnalysis } from '@/ViewModel/Encounter/Sheet/Value/CurrentAnalysis';
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
 import { type ProgressLine, ProgressLineAction } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
@@ -19,8 +19,9 @@ import { QueueState } from '@/ViewModel/Queue/QueueState';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
 import { EncounterSheetPresenter } from './EncounterSheetPresenter';
-import { PipelineWatchCollection } from './Value/PipelineWatchCollection';
 import type { EncounterSheetView } from './Value/EncounterSheetView';
+import { PipelineWatchCollection } from './Value/PipelineWatchCollection';
+import { QueuePosition } from './Value/QueuePosition';
 
 /**
  * EncounterSheetState - ViewModel of the encounter sheet: it loads the
@@ -39,6 +40,7 @@ export class EncounterSheetState {
     private encounterUuid: string | null = null;
     private focusStartMs = Number.NaN;
     private loaded: LoadedEncounter | null = null;
+    private queuePosition: QueuePosition | null = null;
 
     public constructor(
         private readonly logger: AppLogger,
@@ -74,6 +76,7 @@ export class EncounterSheetState {
         this.encounterUuid = null;
         this.focusStartMs = Number.NaN;
         this.loaded = null;
+        this.queuePosition = null;
         this.selectedTab$.set(EncounterTab.Transcript);
         this.selectedVoiceKind$.set(null);
     }
@@ -135,7 +138,7 @@ export class EncounterSheetState {
         this.focusStartMs = startMs;
         this.selectTab(EncounterTab.Transcript);
         if (this.loaded !== null) {
-            this.publishSnapshot();
+            this.publishCurrentAnalysis();
         }
     }
 
@@ -173,8 +176,12 @@ export class EncounterSheetState {
         this.selectedVoiceKind$.set(kind);
     }
 
-    private getSnapshot(loaded: LoadedEncounter): AnalysisSnapshot {
-        return AnalysisSnapshot.fromLoaded(loaded, this.pipeline.queue.queue$.get(), this.pipeline.activity.getReading());
+    private getCurrentAnalysis(loaded: LoadedEncounter): CurrentAnalysis {
+        return CurrentAnalysis.fromLoaded(
+            loaded,
+            this.pipeline.queue.queue$.get(),
+            this.pipeline.activity.getReading(),
+        );
     }
 
     /** An encounter that no longer exists sends the therapist back with a notice;
@@ -197,14 +204,13 @@ export class EncounterSheetState {
         this.appRouter.backOrHome();
     }
 
-    /** While the screen is open, every completed step rereads the encounter silently
-     * and every device or queue change republishes the progress line. */
+    /** While the screen is open, every completed step rereads the encounter silently,
+     * a queue movement touching this encounter rereads it, and every device
+     * change republishes the progress line. */
     private listenForUpdates(uuid: string): void {
         this.stopRefreshing?.();
-        const stopQueue = this.pipeline.queue.queue$.onChange(() => {
-            void this.refresh(uuid, false);
-        });
-        const stopActivity = this.pipeline.activity.subscribe(() => this.publishSnapshot());
+        const stopQueue = this.pipeline.queue.queue$.onChange(() => this.followQueueChange(uuid));
+        const stopActivity = this.pipeline.activity.subscribe(() => this.publishCurrentAnalysis());
         const stopProcessing = this.pipeline.lifecycle.onProcessingFinished(() => {
             void this.refresh(uuid, false);
         });
@@ -213,6 +219,17 @@ export class EncounterSheetState {
             stopActivity();
             stopProcessing();
         };
+    }
+
+    /** The queue moved: the sheet rereads the encounter only when the movement
+     * touches its own entry, never for another encounter's progress. */
+    private followQueueChange(uuid: string): void {
+        const queuePosition = QueuePosition.fromQueue(this.pipeline.queue.queue$.get(), uuid);
+        if (this.queuePosition?.isSameAs(queuePosition)) {
+            return;
+        }
+        this.queuePosition = queuePosition;
+        void this.refresh(uuid, false);
     }
 
     private logLoaded(uuid: string, loaded: LoadedEncounter): void {
@@ -233,15 +250,22 @@ export class EncounterSheetState {
     }
 
     private publishView(loaded: LoadedEncounter): void {
-        this.loadState.showReady(this.presenter.getView(loaded, this.getSnapshot(loaded), this.focusStartMs));
+        this.loadState.showReady(this.presenter.getView(loaded, this.getCurrentAnalysis(loaded), this.focusStartMs));
     }
 
-    private publishSnapshot(): void {
+    private publishCurrentAnalysis(): void {
         const loaded = this.loaded;
         if (loaded === null) {
             return;
         }
-        this.loadState.showReady(this.presenter.getView(loaded, this.getSnapshot(loaded), this.focusStartMs));
+        this.recordQueuePosition(loaded.encounter.getUuid());
+        this.loadState.showReady(this.presenter.getView(loaded, this.getCurrentAnalysis(loaded), this.focusStartMs));
+    }
+
+    /** The figures the published view was built from: a later queue change that
+     * tells the same ones for this encounter needs no reread. */
+    private recordQueuePosition(encounterUuid: string): void {
+        this.queuePosition = QueuePosition.fromQueue(this.pipeline.queue.queue$.get(), encounterUuid);
     }
 
     private async refresh(uuid: string, isLoading: boolean): Promise<void> {
@@ -252,6 +276,7 @@ export class EncounterSheetState {
         try {
             const loaded = await this.loader.load(uuid);
             this.loaded = loaded;
+            this.recordQueuePosition(uuid);
             this.publishView(loaded);
             this.logLoaded(uuid, loaded);
         } catch (error: unknown) {

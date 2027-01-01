@@ -16,10 +16,10 @@ import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import type { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { type ModelRow, ModelRowState } from '@/ViewModel/Model/Value/ModelRow';
+import { type CatalogModelView, CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
 
 interface Props {
-    rows: readonly ModelRow[];
+    rows: readonly CatalogModelView[];
     wifiLabel: string | null;
     error?: string | null;
     onRetry?: (key: ModelGroupKey) => void;
@@ -49,7 +49,7 @@ export function ModelsScreen({ rows, wifiLabel, error = null, onRetry, onRetryAl
                             progress={row.progress}
                             height={4}
                             track={PaperInk.LINE}
-                            color={row.state === ModelRowState.Failed ? PaperInk.DANGER : PaperInk.PROGRESS}
+                            color={row.state === CatalogModelState.Failed ? PaperInk.DANGER : PaperInk.PROGRESS}
                             label={row.title}
                         />
                         {row.isFailed() && onRetry !== undefined ? (
@@ -79,10 +79,10 @@ export function ModelsScreen({ rows, wifiLabel, error = null, onRetry, onRetryAl
 }
 
 const STYLES = StyleSheet.create({
-    [ModelRowState.Downloading]: { color: PaperInk.TEXT, fontVariant: ['tabular-nums'] },
-    [ModelRowState.Failed]: { color: PaperInk.DANGER_INK },
-    [ModelRowState.Pending]: { color: PaperInk.TEXT_MUTED },
-    [ModelRowState.Ready]: { color: PaperInk.PROGRESS },
+    [CatalogModelState.Downloading]: { color: PaperInk.TEXT, fontVariant: ['tabular-nums'] },
+    [CatalogModelState.Failed]: { color: PaperInk.DANGER_INK },
+    [CatalogModelState.Pending]: { color: PaperInk.TEXT_MUTED },
+    [CatalogModelState.Ready]: { color: PaperInk.PROGRESS },
     detail: { fontSize: 13, color: PaperInk.TEXT_MUTED },
     head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     model: { gap: 10, paddingHorizontal: 16, paddingVertical: 14 },

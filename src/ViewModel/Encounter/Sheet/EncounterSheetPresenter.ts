@@ -4,7 +4,7 @@ import { EncounterProcessingStatusKind } from '@/Pipeline';
 import { ProgressLineFormatter } from '@/ViewModel/Encounter/Sheet/ProgressLineFormatter';
 import { SummaryFormatter } from '@/ViewModel/Encounter/Sheet/SummaryFormatter';
 import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptFormatter';
-import type { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
+import type { CurrentAnalysis } from '@/ViewModel/Encounter/Sheet/Value/CurrentAnalysis';
 import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
 import { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
 import { VoiceVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceVerdict';
@@ -37,13 +37,13 @@ export class EncounterSheetPresenter {
         return this.localization.getLL().encounterScreen.loadFailed();
     }
 
-    public getView(loaded: LoadedEncounter, snapshot: AnalysisSnapshot, focusStartMs: number): EncounterSheetView {
+    public getView(loaded: LoadedEncounter, currentAnalysis: CurrentAnalysis, focusStartMs: number): EncounterSheetView {
         const encounter = loaded.encounter;
         const patient = loaded.attributedPatient.patient;
         const patientName = this.formatters.patient.getPatientName(patient);
         const lines = this.formatters.transcript.getLines(loaded.speechTurns, patientName);
-        const voice = this.getVoiceView(loaded, snapshot);
-        const summary = this.formatters.summary.getSummaryView(loaded.summary, snapshot);
+        const voice = this.getVoiceView(loaded, currentAnalysis);
+        const summary = this.formatters.summary.getSummaryView(loaded.summary, currentAnalysis);
         const nbVoiceChanges =
             voice.comparison.verdict === VoiceComparisonVerdict.Compared ? voice.comparison.changes.length : 0;
         const notReadyLabel = this.localization.getLL().encounterScreen.tabNotReady();
@@ -63,12 +63,12 @@ export class EncounterSheetPresenter {
                 loaded.attributedPatient.rank === null
                     ? null
                     : this.formatters.heading.getRank(loaded.attributedPatient.rank),
-                this.formatters.heading.getDeviceTag(snapshot),
+                this.formatters.heading.getDeviceTag(currentAnalysis),
                 this.formatters.heading.getRecoveryNotice(encounter.getRecoveryStatus()),
             ),
-            this.formatters.progress.getProgressLine(snapshot),
+            this.formatters.progress.getProgressLine(currentAnalysis),
             this.getVoiceChangesBanner(nbVoiceChanges),
-            snapshot.isReadable,
+            currentAnalysis.isReadable,
             new TranscriptTabView(
                 lines,
                 SpeakerTalkTimeline.of(loaded.speechTurns, encounter.getTotalDuration()),
@@ -80,7 +80,7 @@ export class EncounterSheetPresenter {
                 voice.history,
                 patient !== null,
                 nbVoiceChanges > 0 ? String(nbVoiceChanges) : null,
-                snapshot.isVoiceMeasured ? null : notReadyLabel,
+                currentAnalysis.isVoiceMeasured ? null : notReadyLabel,
             ),
             new SummaryTabView(summary, summary.isReady() ? null : notReadyLabel),
         );
@@ -97,7 +97,7 @@ export class EncounterSheetPresenter {
 
     private getVoiceView(
         loaded: LoadedEncounter,
-        snapshot: AnalysisSnapshot,
+        currentAnalysis: CurrentAnalysis,
     ): { comparison: VoiceComparisonView; history: VoiceHistoryView | null } {
         const voice = loaded.voice;
         if (voice.verdict === VoiceVerdict.Measured) {
@@ -107,7 +107,7 @@ export class EncounterSheetPresenter {
             };
         }
         const isProcessing =
-            !snapshot.isVoiceMeasured && loaded.queue.status !== EncounterProcessingStatusKind.Transcribed;
+            !currentAnalysis.isVoiceMeasured && loaded.queue.status !== EncounterProcessingStatusKind.Transcribed;
 
         return { comparison: this.voiceTabPresenter.getView(null, null, isProcessing), history: null };
     }

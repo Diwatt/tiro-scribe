@@ -12,7 +12,7 @@ import type { HabitRange } from './Value/HabitRange';
 import { HabitStatus } from './Value/HabitStatus';
 import { VoiceHistory } from './Value/VoiceHistory';
 import { VoiceHistoryEntry } from './Value/VoiceHistoryEntry';
-import type { VoiceHistoryPoint } from './Value/VoiceHistoryPoint';
+import type { VoiceHistoryValue } from './Value/VoiceHistoryValue';
 import { VoiceHistorySeries } from './Value/VoiceHistorySeries';
 
 /**
@@ -109,7 +109,7 @@ export class VoiceHistoryLoader {
         return this.comparability.getIssues(reading, currentReading.provenance.deviceModel)[0] ?? null;
     }
 
-    private getPoints(kind: ProsodyMeasureKind, entries: readonly VoiceHistoryEntry[]): VoiceHistoryPoint[] {
+    private getPoints(kind: ProsodyMeasureKind, entries: readonly VoiceHistoryEntry[]): VoiceHistoryValue[] {
         return entries.map((entry) => entry.getPoint(kind));
     }
 

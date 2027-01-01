@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { Localization } from '@/Localization';
-import type { ModelStorageRow } from '@/ViewModel/Model/Value/ModelStorageRow';
+import type { StoredModelView } from '@/ViewModel/Model/Value/StoredModelView';
 import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
 import { ModelsScreenView } from './Value/ModelsScreenView';
 
@@ -13,7 +13,7 @@ export class ModelsPresenter {
         private readonly modelsFormatter: ModelsFormatter,
     ) {}
 
-    public getStorageRows(downloads: readonly ModelDownload[]): readonly ModelStorageRow[] {
+    public getStorageRows(downloads: readonly ModelDownload[]): readonly StoredModelView[] {
         return this.modelsFormatter.getStorageRows(downloads);
     }
 

@@ -51,7 +51,7 @@ the encounter screen under `Screen/Encounter/Sheet/` lives in `Encounter/Sheet/`
 | `Encounter/Export/` | `ExportState` |
 | `Voice/History/` | voice history |
 | `PatientIdentification/` | attaching an encounter to a patient, or naming a new one |
-| `Patient/Sheet/`, `Patient/List/`, `PatientIdentity/` | patient sheet, list and identity block (`PatientRowView`, `PatientStatus` in `Patient/Value/`) |
+| `Patient/Sheet/`, `Patient/List/`, `PatientIdentity/` | patient sheet, list and identity block (`PatientPreviewView`, `PatientStatus` in `Patient/Value/`) |
 | `Queue/` | background queue: `QueueState`, `QueueScreenState`, `QueueScreenPresenter`, `QueueFormatter`, analysis stages |
 | `Home/`, `Models/`, `Settings/` | home feed, models page, settings pages |
 | `Onboarding/`, `Start/`, `PatientSearch/`, `Scenario/` | onboarding wizard, unlock and recovery, patient search, scenario loader |

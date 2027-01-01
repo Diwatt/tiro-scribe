@@ -1,5 +1,5 @@
 import { Localization } from '@/Localization';
-import { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
+import { PastEncounterView } from '@/ViewModel/Patient/Sheet/Value/PastEncounterView';
 import { PatientSheetScreen } from '@/Screen/Patient/PatientSheetScreen';
 
 const LL = new Localization().getLL();
@@ -33,10 +33,10 @@ const hasProp = (node: unknown, prop: string, expected: string): boolean => {
     return hasProp(element.props?.children, prop, expected);
 };
 
-const PREVIOUS_ROW = new EncounterRow('enc-old', '1 January 2026', '30 min', 'Opening words');
+const PREVIOUS_ROW = new PastEncounterView('enc-old', '1 January 2026', '30 min', 'Opening words');
 
 const renderSheet = (options: {
-    previous?: readonly EncounterRow[];
+    previous?: readonly PastEncounterView[];
     lastSummary?: string;
     onOpenVoiceHistory?: () => void;
     onOpenPatientSearch?: () => void;

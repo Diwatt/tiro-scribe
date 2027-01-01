@@ -24,9 +24,9 @@ import {
     VoiceHistory,
 } from '@/Pipeline';
 import { EncounterJobStatus, EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
-import { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
+import { CurrentAnalysis } from '@/ViewModel/Encounter/Sheet/Value/CurrentAnalysis';
 import { RankedPatient } from '@/ViewModel/Encounter/Sheet/Value/RankedPatient';
-import { PassSnapshot } from '@/ViewModel/Encounter/Sheet/Value/PassSnapshot';
+import { CurrentPass } from '@/ViewModel/Encounter/Sheet/Value/CurrentPass';
 import { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
 import { MeasuredVoice } from '@/ViewModel/Encounter/Sheet/Value/MeasuredVoice';
 import { MissingSummary } from '@/ViewModel/Encounter/Sheet/Value/MissingSummary';
@@ -92,7 +92,7 @@ const HISTORY = new VoiceHistory(new Map(), new HabitStatus(5, 30, true), 'enc-1
 const turnOf = (id: string, startMs: number, speakerLabel: string): SpeechTurn =>
     new SpeechTurn(id, startMs, startMs + 1_000, 'Words.', 0.9, new SpeakerAttribution(speakerLabel));
 
-const snapshotOf = (options: {
+const currentAnalysisOf = (options: {
     isReadable?: boolean;
     isVoiceMeasured?: boolean;
     isSummaryWritten?: boolean;
@@ -102,15 +102,15 @@ const snapshotOf = (options: {
     summaryJob?: EncounterSummaryJobState;
     waitReason?: null;
     isCharging?: boolean;
-} = {}): AnalysisSnapshot =>
-    new AnalysisSnapshot(
+} = {}): CurrentAnalysis =>
+    new CurrentAnalysis(
         options.isReadable ?? false,
         options.isVoiceMeasured ?? false,
         options.isSummaryWritten ?? false,
         options.isAudioDestroyed ?? false,
         options.needsVoiceConfirmation ?? false,
         options.hasSpeech ?? false,
-        new PassSnapshot(options.summaryJob ?? EncounterSummaryJobState.Missing, options.waitReason ?? null, options.isCharging ?? false, null),
+        new CurrentPass(options.summaryJob ?? EncounterSummaryJobState.Missing, options.waitReason ?? null, options.isCharging ?? false, null),
     );
 
 const loadedOf = (options: {
@@ -144,8 +144,8 @@ const reportOf = (measures: readonly ProsodyMeasure[], status = new HabitStatus(
 
 describe('EncounterSheetPresenter', () => {
     it('renders the empty encounter with the generic subject and no voice yet', () => {
-        const snapshot = snapshotOf();
-        const view = presenter.getView(loadedOf(), snapshot, Number.NaN);
+        const currentAnalysis = currentAnalysisOf();
+        const view = presenter.getView(loadedOf(), currentAnalysis, Number.NaN);
 
         expect(view.heading.patient.patientName).toBe(Ll.encounterScreen.defaultPatientName());
         expect(view.heading.patient.patientKey).toBe(view.heading.patient.patientName);
@@ -159,7 +159,7 @@ describe('EncounterSheetPresenter', () => {
         expect(view.voiceTab.comparison.verdict).toBe(VoiceComparisonVerdict.Processing);
         expect(view.voiceTab.history).toBeNull();
         expect(view.summaryTab.summary.kind).toBe(EncounterSummaryKind.NothingToSummarize);
-        expect(view.heading.deviceTag).toBe(headingFormatter.getDeviceTag(snapshot));
+        expect(view.heading.deviceTag).toBe(headingFormatter.getDeviceTag(currentAnalysis));
         expect(view.progressLine?.kind).toBe(ProgressLineKind.Running);
         expect(view.heading.recoveryNotice).toBeNull();
         expect(view.voiceChangesBanner).toBeNull();
@@ -175,7 +175,7 @@ describe('EncounterSheetPresenter', () => {
         const summary = new WrittenSummary(
             new EncounterSummary({ encounterId: 'enc-1', text: 'Better.\n\nCalmer.', blocks: [], isComplete: true }),
         );
-        const snapshot = snapshotOf({
+        const currentAnalysis = currentAnalysisOf({
             isReadable: true,
             isVoiceMeasured: true,
             isSummaryWritten: true,
@@ -190,7 +190,7 @@ describe('EncounterSheetPresenter', () => {
                 summary,
                 voice: new MeasuredVoice(reportOf([]), HISTORY),
             }),
-            snapshot,
+            currentAnalysis,
             Number.NaN,
         );
 
@@ -211,7 +211,7 @@ describe('EncounterSheetPresenter', () => {
     it('names a numbered subject by its creation pseudonym', () => {
         const view = presenter.getView(
             loadedOf({ patient: new NumberedPatient('patient-b', 3) }),
-            snapshotOf(),
+            currentAnalysisOf(),
             Number.NaN,
         );
 
@@ -226,7 +226,7 @@ describe('EncounterSheetPresenter', () => {
         );
         const view = presenter.getView(
             loadedOf({ voice }),
-            snapshotOf({ isVoiceMeasured: true }),
+            currentAnalysisOf({ isVoiceMeasured: true }),
             Number.NaN,
         );
 
@@ -245,7 +245,7 @@ describe('EncounterSheetPresenter', () => {
         );
         const view = presenter.getView(
             loadedOf({ voice }),
-            snapshotOf({ isVoiceMeasured: true }),
+            currentAnalysisOf({ isVoiceMeasured: true }),
             Number.NaN,
         );
 
@@ -260,7 +260,7 @@ describe('EncounterSheetPresenter', () => {
         );
         const view = presenter.getView(
             loadedOf({ voice }),
-            snapshotOf({ isVoiceMeasured: false }),
+            currentAnalysisOf({ isVoiceMeasured: false }),
             Number.NaN,
         );
 
@@ -272,7 +272,7 @@ describe('EncounterSheetPresenter', () => {
     it('focuses the last line starting at or before the passage time', () => {
         const view = presenter.getView(
             loadedOf({ turns: [turnOf('turn-0', 0, 'patient'), turnOf('turn-1', 10_000, 'therapist')] }),
-            snapshotOf(),
+            currentAnalysisOf(),
             10_000,
         );
 
@@ -297,13 +297,13 @@ describe('EncounterSheetPresenter', () => {
             EncounterJobStatus.fromQueueItems([], false),
             false,
         );
-        const view = presenter.getView(loaded, snapshotOf(), Number.NaN);
+        const view = presenter.getView(loaded, currentAnalysisOf(), Number.NaN);
 
         expect(view.heading.recoveryNotice).toBe(Ll.encounterScreen.recoveredRecordingNotice());
     });
 
     it('reads the confirm-voice progress line when the voice waits for the therapist', () => {
-        const view = presenter.getView(loadedOf(), snapshotOf({ needsVoiceConfirmation: true }), Number.NaN);
+        const view = presenter.getView(loadedOf(), currentAnalysisOf({ needsVoiceConfirmation: true }), Number.NaN);
 
         expect(view.progressLine?.kind).toBe(ProgressLineKind.ConfirmVoice);
     });

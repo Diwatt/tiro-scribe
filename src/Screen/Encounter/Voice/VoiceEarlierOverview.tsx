@@ -5,7 +5,7 @@ import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
 import { PaperInk } from '@/theme/PaperInk';
 import type { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BuildingVoiceView';
-import { VoiceDifferenceRow } from './VoiceDifferenceRow';
+import { VoiceDifference } from './VoiceDifference';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceLearningCard } from './VoiceLearningCard';
 import { VoiceMeasureList } from './VoiceMeasureList';
@@ -28,7 +28,7 @@ export function VoiceEarlierOverview({ view, onSelect, onOpenVoiceHistory }: Pro
                 <>
                     <SectionLabel label={LL.voiceTab.differencesSection()} />
                     {view.earlier.differences.map((difference) => (
-                        <VoiceDifferenceRow
+                        <VoiceDifference
                             key={difference.kind}
                             difference={difference}
                             onPress={() => onSelect?.(difference.kind)}

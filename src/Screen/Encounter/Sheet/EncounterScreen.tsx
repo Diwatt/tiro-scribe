@@ -12,7 +12,7 @@ import type { EncounterSheetView } from '@/ViewModel/Encounter/Sheet/Value/Encou
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import type { ProgressLine } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
 import { EncounterHeading } from './EncounterHeading';
-import { EncounterNoteRow } from './EncounterNoteRow';
+import { EncounterNoteLink } from './EncounterNoteLink';
 import { EncounterProgressBanner } from './EncounterProgressBanner';
 import { EncounterSummaryTab } from './EncounterSummaryTab';
 import { EncounterTranscriptTab } from './EncounterTranscriptTab';
@@ -110,7 +110,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
             ) : (
                 <View style={STYLES.sheet}>
                     <EncounterSummaryTab summary={view.summaryTab.summary} onGenerate={props.onGenerateSummary} />
-                    <EncounterNoteRow onPress={props.onOpenNotes} />
+                    <EncounterNoteLink onPress={props.onOpenNotes} />
                 </View>
             )}
         </ScreenFrame>

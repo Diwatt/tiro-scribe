@@ -2,16 +2,16 @@ import { Speaker } from '@/Entity/Value/Speaker';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import { AnalysisStatusView, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatusView';
 import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { ModelRow, ModelRowState } from '@/ViewModel/Model/Value/ModelRow';
+import { CatalogModelView, CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
 import { DeviceRequirement } from '@/Service/Value/DeviceRequirement';
 import { LanguageOption } from '@/ViewModel/Onboarding/Value/LanguageOption';
 import { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
 import { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
-import { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
+import { PastEncounterView } from '@/ViewModel/Patient/Sheet/Value/PastEncounterView';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { StorageShare } from '@/ViewModel/Settings/Value/StorageShare';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine';
 
 describe('EncounterPreviewView', () => {
@@ -21,15 +21,15 @@ describe('EncounterPreviewView', () => {
     });
 });
 
-describe('PatientRowView', () => {
+describe('PatientPreviewView', () => {
     it('has no status by default', () => {
-        const patient = new PatientRowView('1', 'Subject Elm', 'E', '6 months ago', '5 encounters');
+        const patient = new PatientPreviewView('1', 'Subject Elm', 'E', '6 months ago', '5 encounters');
         expect(patient.hasStatus()).toBe(false);
         expect(patient.patientInitial).toBe('E');
     });
 
     it('reports a pending status', () => {
-        const patient = new PatientRowView('1', 'Subject Cedar', 'C', '9 days ago', '1 encounter', PatientStatus.NewVoice, 'New voice');
+        const patient = new PatientPreviewView('1', 'Subject Cedar', 'C', '9 days ago', '1 encounter', PatientStatus.NewVoice, 'New voice');
         expect(patient.hasStatus()).toBe(true);
     });
 });
@@ -73,10 +73,10 @@ describe('AnalysisStage', () => {
     });
 });
 
-describe('ModelRow', () => {
+describe('CatalogModelView', () => {
     it('is failed only in the failed state', () => {
-        const failed = new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Failed, 'Failed', 0, '5 GB');
-        const ready = new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Ready, 'Ready', 1, '5 GB');
+        const failed = new CatalogModelView(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', CatalogModelState.Failed, 'Failed', 0, '5 GB');
+        const ready = new CatalogModelView(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', CatalogModelState.Ready, 'Ready', 1, '5 GB');
 
         expect(failed.isFailed()).toBe(true);
         expect(ready.isFailed()).toBe(false);
@@ -100,9 +100,9 @@ describe('QueuedEncounterView', () => {
     });
 });
 
-describe('EncounterRow', () => {
+describe('PastEncounterView', () => {
     it('has no note by default', () => {
-        expect(new EncounterRow('1', 'Wed.', '49 min', '…').hasNote).toBe(false);
+        expect(new PastEncounterView('1', 'Wed.', '49 min', '…').hasNote).toBe(false);
     });
 });
 

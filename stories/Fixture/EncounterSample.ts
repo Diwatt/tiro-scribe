@@ -17,7 +17,7 @@ import {
     RecentMark,
     RecordingContext,
     VoiceHistory,
-    VoiceHistoryPoint,
+    VoiceHistoryValue,
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
@@ -155,7 +155,7 @@ export class EncounterSample {
                 kind,
                 values.map(
                     (value, index) =>
-                        new VoiceHistoryPoint(
+                        new VoiceHistoryValue(
                             `sample-${index}`,
                             dayjs('2026-10-07').add(index * 7, 'day'),
                             value,

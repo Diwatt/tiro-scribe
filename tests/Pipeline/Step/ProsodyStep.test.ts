@@ -44,7 +44,6 @@ import { ProsodyInstrumentation } from '@/Pipeline/Step/Value/ProsodyInstrumenta
 import { ProsodyRecordStore } from '@/Pipeline/Step/Value/ProsodyRecordStore';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { SpeechTurnProsodyAnalyzer } from '@/Pipeline/Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
-import { SpeechTurnProsodyMode } from '@/Pipeline/Prosody/SpeechTurn/Value/SpeechTurnProsodyMode';
 import { WordBreaker } from '@/Pipeline/Collation/WordBreaker';
 import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
@@ -405,17 +404,6 @@ describe('ProsodyStep', () => {
         expect(row?.getModelName()).toBe('');
         expect(row?.getModelVersion()).toBe('');
         expect(row?.getDspVersion()).toBe(ProsodyStep.DSP_VERSION);
-        const measuredCall = (logger.debug as jest.Mock).mock.calls.find(
-            ([message]) => message === '[ProsodyStep] turn measured',
-        );
-        expect(measuredCall?.[1]).toEqual(
-            expect.objectContaining({
-                mode: SpeechTurnProsodyMode.RmsOnly,
-                speakerLabel: 'therapist',
-                nbFrames: 15,
-                voicedRatio: 0,
-            }),
-        );
     });
 
     it('skips an excluded turn without reading audio or DSP and still advances the cursor', async () => {
@@ -444,29 +432,33 @@ describe('ProsodyStep', () => {
         expect(SecureRecorder.openDecryptedStream).not.toHaveBeenCalled();
     });
 
-    it('logs the substage timings and routing mode of a measured patient turn', async () => {
-        await persistTranscription([makeTurn('turn-1', 0, 1_000, 'un deux', 'patient', 0)]);
+    it('logs one total per encounter, patient and therapist turns added up, instead of a line per turn', async () => {
+        await persistTranscription([
+            makeTurn('patient-1', 0, 1_000, 'un deux', 'patient', 0),
+            makeTurn('therapist-1', 1_000, 2_000, 'oui', 'therapist', 1),
+        ]);
         const step = buildStep();
 
-        await runTurn(step, 0);
+        expect(await runTurn(step, 0)).toBe(1);
+        expect(await runTurn(step, 1)).toBe(2);
+        expect(await runTurn(step, 2)).toBe(3);
 
-        const measuredCall = (logger.debug as jest.Mock).mock.calls.find(
-            ([message]) => message === '[ProsodyStep] turn measured',
-        );
-        expect(measuredCall?.[1]).toEqual(
-            expect.objectContaining({
-                mode: SpeechTurnProsodyMode.Full,
-                speakerLabel: 'patient',
-                nbFrames: 100,
-                voicedRatio: 1,
-                crepeMs: expect.any(Number),
-                periodicityMs: expect.any(Number),
-                highFrequencyMs: expect.any(Number),
-                syllablesMs: expect.any(Number),
-                otherMs: expect.any(Number),
-                elapsedMs: expect.any(Number),
-            }),
-        );
+        const debugCalls = (logger.debug as jest.Mock).mock.calls;
+        expect(debugCalls.some(([message]) => message === '[ProsodyStep] turn measured')).toBe(false);
+        const totalsCalls = debugCalls.filter(([message]) => message === '[ProsodyStep] encounter turns measured');
+        expect(totalsCalls).toHaveLength(1);
+        expect(totalsCalls[0]?.[1]).toEqual({
+            encounterUuid: encounter.getUuid(),
+            nbTurns: 2,
+            nbPatientTurns: 1,
+            nbTherapistTurns: 1,
+            crepeMs: expect.any(Number),
+            periodicityMs: expect.any(Number),
+            highFrequencyMs: expect.any(Number),
+            syllablesMs: expect.any(Number),
+            otherMs: expect.any(Number),
+            elapsedMs: expect.any(Number),
+        });
     });
 
     it('never resolves the pitch config on a pass with no retained patient turn', async () => {

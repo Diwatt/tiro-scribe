@@ -4,7 +4,7 @@ import {
     HabitStatus,
     ShiftDirection,
     type VoiceHistory,
-    type VoiceHistoryPoint,
+    type VoiceHistoryValue,
     type VoiceHistorySeries,
 } from '@/Pipeline';
 import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
@@ -64,15 +64,15 @@ export class EarlierValueComparator {
         const shownEarlierValues = earlierValues.map((earlier) => VoiceFormatter.roundValue(series.kind, earlier));
         const lowest = Math.min(...shownEarlierValues);
         const highest = Math.max(...shownEarlierValues);
-        const usualValue = this.getMedian(earlierValues);
+        const habitValue = this.getMedian(earlierValues);
         const spread = Math.max(highest - lowest, VoiceFormatter.getDisplayStep(series.kind));
 
         return new MeasureComparison(
             series.kind,
             value,
-            usualValue,
+            habitValue,
             this.getDirection(shownValue, lowest, highest),
-            Math.abs(value - usualValue) / spread,
+            Math.abs(value - habitValue) / spread,
             1,
         );
     }
@@ -80,29 +80,29 @@ export class EarlierValueComparator {
     private compareToHabit(
         series: VoiceHistorySeries,
         value: number,
-        earlierPoints: readonly VoiceHistoryPoint[],
+        earlierPoints: readonly VoiceHistoryValue[],
         earlierValues: readonly number[],
     ): MeasureComparison {
         const band = series.habit;
-        const usualValue = this.getMedian(earlierValues);
+        const habitValue = this.getMedian(earlierValues);
         const direction = band === null ? null : this.getDirection(value, band.low, band.high);
         if (band === null || direction === null) {
-            return new MeasureComparison(series.kind, value, usualValue, null, 0, 1);
+            return new MeasureComparison(series.kind, value, habitValue, null, 0, 1);
         }
         const halfWidth = (band.high - band.low) / 2;
 
         return new MeasureComparison(
             series.kind,
             value,
-            usualValue,
+            habitValue,
             direction,
-            halfWidth > 0 ? Math.abs(value - usualValue) / halfWidth : 0,
+            halfWidth > 0 ? Math.abs(value - habitValue) / halfWidth : 0,
             this.countEncounters(earlierPoints, band, direction),
         );
     }
 
     private countEncounters(
-        earlierPoints: readonly VoiceHistoryPoint[],
+        earlierPoints: readonly VoiceHistoryValue[],
         band: HabitRange,
         direction: ShiftDirection,
     ): number {

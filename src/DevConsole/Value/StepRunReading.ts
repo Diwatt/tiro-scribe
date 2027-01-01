@@ -11,7 +11,7 @@ export class StepRunEncounterOption {
 }
 
 /** One pipeline step row: its queue status and the last run's outcome. */
-export class StepRunRow {
+export class StepRunEncounter {
     public constructor(
         public readonly stepKey: StepKey,
         public readonly status: QueueItemStatus | null = null,
@@ -26,7 +26,7 @@ export class StepRunReading {
     public constructor(
         public readonly encounters: readonly StepRunEncounterOption[] = [],
         public readonly selectedEncounterUuid: string | null = null,
-        public readonly rows: readonly StepRunRow[] = [],
+        public readonly rows: readonly StepRunEncounter[] = [],
         public readonly isRunning: boolean = false,
         public readonly isPipelineHalted: boolean = false,
     ) {}

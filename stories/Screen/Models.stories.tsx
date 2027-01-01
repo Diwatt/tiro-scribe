@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { ModelRow, ModelRowState } from '@/ViewModel/Model/Value/ModelRow';
+import { CatalogModelView, CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
 import { ModelsScreen } from '../../src/Screen/ModelsScreen';
 
 const meta: Meta<typeof ModelsScreen> = {
@@ -12,55 +12,55 @@ export default meta;
 type Story = StoryObj<typeof ModelsScreen>;
 
 const PENDING_ROWS = [
-    new ModelRow(ModelGroupKey.VoiceDetection, 'Voice detection', '', ModelRowState.Pending, 'Waiting', 0, ''),
-    new ModelRow(ModelGroupKey.VoiceRecognition, 'Voice recognition', '', ModelRowState.Pending, 'Waiting', 0, ''),
-    new ModelRow(ModelGroupKey.Transcription, 'Transcription', '', ModelRowState.Pending, 'Waiting', 0, ''),
-    new ModelRow(ModelGroupKey.Summary, 'Mini-summary', '', ModelRowState.Pending, 'Waiting', 0, ''),
+    new CatalogModelView(ModelGroupKey.VoiceDetection, 'Voice detection', '', CatalogModelState.Pending, 'Waiting', 0, ''),
+    new CatalogModelView(ModelGroupKey.VoiceRecognition, 'Voice recognition', '', CatalogModelState.Pending, 'Waiting', 0, ''),
+    new CatalogModelView(ModelGroupKey.Transcription, 'Transcription', '', CatalogModelState.Pending, 'Waiting', 0, ''),
+    new CatalogModelView(ModelGroupKey.Summary, 'Mini-summary', '', CatalogModelState.Pending, 'Waiting', 0, ''),
 ];
 
 const DOWNLOADING_ROWS = [
-    new ModelRow(
+    new CatalogModelView(
         ModelGroupKey.VoiceDetection,
         'Voice detection',
         'silero-vad-v6.3 · crepe-tiny',
-        ModelRowState.Ready,
+        CatalogModelState.Ready,
         'Ready',
         1,
         '92 MB',
     ),
-    new ModelRow(
+    new CatalogModelView(
         ModelGroupKey.VoiceRecognition,
         'Voice recognition',
         'voxceleb-campp-250f-pte',
-        ModelRowState.Ready,
+        CatalogModelState.Ready,
         'Ready',
         1,
         '280 MB',
     ),
-    new ModelRow(
+    new CatalogModelView(
         ModelGroupKey.Transcription,
         'Transcription',
         'parakeet-ultra-int8',
-        ModelRowState.Downloading,
+        CatalogModelState.Downloading,
         '64 %',
         0.64,
         '2.1 GB',
     ),
-    new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Pending, 'Waiting', 0, '3.2 GB'),
+    new CatalogModelView(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', CatalogModelState.Pending, 'Waiting', 0, '3.2 GB'),
 ];
 
 const READY_ROWS = [
-    new ModelRow(ModelGroupKey.VoiceDetection, 'Voice detection', 'silero-vad-v6.3 · crepe-tiny', ModelRowState.Ready, 'Ready', 1, '92 MB'),
-    new ModelRow(ModelGroupKey.VoiceRecognition, 'Voice recognition', 'voxceleb-campp-250f-pte', ModelRowState.Ready, 'Ready', 1, '280 MB'),
-    new ModelRow(ModelGroupKey.Transcription, 'Transcription', 'parakeet-ultra-int8', ModelRowState.Ready, 'Ready', 1, '2.1 GB'),
-    new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Ready, 'Ready', 1, '3.2 GB'),
+    new CatalogModelView(ModelGroupKey.VoiceDetection, 'Voice detection', 'silero-vad-v6.3 · crepe-tiny', CatalogModelState.Ready, 'Ready', 1, '92 MB'),
+    new CatalogModelView(ModelGroupKey.VoiceRecognition, 'Voice recognition', 'voxceleb-campp-250f-pte', CatalogModelState.Ready, 'Ready', 1, '280 MB'),
+    new CatalogModelView(ModelGroupKey.Transcription, 'Transcription', 'parakeet-ultra-int8', CatalogModelState.Ready, 'Ready', 1, '2.1 GB'),
+    new CatalogModelView(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', CatalogModelState.Ready, 'Ready', 1, '3.2 GB'),
 ];
 
 const FAILED_ROWS = [
-    new ModelRow(ModelGroupKey.VoiceDetection, 'Voice detection', 'silero-vad-v6.3 · crepe-tiny', ModelRowState.Ready, 'Ready', 1, '92 MB'),
-    new ModelRow(ModelGroupKey.VoiceRecognition, 'Voice recognition', 'voxceleb-campp-250f-pte', ModelRowState.Ready, 'Ready', 1, '280 MB'),
-    new ModelRow(ModelGroupKey.Transcription, 'Transcription', 'parakeet-ultra-int8', ModelRowState.Failed, 'Failed', 0.12, '2.1 GB'),
-    new ModelRow(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', ModelRowState.Failed, 'Failed', 0, '3.2 GB'),
+    new CatalogModelView(ModelGroupKey.VoiceDetection, 'Voice detection', 'silero-vad-v6.3 · crepe-tiny', CatalogModelState.Ready, 'Ready', 1, '92 MB'),
+    new CatalogModelView(ModelGroupKey.VoiceRecognition, 'Voice recognition', 'voxceleb-campp-250f-pte', CatalogModelState.Ready, 'Ready', 1, '280 MB'),
+    new CatalogModelView(ModelGroupKey.Transcription, 'Transcription', 'parakeet-ultra-int8', CatalogModelState.Failed, 'Failed', 0.12, '2.1 GB'),
+    new CatalogModelView(ModelGroupKey.Summary, 'Mini-summary', 'gemma-4-e2b', CatalogModelState.Failed, 'Failed', 0, '3.2 GB'),
 ];
 
 export const Pending: Story = {

@@ -7,7 +7,7 @@ import { TypeScale } from '@/theme/TypeScale';
 import type { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
 import { VoiceHistoryChart } from './VoiceHistoryChart';
 import { VoiceHistoryLegend } from './VoiceHistoryLegend';
-import { VoiceHistoryPointRow } from './VoiceHistoryPointRow';
+import { VoiceHistoryEncounter } from './VoiceHistoryEncounter';
 
 interface Props {
     measure: MeasureView;
@@ -52,7 +52,7 @@ export function VoiceHistoryMeasureCard({ measure, onOpenEncounter }: Props): Re
             {measure.points.length === 0 ? null : (
                 <GroupedList>
                     {[...measure.points].reverse().map((point) => (
-                        <VoiceHistoryPointRow key={point.encounterId} point={point} onPress={onOpenEncounter} />
+                        <VoiceHistoryEncounter key={point.encounterId} point={point} onPress={onOpenEncounter} />
                     ))}
                 </GroupedList>
             )}

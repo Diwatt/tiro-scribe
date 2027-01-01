@@ -13,7 +13,7 @@ import type { ModelDownloadActions } from '@/ViewModel/Model/ModelDownloadAction
 import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
 import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
 import type { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import type { ModelStorageRow } from '@/ViewModel/Model/Value/ModelStorageRow';
+import type { StoredModelView } from '@/ViewModel/Model/Value/StoredModelView';
 import { ModelsPresenter } from './ModelsPresenter';
 import type { ModelsScreenView } from './Value/ModelsScreenView';
 
@@ -27,7 +27,7 @@ export class ModelsScreenState {
     public readonly downloadSizeMB$: Observable<number> = observable(0);
     public readonly isLoadFailed$: Observable<boolean> = observable(false);
     public readonly view$: ObservableComputed<ModelsScreenView>;
-    public readonly storageRows$: ObservableComputed<readonly ModelStorageRow[]>;
+    public readonly storageRows$: ObservableComputed<readonly StoredModelView[]>;
 
     public constructor(
         private readonly appRouter: AppRouter,

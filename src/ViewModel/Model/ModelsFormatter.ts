@@ -6,8 +6,8 @@ import { SettingsFormatter } from '../Settings/SettingsFormatter';
 import { ModelGroupKey } from './Value/ModelGroupKey';
 import { ModelInstallStatus } from './Value/ModelInstallStatus';
 import { ModelInstallSummary } from './Value/ModelInstallSummary';
-import { ModelRow, ModelRowState } from './Value/ModelRow';
-import { ModelStorageRow } from './Value/ModelStorageRow';
+import { CatalogModelView, CatalogModelState } from './Value/CatalogModelView';
+import { StoredModelView } from './Value/StoredModelView';
 
 /**
  * ModelsFormatter - the models wording and row models: four capability groups fed
@@ -82,12 +82,12 @@ export class ModelsFormatter {
     }
 
     /** The four rows in display order, pending when no download is known yet. */
-    public getRows(downloads: readonly ModelDownload[]): ModelRow[] {
+    public getRows(downloads: readonly ModelDownload[]): CatalogModelView[] {
         return ModelsFormatter.GROUPS.map((group) => this.getRow(group, downloads));
     }
 
     /** The three installed-model rows of the storage screen, empty while no download is known. */
-    public getStorageRows(downloads: readonly ModelDownload[]): ModelStorageRow[] {
+    public getStorageRows(downloads: readonly ModelDownload[]): StoredModelView[] {
         if (downloads.length === 0) {
             return [];
         }
@@ -188,7 +188,7 @@ export class ModelsFormatter {
         return ModelInstallStatus.NotInstalled;
     }
 
-    private getRow(group: ModelGroupKey, downloads: readonly ModelDownload[]): ModelRow {
+    private getRow(group: ModelGroupKey, downloads: readonly ModelDownload[]): CatalogModelView {
         const groupDownloads = this.getDownloads([group], downloads);
         const state = ModelsFormatter.getState(groupDownloads);
         const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsFormatter.getSize(download), 0);
@@ -197,9 +197,9 @@ export class ModelsFormatter {
             0,
         );
         const sizeLabel = totalBytes > 0 ? this.settingsFormatter.getSizeLabel(totalBytes) : '';
-        const progress = state === ModelRowState.Ready ? 1 : totalBytes > 0 ? downloadedBytes / totalBytes : 0;
+        const progress = state === CatalogModelState.Ready ? 1 : totalBytes > 0 ? downloadedBytes / totalBytes : 0;
 
-        return new ModelRow(
+        return new CatalogModelView(
             group,
             this.getTitle(group),
             [this.getDetail(groupDownloads), sizeLabel].filter((part) => part !== '').join(' · '),
@@ -214,15 +214,15 @@ export class ModelsFormatter {
         return download.config.files.reduce((sum, file) => sum + file.sizeBytes, 0);
     }
 
-    private static getState(downloads: readonly ModelDownload[]): ModelRowState {
+    private static getState(downloads: readonly ModelDownload[]): CatalogModelState {
         if (downloads.length === 0) {
-            return ModelRowState.Pending;
+            return CatalogModelState.Pending;
         }
         if (downloads.some((download) => ModelsFormatter.isFailedState(download.getState()))) {
-            return ModelRowState.Failed;
+            return CatalogModelState.Failed;
         }
         if (downloads.every((download) => download.getState() === DownloadState.Completed)) {
-            return ModelRowState.Ready;
+            return CatalogModelState.Ready;
         }
         if (
             downloads.some(
@@ -230,22 +230,22 @@ export class ModelsFormatter {
                     download.getState() === DownloadState.Downloading || download.getState() === DownloadState.Paused,
             )
         ) {
-            return ModelRowState.Downloading;
+            return CatalogModelState.Downloading;
         }
 
-        return ModelRowState.Pending;
+        return CatalogModelState.Pending;
     }
 
-    private getStateLabel(state: ModelRowState, progress: number): string {
+    private getStateLabel(state: CatalogModelState, progress: number): string {
         const models = this.localization.getLL().models;
         switch (state) {
-            case ModelRowState.Ready:
+            case CatalogModelState.Ready:
                 return models.ready();
-            case ModelRowState.Downloading:
+            case CatalogModelState.Downloading:
                 return models.percent({ percent: Math.round(progress * 100) });
-            case ModelRowState.Failed:
+            case CatalogModelState.Failed:
                 return models.failed();
-            case ModelRowState.Pending:
+            case CatalogModelState.Pending:
                 return models.waiting();
         }
     }
@@ -254,11 +254,11 @@ export class ModelsFormatter {
         title: string,
         groups: readonly ModelGroupKey[],
         downloads: readonly ModelDownload[],
-    ): ModelStorageRow {
+    ): StoredModelView {
         const groupDownloads = this.getDownloads(groups, downloads);
         const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsFormatter.getSize(download), 0);
 
-        return new ModelStorageRow(
+        return new StoredModelView(
             title,
             this.getDetail(groupDownloads),
             totalBytes > 0 ? this.settingsFormatter.getSizeLabel(totalBytes) : '',

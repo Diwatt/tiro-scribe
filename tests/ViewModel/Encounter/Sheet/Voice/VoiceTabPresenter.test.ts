@@ -19,7 +19,7 @@ import {
     RegisterClassification,
     ShiftDirection,
     VoiceHistory,
-    VoiceHistoryPoint,
+    VoiceHistoryValue,
     VoiceHistorySeries,
     VoiceRegisterDistribution,
 } from '@/Pipeline';
@@ -118,7 +118,7 @@ const buildingHistory = (values: ReadonlyMap<ProsodyMeasureKind, readonly number
                             .slice(0, -1)
                             .map(
                                 (value, index) =>
-                                    new VoiceHistoryPoint(
+                                    new VoiceHistoryValue(
                                         `enc-${index}`,
                                         dayjs.utc(`${COUNTED_DATES[index]}T10:00:00Z`),
                                         value,
@@ -127,7 +127,7 @@ const buildingHistory = (values: ReadonlyMap<ProsodyMeasureKind, readonly number
                                         false,
                                     ),
                             ),
-                        new VoiceHistoryPoint(
+                        new VoiceHistoryValue(
                             'enc-noisy',
                             dayjs.utc('2026-09-28T10:00:00Z'),
                             300,
@@ -135,7 +135,7 @@ const buildingHistory = (values: ReadonlyMap<ProsodyMeasureKind, readonly number
                             EncounterComparabilityIssue.NoisyRoom,
                             false,
                         ),
-                        new VoiceHistoryPoint(
+                        new VoiceHistoryValue(
                             'enc-current',
                             dayjs.utc('2026-10-12T10:00:00Z'),
                             kindValues[kindValues.length - 1] as number,

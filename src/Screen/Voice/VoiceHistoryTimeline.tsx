@@ -2,7 +2,7 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Panel, Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
-import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
+import { VoiceHistoryTone } from '@/ViewModel/Voice/History/Value/VoiceHistoryTone';
 import type { TimelineView } from '@/ViewModel/Voice/History/Value/TimelineView';
 import { VoiceHistoryLegend } from './VoiceHistoryLegend';
 
@@ -21,9 +21,9 @@ export function VoiceHistoryTimeline({ timeline }: Props): React.JSX.Element {
                         key={dot.encounterId}
                         style={[
                             STYLES.dot,
-                            dot.tone === PointTone.Different && STYLES.different,
-                            dot.tone === PointTone.Changed && STYLES.changed,
-                            dot.tone === PointTone.Excluded && STYLES.excluded,
+                            dot.tone === VoiceHistoryTone.Different && STYLES.different,
+                            dot.tone === VoiceHistoryTone.Changed && STYLES.changed,
+                            dot.tone === VoiceHistoryTone.Excluded && STYLES.excluded,
                         ]}
                     />
                 ))}

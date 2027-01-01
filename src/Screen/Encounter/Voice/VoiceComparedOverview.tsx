@@ -5,7 +5,7 @@ import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
 import type { ComparedVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/ComparedVoiceView';
 import { PaperInk } from '@/theme/PaperInk';
-import { VoiceChangeRow } from './VoiceChangeRow';
+import { VoiceChangeSummary } from './VoiceChangeSummary';
 import { VoiceHeadlineCard } from './VoiceHeadlineCard';
 import { VoiceHistoryLink } from './VoiceHistoryLink';
 import { VoiceMeasureList } from './VoiceMeasureList';
@@ -28,7 +28,7 @@ export function VoiceComparedOverview({ view, onSelectChange, onOpenVoiceHistory
                 <>
                     <SectionLabel label={LL.voiceTab.changesSection()} />
                     {view.changes.map((change) => (
-                        <VoiceChangeRow
+                        <VoiceChangeSummary
                             key={change.heading.kind}
                             change={change}
                             onPress={() => onSelectChange?.(change.heading.kind)}

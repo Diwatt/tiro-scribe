@@ -4,7 +4,7 @@ jest.mock('@/Components', () => {
 
     return {
         ...actual,
-        PatientRow: ({
+        PatientPreview: ({
             patientId,
             name,
             onPress,
@@ -18,15 +18,15 @@ jest.mock('@/Components', () => {
 
 import { Localization } from '@/Localization';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PatientIdentificationScreen } from '@/Screen/PatientIdentification/PatientIdentificationScreen';
 import { collectText, expandTree, findElementsByProp, findElementsOfType } from '../../helpers/renderTree';
 
 const LL = new Localization().getLL();
 
 const PATIENTS = [
-    new PatientRowView('patient-a', 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
-    new PatientRowView('patient-b', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
+    new PatientPreviewView('patient-a', 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
+    new PatientPreviewView('patient-b', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
 ];
 
 type ScreenProps = Parameters<typeof PatientIdentificationScreen>[0];
@@ -78,7 +78,7 @@ describe('PatientIdentificationScreen', () => {
     });
 
     it('details the closest subject once its row is known', () => {
-        const closestPatient = new PatientRowView('patient-a', 'The wolf man', 'TM', '3 Nov', '2 encounters', PatientStatus.None, '');
+        const closestPatient = new PatientPreviewView('patient-a', 'The wolf man', 'TM', '3 Nov', '2 encounters', PatientStatus.None, '');
         const texts = collectText(renderScreen({ closestPatient }));
 
         expect(texts).toContain('TM');

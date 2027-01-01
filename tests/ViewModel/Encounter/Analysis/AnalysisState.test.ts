@@ -40,7 +40,7 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
@@ -132,7 +132,7 @@ const makeState = (options: {
     suggestedPatientId?: string | null;
     suggestedPatientRank?: number | null;
     patientEncounters?: Encounter[];
-    patients?: PatientRowView[];
+    patients?: PatientPreviewView[];
 } = {}) => {
     const queueContent = observable(new QueueContent(null, []));
     const activity = new PipelineActivity();
@@ -822,9 +822,9 @@ describe('AnalysisState navigation', () => {
 
 describe('AnalysisState assignable patients', () => {
     const patients = [
-        new PatientRowView('patient-new-voice', 'Sujet 2', '2', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
-        new PatientRowView('patient-closest', 'Sujet 4', '4', '', '', PatientStatus.None, ''),
-        new PatientRowView('patient-analysing', 'Sujet 5', '5', '', '', PatientStatus.Analysing, 'Analyse en cours'),
+        new PatientPreviewView('patient-new-voice', 'Sujet 2', '2', '', '1 séance', PatientStatus.NewVoice, 'Nouvelle voix à confirmer'),
+        new PatientPreviewView('patient-closest', 'Sujet 4', '4', '', '', PatientStatus.None, ''),
+        new PatientPreviewView('patient-analysing', 'Sujet 5', '5', '', '', PatientStatus.Analysing, 'Analyse en cours'),
     ];
 
     it('excludes the provisional patient and every other unconfirmed voice, and filters on the query', async () => {

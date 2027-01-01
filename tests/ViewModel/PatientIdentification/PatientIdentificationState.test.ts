@@ -15,7 +15,7 @@ import { RoutePath } from '@/Navigation';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
@@ -44,9 +44,9 @@ const ENCOUNTER = new Encounter({
 });
 
 const SUMMARY_PATIENT_SUMMARIES = [
-    new PatientRowView(CONFIRMED_UUID, 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
-    new PatientRowView(PROVISIONAL_UUID, 'Subject 2', '2', '', '1 encounter', PatientStatus.NewVoice, 'New voice'),
-    new PatientRowView('patient-other', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
+    new PatientPreviewView(CONFIRMED_UUID, 'The wolf man', 'M', '', '2 encounters', PatientStatus.None, ''),
+    new PatientPreviewView(PROVISIONAL_UUID, 'Subject 2', '2', '', '1 encounter', PatientStatus.NewVoice, 'New voice'),
+    new PatientPreviewView('patient-other', 'Subject 3', '3', '', '1 encounter', PatientStatus.None, ''),
 ];
 
 interface StateOptions {
@@ -84,7 +84,7 @@ const makeState = (options: StateOptions = {}) => {
     const patientRepository = { setMemorableLabel: jest.fn(async () => {}) };
     const patientListState = {
         load: jest.fn(async () => {}),
-        patients$: { get: (): readonly PatientRowView[] => SUMMARY_PATIENT_SUMMARIES },
+        patients$: { get: (): readonly PatientPreviewView[] => SUMMARY_PATIENT_SUMMARIES },
     };
     const suggest = jest.fn(
         async (): Promise<readonly string[]> =>

@@ -1,7 +1,7 @@
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PatientSelectorView } from './Value/PatientSelectorView';
 import { PreEncounterView } from './Value/PreEncounterView';
 
@@ -30,7 +30,7 @@ export class PreEncounterPresenter {
     }
 
     public getView(
-        patients: readonly PatientRowView[],
+        patients: readonly PatientPreviewView[],
         selectedPatientId: string | null,
         isManual: boolean,
         lastSummary: string | null,
@@ -48,7 +48,7 @@ export class PreEncounterPresenter {
         );
     }
 
-    private static filterPatients(patients: readonly PatientRowView[], query: string): readonly PatientRowView[] {
+    private static filterPatients(patients: readonly PatientPreviewView[], query: string): readonly PatientPreviewView[] {
         const normalizedQuery = query.trim().toLocaleLowerCase();
         if (normalizedQuery.length === 0) {
             return patients;
@@ -57,7 +57,7 @@ export class PreEncounterPresenter {
         return patients.filter((patient) => patient.name.toLocaleLowerCase().includes(normalizedQuery));
     }
 
-    private static findPatient(patients: readonly PatientRowView[], patientId: string | null): PatientRowView | null {
+    private static findPatient(patients: readonly PatientPreviewView[], patientId: string | null): PatientPreviewView | null {
         if (patientId === null) {
             return null;
         }

@@ -6,7 +6,7 @@ import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/Enco
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { FirstEncounterGuide } from './FirstEncounterGuide';
-import { EncounterRowList } from './EncounterRowList';
+import { EncounterList } from './EncounterList';
 
 interface Props {
     recent: readonly EncounterPreviewView[];
@@ -35,7 +35,7 @@ export function RecentEncounterPanel({ recent, hasQueue, onOpenEncounter, onSeeA
                     </Text>
                 )}
             </View>
-            <EncounterRowList encounters={recent} onOpenEncounter={onOpenEncounter} />
+            <EncounterList encounters={recent} onOpenEncounter={onOpenEncounter} />
         </View>
     );
 }

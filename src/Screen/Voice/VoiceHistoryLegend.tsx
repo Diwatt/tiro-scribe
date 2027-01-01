@@ -1,12 +1,12 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalization } from '@/Localization';
-import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
+import { VoiceHistoryTone } from '@/ViewModel/Voice/History/Value/VoiceHistoryTone';
 import { VoiceHistoryLegendItem } from './VoiceHistoryLegendItem';
 
 interface Props {
     usualLabel: string;
-    tones: readonly PointTone[];
+    tones: readonly VoiceHistoryTone[];
     hasCurrentEncounter?: boolean;
 }
 
@@ -16,17 +16,17 @@ export function VoiceHistoryLegend({ usualLabel, tones, hasCurrentEncounter = fa
 
     return (
         <View style={STYLES.legend}>
-            {tones.includes(PointTone.Usual) ? (
-                <VoiceHistoryLegendItem label={usualLabel} tone={PointTone.Usual} />
+            {tones.includes(VoiceHistoryTone.Usual) ? (
+                <VoiceHistoryLegendItem label={usualLabel} tone={VoiceHistoryTone.Usual} />
             ) : null}
-            {tones.includes(PointTone.Different) ? (
-                <VoiceHistoryLegendItem label={LL.voiceHistory.legendDifferent()} tone={PointTone.Different} />
+            {tones.includes(VoiceHistoryTone.Different) ? (
+                <VoiceHistoryLegendItem label={LL.voiceHistory.legendDifferent()} tone={VoiceHistoryTone.Different} />
             ) : null}
-            {tones.includes(PointTone.Changed) ? (
-                <VoiceHistoryLegendItem label={LL.voiceHistory.legendChanged()} tone={PointTone.Changed} />
+            {tones.includes(VoiceHistoryTone.Changed) ? (
+                <VoiceHistoryLegendItem label={LL.voiceHistory.legendChanged()} tone={VoiceHistoryTone.Changed} />
             ) : null}
-            {tones.includes(PointTone.Excluded) ? (
-                <VoiceHistoryLegendItem label={LL.voiceHistory.legendExcluded()} tone={PointTone.Excluded} />
+            {tones.includes(VoiceHistoryTone.Excluded) ? (
+                <VoiceHistoryLegendItem label={LL.voiceHistory.legendExcluded()} tone={VoiceHistoryTone.Excluded} />
             ) : null}
             {hasCurrentEncounter ? (
                 <VoiceHistoryLegendItem label={LL.voiceHistory.legendCurrent()} tone={null} />

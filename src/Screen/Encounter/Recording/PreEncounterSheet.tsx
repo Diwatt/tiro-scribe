@@ -8,14 +8,14 @@ import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
 import type { PatientSelectorView } from '@/ViewModel/Encounter/Recording/Value/PatientSelectorView';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PreEncounterPatientSelector } from './PreEncounterPatientSelector';
 import { PreEncounterStartForm } from './PreEncounterStartForm';
 
 interface Props {
     isManual: boolean;
     hasPatients: boolean;
-    patient?: PatientRowView;
+    patient?: PatientPreviewView;
     lastSummary?: string;
     checks: readonly string[];
     selector: PatientSelectorView;

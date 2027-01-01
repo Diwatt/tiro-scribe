@@ -1,7 +1,7 @@
 import type React from 'react';
 import type { EvolutionView } from '@/ViewModel/PatientSearch/Value/EvolutionView';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
-import { PatientEvolutionRow } from './PatientEvolutionRow';
+import { PatientEvolutionEntry } from './PatientEvolutionEntry';
 import { PatientResultHeading } from './PatientResultHeading';
 
 interface Props {
@@ -16,7 +16,7 @@ export function PatientEvolutionList({ view, onOpenPassage, onSeePassages }: Pro
         <>
             <PatientResultHeading title={view.title} detail={view.firstLastLabel} />
             {view.entries.map((entry) => (
-                <PatientEvolutionRow
+                <PatientEvolutionEntry
                     key={entry.id}
                     entry={entry}
                     onOpenPassage={onOpenPassage}

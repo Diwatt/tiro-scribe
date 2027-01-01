@@ -1,13 +1,13 @@
 import { Localization } from '@/Localization';
 import { ModelsScreen } from '@/Screen/ModelsScreen';
 import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { ModelRow, ModelRowState } from '@/ViewModel/Model/Value/ModelRow';
+import { CatalogModelView, CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
 import { collectText, expandTree } from '../helpers/renderTree';
 
 const LL = new Localization().getLL();
 
 const ROWS = [
-    new ModelRow(ModelGroupKey.VoiceDetection, 'Voice detection', 'silero-vad', ModelRowState.Ready, 'Ready', 1, '92 MB'),
+    new CatalogModelView(ModelGroupKey.VoiceDetection, 'Voice detection', 'silero-vad', CatalogModelState.Ready, 'Ready', 1, '92 MB'),
 ];
 
 const renderScreen = (wifiLabel: string | null = 'On Wi-Fi · 412 MB of 680 MB'): unknown =>

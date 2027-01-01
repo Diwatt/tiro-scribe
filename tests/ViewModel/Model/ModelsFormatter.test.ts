@@ -6,7 +6,7 @@ import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState
 import { Localization } from '@/Localization';
 import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
 import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
-import { ModelRowState } from '@/ViewModel/Model/Value/ModelRow';
+import { CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
 import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 
@@ -63,7 +63,7 @@ describe('ModelsFormatter.getRows', () => {
         const rows = display.getRows([]);
 
         expect(rows.map((row) => row.key)).toEqual(ModelsFormatter.GROUPS);
-        expect(rows.every((row) => row.state === ModelRowState.Pending)).toBe(true);
+        expect(rows.every((row) => row.state === CatalogModelState.Pending)).toBe(true);
         expect(rows.every((row) => row.stateLabel === ll.models.waiting())).toBe(true);
         expect(rows.every((row) => row.progress === 0)).toBe(true);
         expect(rows.every((row) => row.detail === '')).toBe(true);
@@ -81,7 +81,7 @@ describe('ModelsFormatter.getRows', () => {
         ]);
         expect(rows[0].detail).toBe('Silero VAD · CREPE · 3 MB');
         expect(rows[0].sizeLabel).toBe(settingsFormatter.getSizeLabel(3_000_000));
-        expect(rows[0].state).toBe(ModelRowState.Ready);
+        expect(rows[0].state).toBe(CatalogModelState.Ready);
         expect(rows[0].stateLabel).toBe(ll.models.ready());
         expect(rows[0].progress).toBe(1);
         expect(rows[3].detail).toBe('Gemma 4 E2B · 5 MB');
@@ -96,7 +96,7 @@ describe('ModelsFormatter.getRows', () => {
 
         const row = display.getRows(downloads)[0];
 
-        expect(row.state).toBe(ModelRowState.Downloading);
+        expect(row.state).toBe(CatalogModelState.Downloading);
         expect(row.progress).toBeCloseTo(2 / 3);
         expect(row.stateLabel).toBe(ll.models.percent({ percent: 67 }));
     });
@@ -111,10 +111,10 @@ describe('ModelsFormatter.getRows', () => {
         const failedRow = display.getRows(failed)[0];
         const cancelledRow = display.getRows(cancelled)[2];
 
-        expect(failedRow.state).toBe(ModelRowState.Failed);
+        expect(failedRow.state).toBe(CatalogModelState.Failed);
         expect(failedRow.stateLabel).toBe(ll.models.failed());
         expect(failedRow.isFailed()).toBe(true);
-        expect(cancelledRow.state).toBe(ModelRowState.Failed);
+        expect(cancelledRow.state).toBe(CatalogModelState.Failed);
     });
 
     it('keeps a group pending while its downloads are still pending', () => {
@@ -123,7 +123,7 @@ describe('ModelsFormatter.getRows', () => {
             makeDownload('pitch', 'crepe-tiny', 2_000_000, DownloadState.Pending, 0),
         ]);
 
-        expect(rows[0].state).toBe(ModelRowState.Pending);
+        expect(rows[0].state).toBe(CatalogModelState.Pending);
         expect(rows[0].progress).toBe(0);
     });
 
@@ -132,7 +132,7 @@ describe('ModelsFormatter.getRows', () => {
             makeDownload('vad', 'silero-vad-v6.3', 1_000_000, DownloadState.Paused, 25),
         ])[0];
 
-        expect(row.state).toBe(ModelRowState.Downloading);
+        expect(row.state).toBe(CatalogModelState.Downloading);
         expect(row.progress).toBeCloseTo(0.25);
     });
 });

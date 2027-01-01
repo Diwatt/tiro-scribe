@@ -2,7 +2,7 @@ import type { TranslationFunctions } from '@/Localization';
 import { DecimalLabel } from '@/Localization';
 import type { EncounterProsodyComparison } from '@/Pipeline';
 import type { VoiceChange } from './Value/VoiceChange';
-import { VoiceTechnicalRow } from './Value/VoiceTechnicalRow';
+import { VoiceTechnicalValue } from './Value/VoiceTechnicalValue';
 import { VoiceFormatter } from './VoiceFormatter';
 
 /** VoiceTechnicalFormatter - the exact figures behind one change, the rows of the folded technical card. */
@@ -12,16 +12,16 @@ export class VoiceTechnicalFormatter {
         locale: string,
         change: VoiceChange,
         report: EncounterProsodyComparison,
-    ): readonly VoiceTechnicalRow[] {
+    ): readonly VoiceTechnicalValue[] {
         const voiceTab = Ll.voiceTab;
         const unit = VoiceFormatter.getUnit(Ll, change.kind);
 
         return [
-            new VoiceTechnicalRow(
+            new VoiceTechnicalValue(
                 voiceTab.technicalValue(),
                 VoiceFormatter.getValueLabel(Ll, change.kind, change.shift.value, locale),
             ),
-            new VoiceTechnicalRow(
+            new VoiceTechnicalValue(
                 voiceTab.technicalHabit(),
                 voiceTab.range({
                     low: VoiceFormatter.formatValue(change.kind, change.habit.low, locale),
@@ -29,21 +29,21 @@ export class VoiceTechnicalFormatter {
                     unit,
                 }),
             ),
-            new VoiceTechnicalRow(
+            new VoiceTechnicalValue(
                 voiceTab.technicalGap(),
                 voiceTab.technicalGapValue({
                     amount: DecimalLabel.format(Math.abs(change.shift.robustZScore), locale, 1),
                 }),
             ),
-            new VoiceTechnicalRow(
+            new VoiceTechnicalValue(
                 voiceTab.technicalReference(),
                 String(report.status.nbComparableEncounters),
             ),
-            new VoiceTechnicalRow(
+            new VoiceTechnicalValue(
                 voiceTab.technicalSpoken(),
                 voiceTab.minutes({ minutes: report.status.spokenMinutes }),
             ),
-            new VoiceTechnicalRow(voiceTab.technicalExcluded(), String(report.nbExcludedTurns)),
+            new VoiceTechnicalValue(voiceTab.technicalExcluded(), String(report.nbExcludedTurns)),
         ];
     }
 }

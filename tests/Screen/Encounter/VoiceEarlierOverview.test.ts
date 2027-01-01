@@ -1,13 +1,13 @@
 import { Localization } from '@/Localization';
 import { HabitStatus, ProsodyMeasureKind } from '@/Pipeline';
-import { VoiceDifferenceRow } from '@/Screen/Encounter/Voice/VoiceDifferenceRow';
+import { VoiceDifference } from '@/Screen/Encounter/Voice/VoiceDifference';
 import { VoiceEarlierOverview } from '@/Screen/Encounter/Voice/VoiceEarlierOverview';
 import { VoiceUnchangedList } from '@/Screen/Encounter/Voice/VoiceUnchangedList';
 import { BuildingVoiceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BuildingVoiceView';
 import { EarlierComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/EarlierComparisonView';
 import { EarlierDifferenceView } from '@/ViewModel/Encounter/Sheet/Voice/Value/EarlierDifferenceView';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
-import { VoiceFigureView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceFigureView';
+import { BeforeAfterView } from '@/ViewModel/Encounter/Sheet/Voice/Value/BeforeAfterView';
 import { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline';
 import { UnchangedAspectView } from '@/ViewModel/Encounter/Sheet/Voice/Value/UnchangedAspectView';
 import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
@@ -47,14 +47,14 @@ describe('VoiceEarlierOverview', () => {
                     new EarlierDifferenceView(
                         ProsodyMeasureKind.MedianPitch,
                         'Voix plus aiguë',
-                        new VoiceFigureView('107', '119', 'Hz'),
+                        new BeforeAfterView('107', '119', 'Hz'),
                     ),
                 ],
                 [new UnchangedAspectView(VoiceAspect.Pace, 'Débit de parole', ProsodyMeasureKind.ArticulationRate)],
             ),
             onSelect,
         });
-        const [row] = findAll(element, VoiceDifferenceRow);
+        const [row] = findAll(element, VoiceDifference);
         const [list] = findAll(element, VoiceUnchangedList);
         (row.props.onPress as () => void)();
 
@@ -65,7 +65,7 @@ describe('VoiceEarlierOverview', () => {
     it('leaves both sections out when nothing was compared', () => {
         const element = VoiceEarlierOverview({ view: viewOf([], []) });
 
-        expect(findAll(element, VoiceDifferenceRow)).toHaveLength(0);
+        expect(findAll(element, VoiceDifference)).toHaveLength(0);
         expect(findAll(element, VoiceUnchangedList)).toHaveLength(0);
     });
 });

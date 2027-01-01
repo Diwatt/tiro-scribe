@@ -5,7 +5,7 @@ import { LargeTitle, NavigationBar, Notice, ScreenFrame, Text } from '@/Componen
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { ChoiceList } from './ChoiceList';
 import { NamingFooter } from './NamingFooter';
 import { NamingZone } from './NamingZone';
@@ -17,12 +17,12 @@ interface Props {
     durationLabel: string;
     summaryParagraphs: readonly string[];
     closestPatientName?: string | null;
-    closestPatient?: PatientRowView | null;
+    closestPatient?: PatientPreviewView | null;
     pseudonym: string;
     isProvisional: boolean;
     isSelectorOpen?: boolean;
     query?: string;
-    patients?: readonly PatientRowView[];
+    patients?: readonly PatientPreviewView[];
     isNameZoneOpen?: boolean;
     proposals?: readonly string[];
     isGenerating?: boolean;

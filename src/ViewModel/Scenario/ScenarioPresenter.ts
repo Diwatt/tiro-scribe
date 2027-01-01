@@ -6,7 +6,7 @@ import type { Guest, IngestProgress, Pack, Session } from '@/Scenario';
 import { MissingPackView } from './Value/MissingPackView';
 import { PackControlView } from './Value/PackControlView';
 import { PackHeadingView } from './Value/PackHeadingView';
-import type { PackSnapshot } from './Value/PackSnapshot';
+import type { CurrentPack } from './Value/CurrentPack';
 import { ScenarioGuestView } from './Value/ScenarioGuestView';
 import { ScenarioPackView } from './Value/ScenarioPackView';
 import { ScenarioProgressView } from './Value/ScenarioProgressView';
@@ -50,28 +50,28 @@ export class ScenarioPresenter {
         );
     }
 
-    public getPackView(directory: string | null, snapshot: PackSnapshot): ScenarioPackView {
+    public getPackView(directory: string | null, currentPack: CurrentPack): ScenarioPackView {
         const Ll = this.localization.getLL();
-        const pack = snapshot.pack;
-        const phase = snapshot.phase;
+        const pack = currentPack.pack;
+        const phase = currentPack.phase;
         const isRunning = phase === ScenarioRunPhase.Running;
         const hasPendingSession = pack.guests.some((guest) =>
-            guest.sessions.some((session) => !snapshot.ingestedSessionIds.has(session.id)),
+            guest.sessions.some((session) => !currentPack.ingestedSessionIds.has(session.id)),
         );
 
         return new ScenarioPackView(
             new PackHeadingView(Ll.scenario.title(), Ll.scenario.subtitle(), Ll.scenario.note()),
             MissingPackView.ABSENT,
             Ll.scenario.installCommand({ directory: directory ?? '' }),
-            pack.guests.map((guest) => this.getGuestView(guest, snapshot.ingestedSessionIds, Ll)),
-            this.getTherapistView(pack, snapshot.isTherapistEnrolled, snapshot.isTherapistEnrolling, Ll),
-            snapshot.progress,
+            pack.guests.map((guest) => this.getGuestView(guest, currentPack.ingestedSessionIds, Ll)),
+            this.getTherapistView(pack, currentPack.isTherapistEnrolled, currentPack.isTherapistEnrolling, Ll),
+            currentPack.progress,
             new PackControlView(
                 isRunning,
                 hasPendingSession ? Ll.scenario.ingestAll() : null,
                 this.getPauseActionLabel(phase, Ll),
                 this.getNoticeLabel(phase, Ll),
-                snapshot.failureMessage === null ? null : Ll.scenario.failure({ message: snapshot.failureMessage }),
+                currentPack.failureMessage === null ? null : Ll.scenario.failure({ message: currentPack.failureMessage }),
                 Ll.scenario.reload(),
                 Ll.scenario.resetData(),
             ),

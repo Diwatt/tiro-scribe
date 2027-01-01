@@ -62,7 +62,7 @@ Le code garde le choix de la première colonne tant que rien n'est tranché.
 |---|---|
 | 2.11 Lire une séance pendant l'analyse | `EncounterReadiness`, `EncounterSheetState`, `EncounterProgressBanner`, `EncounterSummaryView`, `QueueFormatter`, `AnalysisScreen` |
 | 2.12 Onglet Résumé | `EncounterSummaryView`, `EncounterSummaryTab`, `EncounterScreenFormatter.getSummaryReading` |
-| 3.1 Temps de parole sur une ligne | `SpeakerTalkRow` |
+| 3.1 Temps de parole sur une ligne | `SpeakerTalkTime` |
 | 2.1 Avant la séance | `app/main/(recording)/pre-encounter.tsx`, `PreEncounterState` |
 | 2.2 Export | `encounter-export/[id].tsx`, `ExportState`, `DocumentExporter` |
 | 2.3 Suivi de l'analyse et confirmation du sujet | `analysis/[id].tsx`, `AnalysisState` |
@@ -619,7 +619,7 @@ Pas d'onde, pas de rond qui s'élargit, pas de dégradé ni de flou. L'ensemble 
 | Deux lectures | `SegmentedControl` | Tel quel |
 | Suggestions | `PillButton` compact, contour | Tel quel |
 | Carte de passage | `PatientPassageCard` | « Sens proche » en texte, 4 lignes, « Lire la suite » |
-| Chronologie | `PatientEvolutionRow` | Ajouter « pas encore prête » |
+| Chronologie | `PatientEvolutionEntry` | Ajouter « pas encore prête » |
 | Préparation | `PatientPreparationNotice` | Réduire à une ligne |
 | Autres cas | `Panel` | Dans la page, à la place de `PatientNoticeScreen` |
 | Écran | `PatientSearchScreen` | Réunit départ, passages et chronologie |

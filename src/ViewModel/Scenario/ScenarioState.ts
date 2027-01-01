@@ -14,7 +14,7 @@ import {
     type TherapistSample,
 } from '@/Scenario';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
-import { PackSnapshot } from '@/ViewModel/Scenario/Value/PackSnapshot';
+import { CurrentPack } from '@/ViewModel/Scenario/Value/CurrentPack';
 import { PackStorage } from '@/ViewModel/Scenario/Value/PackStorage';
 import type { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
 import type { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
@@ -213,7 +213,7 @@ export class ScenarioState {
 
         return this.presenter.getPackView(
             directory,
-            new PackSnapshot(
+            new CurrentPack(
                 this.pack,
                 this.ingestedSessionIds,
                 this.isTherapistEnrolled,

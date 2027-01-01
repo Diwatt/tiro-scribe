@@ -9,7 +9,7 @@ import { RoutePath } from '@/Navigation';
 import { PseudonymSuggester } from '@/Pipeline';
 import { EncounterRepository, PatientRepository } from '@/Repository';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
@@ -142,7 +142,7 @@ export class PatientIdentificationState {
     }
 
     /** The confirmed subjects the selector offers, filtered by the search query. */
-    public getAssignablePatients(): PatientRowView[] {
+    public getAssignablePatients(): PatientPreviewView[] {
         const currentId = this.loaded?.patientUuid ?? null;
         const query = this.query$.get().trim().toLocaleLowerCase();
 
@@ -157,7 +157,7 @@ export class PatientIdentificationState {
     }
 
     /** The closest subject's row once the subjects are loaded: its encounters and its last date. */
-    public getClosestPatient(): PatientRowView | null {
+    public getClosestPatient(): PatientPreviewView | null {
         const closestId = this.loaded?.closest?.patientId ?? null;
 
         return this.patientListState.patients$.get().find((patient) => patient.id === closestId) ?? null;

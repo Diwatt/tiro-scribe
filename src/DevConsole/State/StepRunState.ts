@@ -8,7 +8,7 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { StepGraph } from '@/Pipeline';
 import { StepByStepRunner } from '../StepRun/StepByStepRunner';
-import { StepRunEncounterOption, StepRunRow, StepRunReading } from '../Value/StepRunReading';
+import { StepRunEncounterOption, StepRunEncounter, StepRunReading } from '../Value/StepRunReading';
 
 /** ViewModel of the Pipeline tab: lists encounters and their step rows, runs
  * one step at a time through the runner and shows its result in place. */
@@ -58,7 +58,7 @@ export class StepRunState {
         this.runningStepKey = stepKey;
         this.replaceRow(
             stepKey,
-            (row) => new StepRunRow(row.stepKey, row.status, row.summary, null, true),
+            (row) => new StepRunEncounter(row.stepKey, row.status, row.summary, null, true),
         );
         const encounter = await this.resolveSelectedEncounter();
         if (encounter === undefined) {
@@ -68,7 +68,7 @@ export class StepRunState {
             this.state$.isRunning.set(false);
             this.replaceRow(
                 stepKey,
-                (row) => new StepRunRow(row.stepKey, row.status, row.summary, message, false),
+                (row) => new StepRunEncounter(row.stepKey, row.status, row.summary, message, false),
             );
 
             return;
@@ -77,7 +77,7 @@ export class StepRunState {
             const result = await this.runner.runStep(encounter, stepKey);
             this.replaceRow(
                 stepKey,
-                (row) => new StepRunRow(row.stepKey, row.status, result.summary, null, false),
+                (row) => new StepRunEncounter(row.stepKey, row.status, result.summary, null, false),
             );
             this.state$.isPipelineHalted.set(true);
         } catch (error) {
@@ -85,7 +85,7 @@ export class StepRunState {
             this.logger.error('[StepRunState] step run failed', { stepKey, message });
             this.replaceRow(
                 stepKey,
-                (row) => new StepRunRow(row.stepKey, row.status, row.summary, message, false),
+                (row) => new StepRunEncounter(row.stepKey, row.status, row.summary, message, false),
             );
             if (!message.includes('A scenario is running')) {
                 this.state$.isPipelineHalted.set(true);
@@ -113,7 +113,7 @@ export class StepRunState {
         const rows = StepByStepRunner.getStepKeys(this.graph).map((stepKey) => {
             const previous = previousByStep.get(stepKey);
 
-            return new StepRunRow(
+            return new StepRunEncounter(
                 stepKey,
                 statusByStep.get(stepKey) ?? null,
                 previous?.summary ?? null,
@@ -139,7 +139,7 @@ export class StepRunState {
         return refreshedUuid === null ? undefined : this.encountersByUuid.get(refreshedUuid);
     }
 
-    private replaceRow(stepKey: StepKey, update: (row: StepRunRow) => StepRunRow): void {
+    private replaceRow(stepKey: StepKey, update: (row: StepRunEncounter) => StepRunEncounter): void {
         this.state$.rows.set(
             this.state$.rows.get().map((row) => (row.stepKey === stepKey ? update(row) : row)),
         );

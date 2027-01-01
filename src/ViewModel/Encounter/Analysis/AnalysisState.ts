@@ -9,7 +9,7 @@ import { PipelineActivity, PipelineLifecycle } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { QueueState } from '@/ViewModel/Queue/QueueState';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
@@ -101,7 +101,7 @@ export class AnalysisState {
         this.closeSelector();
     }
 
-    public getAssignablePatients(): PatientRowView[] {
+    public getAssignablePatients(): PatientPreviewView[] {
         const provisionalPatientId = this.analyzed?.attachedPatient.confirmation?.provisionalPatientId ?? null;
         const query = this.query$.get().trim().toLocaleLowerCase();
 

@@ -11,7 +11,7 @@ import { IngestProgress } from '@/Scenario/Value/IngestProgress';
 import { Pack } from '@/Scenario/Value/Pack';
 import { Session } from '@/Scenario/Value/Session';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
-import { PackSnapshot } from '@/ViewModel/Scenario/Value/PackSnapshot';
+import { CurrentPack } from '@/ViewModel/Scenario/Value/CurrentPack';
 import { ScenarioRunPhase } from '@/ViewModel/Scenario/Value/ScenarioRunPhase';
 
 const localization = new Localization();
@@ -69,7 +69,7 @@ describe('ScenarioPresenter', () => {
         const lastDate = pack.guests[0]?.sessions[1]?.recordedAt.local().format(dateFormat) ?? '';
         const view = formatter.getPackView(
             '/sdcard/files/scenario',
-            new PackSnapshot(pack, new Set(['g1-s1']), false, false, ScenarioRunPhase.Idle, null, null),
+            new CurrentPack(pack, new Set(['g1-s1']), false, false, ScenarioRunPhase.Idle, null, null),
         );
 
         expect(view.missingPack.title).toBeNull();
@@ -91,7 +91,7 @@ describe('ScenarioPresenter', () => {
     it('marks a fully ingested guest as done and offers no ingest-all action', () => {
         const view = formatter.getPackView(
             '/sdcard/files/scenario',
-            new PackSnapshot(makePack(), new Set(['g1-s1', 'g1-s2', 'g2-s1']), true, false, ScenarioRunPhase.Done, null, null),
+            new CurrentPack(makePack(), new Set(['g1-s1', 'g1-s2', 'g2-s1']), true, false, ScenarioRunPhase.Done, null, null),
         );
 
         expect(view.guests.every((guest) => guest.isDone)).toBe(true);
@@ -104,7 +104,7 @@ describe('ScenarioPresenter', () => {
     it('offers the enrollment action while the therapist voice is missing', () => {
         const view = formatter.getPackView(
             '/dir',
-            new PackSnapshot(makePack(), new Set(), false, false, ScenarioRunPhase.Idle, null, null),
+            new CurrentPack(makePack(), new Set(), false, false, ScenarioRunPhase.Idle, null, null),
         );
 
         expect(view.therapist?.label).toBe(LL.scenario.therapistNotEnrolled());
@@ -114,7 +114,7 @@ describe('ScenarioPresenter', () => {
     it('shows the enrollment line with no action while the enrollment runs', () => {
         const view = formatter.getPackView(
             '/dir',
-            new PackSnapshot(makePack(), new Set(), false, true, ScenarioRunPhase.Idle, null, null),
+            new CurrentPack(makePack(), new Set(), false, true, ScenarioRunPhase.Idle, null, null),
         );
 
         expect(view.therapist?.label).toBe(LL.scenario.therapistEnrolling());
@@ -124,11 +124,11 @@ describe('ScenarioPresenter', () => {
     it('exposes pause while running and resume while paused', () => {
         const running = formatter.getPackView(
             '/dir',
-            new PackSnapshot(makePack(), new Set(), true, false, ScenarioRunPhase.Running, null, null),
+            new CurrentPack(makePack(), new Set(), true, false, ScenarioRunPhase.Running, null, null),
         );
         const paused = formatter.getPackView(
             '/dir',
-            new PackSnapshot(makePack(), new Set(), true, false, ScenarioRunPhase.Paused, null, null),
+            new CurrentPack(makePack(), new Set(), true, false, ScenarioRunPhase.Paused, null, null),
         );
 
         expect(running.control.pauseActionLabel).toBe(LL.scenario.pause());

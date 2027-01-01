@@ -4,7 +4,7 @@ import { LargeTitle, NavigationBar, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { PaperInk } from '@/theme/PaperInk';
-import { EncounterRowList } from './EncounterRowList';
+import { EncounterList } from './EncounterList';
 
 interface Props {
     previews: readonly EncounterPreviewView[];
@@ -23,7 +23,7 @@ export function EncounterListScreen({ previews, onBack, onOpenEncounter }: Props
             {previews.length === 0 ? (
                 <Text style={STYLES.empty}>{LL.homeScreen.empty()}</Text>
             ) : (
-                <EncounterRowList encounters={previews} onOpenEncounter={onOpenEncounter} />
+                <EncounterList encounters={previews} onOpenEncounter={onOpenEncounter} />
             )}
         </ScreenFrame>
     );

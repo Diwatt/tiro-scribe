@@ -3,11 +3,11 @@ import { Circle, Polyline, Rect, Svg } from 'react-native-svg';
 import { PaperInk } from '@/theme/PaperInk';
 import { ChartGeometry } from '@/ViewModel/Voice/History/Value/ChartGeometry';
 import type { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
-import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
+import { VoiceHistoryTone } from '@/ViewModel/Voice/History/Value/VoiceHistoryTone';
 
 interface Props {
     measure: MeasureView;
-    tone: PointTone;
+    tone: VoiceHistoryTone;
 }
 
 /** The small curve of one aspect: the encounters that count, on the habit band once it exists, the last one marked. */
@@ -27,8 +27,8 @@ export function VoiceHistorySparkline({ measure, tone }: Props): React.JSX.Eleme
     }));
     const last = places[places.length - 1];
     const quietColor = measure.hasHabit() ? PaperInk.CHEVRON_SOFT : PaperInk.LINE_BUTTON;
-    const lineColor = tone === PointTone.Changed ? PaperInk.OCHRE : quietColor;
-    const strongColor = tone === PointTone.Different ? PaperInk.INK : PaperInk.CHEVRON_SOFT;
+    const lineColor = tone === VoiceHistoryTone.Changed ? PaperInk.OCHRE : quietColor;
+    const strongColor = tone === VoiceHistoryTone.Different ? PaperInk.INK : PaperInk.CHEVRON_SOFT;
     const bandTop = measure.habit.high === null ? 0 : geometry.getY(measure.habit.high, height, padding);
     const bandBottom = measure.habit.low === null ? 0 : geometry.getY(measure.habit.low, height, padding);
 
@@ -70,7 +70,7 @@ export function VoiceHistorySparkline({ measure, tone }: Props): React.JSX.Eleme
                     cx={last.x}
                     cy={last.y}
                     r={3.5}
-                    fill={tone === PointTone.Changed ? PaperInk.OCHRE : strongColor}
+                    fill={tone === VoiceHistoryTone.Changed ? PaperInk.OCHRE : strongColor}
                 />
             )}
         </Svg>

@@ -8,13 +8,13 @@ import {
     HabitStatus,
     ProsodyMeasureKind,
     VoiceHistory,
-    VoiceHistoryPoint,
+    VoiceHistoryValue,
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
 import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
-import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
+import { VoiceHistoryTone } from '@/ViewModel/Voice/History/Value/VoiceHistoryTone';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
@@ -51,7 +51,7 @@ const seriesOf = (
         values.map((value, index) => {
             const isExcluded = excludedIndexes.includes(index);
 
-            return new VoiceHistoryPoint(
+            return new VoiceHistoryValue(
                 `enc-${index + 1}`,
                 dayjs.utc('2026-09-02T10:00:00Z').add(index * 7, 'day'),
                 value,
@@ -123,18 +123,18 @@ describe('VoiceHistoryPresenter', () => {
                 LL.voiceHistory.statusAlikeNone(),
             ]);
             expect(view.aspects.map((aspect) => aspect.tone)).toEqual([
-                PointTone.Different,
-                PointTone.Usual,
-                PointTone.Usual,
+                VoiceHistoryTone.Different,
+                VoiceHistoryTone.Usual,
+                VoiceHistoryTone.Usual,
             ]);
             expect(view.aspects[0].figureLabel).toBe(`107 → 119 ${LL.voiceTab.unitHertz()}`);
             expect(view.aspects[1].figureLabel).toBeNull();
             expect(view.timeline.dots.map((dot) => dot.tone)).toEqual([
-                PointTone.Usual,
-                PointTone.Usual,
-                PointTone.Usual,
-                PointTone.Usual,
-                PointTone.Different,
+                VoiceHistoryTone.Usual,
+                VoiceHistoryTone.Usual,
+                VoiceHistoryTone.Usual,
+                VoiceHistoryTone.Usual,
+                VoiceHistoryTone.Different,
             ]);
             expect(view.timeline.usualLabel).toBe(LL.voiceHistory.legendEarlier());
             expect(view.footnote).toBe(LL.voiceHistory.bandPending({ total: 5 }));
@@ -183,7 +183,7 @@ describe('VoiceHistoryPresenter', () => {
             const series = seriesOf(PITCH, [104, 300, 106, 108, 110, 119], null, [1]);
             const view = viewOf([series], LEARNING);
 
-            expect(view.timeline.dots[1].tone).toBe(PointTone.Excluded);
+            expect(view.timeline.dots[1].tone).toBe(VoiceHistoryTone.Excluded);
             expect(view.timeline.accessibilityLabel).toBe(
                 LL.voiceHistory.timelineLabel({ count: 6, changed: 1, excluded: 1 }),
             );
@@ -222,7 +222,7 @@ describe('VoiceHistoryPresenter', () => {
             expect(view.headline.title).toBe(LL.voiceTab.headlineOne({ first: change }));
             expect(view.headline.detail).toBe(LL.voiceTab.restUsual());
             expect(view.progress).toBeNull();
-            expect(view.aspects[0].tone).toBe(PointTone.Changed);
+            expect(view.aspects[0].tone).toBe(VoiceHistoryTone.Changed);
             expect(view.aspects[0].status).toBe(
                 LL.voiceHistory.statusChanged({
                     change: LL.voiceTab.titleMedianPitchUp(),
@@ -230,7 +230,7 @@ describe('VoiceHistoryPresenter', () => {
                 }),
             );
             expect(view.aspects[1].status).toBe(LL.voiceHistory.statusUsual());
-            expect(view.timeline.dots.filter((dot) => dot.tone === PointTone.Changed)).toHaveLength(3);
+            expect(view.timeline.dots.filter((dot) => dot.tone === VoiceHistoryTone.Changed)).toHaveLength(3);
             expect(view.timeline.usualLabel).toBe(LL.voiceHistory.legendUsual());
             expect(view.footnote).toBe(LL.voiceHistory.bandNote());
         });
@@ -270,7 +270,7 @@ describe('VoiceHistoryPresenter', () => {
             expect(measure?.definition).toBe(LL.voiceTab.definitionMedianPitch());
             expect(measure?.points[0].valueLabel).toBe(`104 ${LL.voiceTab.unitHertz()}`);
             expect(measure?.points[1].valueLabel).toBe('—');
-            expect(measure?.points[5].tone).toBe(PointTone.Changed);
+            expect(measure?.points[5].tone).toBe(VoiceHistoryTone.Changed);
             expect(measure?.habit.rangeLabel).toBe(
                 LL.voiceHistory.habitRange({ low: '100', high: '120', unit: LL.voiceTab.unitHertz() }),
             );

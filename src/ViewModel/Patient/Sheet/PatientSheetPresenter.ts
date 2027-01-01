@@ -3,7 +3,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter, EncounterSummary } from '@/Entity';
 import { Localization } from '@/Localization';
 import { type Clock, SystemClock } from '@/Pipeline';
-import type { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
+import type { PastEncounterView } from '@/ViewModel/Patient/Sheet/Value/PastEncounterView';
 import { PatientSheetView } from '@/ViewModel/Patient/Sheet/Value/PatientSheetView';
 import { PatientIdentityView } from '@/ViewModel/PatientIdentity/Value/PatientIdentityView';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
@@ -67,7 +67,7 @@ export class PatientSheetPresenter {
     }
 
     /** The encounters before the last one, each told by its distance to the one that followed. */
-    private getRows(encountersNewestFirst: readonly LoadedPatientEncounter[], isYearShown: boolean): EncounterRow[] {
+    private getRows(encountersNewestFirst: readonly LoadedPatientEncounter[], isYearShown: boolean): PastEncounterView[] {
         return encountersNewestFirst
             .slice(1)
             .map((candidate, index) =>

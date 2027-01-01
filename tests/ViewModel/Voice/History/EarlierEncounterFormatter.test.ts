@@ -6,7 +6,7 @@ import {
     HabitStatus,
     ProsodyMeasureKind,
     VoiceHistory,
-    VoiceHistoryPoint,
+    VoiceHistoryValue,
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
@@ -18,10 +18,10 @@ const localization = new Localization();
 const Ll = localization.getLL();
 const formatter = new EarlierEncounterFormatter(localization);
 
-const pointOf = (iso: string, exclusionReason: EncounterComparabilityIssue | null = null): VoiceHistoryPoint =>
-    new VoiceHistoryPoint(iso, dayjs.utc(`${iso}T12:00:00Z`), 150, exclusionReason !== null, exclusionReason, false);
+const pointOf = (iso: string, exclusionReason: EncounterComparabilityIssue | null = null): VoiceHistoryValue =>
+    new VoiceHistoryValue(iso, dayjs.utc(`${iso}T12:00:00Z`), 150, exclusionReason !== null, exclusionReason, false);
 
-const historyOf = (points: readonly VoiceHistoryPoint[]): VoiceHistory =>
+const historyOf = (points: readonly VoiceHistoryValue[]): VoiceHistory =>
     new VoiceHistory(
         new Map([[ProsodyMeasureKind.MedianPitch, new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, points, null)]]),
         new HabitStatus(1, 24, true),

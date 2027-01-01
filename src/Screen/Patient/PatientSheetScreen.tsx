@@ -18,7 +18,7 @@ import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { PatientColor } from '@/theme/PatientColor';
 import { TypeScale } from '@/theme/TypeScale';
-import type { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
+import type { PastEncounterView } from '@/ViewModel/Patient/Sheet/Value/PastEncounterView';
 import type { Fact } from '@/ViewModel/Patient/Value/Fact';
 import { FactGrid } from './FactGrid';
 
@@ -32,7 +32,7 @@ interface Props {
     lastTitle: string;
     lastSummary?: string;
     lastNote?: string;
-    previous: readonly EncounterRow[];
+    previous: readonly PastEncounterView[];
     onBack?: () => void;
     onMore?: () => void;
     onOpenLast?: () => void;

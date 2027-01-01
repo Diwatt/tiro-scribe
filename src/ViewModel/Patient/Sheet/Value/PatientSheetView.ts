@@ -1,6 +1,6 @@
 import type { Fact } from '@/ViewModel/Patient/Value/Fact';
 import type { PatientIdentityView } from '@/ViewModel/PatientIdentity/Value/PatientIdentityView';
-import type { EncounterRow } from './EncounterRow';
+import type { PastEncounterView } from './PastEncounterView';
 import type { LastEncounterView } from './LastEncounterView';
 
 /** The subject sheet's view: the subject heading, its facts, the last
@@ -12,7 +12,7 @@ export class PatientSheetView {
         public readonly nbEncounters: number,
         public readonly facts: readonly Fact[],
         public readonly last: LastEncounterView,
-        public readonly previous: readonly EncounterRow[],
+        public readonly previous: readonly PastEncounterView[],
         public readonly memorableLabel: string | null,
     ) {}
 

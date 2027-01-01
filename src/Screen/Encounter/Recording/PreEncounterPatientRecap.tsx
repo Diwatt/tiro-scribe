@@ -4,10 +4,10 @@ import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { PatientColor } from '@/theme/PatientColor';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 
 interface Props {
-    patient: PatientRowView;
+    patient: PatientPreviewView;
     lastSummary?: string;
     onChangePatient?: () => void;
 }

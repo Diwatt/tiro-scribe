@@ -5,7 +5,7 @@ import { Speaker } from '@/Entity';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import type { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
-import { SpeakerTalkRow } from './SpeakerTalkRow';
+import { SpeakerTalkTime } from './SpeakerTalkTime';
 
 interface Props {
     timeline: SpeakerTalkTimeline;
@@ -45,13 +45,13 @@ export function SpeakerTimelineBar({ timeline, patientName }: Props): React.JSX.
                     ))}
                 </View>
             )}
-            <SpeakerTalkRow
+            <SpeakerTalkTime
                 color={getColor(Speaker.Patient)}
                 label={patientName ?? LL.encounter.patient()}
                 sharePercent={timeline.getPatientSharePercent()}
                 talk={timeline.patient}
             />
-            <SpeakerTalkRow
+            <SpeakerTalkTime
                 color={getColor(Speaker.Therapist)}
                 label={LL.encounter.you()}
                 sharePercent={timeline.getTherapistSharePercent()}

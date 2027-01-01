@@ -1,7 +1,7 @@
 import { WaitReason } from '@/Pipeline';
 import { EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
-import { AnalysisSnapshot } from '@/ViewModel/Encounter/Sheet/Value/AnalysisSnapshot';
-import { PassSnapshot } from '@/ViewModel/Encounter/Sheet/Value/PassSnapshot';
+import { CurrentAnalysis } from '@/ViewModel/Encounter/Sheet/Value/CurrentAnalysis';
+import { CurrentPass } from '@/ViewModel/Encounter/Sheet/Value/CurrentPass';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
@@ -25,19 +25,19 @@ const localized = (label: (translation: TranslationFunctions) => string): string
     return label(localization.getTranslationFunctions(localization.getLocale()));
 };
 
-const makeSnapshot = (options: Partial<Record<string, unknown>> = {}): AnalysisSnapshot =>
-    new AnalysisSnapshot(
+const makeSnapshot = (options: Partial<Record<string, unknown>> = {}): CurrentAnalysis =>
+    new CurrentAnalysis(
         (options.isReadable as boolean) ?? true,
         (options.isVoiceMeasured as boolean) ?? true,
         (options.isSummaryWritten as boolean) ?? true,
         (options.isAudioDestroyed as boolean) ?? false,
         (options.needsVoiceConfirmation as boolean) ?? false,
         (options.hasSpeech as boolean) ?? true,
-        new PassSnapshot(
+        new CurrentPass(
             (options.summaryJob as EncounterSummaryJobState) ?? EncounterSummaryJobState.Missing,
             (options.waitReason as WaitReason | null) ?? null,
             (options.isCharging as boolean) ?? false,
-            (options.progress as PassSnapshot['progress']) ?? null,
+            (options.progress as CurrentPass['progress']) ?? null,
         ),
     );
 

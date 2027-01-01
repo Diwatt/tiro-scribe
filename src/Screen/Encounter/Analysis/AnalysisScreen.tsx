@@ -6,7 +6,7 @@ import {
     GroupedList,
     LargeTitle,
     NavigationBar,
-    PatientRow,
+    PatientPreview,
     PillButton,
     RoundIconButton,
     ScreenFrame,
@@ -18,7 +18,7 @@ import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 import type { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import type { AnalysisStatusView } from '@/ViewModel/Queue/Value/AnalysisStatusView';
@@ -34,7 +34,7 @@ interface Props {
     onReadTranscript?: () => void;
     isSelectorOpen?: boolean;
     query?: string;
-    patients?: readonly PatientRowView[];
+    patients?: readonly PatientPreviewView[];
     onBack?: () => void;
     onConfirmAsNewPatient?: () => void;
     onAssignToClosest?: () => void;
@@ -116,18 +116,18 @@ function StageList({ stages }: StageListProps): React.JSX.Element {
     return (
         <View style={STYLES.list}>
             {stages.map((stage, index) => (
-                <StageRow key={stage.title} stage={stage} isLast={index === stages.length - 1} />
+                <StageProgress key={stage.title} stage={stage} isLast={index === stages.length - 1} />
             ))}
         </View>
     );
 }
 
-interface StageRowProps {
+interface StageProgressProps {
     stage: AnalysisStage;
     isLast: boolean;
 }
 
-function StageRow({ stage, isLast }: StageRowProps): React.JSX.Element {
+function StageProgress({ stage, isLast }: StageProgressProps): React.JSX.Element {
     return (
         <View style={[STYLES.stage, isLast ? null : STYLES.line]}>
             <View style={[STYLES.dot, STYLES[stage.state]]}>
@@ -207,7 +207,7 @@ function ConfirmationCard({
 
 interface PatientSelectorSheetProps {
     query?: string;
-    patients: readonly PatientRowView[];
+    patients: readonly PatientPreviewView[];
     onClose?: () => void;
     onQueryChange?: (query: string) => void;
     onSelectPatient?: (patientId: string) => void;
@@ -246,7 +246,7 @@ function PatientSelectorSheet({
                     ) : (
                         <GroupedList>
                             {patients.map((patient) => (
-                                                                <PatientRow
+                                                                <PatientPreview
                                     key={patient.id}
                                     patientId={patient.id}
                                     patientInitial={patient.patientInitial}

@@ -6,7 +6,7 @@ import {
     ProsodyMeasureKind,
     ShiftDirection,
     VoiceHistory,
-    VoiceHistoryPoint,
+    VoiceHistoryValue,
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
@@ -14,8 +14,8 @@ import { MeasureComparison } from '@/ViewModel/Voice/History/Value/MeasureCompar
 
 const comparator = new EarlierValueComparator();
 
-const pointOf = (value: number | null, isCurrentEncounter: boolean, isExcluded = false): VoiceHistoryPoint =>
-    new VoiceHistoryPoint(
+const pointOf = (value: number | null, isCurrentEncounter: boolean, isExcluded = false): VoiceHistoryValue =>
+    new VoiceHistoryValue(
         'enc',
         dayjs('2026-09-02'),
         value,
@@ -38,7 +38,7 @@ describe('EarlierValueComparator', () => {
             const comparison = comparator.compare(seriesOf([104, 106, 108, 110], 119), false);
 
             expect(comparison?.direction).toBe(ShiftDirection.Up);
-            expect(comparison?.usualValue).toBe(107);
+            expect(comparison?.habitValue).toBe(107);
             expect(comparison?.value).toBe(119);
             expect(comparison?.nbEncounters).toBe(1);
         });

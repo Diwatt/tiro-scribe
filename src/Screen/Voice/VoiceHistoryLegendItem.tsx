@@ -2,12 +2,12 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
 import { PaperInk } from '@/theme/PaperInk';
-import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
+import { VoiceHistoryTone } from '@/ViewModel/Voice/History/Value/VoiceHistoryTone';
 
 interface Props {
     label: string;
     /** Null for the ring around the current encounter. */
-    tone: PointTone | null;
+    tone: VoiceHistoryTone | null;
 }
 
 /** One legend dot and its wording. */
@@ -17,10 +17,10 @@ export function VoiceHistoryLegendItem({ label, tone }: Props): React.JSX.Elemen
             <View
                 style={[
                     STYLES.dot,
-                    tone === PointTone.Usual && STYLES.usual,
-                    tone === PointTone.Different && STYLES.different,
-                    tone === PointTone.Changed && STYLES.changed,
-                    tone === PointTone.Excluded && STYLES.excluded,
+                    tone === VoiceHistoryTone.Usual && STYLES.usual,
+                    tone === VoiceHistoryTone.Different && STYLES.different,
+                    tone === VoiceHistoryTone.Changed && STYLES.changed,
+                    tone === VoiceHistoryTone.Excluded && STYLES.excluded,
                     tone === null && STYLES.current,
                 ]}
             />
