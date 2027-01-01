@@ -12,8 +12,8 @@ import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState
 import { Localization } from '@/Localization';
 import { AppStateObserver } from '@/Pipeline';
 import { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
-import type { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
-import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
+import type { ModelInstallSummary } from '@/ViewModel/ModelCatalog/Value/ModelInstallSummary';
+import { ModelFormatter } from '@/ViewModel/ModelCatalog/ModelFormatter';
 import { InstallCollection } from './Value/InstallCollection';
 import type { ModelDownloadActions } from './ModelDownloadActions';
 import type { RecordingReadiness } from './RecordingReadiness';
@@ -47,7 +47,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
         private readonly logger: AppLogger,
         private readonly install: InstallCollection,
         private readonly deviceSettingsOpener: DeviceSettingsOpener,
-        private readonly modelsFormatter: ModelsFormatter,
+        private readonly modelsFormatter: ModelFormatter,
         private readonly localization: Localization,
         private readonly appStateObserver: AppStateObserver,
     ) {
@@ -271,7 +271,7 @@ Container.register(
                 Container.get(DownloadNetworkAuthorizer),
             ),
             Container.get(DeviceSettingsOpener),
-            Container.get(ModelsFormatter),
+            Container.get(ModelFormatter),
             Container.get(Localization),
             Container.get(AppStateObserver),
         ),

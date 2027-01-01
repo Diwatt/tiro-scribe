@@ -1,6 +1,6 @@
 import type { SystemDeviceStateReader } from '@/Pipeline';
 import type { DiskSpaceAvailability } from '@/ViewModel/Device/DiskSpaceAvailability';
-import type { RecordingReadiness } from '@/ViewModel/Model/RecordingReadiness';
+import type { RecordingReadiness } from '@/ViewModel/ModelCatalog/RecordingReadiness';
 
 /** What the pre-encounter sheet verifies before a capture: the recording gate,
  * the free disk space and the device state the checks read. */

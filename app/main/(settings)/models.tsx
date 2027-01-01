@@ -9,11 +9,11 @@ import { useCallback } from 'react';
 import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { Container } from '@/Core/Container';
-import { ModelsScreen } from '@/Screen/ModelsScreen';
-import { ModelsScreenState } from '@/ViewModel/Model/ModelsScreenState';
+import { ModelCatalogScreen } from '@/Screen/ModelCatalogScreen';
+import { ModelCatalogState } from '@/ViewModel/ModelCatalog/ModelCatalogState';
 
 const ModelsRoute = observer(function ModelsRoute(): React.JSX.Element {
-    const state = Container.get(ModelsScreenState);
+    const state = Container.get(ModelCatalogState);
     const view = state.view$.get();
 
     useFocusEffect(
@@ -24,7 +24,7 @@ const ModelsRoute = observer(function ModelsRoute(): React.JSX.Element {
 
     return (
         <View style={{ flex: 1 }}>
-            <ModelsScreen
+            <ModelCatalogScreen
                 rows={view.rows}
                 wifiLabel={view.wifiLabel}
                 error={view.errorLabel}

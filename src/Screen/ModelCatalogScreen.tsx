@@ -15,8 +15,8 @@ import {
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import { Tone } from '@/theme/Tone';
-import type { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { type CatalogModelView, CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
+import type { ModelGroupKey } from '@/ViewModel/ModelCatalog/Value/ModelGroupKey';
+import { type CatalogModelView, CatalogModelState } from '@/ViewModel/ModelCatalog/Value/CatalogModelView';
 
 interface Props {
     rows: readonly CatalogModelView[];
@@ -28,7 +28,7 @@ interface Props {
 }
 
 /** Models page: one progress row per capability group, real sizes, retry on failure. */
-export function ModelsScreen({ rows, wifiLabel, error = null, onRetry, onRetryAll, onBack }: Props): React.JSX.Element {
+export function ModelCatalogScreen({ rows, wifiLabel, error = null, onRetry, onRetryAll, onBack }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (

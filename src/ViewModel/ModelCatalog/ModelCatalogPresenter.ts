@@ -1,24 +1,24 @@
 import { Container } from '@/Core/Container';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { Localization } from '@/Localization';
-import type { StoredModelView } from '@/ViewModel/Model/Value/StoredModelView';
-import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
-import { ModelsScreenView } from './Value/ModelsScreenView';
+import type { StoredModelView } from '@/ViewModel/ModelCatalog/Value/StoredModelView';
+import { ModelFormatter } from '@/ViewModel/ModelCatalog/ModelFormatter';
+import { ModelCatalogView } from './Value/ModelCatalogView';
 
-/** ModelsPresenter - the models page wording: the capability rows, the Wi-Fi
+/** ModelCatalogPresenter - the models page wording: the capability rows, the Wi-Fi
  * progress line, the load failure notice and the storage rows. */
-export class ModelsPresenter {
+export class ModelCatalogPresenter {
     public constructor(
         private readonly localization: Localization,
-        private readonly modelsFormatter: ModelsFormatter,
+        private readonly modelsFormatter: ModelFormatter,
     ) {}
 
     public getStorageRows(downloads: readonly ModelDownload[]): readonly StoredModelView[] {
         return this.modelsFormatter.getStorageRows(downloads);
     }
 
-    public getView(downloads: readonly ModelDownload[], isLoadFailed: boolean): ModelsScreenView {
-        return new ModelsScreenView(
+    public getView(downloads: readonly ModelDownload[], isLoadFailed: boolean): ModelCatalogView {
+        return new ModelCatalogView(
             this.modelsFormatter.getRows(downloads),
             this.modelsFormatter.getWifiLabel(downloads),
             isLoadFailed ? this.localization.getLL().models.loadFailed() : null,
@@ -27,6 +27,6 @@ export class ModelsPresenter {
 }
 
 Container.register(
-    ModelsPresenter,
-    () => new ModelsPresenter(Container.get(Localization), Container.get(ModelsFormatter)),
+    ModelCatalogPresenter,
+    () => new ModelCatalogPresenter(Container.get(Localization), Container.get(ModelFormatter)),
 );

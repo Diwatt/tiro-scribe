@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
-import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { CatalogModelView, CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
-import { ModelsScreen } from '../../src/Screen/ModelsScreen';
+import { ModelGroupKey } from '@/ViewModel/ModelCatalog/Value/ModelGroupKey';
+import { CatalogModelView, CatalogModelState } from '@/ViewModel/ModelCatalog/Value/CatalogModelView';
+import { ModelCatalogScreen } from '../../src/Screen/ModelCatalogScreen';
 
-const meta: Meta<typeof ModelsScreen> = {
+const meta: Meta<typeof ModelCatalogScreen> = {
     title: 'Screen/Models',
-    component: ModelsScreen,
+    component: ModelCatalogScreen,
 };
 
 export default meta;
-type Story = StoryObj<typeof ModelsScreen>;
+type Story = StoryObj<typeof ModelCatalogScreen>;
 
 const PENDING_ROWS = [
     new CatalogModelView(ModelGroupKey.VoiceDetection, 'Voice detection', '', CatalogModelState.Pending, 'Waiting', 0, ''),
@@ -64,22 +64,22 @@ const FAILED_ROWS = [
 ];
 
 export const Pending: Story = {
-    render: () => <ModelsScreen rows={PENDING_ROWS} wifiLabel={null} />,
+    render: () => <ModelCatalogScreen rows={PENDING_ROWS} wifiLabel={null} />,
 };
 
 export const Downloading: Story = {
     render: () => (
-        <ModelsScreen rows={DOWNLOADING_ROWS} wifiLabel="On Wi-Fi · 412 MB of 680 MB" />
+        <ModelCatalogScreen rows={DOWNLOADING_ROWS} wifiLabel="On Wi-Fi · 412 MB of 680 MB" />
     ),
 };
 
 export const Ready: Story = {
-    render: () => <ModelsScreen rows={READY_ROWS} wifiLabel="On Wi-Fi · 680 MB of 680 MB" />,
+    render: () => <ModelCatalogScreen rows={READY_ROWS} wifiLabel="On Wi-Fi · 680 MB of 680 MB" />,
 };
 
 export const Failed: Story = {
     render: () => (
-        <ModelsScreen
+        <ModelCatalogScreen
             rows={FAILED_ROWS}
             wifiLabel="On Wi-Fi · 412 MB of 680 MB"
             onRetry={() => {}}
@@ -89,7 +89,7 @@ export const Failed: Story = {
 
 export const LoadFailed: Story = {
     render: () => (
-        <ModelsScreen
+        <ModelCatalogScreen
             rows={PENDING_ROWS}
             wifiLabel={null}
             error="The models could not be loaded. Check the connection and try again."

@@ -1,5 +1,5 @@
-import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
-import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
+import { ModelInstallStatus } from '@/ViewModel/ModelCatalog/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/ModelCatalog/Value/ModelInstallSummary';
 
 describe('ModelInstallSummary.getProgress', () => {
     it('reports a full bar once ready, even without sizes', () => {

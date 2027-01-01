@@ -158,8 +158,6 @@ const NAMESPACE_EXCEPTIONS: readonly string[] = [
     'src/ViewModel/Home/HomePatientCardLoader.ts -> Home',
     'src/ViewModel/Home/Value/HomePatientCard.ts -> Home',
     'src/ViewModel/Home/Value/HomeScreenView.ts -> Home',
-    'src/ViewModel/Model/ModelInstallState.ts -> Model',
-    'src/ViewModel/Model/Value/ModelInstallSummary.ts -> Model',
 
     'src/ViewModel/Onboarding/OnboardingSchema.ts -> Onboarding',
     'src/ViewModel/Patient/List/PatientListState.ts -> Patient',

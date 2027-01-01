@@ -2,7 +2,7 @@ import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GroupedList, LargeTitle, ListRow, NavigationBar, Panel, ScreenFrame, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { StoredModelView } from '@/ViewModel/Model/Value/StoredModelView';
+import type { StoredModelView } from '@/ViewModel/ModelCatalog/Value/StoredModelView';
 import type { StorageShare } from '@/ViewModel/Settings/Value/StorageShare';
 import { PaperInk } from '@/theme/PaperInk';
 

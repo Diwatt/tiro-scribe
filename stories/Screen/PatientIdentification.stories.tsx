@@ -6,8 +6,8 @@ import { BrokenVaultCause } from '../../src/ViewModel/Start/Recovery/Value/Broke
 import { Localization } from '../../src/Localization';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
 import { QueuePanelView } from '@/ViewModel/Home/Value/QueuePanelView';
-import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
-import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
+import { ModelInstallStatus } from '@/ViewModel/ModelCatalog/Value/ModelInstallStatus';
+import { ModelInstallSummary } from '@/ViewModel/ModelCatalog/Value/ModelInstallSummary';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 import { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { SettingsFormatter } from '../../src/ViewModel/Settings/SettingsFormatter';

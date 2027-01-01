@@ -10,7 +10,7 @@ import { type Clock, PipelineLifecycle, type StepCompletion, StepCompletionAnnou
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import { EncounterPreviewLoader } from '@/ViewModel/Encounter/List/EncounterPreviewLoader';
 import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
-import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
+import { ModelInstallState } from '@/ViewModel/ModelCatalog/ModelInstallState';
 import { QueueState } from '@/ViewModel/Queue/QueueState';
 import type { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import { FeedSourceCollection } from './Value/FeedSourceCollection';

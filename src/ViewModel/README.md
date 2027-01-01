@@ -25,7 +25,7 @@ Rules that follow:
 - Exception — a small screen or step calls one Formatter directly from its State, with no Presenter of
   its own: `PatientListState` (`PatientFormatter`), `EncounterListState` (`EncounterPreviewFormatter`),
   `RecordingScreenState` (`VoiceLevelFormatter`), `AccountState` (`PasswordStrengthFormatter`) and the
-  shared `ModelInstallState` (`ModelsFormatter`, for the non-worded `ModelInstallSummary`). A Presenter
+  shared `ModelInstallState` (`ModelFormatter`, for the non-worded `ModelInstallSummary`). A Presenter
   appears here only once the wording outgrows one call.
 - A Formatter that renders one small view (a card, a panel, a row) stays a Formatter: `NoticeFormatter`,
   `AskFormatter`, `HomeFormatter.getDownloadPanel` and `getRecordHero`, `SummaryFormatter`. A

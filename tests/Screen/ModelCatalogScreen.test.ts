@@ -1,7 +1,7 @@
 import { Localization } from '@/Localization';
-import { ModelsScreen } from '@/Screen/ModelsScreen';
-import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { CatalogModelView, CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
+import { ModelCatalogScreen } from '@/Screen/ModelCatalogScreen';
+import { ModelGroupKey } from '@/ViewModel/ModelCatalog/Value/ModelGroupKey';
+import { CatalogModelView, CatalogModelState } from '@/ViewModel/ModelCatalog/Value/CatalogModelView';
 import { collectText, expandTree } from '../helpers/renderTree';
 
 const LL = new Localization().getLL();
@@ -11,9 +11,9 @@ const ROWS = [
 ];
 
 const renderScreen = (wifiLabel: string | null = 'On Wi-Fi · 412 MB of 680 MB'): unknown =>
-    expandTree(ModelsScreen({ rows: ROWS, wifiLabel }));
+    expandTree(ModelCatalogScreen({ rows: ROWS, wifiLabel }));
 
-describe('ModelsScreen', () => {
+describe('ModelCatalogScreen', () => {
     it('shows the recording note under the Wi-Fi line', () => {
         const texts = collectText(renderScreen());
 

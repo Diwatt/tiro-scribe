@@ -33,12 +33,12 @@ import { ModelDownloadTracker } from '@/InferenceModel/Installation/ModelDownloa
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import type { AppRouter } from '@/Core/AppRouter';
 import { Localization } from '@/Localization';
-import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
-import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
+import { ModelFormatter } from '@/ViewModel/ModelCatalog/ModelFormatter';
+import { ModelGroupKey } from '@/ViewModel/ModelCatalog/Value/ModelGroupKey';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 
-import { ModelsPresenter } from '@/ViewModel/Model/ModelsPresenter';
-import { ModelsScreenState } from '@/ViewModel/Model/ModelsScreenState';
+import { ModelCatalogPresenter } from '@/ViewModel/ModelCatalog/ModelCatalogPresenter';
+import { ModelCatalogState } from '@/ViewModel/ModelCatalog/ModelCatalogState';
 
 const localization = new Localization();
 const ll = localization.getLL();
@@ -78,10 +78,10 @@ const makeState = () => {
     const downloader = { retryDownload: jest.fn(async (): Promise<void> => {}) };
     const installer = { getTotalDownloadSizeMB: jest.fn(async (): Promise<number> => 900) };
     const logger = makeLogger();
-    const modelsFormatter = new ModelsFormatter(localization, new SettingsFormatter(localization));
+    const modelsFormatter = new ModelFormatter(localization, new SettingsFormatter(localization));
     const appRouter = { back: jest.fn(), open: jest.fn() };
-    const presenter = new ModelsPresenter(localization, modelsFormatter);
-    const state = new ModelsScreenState(
+    const presenter = new ModelCatalogPresenter(localization, modelsFormatter);
+    const state = new ModelCatalogState(
         appRouter as unknown as AppRouter,
         modelInstall,
         downloader as unknown as Downloader,
@@ -100,7 +100,7 @@ const makeState = () => {
     return { state, appRouter, modelInstall, downloader, installer, logger, setDownloads };
 };
 
-describe('ModelsScreenState.getDownloads', () => {
+describe('ModelCatalogState.getDownloads', () => {
     it('reads the live download list from the home', () => {
         const { state, setDownloads } = makeState();
         const vad = makeDownload('vad', DownloadState.Downloading);
@@ -110,7 +110,7 @@ describe('ModelsScreenState.getDownloads', () => {
     });
 });
 
-describe('ModelsScreenState storage rows', () => {
+describe('ModelCatalogState storage rows', () => {
     it('returns no row while no download is known', () => {
         const { state } = makeState();
 
@@ -143,7 +143,7 @@ describe('ModelsScreenState storage rows', () => {
     });
 });
 
-describe('ModelsScreenState.load', () => {
+describe('ModelCatalogState.load', () => {
     it('loads the downloads when the home has none yet', async () => {
         const { state, modelInstall, setDownloads } = makeState();
         const vad = makeDownload('vad', DownloadState.Completed);
@@ -215,11 +215,11 @@ describe('ModelsScreenState.load', () => {
         await state.load();
 
         expect(state.view$.get().errorLabel).toBe(ll.models.loadFailed());
-        expect(logger.warn).toHaveBeenCalledWith('[ModelsScreenState] load failed', { message: 'api down' });
+        expect(logger.warn).toHaveBeenCalledWith('[ModelCatalogState] load failed', { message: 'api down' });
     });
 });
 
-describe('ModelsScreenState.retry', () => {
+describe('ModelCatalogState.retry', () => {
     it('loads again when nothing has loaded yet', async () => {
         const { state, modelInstall } = makeState();
 
@@ -290,12 +290,12 @@ describe('ModelsScreenState.retry', () => {
 
         await state.retry();
 
-        expect(logger.warn).toHaveBeenCalledWith('[ModelsScreenState] retry failed', { message: 'disk full' });
+        expect(logger.warn).toHaveBeenCalledWith('[ModelCatalogState] retry failed', { message: 'disk full' });
         expect(state.isLoadFailed$.get()).toBe(false);
     });
 });
 
-describe('ModelsScreenState view', () => {
+describe('ModelCatalogState view', () => {
     it('builds the four capability rows in the view', () => {
         const { state, setDownloads } = makeState();
         setDownloads([makeDownload('vad', DownloadState.Downloading)]);
@@ -313,7 +313,7 @@ describe('ModelsScreenState view', () => {
     });
 });
 
-describe('ModelsScreenState network modal', () => {
+describe('ModelCatalogState network modal', () => {
     it('hides the modal on close', () => {
         const { state } = makeState();
         state.isWifiModalVisible$.set(true);
@@ -362,7 +362,7 @@ describe('ModelsScreenState network modal', () => {
         await state.downloadAnyway();
 
         expect(state.view$.get().errorLabel).toBe(ll.models.loadFailed());
-        expect(logger.warn).toHaveBeenCalledWith('[ModelsScreenState] download consent failed', {
+        expect(logger.warn).toHaveBeenCalledWith('[ModelCatalogState] download consent failed', {
             message: 'boom',
         });
     });

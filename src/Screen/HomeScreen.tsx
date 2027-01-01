@@ -5,7 +5,7 @@ import { useCallback, useEffect } from 'react';
 import { View } from 'react-native';
 import { WifiRequiredModal } from '@/Components';
 import { Container } from '@/Core/Container';
-import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
+import { ModelInstallState } from '@/ViewModel/ModelCatalog/ModelInstallState';
 import { HomeState } from '@/ViewModel/Home/HomeState';
 import { HomeLayout } from './Encounter/Home/HomeLayout';
 

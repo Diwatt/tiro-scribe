@@ -4,15 +4,15 @@ import { Installer } from '@/InferenceModel/Installation/Installer';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Localization } from '@/Localization';
-import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
-import { CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
-import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
+import { ModelGroupKey } from '@/ViewModel/ModelCatalog/Value/ModelGroupKey';
+import { ModelInstallStatus } from '@/ViewModel/ModelCatalog/Value/ModelInstallStatus';
+import { CatalogModelState } from '@/ViewModel/ModelCatalog/Value/CatalogModelView';
+import { ModelFormatter } from '@/ViewModel/ModelCatalog/ModelFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 
 const localization = new Localization();
 const settingsFormatter = new SettingsFormatter(localization);
-const display = new ModelsFormatter(localization, settingsFormatter);
+const display = new ModelFormatter(localization, settingsFormatter);
 const ll = localization.getLL();
 
 const makeConfig = (capability: string, id: string, sizeBytes: number): ModelConfig => ({
@@ -46,23 +46,23 @@ const allCompleted = (): ModelDownload[] => [
     makeDownload('llm', 'gemma-4-e2b', 5_000_000, DownloadState.Completed, 100),
 ];
 
-describe('ModelsFormatter.getCapabilities', () => {
+describe('ModelFormatter.getCapabilities', () => {
     it('groups every installer capability into its row', () => {
-        const covered = ModelsFormatter.GROUPS.flatMap((group) => ModelsFormatter.getCapabilities(group));
+        const covered = ModelFormatter.GROUPS.flatMap((group) => ModelFormatter.getCapabilities(group));
 
         expect(covered).toEqual([...Installer.CAPABILITIES]);
-        expect(ModelsFormatter.getCapabilities(ModelGroupKey.VoiceDetection)).toEqual(['vad', 'pitch']);
-        expect(ModelsFormatter.getCapabilities(ModelGroupKey.VoiceRecognition)).toEqual(['speaker_id']);
-        expect(ModelsFormatter.getCapabilities(ModelGroupKey.Transcription)).toEqual(['asr']);
-        expect(ModelsFormatter.getCapabilities(ModelGroupKey.Summary)).toEqual(['llm']);
+        expect(ModelFormatter.getCapabilities(ModelGroupKey.VoiceDetection)).toEqual(['vad', 'pitch']);
+        expect(ModelFormatter.getCapabilities(ModelGroupKey.VoiceRecognition)).toEqual(['speaker_id']);
+        expect(ModelFormatter.getCapabilities(ModelGroupKey.Transcription)).toEqual(['asr']);
+        expect(ModelFormatter.getCapabilities(ModelGroupKey.Summary)).toEqual(['llm']);
     });
 });
 
-describe('ModelsFormatter.getRows', () => {
+describe('ModelFormatter.getRows', () => {
     it('returns four pending rows when no download is known', () => {
         const rows = display.getRows([]);
 
-        expect(rows.map((row) => row.key)).toEqual(ModelsFormatter.GROUPS);
+        expect(rows.map((row) => row.key)).toEqual(ModelFormatter.GROUPS);
         expect(rows.every((row) => row.state === CatalogModelState.Pending)).toBe(true);
         expect(rows.every((row) => row.stateLabel === ll.models.waiting())).toBe(true);
         expect(rows.every((row) => row.progress === 0)).toBe(true);
@@ -137,7 +137,7 @@ describe('ModelsFormatter.getRows', () => {
     });
 });
 
-describe('ModelsFormatter.getInstallSummary', () => {
+describe('ModelFormatter.getInstallSummary', () => {
     it('reports not installed with the catalogue total when no download is known', () => {
         const summary = display.getInstallSummary([], false, false, false, 4_400_000_000);
 
@@ -232,7 +232,7 @@ describe('ModelsFormatter.getInstallSummary', () => {
     });
 });
 
-describe('ModelsFormatter.getWifiLabel', () => {
+describe('ModelFormatter.getWifiLabel', () => {
     it('is null while no catalogue size is known', () => {
         expect(display.getWifiLabel([])).toBeNull();
     });
@@ -254,7 +254,7 @@ describe('ModelsFormatter.getWifiLabel', () => {
     });
 });
 
-describe('ModelsFormatter.getStorageRows', () => {
+describe('ModelFormatter.getStorageRows', () => {
     it('returns no row while no download is known', () => {
         expect(display.getStorageRows([])).toEqual([]);
     });
@@ -276,12 +276,12 @@ describe('ModelsFormatter.getStorageRows', () => {
     });
 });
 
-describe('ModelsFormatter.getModelName', () => {
+describe('ModelFormatter.getModelName', () => {
     it('reads the published name of a known family', () => {
-        expect(ModelsFormatter.getModelName('asr-parakeet-ultra-int8')).toBe('Parakeet');
+        expect(ModelFormatter.getModelName('asr-parakeet-ultra-int8')).toBe('Parakeet');
     });
 
     it('keeps the catalogue id of an unknown family', () => {
-        expect(ModelsFormatter.getModelName('new-model-v1')).toBe('new-model-v1');
+        expect(ModelFormatter.getModelName('new-model-v1')).toBe('new-model-v1');
     });
 });

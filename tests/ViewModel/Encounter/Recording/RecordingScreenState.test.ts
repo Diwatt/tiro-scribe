@@ -26,7 +26,7 @@ import type { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import { AudioRecordingState } from '@/ViewModel/Encounter/Recording/AudioRecordingState';
 import { RecordingScreenState } from '@/ViewModel/Encounter/Recording/RecordingScreenState';
 import { ReadinessCollection } from '@/ViewModel/Encounter/Recording/Value/ReadinessCollection';
-import type { RecordingReadiness } from '@/ViewModel/Model/RecordingReadiness';
+import type { RecordingReadiness } from '@/ViewModel/ModelCatalog/RecordingReadiness';
 import type { VoiceLevelFormatter } from '@/ViewModel/Encounter/Recording/VoiceLevelFormatter';
 
 const NOW_MS = new Date('2026-11-04T10:30:00Z').getTime();

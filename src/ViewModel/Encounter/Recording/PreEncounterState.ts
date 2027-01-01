@@ -9,7 +9,7 @@ import { RoutePath } from '@/Navigation';
 import { SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
-import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
+import { ModelInstallState } from '@/ViewModel/ModelCatalog/ModelInstallState';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
 import type { PatientPreviewView } from '@/ViewModel/Patient/Value/PatientPreviewView';
 import { PreEncounterPresenter } from './PreEncounterPresenter';

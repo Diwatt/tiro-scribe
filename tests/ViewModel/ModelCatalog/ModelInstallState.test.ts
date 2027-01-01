@@ -27,10 +27,10 @@ import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState
 import { Localization } from '@/Localization';
 import type { AppStateObserver } from '@/Pipeline';
 import type { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
-import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
-import { InstallCollection } from '@/ViewModel/Model/Value/InstallCollection';
-import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
-import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
+import { ModelInstallState } from '@/ViewModel/ModelCatalog/ModelInstallState';
+import { InstallCollection } from '@/ViewModel/ModelCatalog/Value/InstallCollection';
+import { ModelInstallStatus } from '@/ViewModel/ModelCatalog/Value/ModelInstallStatus';
+import { ModelFormatter } from '@/ViewModel/ModelCatalog/ModelFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 
 const makeLogger = (): AppLogger =>
@@ -49,7 +49,7 @@ describe('ModelInstallState', () => {
     let foregroundListeners: (() => void)[];
     let state: ModelInstallState;
     const localization = new Localization();
-    const modelsFormatter = new ModelsFormatter(localization, new SettingsFormatter(localization));
+    const modelsFormatter = new ModelFormatter(localization, new SettingsFormatter(localization));
 
     const emitConnection = (kind: ConnectionKind): void => {
         connectionKind = kind;

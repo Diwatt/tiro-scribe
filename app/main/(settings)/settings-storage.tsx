@@ -4,13 +4,13 @@ import type React from 'react';
 import { useCallback } from 'react';
 import { Container } from '@/Core/Container';
 import { StorageScreen } from '@/Screen/Settings/StorageScreen';
-import { ModelsScreenState } from '@/ViewModel/Model/ModelsScreenState';
+import { ModelCatalogState } from '@/ViewModel/ModelCatalog/ModelCatalogState';
 import { SettingsState } from '@/ViewModel/Settings/SettingsState';
 
 /** Settings storage route: the disk footprint split by holder and the installed models from the models page data. */
 export const SettingsStorageRoute = observer(function SettingsStorageRoute(): React.JSX.Element {
     const settings = Container.get(SettingsState);
-    const modelsState = Container.get(ModelsScreenState);
+    const modelsState = Container.get(ModelCatalogState);
     const view = settings.storageView$.get();
 
     useFocusEffect(

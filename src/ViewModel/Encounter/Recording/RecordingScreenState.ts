@@ -9,7 +9,7 @@ import { type Clock, SystemClock } from '@/Pipeline';
 import { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import type { VoiceLevelView } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelView';
 import { VoiceLevelFormatter } from '@/ViewModel/Encounter/Recording/VoiceLevelFormatter';
-import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
+import { ModelInstallState } from '@/ViewModel/ModelCatalog/ModelInstallState';
 import { AudioRecordingState } from './AudioRecordingState';
 import { AutoStartDecision } from './AutoStartDecision';
 import { ReadinessCollection } from './Value/ReadinessCollection';

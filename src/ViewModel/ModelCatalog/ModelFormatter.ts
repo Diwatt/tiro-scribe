@@ -10,10 +10,10 @@ import { CatalogModelView, CatalogModelState } from './Value/CatalogModelView';
 import { StoredModelView } from './Value/StoredModelView';
 
 /**
- * ModelsFormatter - the models wording and row models: four capability groups fed
+ * ModelFormatter - the models wording and row models: four capability groups fed
  * by the real download list and the catalogue sizes, plus the storage rows.
  */
-export class ModelsFormatter {
+export class ModelFormatter {
     public static readonly GROUPS: readonly ModelGroupKey[] = [
         ModelGroupKey.VoiceDetection,
         ModelGroupKey.VoiceRecognition,
@@ -51,7 +51,7 @@ export class ModelsFormatter {
 
     /** The published name of a model; an unknown family reads as its catalogue id. */
     public static getModelName(modelId: string): string {
-        for (const [prefix, name] of ModelsFormatter.FAMILY_NAMES) {
+        for (const [prefix, name] of ModelFormatter.FAMILY_NAMES) {
             if (modelId.startsWith(prefix)) {
                 return name;
             }
@@ -68,9 +68,9 @@ export class ModelsFormatter {
         isStartFailed: boolean,
         catalogueTotalBytes: number,
     ): ModelInstallSummary {
-        const totalBytes = downloads.length > 0 ? ModelsFormatter.getTotalBytes(downloads) : catalogueTotalBytes;
+        const totalBytes = downloads.length > 0 ? ModelFormatter.getTotalBytes(downloads) : catalogueTotalBytes;
         const downloadedBytes = downloads.reduce(
-            (sum, download) => sum + ModelsFormatter.getDownloadedBytes(download),
+            (sum, download) => sum + ModelFormatter.getDownloadedBytes(download),
             0,
         );
 
@@ -83,7 +83,7 @@ export class ModelsFormatter {
 
     /** The four rows in display order, pending when no download is known yet. */
     public getRows(downloads: readonly ModelDownload[]): CatalogModelView[] {
-        return ModelsFormatter.GROUPS.map((group) => this.getRow(group, downloads));
+        return ModelFormatter.GROUPS.map((group) => this.getRow(group, downloads));
     }
 
     /** The three installed-model rows of the storage screen, empty while no download is known. */
@@ -103,12 +103,12 @@ export class ModelsFormatter {
 
     /** 'On Wi-Fi · 412 MB of 680 MB' from the real downloaded and catalogue bytes, null while nothing is known. */
     public getWifiLabel(downloads: readonly ModelDownload[]): string | null {
-        const totalBytes = ModelsFormatter.getTotalBytes(downloads);
+        const totalBytes = ModelFormatter.getTotalBytes(downloads);
         if (totalBytes <= 0) {
             return null;
         }
         const downloadedBytes = downloads.reduce(
-            (sum, download) => sum + ModelsFormatter.getDownloadedBytes(download),
+            (sum, download) => sum + ModelFormatter.getDownloadedBytes(download),
             0,
         );
 
@@ -119,17 +119,17 @@ export class ModelsFormatter {
     }
 
     private getDetail(downloads: readonly ModelDownload[]): string {
-        return downloads.map((download) => ModelsFormatter.getModelName(download.config.id)).join(' · ');
+        return downloads.map((download) => ModelFormatter.getModelName(download.config.id)).join(' · ');
     }
 
     private getDownloads(groups: readonly ModelGroupKey[], downloads: readonly ModelDownload[]): ModelDownload[] {
-        const capabilities = groups.flatMap((group) => ModelsFormatter.getCapabilities(group));
+        const capabilities = groups.flatMap((group) => ModelFormatter.getCapabilities(group));
 
         return downloads.filter((download) => capabilities.includes(download.capability));
     }
 
     private static getDownloadedBytes(download: ModelDownload): number {
-        const totalBytes = ModelsFormatter.getSize(download);
+        const totalBytes = ModelFormatter.getSize(download);
         const state = download.getState();
         if (state === DownloadState.Completed) {
             return totalBytes;
@@ -175,7 +175,7 @@ export class ModelsFormatter {
         if (isOffline) {
             return ModelInstallStatus.Paused;
         }
-        if (downloads.some((download) => ModelsFormatter.isFailedState(download.getState()))) {
+        if (downloads.some((download) => ModelFormatter.isFailedState(download.getState()))) {
             return ModelInstallStatus.Failed;
         }
         if (downloads.some((download) => download.getState() === DownloadState.Paused)) {
@@ -190,10 +190,10 @@ export class ModelsFormatter {
 
     private getRow(group: ModelGroupKey, downloads: readonly ModelDownload[]): CatalogModelView {
         const groupDownloads = this.getDownloads([group], downloads);
-        const state = ModelsFormatter.getState(groupDownloads);
-        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsFormatter.getSize(download), 0);
+        const state = ModelFormatter.getState(groupDownloads);
+        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelFormatter.getSize(download), 0);
         const downloadedBytes = groupDownloads.reduce(
-            (sum, download) => sum + ModelsFormatter.getDownloadedBytes(download),
+            (sum, download) => sum + ModelFormatter.getDownloadedBytes(download),
             0,
         );
         const sizeLabel = totalBytes > 0 ? this.settingsFormatter.getSizeLabel(totalBytes) : '';
@@ -218,7 +218,7 @@ export class ModelsFormatter {
         if (downloads.length === 0) {
             return CatalogModelState.Pending;
         }
-        if (downloads.some((download) => ModelsFormatter.isFailedState(download.getState()))) {
+        if (downloads.some((download) => ModelFormatter.isFailedState(download.getState()))) {
             return CatalogModelState.Failed;
         }
         if (downloads.every((download) => download.getState() === DownloadState.Completed)) {
@@ -256,7 +256,7 @@ export class ModelsFormatter {
         downloads: readonly ModelDownload[],
     ): StoredModelView {
         const groupDownloads = this.getDownloads(groups, downloads);
-        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelsFormatter.getSize(download), 0);
+        const totalBytes = groupDownloads.reduce((sum, download) => sum + ModelFormatter.getSize(download), 0);
 
         return new StoredModelView(
             title,
@@ -266,7 +266,7 @@ export class ModelsFormatter {
     }
 
     private static getTotalBytes(downloads: readonly ModelDownload[]): number {
-        return downloads.reduce((sum, download) => sum + ModelsFormatter.getSize(download), 0);
+        return downloads.reduce((sum, download) => sum + ModelFormatter.getSize(download), 0);
     }
 
     private getTitle(group: ModelGroupKey): string {
@@ -289,6 +289,6 @@ export class ModelsFormatter {
 }
 
 Container.register(
-    ModelsFormatter,
-    () => new ModelsFormatter(Container.get(Localization), Container.get(SettingsFormatter)),
+    ModelFormatter,
+    () => new ModelFormatter(Container.get(Localization), Container.get(SettingsFormatter)),
 );

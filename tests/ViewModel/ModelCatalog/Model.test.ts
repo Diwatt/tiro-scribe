@@ -1,8 +1,8 @@
 import { Speaker } from '@/Entity/Value/Speaker';
 import { AnalysisStage } from '@/ViewModel/Queue/Value/AnalysisStage';
 import { AnalysisStatusView, AnalysisStatusKind } from '@/ViewModel/Queue/Value/AnalysisStatusView';
-import { ModelGroupKey } from '@/ViewModel/Model/Value/ModelGroupKey';
-import { CatalogModelView, CatalogModelState } from '@/ViewModel/Model/Value/CatalogModelView';
+import { ModelGroupKey } from '@/ViewModel/ModelCatalog/Value/ModelGroupKey';
+import { CatalogModelView, CatalogModelState } from '@/ViewModel/ModelCatalog/Value/CatalogModelView';
 import { DeviceRequirement } from '@/Service/Value/DeviceRequirement';
 import { LanguageOption } from '@/ViewModel/Onboarding/Value/LanguageOption';
 import { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';

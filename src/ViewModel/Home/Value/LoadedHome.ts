@@ -1,6 +1,6 @@
 import type { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
-import type { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
+import type { ModelInstallSummary } from '@/ViewModel/ModelCatalog/Value/ModelInstallSummary';
 import type { LoadedHomePatientCard } from './LoadedHomePatientCard';
 
 /** What the home presenter reads to build its view: the clock, the feed

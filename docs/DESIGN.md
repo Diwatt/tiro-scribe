@@ -66,7 +66,7 @@ Le code garde le choix de la première colonne tant que rien n'est tranché.
 | 2.1 Avant la séance | `app/main/(recording)/pre-encounter.tsx`, `PreEncounterState` |
 | 2.2 Export | `encounter-export/[id].tsx`, `ExportState`, `DocumentExporter` |
 | 2.3 Suivi de l'analyse et confirmation du sujet | `analysis/[id].tsx`, `AnalysisState` |
-| 2.4 Modèles, blocage de l'enregistrement | `app/main/(settings)/models.tsx`, `ModelsScreenState` |
+| 2.4 Modèles, blocage de l'enregistrement | `app/main/(settings)/models.tsx`, `ModelCatalogState` |
 | 2.5 Sa voix au fil des séances : codé, à vérifier dans l'app | `voice-history/[id].tsx`, `VoiceHistoryPresenter`, `EarlierValueComparator`, `VoiceHistoryScreen` |
 | 2.6 Identification et nommage | `identify/[encounterId].tsx`, `PatientIdentificationState`, `HomePatientCardLoader`, `PseudonymSuggester` |
 | 2.7 Cercle de voix | `RecordingLayout`, `VoiceLevelTracker`, `VoiceLevelCircle` |
@@ -384,7 +384,7 @@ L'index de recherche (`EmbeddingIndex`) n'est jamais annoncé : s'il ne reste qu
 
 ### 2.4 Modèles
 
-**Statut (28/12/2026) : livré** — page `app/main/(settings)/models.tsx` (`ModelsScreen`, `ModelsScreenState`), ouverte depuis `DownloadPanel` ; Réglages › Stockage rempli ; trois étapes d'installation conservées ; l'enregistrement reste bloqué tant qu'un modèle manque (`HomeState`, `ModelInstallSummary`, `HomeFormatter`), avec les quatre états de l'accueil et la phrase sous la ligne Wi-Fi.
+**Statut (28/12/2026) : livré** — page `app/main/(settings)/models.tsx` (`ModelCatalogScreen`, `ModelCatalogState`), ouverte depuis `DownloadPanel` ; Réglages › Stockage rempli ; trois étapes d'installation conservées ; l'enregistrement reste bloqué tant qu'un modèle manque (`HomeState`, `ModelInstallSummary`, `HomeFormatter`), avec les quatre états de l'accueil et la phrase sous la ligne Wi-Fi.
 
 **But.** Montrer ce qui se télécharge, modèle par modèle.
 
