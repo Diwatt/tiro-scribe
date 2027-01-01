@@ -6,23 +6,23 @@ describe(ParakeetUltraSetting, () => {
     it('reads the bundle generation config and derives the frame geometry', () => {
         const setting = ParakeetTestAssets.setting();
 
-        expect(setting.vocabSize).toBe(8193);
-        expect(setting.blankTokenId).toBe(8192);
-        expect(setting.decoderStartTokenId).toBe(8192);
-        expect(setting.padTokenId).toBe(2);
-        expect(setting.eosTokenId).toBe(3);
-        expect(setting.durations).toEqual([0, 1, 2, 3, 4]);
-        expect(setting.maxSymbolsPerStep).toBe(10);
-        expect(setting.numDecoderLayers).toBe(2);
-        expect(setting.decoderHiddenSize).toBe(640);
-        expect(setting.subsamplingFactor).toBe(8);
-        expect(setting.frameMs).toBe(80);
-        expect(setting.melWindowFrames).toBe(2800);
-        expect(setting.numMelBins).toBe(128);
-        expect(setting.sampleRateHz).toBe(16_000);
-        expect(setting.nbDurationClasses).toBe(5);
-        expect(setting.nbEncoderFrames).toBe(350);
-        expect(setting.melEnvelopeMs).toBe(28_000);
+        expect(setting.decoding.vocabSize).toBe(8193);
+        expect(setting.decoding.blankTokenId).toBe(8192);
+        expect(setting.decoding.decoderStartTokenId).toBe(8192);
+        expect(setting.decoding.padTokenId).toBe(2);
+        expect(setting.decoding.eosTokenId).toBe(3);
+        expect(setting.decoding.durations).toEqual([0, 1, 2, 3, 4]);
+        expect(setting.decoding.maxSymbolsPerStep).toBe(10);
+        expect(setting.geometry.numDecoderLayers).toBe(2);
+        expect(setting.geometry.decoderHiddenSize).toBe(640);
+        expect(setting.geometry.subsamplingFactor).toBe(8);
+        expect(setting.geometry.frameMs).toBe(80);
+        expect(setting.geometry.melWindowFrames).toBe(2800);
+        expect(setting.geometry.numMelBins).toBe(128);
+        expect(setting.geometry.sampleRateHz).toBe(16_000);
+        expect(setting.decoding.nbDurationClasses).toBe(5);
+        expect(setting.geometry.nbEncoderFrames).toBe(350);
+        expect(setting.geometry.melEnvelopeMs).toBe(28_000);
     });
 
     it('rejects a payload missing a required field', () => {

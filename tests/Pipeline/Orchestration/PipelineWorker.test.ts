@@ -26,7 +26,7 @@ import { EventLoop } from '@/Core/EventLoop';
 import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, AsrSegmentPlanningStep, Preference, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity, EncryptedAudioPresence, StepCompletionAnnouncer } from '@/Pipeline';
+import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, AsrSegmentPlanningStep, Preference, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity, EncryptedAudioPresence, StepCompletionAnnouncer, EncounterStorage, ProcessingPublication } from '@/Pipeline';
 import type { StepCompletion } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Permission } from '@/Pipeline/Throttle/Value/Permission';
@@ -38,6 +38,8 @@ import { ComputeTarget, ExecutionBackend } from '@/Pipeline/Throttle/Value/Compu
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
+import { CooldownLearning } from '@/Pipeline/Throttle/Value/CooldownLearning';
+import { JobAdmission } from '@/Pipeline/Throttle/Value/JobAdmission';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -50,6 +52,8 @@ import type { DecryptedStreamReader } from 'secure-recorder';
 import type { MikroORM } from '@mikro-orm/sql';
 import type { Clock } from '@/Pipeline/Clock';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { createTestOrm } from '../../helpers/mikroOrm';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
@@ -133,7 +137,12 @@ class CountingStepJobThrottler extends StepJobThrottler {
     }
 }
 
-const gentleState = (): DeviceState => new DeviceState(ThermalStatus.Light, null, false, false, false, false, 1.0, roomyMemory());
+const gentleState = (): DeviceState => new DeviceState(
+    new ThermalReading(ThermalStatus.Light, null, false),
+    new PowerReading(false, false, 1.0),
+    false,
+    roomyMemory(),
+);
 
 /** Loads the scripted engines the steps reserve from the stepJobThrottler. */
 class TestModelLoader implements ModelLoader {
@@ -220,6 +229,9 @@ describe('PipelineWorker', () => {
             makeLogger(),
         );
 
+    const makeStorage = (audioDestroyer: AudioDestroyer): EncounterStorage =>
+        new EncounterStorage(queueItemRepository, encounterRepository, audioDestroyer);
+
     const buildWorker = (
         extraSteps: readonly Step[] = [],
         clock: Clock = new ManualClock(),
@@ -239,14 +251,11 @@ describe('PipelineWorker', () => {
         return {
             worker: new PipelineWorker(
                 registry,
-                queueItemRepository,
-                encounterRepository,
+                makeStorage(destroyer),
                 throttleParts.stepJobThrottler,
                 clock,
                 logger,
-                destroyer,
-                new PipelineActivity(),
-                stepCompletionAnnouncer,
+                new ProcessingPublication(new PipelineActivity(), stepCompletionAnnouncer),
             ),
             asrStep: steps[2] as AsrStep,
             destroyer,
@@ -390,7 +399,12 @@ describe('PipelineWorker', () => {
             warn: jest.fn(),
             getChannel: jest.fn(() => tuningChannel),
         } as unknown as AppLogger;
-        const chargingState = new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, 1.0, roomyMemory());
+        const chargingState = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, null, false),
+            new PowerReading(true, false, 1.0),
+            false,
+            roomyMemory(),
+        );
         const { worker } = buildWorker([], new ManualClock(), chargingState, logger);
 
         await worker.processPending();
@@ -452,12 +466,10 @@ describe('PipelineWorker', () => {
                 makeLogger(),);
         const worker = new PipelineWorker(
             new StepGraph([...buildRealSteps(), staleStep]),
-            queueItemRepository,
-            encounterRepository,
+            makeStorage(new AudioDestroyerSpy(queueItemRepository, encounterRepository)),
             throttleParts.stepJobThrottler,
             clock,
             logger,
-            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
 
         await worker.processPending();
@@ -540,12 +552,10 @@ describe('PipelineWorker', () => {
                 makeLogger(),);
         const worker = new PipelineWorker(
             registry,
-            queueItemRepository,
-            encounterRepository,
+            makeStorage(new AudioDestroyerSpy(queueItemRepository, encounterRepository)),
             throttleParts.stepJobThrottler,
             clock,
             makeLogger(),
-            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
 
         // the processing reaches the asr job: it waits on the missing model and
@@ -578,12 +588,10 @@ describe('PipelineWorker', () => {
                 makeLogger(),);
         const worker = new PipelineWorker(
             registry,
-            queueItemRepository,
-            encounterRepository,
+            makeStorage(new AudioDestroyerSpy(queueItemRepository, encounterRepository)),
             throttleParts.stepJobThrottler,
             clock,
             makeLogger(),
-            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
 
         // the processing hits the vad job first: it waits on the missing model and
@@ -693,12 +701,10 @@ describe('PipelineWorker', () => {
                 makeLogger(),);
         const worker = new PipelineWorker(
             new StepGraph(buildRealSteps()),
-            queueItemRepository,
-            encounterRepository,
+            makeStorage(new AudioDestroyerSpy(queueItemRepository, encounterRepository)),
             throwingThrottle as unknown as StepJobThrottler,
-                        new ManualClock(),
+            new ManualClock(),
             makeLogger(),
-            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
         const vad = await itemOf(StepKey.Vad);
         vad.setStatus(QueueItemStatus.Completed);
@@ -762,20 +768,24 @@ describe('PipelineWorker', () => {
         const signals = new FakeDeviceStateReader(gentleState());
         const logger = makeLogger();
         const stepJobThrottler = new CountingStepJobThrottler(
-            signals,
-            new Policy(new Preference(false), new StrainSlowdown()),
-            new Scheduler(signals, clock),
-            new Reserver(new ModelCache(new TestModelLoader()), async () => false),
-            new Calculator(),
-            new RatioAdjuster(new BrakeDetector()),
-            makeSilentAdaptiveDutyCycleCalibrationRepository(),
-            makeSilentStepDurationCalibrationRepository(),
+            new JobAdmission(
+                signals,
+                new Policy(new Preference(false), new StrainSlowdown()),
+                new Scheduler(signals, clock),
+                new Reserver(new ModelCache(new TestModelLoader()), async () => false),
+            ),
+            new CooldownLearning(
+                new Calculator(),
+                new RatioAdjuster(new BrakeDetector()),
+                makeSilentAdaptiveDutyCycleCalibrationRepository(),
+                makeSilentStepDurationCalibrationRepository(),
+                () => new PassAccumulator(),
+            ),
             new Telemetry(logger),
             clock,
             new PipelineActivity(),
-            () => new PassAccumulator(),
         );
-        const worker = new PipelineWorker(new StepGraph(buildRealSteps()), queueItemRepository, encounterRepository, stepJobThrottler, clock, makeLogger(), new AudioDestroyerSpy(queueItemRepository, encounterRepository));
+        const worker = new PipelineWorker(new StepGraph(buildRealSteps()), makeStorage(new AudioDestroyerSpy(queueItemRepository, encounterRepository)), stepJobThrottler, clock, makeLogger());
 
         const firstHold = clock.whenHolding();
         const processed = worker.processPending();
@@ -894,12 +904,10 @@ describe('PipelineWorker', () => {
         );
         const worker = new PipelineWorker(
             new StepGraph(buildRealSteps()),
-            queueItemRepository,
-            encounterRepository,
+            makeStorage(new AudioDestroyerSpy(queueItemRepository, encounterRepository)),
             refusingThrottle as unknown as StepJobThrottler,
-                        new ManualClock(),
+            new ManualClock(),
             makeLogger(),
-            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
 
         await worker.processPending();
@@ -999,12 +1007,10 @@ describe('PipelineWorker', () => {
         );
         const killed = new PipelineWorker(
             new StepGraph([steps[0] as VadStep, steps[1] as AsrSegmentPlanningStep]),
-            queueItemRepository,
-            encounterRepository,
+            makeStorage(new AudioDestroyerSpy(queueItemRepository, encounterRepository)),
             throttleParts.stepJobThrottler,
             new ManualClock(),
             makeLogger(),
-            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
         );
         await killed.processPending();
 

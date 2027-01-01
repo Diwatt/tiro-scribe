@@ -11,6 +11,7 @@ import { IngestProgress } from '@/Scenario/Value/IngestProgress';
 import { Pack } from '@/Scenario/Value/Pack';
 import { Session } from '@/Scenario/Value/Session';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
+import { PackSnapshot } from '@/ViewModel/Scenario/Value/PackSnapshot';
 import { ScenarioRunPhase } from '@/ViewModel/Scenario/Value/ScenarioRunPhase';
 
 const localization = new Localization();
@@ -45,20 +46,20 @@ describe('ScenarioPresenter', () => {
     it('shows the missing pack notice with the push command and retry action', () => {
         const view = formatter.getMissingPackView('/sdcard/files/scenario');
 
-        expect(view.title).toBe(LL.scenario.title());
-        expect(view.missingPackTitle).toBe(LL.scenario.missingPackTitle());
-        expect(view.missingPackBody).toContain('/sdcard/files/scenario');
+        expect(view.heading.title).toBe(LL.scenario.title());
+        expect(view.missingPack.title).toBe(LL.scenario.missingPackTitle());
+        expect(view.missingPack.body).toContain('/sdcard/files/scenario');
         expect(view.installCommand).toContain('adb push');
         expect(view.guests).toEqual([]);
-        expect(view.ingestAllLabel).toBeNull();
-        expect(view.reloadLabel).toBe(LL.scenario.reload());
-        expect(view.resetLabel).toBe(LL.scenario.resetData());
+        expect(view.control.ingestAllLabel).toBeNull();
+        expect(view.control.reloadLabel).toBe(LL.scenario.reload());
+        expect(view.control.resetLabel).toBe(LL.scenario.resetData());
     });
 
     it('shows the failure next to the missing pack notice', () => {
         const view = formatter.getMissingPackView('/sdcard/files/scenario', 'boom');
 
-        expect(view.failureLabel).toContain('boom');
+        expect(view.control.failureLabel).toContain('boom');
     });
 
     it('builds one guest row per guest with its session span and remaining count', () => {
@@ -68,16 +69,10 @@ describe('ScenarioPresenter', () => {
         const lastDate = pack.guests[0]?.sessions[1]?.recordedAt.local().format(dateFormat) ?? '';
         const view = formatter.getPackView(
             '/sdcard/files/scenario',
-            pack,
-            new Set(['g1-s1']),
-            false,
-            false,
-            ScenarioRunPhase.Idle,
-            null,
-            null,
+            new PackSnapshot(pack, new Set(['g1-s1']), false, false, ScenarioRunPhase.Idle, null, null),
         );
 
-        expect(view.missingPackTitle).toBeNull();
+        expect(view.missingPack.title).toBeNull();
         expect(view.guests).toHaveLength(2);
         expect(view.guests[0]?.label).toBe('Invité 1');
         expect(view.guests[0]?.detail).toBe(
@@ -89,39 +84,27 @@ describe('ScenarioPresenter', () => {
             LL.scenario.guestSessionsOne({ date: pack.guests[1]?.sessions[0]?.recordedAt.local().format(dateFormat) }),
         );
         expect(view.guests[1]?.actionLabel).toBe(LL.scenario.ingestGuestOne());
-        expect(view.ingestAllLabel).toBe(LL.scenario.ingestAll());
-        expect(view.resetLabel).toBe(LL.scenario.resetData());
+        expect(view.control.ingestAllLabel).toBe(LL.scenario.ingestAll());
+        expect(view.control.resetLabel).toBe(LL.scenario.resetData());
     });
 
     it('marks a fully ingested guest as done and offers no ingest-all action', () => {
         const view = formatter.getPackView(
             '/sdcard/files/scenario',
-            makePack(),
-            new Set(['g1-s1', 'g1-s2', 'g2-s1']),
-            true,
-            false,
-            ScenarioRunPhase.Done,
-            null,
-            null,
+            new PackSnapshot(makePack(), new Set(['g1-s1', 'g1-s2', 'g2-s1']), true, false, ScenarioRunPhase.Done, null, null),
         );
 
         expect(view.guests.every((guest) => guest.isDone)).toBe(true);
         expect(view.guests[0]?.actionLabel).toBe(LL.scenario.guestDone());
-        expect(view.ingestAllLabel).toBeNull();
-        expect(view.noticeLabel).toBe(LL.scenario.doneNotice());
+        expect(view.control.ingestAllLabel).toBeNull();
+        expect(view.control.noticeLabel).toBe(LL.scenario.doneNotice());
         expect(view.therapist?.actionLabel).toBeNull();
     });
 
     it('offers the enrollment action while the practitioner voice is missing', () => {
         const view = formatter.getPackView(
             '/dir',
-            makePack(),
-            new Set(),
-            false,
-            false,
-            ScenarioRunPhase.Idle,
-            null,
-            null,
+            new PackSnapshot(makePack(), new Set(), false, false, ScenarioRunPhase.Idle, null, null),
         );
 
         expect(view.therapist?.label).toBe(LL.scenario.therapistNotEnrolled());
@@ -131,13 +114,7 @@ describe('ScenarioPresenter', () => {
     it('shows the enrollment line with no action while the enrollment runs', () => {
         const view = formatter.getPackView(
             '/dir',
-            makePack(),
-            new Set(),
-            false,
-            true,
-            ScenarioRunPhase.Idle,
-            null,
-            null,
+            new PackSnapshot(makePack(), new Set(), false, true, ScenarioRunPhase.Idle, null, null),
         );
 
         expect(view.therapist?.label).toBe(LL.scenario.therapistEnrolling());
@@ -147,31 +124,19 @@ describe('ScenarioPresenter', () => {
     it('exposes pause while running and resume while paused', () => {
         const running = formatter.getPackView(
             '/dir',
-            makePack(),
-            new Set(),
-            true,
-            false,
-            ScenarioRunPhase.Running,
-            null,
-            null,
+            new PackSnapshot(makePack(), new Set(), true, false, ScenarioRunPhase.Running, null, null),
         );
         const paused = formatter.getPackView(
             '/dir',
-            makePack(),
-            new Set(),
-            true,
-            false,
-            ScenarioRunPhase.Paused,
-            null,
-            null,
+            new PackSnapshot(makePack(), new Set(), true, false, ScenarioRunPhase.Paused, null, null),
         );
 
-        expect(running.pauseActionLabel).toBe(LL.scenario.pause());
-        expect(running.isRunning).toBe(true);
-        expect(running.noticeLabel).toBeNull();
-        expect(paused.pauseActionLabel).toBe(LL.scenario.resume());
-        expect(paused.noticeLabel).toBe(LL.scenario.pausedNotice());
-        expect(paused.isRunning).toBe(false);
+        expect(running.control.pauseActionLabel).toBe(LL.scenario.pause());
+        expect(running.control.isRunning).toBe(true);
+        expect(running.control.noticeLabel).toBeNull();
+        expect(paused.control.pauseActionLabel).toBe(LL.scenario.resume());
+        expect(paused.control.noticeLabel).toBe(LL.scenario.pausedNotice());
+        expect(paused.control.isRunning).toBe(false);
     });
 
     it('formats the progress line with the session and the elapsed time', () => {

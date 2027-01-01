@@ -42,7 +42,7 @@ const makeState = (options: { content?: QueueContent; isCharging?: boolean } = {
     const isCharging = observable(options.isCharging ?? false);
     const appRouter = { back: jest.fn(), open: jest.fn() };
     const presenter = {
-        getView: jest.fn(() => new QueueScreenView(null, 0, 0, null, [])),
+        getView: jest.fn(() => new QueueScreenView(null, [])),
     };
     const state = new QueueScreenState(
         appRouter as unknown as AppRouter,
@@ -116,31 +116,5 @@ describe('QueueScreenState', () => {
         state.openEncounter('enc-missing');
 
         expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ANALYSIS, { encounterUuid: 'enc-missing' });
-    });
-
-    it('opens the running encounter through the same readable rule', () => {
-        const running = makeQueued('enc-a', readableItems('enc-a'), StepKey.Asr);
-        const { state, appRouter } = makeState({ content: new QueueContent(running, []) });
-
-        state.openCurrent();
-
-        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER, { encounterUuid: 'enc-a' });
-    });
-
-    it('opens the running encounter on its analysis follow-up while it is not readable', () => {
-        const running = makeQueued('enc-a', pendingItems('enc-a'), StepKey.Asr);
-        const { state, appRouter } = makeState({ content: new QueueContent(running, []) });
-
-        state.openCurrent();
-
-        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ANALYSIS, { encounterUuid: 'enc-a' });
-    });
-
-    it('opens nothing when no encounter runs', () => {
-        const { state, appRouter } = makeState();
-
-        state.openCurrent();
-
-        expect(appRouter.open).not.toHaveBeenCalled();
     });
 });

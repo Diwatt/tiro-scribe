@@ -4,6 +4,7 @@ import { Statistics } from '@/Math';
 import type { ThermalStatus } from '../DeviceState/Value/ThermalStatus';
 import type { StepJobTiming } from '../Step/Value/StepJobTiming';
 import type { PassReport } from '../Throttle/Value/PassReport';
+import { PassAsrSummary } from '../TuningLog/Value/PassAsrSummary';
 import { PassSummaryTuningEvent } from '../TuningLog/Value/PassSummaryTuningEvent';
 import { AsrPassTotal } from './Value/AsrPassTotal';
 
@@ -29,7 +30,7 @@ export class AsrPassSummaryBuilder {
             longRtfs.push(timing.rtf);
         }
         let nbShortInterior = previous?.nbShortInterior ?? 0;
-        if (timing.shortInteriorWarn) {
+        if (timing.place.shortInteriorWarn) {
             nbShortInterior += 1;
         }
         this.passTotalByEncounter.set(
@@ -108,12 +109,14 @@ export class AsrPassSummaryBuilder {
 
         return new PassSummaryTuningEvent(
             encounterUuid,
-            passTotal.totalAudioMs,
-            passTotal.totalAsrMs,
-            overallRtf,
-            longSegmentMedianRtf,
-            passTotal.nbSegments,
-            passTotal.nbShortInterior,
+            new PassAsrSummary(
+                passTotal.totalAudioMs,
+                passTotal.totalAsrMs,
+                overallRtf,
+                longSegmentMedianRtf,
+                passTotal.nbSegments,
+                passTotal.nbShortInterior,
+            ),
             nbStepJobsByThermalStatus,
             finalPauseRatio,
             updatedCalibration,

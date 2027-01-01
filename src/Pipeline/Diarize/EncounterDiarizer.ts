@@ -22,14 +22,10 @@ interface PatientPhrase {
 }
 
 /**
- * EncounterDiarizer - second pipeline pass: attributes each dated text job
- * to the therapist or the patient, from the voice recognition of the
- * encrypted recording replay (VoiceRecognizer). Each job takes the majority
- * speaker of its interval and keeps its bounds; a job straddling two
- * speakers keeps a diluted confidence; a replay that measured no voice
- * groups every job as patient - zero loss. The patient centroid leaves the
- * session only once transformed: rotated by the therapist's projection key
- * into the persistable biocode the encounter carries forward.
+ * EncounterDiarizer - second pipeline pass: attributes each dated text job to
+ * the therapist or the patient, from the voice recognition replay. Each job
+ * takes the majority speaker of its interval and keeps its bounds. The patient
+ * centroid leaves the session only once rotated into a persistable biocode.
  */
 export class EncounterDiarizer {
     public constructor(
@@ -37,11 +33,9 @@ export class EncounterDiarizer {
         private readonly logger: AppLogger,
     ) {}
 
-    /**
-     * Attributes each dated text job to the majority speaker over its
+    /** Attributes each dated text job to the majority speaker over its
      * interval, from a replay of the encrypted recording. Every job receives
-     * an attribution (zero loss) and keeps its bounds.
-     */
+     * an attribution and keeps its bounds. */
     public async attributeSpeakers(
         timedTexts: readonly TimedText[],
         encryptedPath: string,
@@ -79,10 +73,8 @@ export class EncounterDiarizer {
     }
 
     /** The persistable patient biocode: the centroid of the phrases that
-     * voted patient, rotated by the projection key, with their mean
-     * confidence. Null when no phrase both measured a patient voice and
-     * cleared the gates, or when the therapist naming failed on the margin:
-     * two close voices would otherwise fold both speakers into one profile. */
+     * voted patient, rotated by the projection key. Null when no phrase
+     * cleared the gates, or when the therapist naming was rejected on margin. */
     private getPatientBiocode(
         replay: ReplayReading,
         calibration: DiarizationCalibration,

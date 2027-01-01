@@ -9,9 +9,8 @@ import { VoiceLabel } from './Value/VoiceLabel';
  */
 export class ShortPhraseLabeller {
     /** Long-enough phrases keep their measured label; a short one takes the
-     * neighbours' shared label, a lone neighbour's label, or the patient's when
-     * they disagree - doubt never names a therapist. A phrase with no neighbour
-     * keeps what it measured. */
+     * neighbours' shared label, a lone neighbour's, or the patient's when they
+     * disagree. A phrase with no neighbour keeps what it measured. */
     public static label(
         measuredPhraseSpeakers: readonly PhraseAttribution[],
         calibration: DiarizationCalibration,

@@ -2,7 +2,7 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
-import type { EncounterThemePresence, EvolutionSearchResult, TranscriptSearchHit } from '@/Retrieval';
+import type { EncounterThemePresence, EvolutionSearchResult } from '@/Retrieval';
 import { DateFormatter } from './DateFormatter';
 import { PassageFormatter } from './PassageFormatter';
 import { EvolutionEntryKind } from './Value/EvolutionEntryKind';
@@ -24,7 +24,8 @@ export class EvolutionFormatter {
     public getEvolutionView(
         result: EvolutionSearchResult,
         encountersById: ReadonlyMap<string, Encounter>,
-        openedHitsByEncounterId: ReadonlyMap<string, readonly TranscriptSearchHit[]>,
+        expandedEncounterIds: ReadonlySet<string>,
+        query = '',
     ): EvolutionView {
         const Ll = this.localization.getLL();
         const isYearShown = this.dateFormatter.isYearShown(
@@ -42,7 +43,14 @@ export class EvolutionFormatter {
         return new EvolutionView(
             title,
             this.getFirstLastMention(presentPresences, encountersById, isYearShown, Ll),
-            this.getEvolutionEntries(result.encounters, encountersById, openedHitsByEncounterId, isYearShown, Ll),
+            this.getEvolutionEntries(
+                result.encounters,
+                encountersById,
+                expandedEncounterIds,
+                isYearShown,
+                query,
+                Ll,
+            ),
         );
     }
 
@@ -104,8 +112,9 @@ export class EvolutionFormatter {
     private getEvolutionEntries(
         presences: readonly EncounterThemePresence[],
         encountersById: ReadonlyMap<string, Encounter>,
-        openedHitsByEncounterId: ReadonlyMap<string, readonly TranscriptSearchHit[]>,
+        expandedEncounterIds: ReadonlySet<string>,
         isYearShown: boolean,
+        query: string,
         Ll: TranslationFunctions,
     ): EvolutionEntryView[] {
         const entries: EvolutionEntryView[] = [];
@@ -122,8 +131,9 @@ export class EvolutionFormatter {
                     ? this.getPresentEntry(
                           presence,
                           encountersById,
-                          openedHitsByEncounterId.get(presence.encounterId) ?? null,
+                          expandedEncounterIds.has(presence.encounterId),
                           isYearShown,
+                          query,
                           Ll,
                       )
                     : this.getNotReadyEntry(presence, encountersById, isYearShown, Ll),
@@ -172,19 +182,20 @@ export class EvolutionFormatter {
         );
     }
 
-    /** The closest passage with the count of the others, or every passage once the row is opened. */
+    /** The closest passage with the count of the others, or every relevant passage once the row is opened. */
     private getPresentEntry(
         presence: EncounterThemePresence,
         encountersById: ReadonlyMap<string, Encounter>,
-        openedHits: readonly TranscriptSearchHit[] | null,
+        isExpanded: boolean,
         isYearShown: boolean,
+        query: string,
         Ll: TranslationFunctions,
     ): EvolutionEntryView {
         const encounter = encountersById.get(presence.encounterId) ?? null;
-        const closestHits = presence.bestHit === null ? [] : [presence.bestHit];
+        const displayedHits = isExpanded ? presence.hits : presence.hits.slice(0, 1);
         const passageCountLabel =
-            openedHits === null && presence.nbPassagesAboveThreshold > 1
-                ? Ll.subjectSearch.seePassages({ count: presence.nbPassagesAboveThreshold })
+            !isExpanded && presence.hits.length > 1
+                ? Ll.subjectSearch.seePassages({ count: presence.hits.length })
                 : null;
 
         return new EvolutionEntryView(
@@ -192,7 +203,7 @@ export class EvolutionFormatter {
             EvolutionEntryKind.Present,
             presence.encounterId,
             this.getEncounterDateLabel(presence.encounterId, encountersById, isYearShown),
-            (openedHits ?? closestHits).map((hit) => this.passageFormatter.getPassageView(hit, encounter, isYearShown)),
+            displayedHits.map((hit) => this.passageFormatter.getPassageView(hit, encounter, isYearShown, query)),
             passageCountLabel,
         );
     }

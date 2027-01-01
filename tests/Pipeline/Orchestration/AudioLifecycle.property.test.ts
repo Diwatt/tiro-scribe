@@ -63,6 +63,7 @@ import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
 import { StepInvalidator } from '@/Pipeline/Orchestration/StepInvalidator';
 import { StepQueue } from '@/Pipeline/Orchestration/StepQueue';
+import { EncounterStorage } from '@/Pipeline/Orchestration/Value/EncounterStorage';
 import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
 import { AbandonedAudioDestroyer } from '@/Pipeline/Recording/AbandonedAudioDestroyer';
 import { AudioDestroyer } from '@/Pipeline/Recording/AudioDestroyer';
@@ -544,12 +545,10 @@ class LifecycleWorld {
         );
         this.worker = new PipelineWorker(
             this.graph,
-            this.queueItemRepository,
-            this.encounterRepository,
+            new EncounterStorage(this.queueItemRepository, this.encounterRepository, audioDestroyer),
             throttleParts.stepJobThrottler,
             this.clock,
             this.logger,
-            audioDestroyer,
         );
     }
 

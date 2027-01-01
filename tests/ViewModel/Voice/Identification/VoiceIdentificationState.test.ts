@@ -23,6 +23,7 @@ import { LoadedVoiceIdentification } from '@/ViewModel/Voice/Identification/Valu
 import { VoiceIdentificationLoader } from '@/ViewModel/Voice/Identification/VoiceIdentificationLoader';
 import { VoiceIdentificationPresenter } from '@/ViewModel/Voice/Identification/VoiceIdentificationPresenter';
 import { VoiceIdentificationState } from '@/ViewModel/Voice/Identification/VoiceIdentificationState';
+import { RepositoryCollection } from '@/ViewModel/Voice/Identification/Value/RepositoryCollection';
 
 dayjs.extend(utc);
 
@@ -94,8 +95,10 @@ const makeState = (options: StateOptions = {}) => {
     const state = new VoiceIdentificationState(
         logger,
         appRouter as unknown as AppRouter,
-        encounterRepository as unknown as EncounterRepository,
-        patientRepository as unknown as PatientRepository,
+        new RepositoryCollection(
+            encounterRepository as unknown as EncounterRepository,
+            patientRepository as unknown as PatientRepository,
+        ),
         patientListState as unknown as PatientListState,
         { suggest } as never,
         loader as unknown as VoiceIdentificationLoader,
@@ -112,6 +115,10 @@ const viewOf = (state: VoiceIdentificationState) => {
     }
 
     return load.view;
+};
+
+const tick = async (): Promise<void> => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
 describe('VoiceIdentificationState', () => {
@@ -174,14 +181,16 @@ describe('VoiceIdentificationState', () => {
             expect(state.proposals$.get()).toEqual(['The open door', 'The long winter', 'The wolf man']);
         });
 
-        it('keeps the proposals empty when the summary carries none', async () => {
-            const { state } = makeState({
+        it('generates the proposals on load for a confirmed unnamed subject without persisted ones', async () => {
+            const { state, suggest } = makeState({
                 loaded: loadedOf({ isProvisional: false, patientUuid: 'patient-first', closest: null, pseudonymProposals: [] }),
             });
 
             await state.load('enc-1');
+            await tick();
 
-            expect(state.proposals$.get()).toEqual([]);
+            expect(suggest).toHaveBeenCalledWith('First paragraph.\n\nSecond paragraph.', 'fr');
+            expect(state.proposals$.get()).toEqual(['The open door', 'The long winter', 'The wolf man']);
             expect(state.view$.get().verdict).toBe(ScreenLoadVerdict.Ready);
         });
 
@@ -402,6 +411,68 @@ describe('VoiceIdentificationState', () => {
 
             expect(suggest).not.toHaveBeenCalled();
             expect(state.proposals$.get()).toEqual([]);
+        });
+
+        it('generates the names when the naming zone opens without persisted proposals', async () => {
+            const { state, suggest } = makeState({ loaded: loadedOf({ pseudonymProposals: [] }) });
+            await state.load('enc-1');
+
+            await state.openNameZone();
+
+            expect(suggest).toHaveBeenCalledTimes(1);
+            expect(state.proposals$.get()).toEqual(['The open door', 'The long winter', 'The wolf man']);
+            expect(state.isGenerating$.get()).toBe(false);
+        });
+
+        it('requests no name on the naming zone without a summary either', async () => {
+            const { state, suggest } = makeState({ loaded: loadedOf({ pseudonymProposals: [], summaryParagraphs: [] }) });
+            await state.load('enc-1');
+
+            await state.openNameZone();
+
+            expect(suggest).not.toHaveBeenCalled();
+            expect(state.proposals$.get()).toEqual([]);
+            expect(state.isNameZoneOpen$.get()).toBe(true);
+        });
+
+        it('ignores a regeneration while one is already running', async () => {
+            const { state, suggest } = makeState();
+            await state.load('enc-1');
+            let resolveSuggest: (names: readonly string[]) => void = () => {};
+            suggest.mockImplementationOnce(
+                () =>
+                    new Promise<readonly string[]>((resolve) => {
+                        resolveSuggest = resolve;
+                    }),
+            );
+
+            const first = state.suggestNames();
+            await state.suggestNames();
+            resolveSuggest(['The quiet shore']);
+            await first;
+
+            expect(suggest).toHaveBeenCalledTimes(1);
+            expect(state.proposals$.get()).toEqual(['The quiet shore']);
+        });
+
+        it('drops a suggestion that resolves after the screen was disposed', async () => {
+            const { state, suggest } = makeState();
+            await state.load('enc-1');
+            let resolveSuggest: (names: readonly string[]) => void = () => {};
+            suggest.mockImplementationOnce(
+                () =>
+                    new Promise<readonly string[]>((resolve) => {
+                        resolveSuggest = resolve;
+                    }),
+            );
+
+            const suggestion = state.suggestNames();
+            state.dispose();
+            resolveSuggest(['The quiet shore']);
+            await suggestion;
+
+            expect(state.proposals$.get()).toEqual([]);
+            expect(state.isGenerating$.get()).toBe(false);
         });
 
         it('replaces the proposals with the regenerated names', async () => {

@@ -1,19 +1,15 @@
+import { TokenGenerationReport } from '../../Contract/Value/TokenGenerationReport';
 import type { TokenGenerationProgress } from '../Decoding/TokenGenerationProgress';
 
 /** The plain token outcome of one segment generation: ids, per-token
- * log-probabilities and the decode counters, as produced by TokenGenerator
- * and consumed on the JS thread to build the
+ * log-probabilities, the generation report and the encode/decode wall time,
+ * as produced by TokenGenerator and consumed on the JS thread to build the
  * dated transcript. */
 export class TokenGenerationResult {
     public constructor(
         public readonly tokenIds: readonly number[],
         public readonly tokenLogProbs: readonly number[],
-        public readonly nbGeneratedTokens: number,
-        public readonly nbSpecialTokens: number,
-        public readonly nbDecodeSteps: number,
-        public readonly isTruncated: boolean,
-        public readonly nbLoopBreaks: number,
-        public readonly loopBreakMs: number | null,
+        public readonly generation: TokenGenerationReport,
         public readonly isLoopBroken: boolean,
         public readonly encodeMs: number,
         public readonly decodeMs: number,
@@ -29,12 +25,14 @@ export class TokenGenerationResult {
         return new TokenGenerationResult(
             progress.generatedTokens,
             progress.tokenLogProbs,
-            progress.nbTokensAtLoopBreak ?? progress.generatedTokens.length,
-            progress.nbSpecialTokens,
-            progress.nbDecodeSteps,
-            true,
-            1,
-            progress.loopBreakMs,
+            new TokenGenerationReport(
+                progress.nbTokensAtLoopBreak ?? progress.generatedTokens.length,
+                progress.nbSpecialTokens,
+                progress.nbDecodeSteps,
+                true,
+                1,
+                progress.loopBreakMs,
+            ),
             true,
             encodeMs,
             decodeMs,
@@ -51,12 +49,14 @@ export class TokenGenerationResult {
         return new TokenGenerationResult(
             progress.generatedTokens,
             progress.tokenLogProbs,
-            progress.generatedTokens.length,
-            progress.nbSpecialTokens,
-            progress.nbDecodeSteps,
-            progress.generatedTokens.length >= nbMaxGeneratedTokens,
-            0,
-            null,
+            new TokenGenerationReport(
+                progress.generatedTokens.length,
+                progress.nbSpecialTokens,
+                progress.nbDecodeSteps,
+                progress.generatedTokens.length >= nbMaxGeneratedTokens,
+                0,
+                null,
+            ),
             false,
             encodeMs,
             decodeMs,

@@ -1,16 +1,16 @@
 import { Container } from '@/Core/Container';
 import { Statistics } from '@/Math';
 import { ProsodyMeasurePolicy } from '../Measure/Value/ProsodyMeasurePolicy';
+import { RegisterClassification } from './Value/RegisterClassification';
 import { VoiceRegister } from './Value/VoiceRegister';
 import { VoiceRegisterDistribution } from './Value/VoiceRegisterDistribution';
 import type { VoiceRegisterUnitInput } from './Value/VoiceRegisterUnitInput';
 
 /**
- * VoiceRegisterClassifier - files each retained patient turn into one
- * observable register by an explicit cascade over tempo, pauses and
- * modulation, then shares the encounter's phonation time between registers.
- * Thresholds live in ProsodyMeasurePolicy and are provisional (French bench,
- * Lot A/D) until recalibrated on real sessions; the badge is an overlay.
+ * VoiceRegisterClassifier - files each retained patient turn into one observable
+ * register by an explicit cascade over tempo, pauses and modulation, then shares
+ * the encounter's phonation time between registers. Thresholds live in
+ * ProsodyMeasurePolicy and stay provisional until recalibrated on real sessions.
  */
 export class VoiceRegisterClassifier {
     public constructor(private readonly policy: ProsodyMeasurePolicy) {}
@@ -55,9 +55,7 @@ export class VoiceRegisterClassifier {
             percentOf(VoiceRegister.Slow),
             percentOf(VoiceRegister.Fragmented),
             percentOf(VoiceRegister.Mixed),
-            nbClassifiedTurns,
-            nbMixedTurns,
-            nbExcludedTurns,
+            new RegisterClassification(nbClassifiedTurns, nbMixedTurns, nbExcludedTurns),
             medianPeriodicity !== null && medianPeriodicity < this.policy.lowVoiceRegularityDb,
         );
     }
@@ -65,26 +63,26 @@ export class VoiceRegisterClassifier {
     /** One turn's register, or null when the turn is excluded (too short, or no syllable count). */
     private getRegistry(unit: VoiceRegisterUnitInput): VoiceRegister | null {
         const articulationRate = unit.getArticulationRate();
-        if (unit.phonationMs < this.policy.minRegistryPhonationMs || articulationRate === null) {
+        if (unit.phonationMs < this.policy.registerThreshold.minRegistryPhonationMs || articulationRate === null) {
             return null;
         }
         if (unit.pitchVariabilitySt === null) {
             return VoiceRegister.Mixed;
         }
         const pauseRatio = this.getPauseRatio(unit);
-        if (pauseRatio >= this.policy.fragmentedPauseRatio) {
+        if (pauseRatio >= this.policy.registerThreshold.fragmentedPauseRatio) {
             return VoiceRegister.Fragmented;
         }
         if (
-            articulationRate >= this.policy.activatedMinArticulationRate &&
-            unit.pitchVariabilitySt >= this.policy.activatedMinPitchVariabilitySt
+            articulationRate >= this.policy.registerThreshold.activatedMinArticulationRate &&
+            unit.pitchVariabilitySt >= this.policy.registerThreshold.activatedMinPitchVariabilitySt
         ) {
             return VoiceRegister.Activated;
         }
         if (
-            articulationRate <= this.policy.slowMaxArticulationRate ||
-            (unit.pitchVariabilitySt <= this.policy.slowMaxPitchVariabilitySt &&
-                pauseRatio >= this.policy.slowMinPauseRatio)
+            articulationRate <= this.policy.registerThreshold.slowMaxArticulationRate ||
+            (unit.pitchVariabilitySt <= this.policy.registerThreshold.slowMaxPitchVariabilitySt &&
+                pauseRatio >= this.policy.registerThreshold.slowMinPauseRatio)
         ) {
             return VoiceRegister.Slow;
         }

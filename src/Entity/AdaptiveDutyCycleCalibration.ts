@@ -8,9 +8,8 @@ import { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDut
 /**
  * AdaptiveDutyCycleCalibration - the one persisted row of what the pipeline
  * learned about this device's duty cycle: the pause ratio per power bucket
- * (charging / on battery), how many passes each was learned over, and the
- * cold long-segment RTF baseline. A cache, never clinical data; the table
- * is created by the additive schema sync, no migration.
+ * (charging / on battery), the passes each was learned over and the cold
+ * long-segment RTF baseline. A cache, never clinical data; no migration.
  */
 const Schema = defineEntity({
     name: 'AdaptiveDutyCycleCalibration',

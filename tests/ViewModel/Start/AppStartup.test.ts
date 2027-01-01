@@ -5,6 +5,8 @@ import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Excepti
 import { Localization } from '@/Localization';
 import { RoutePath } from '@/Navigation';
 import { AppStartup, StartupState } from '@/ViewModel/Start/AppStartup';
+import { ColdBootCollection } from '@/ViewModel/Start/Value/ColdBootCollection';
+import { SessionEntry } from '@/ViewModel/Start/Value/SessionEntry';
 import { ActivityStatus } from '@/Entity';
 import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
@@ -49,15 +51,16 @@ describe('AppStartup', () => {
         new AppStartup(
             StartupState.Booting,
             activityStatus,
-            { isCompatible: jest.fn(() => isCompatible) } as unknown as DeviceCompatibilityVerifier,
             mockDownloader as unknown as Downloader,
-            mockTherapistRepository.getAccessStatus,
             Container.get(Localization),
             mockLogger as unknown as AppLogger,
-            pipelineStart,
-            mockRecoveryState as never,
-            mockVaultLifecycle as never,
-            mockDocumentExporter as unknown as DocumentExporter,
+            new ColdBootCollection(
+                { isCompatible: jest.fn(() => isCompatible) } as unknown as DeviceCompatibilityVerifier,
+                mockVaultLifecycle as never,
+                mockRecoveryState as never,
+                mockDocumentExporter as unknown as DocumentExporter,
+            ),
+            new SessionEntry(mockTherapistRepository.getAccessStatus, pipelineStart),
         );
 
     beforeEach(() => {

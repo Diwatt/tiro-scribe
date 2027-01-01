@@ -3,8 +3,10 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
+    ChunkProvenance,
     EncounterThemePresence,
     EvolutionSearchResult,
+    PassageScore,
     PatientIndexPreparation,
     TranscriptSearchHit,
     TranscriptSearchResult,
@@ -14,6 +16,7 @@ import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
+import { PassageQuoteFormatter } from '@/ViewModel/PatientSearch/PassageQuoteFormatter';
 import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '@/ViewModel/PatientSearch/StartFormatter';
 import { LaunchView } from '@/ViewModel/PatientSearch/Synthesis/Value/LaunchView';
@@ -23,6 +26,7 @@ import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/Patient
 import type { PatientSearchView } from '@/ViewModel/PatientSearch/Value/PatientSearchView';
 import type { PreparationView } from '@/ViewModel/PatientSearch/Value/PreparationView';
 import { ResultsView } from '@/ViewModel/PatientSearch/Value/ResultsView';
+import type { PassageQuote } from '@/ViewModel/PatientSearch/Value/PassageQuote';
 import { ResultTab } from '@/ViewModel/PatientSearch/Value/ResultTab';
 
 dayjs.extend(utc);
@@ -32,7 +36,7 @@ type Node = { type: unknown; props: Record<string, unknown> };
 const localization = new Localization();
 const LL = localization.getLL();
 const dateFormatter = new DateFormatter(localization);
-const passageFormatter = new PassageFormatter(localization, dateFormatter);
+const passageFormatter = new PassageFormatter(localization, dateFormatter, new PassageQuoteFormatter());
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
 
@@ -48,31 +52,31 @@ const ENCOUNTERS_BY_ID = new Map(ENCOUNTERS.map((encounter) => [encounter.getUui
 const HITS = [1, 2, 3, 4, 5].map(
     (index) =>
         new TranscriptSearchHit(
-            `chunk-${index}`,
-            index < 4 ? 'enc-1' : 'enc-3',
+            new ChunkProvenance(
+                `chunk-${index}`,
+                index < 4 ? 'enc-1' : 'enc-3',
+                60_000 * index,
+                60_000 * index + 5_000,
+            ),
             'patient-1',
-            60_000 * index,
-            60_000 * index + 5_000,
             `Passage number ${index}`,
             'patient',
-            index === 1,
-            0.8,
-            0.03,
+            new PassageScore(index === 1, 0.8, 0.03),
         ),
 );
 const PASSAGES = passageFormatter.getPassagesView(new TranscriptSearchResult(HITS, 40, 2), ENCOUNTERS_BY_ID);
 const EVOLUTION = evolutionFormatter.getEvolutionView(
     new EvolutionSearchResult(
         [
-            new EncounterThemePresence('enc-1', true, 0.8, true, HITS[0] as TranscriptSearchHit, 3),
-            new EncounterThemePresence('enc-2', true, 0.1, false, null, 0),
-            new EncounterThemePresence('enc-3', false, 0, false, null, 0),
+            new EncounterThemePresence('enc-1', true, HITS.slice(0, 3)),
+            new EncounterThemePresence('enc-2', true, []),
+            new EncounterThemePresence('enc-3', false, []),
         ],
         2,
         3,
     ),
     ENCOUNTERS_BY_ID,
-    new Map(),
+    new Set(),
 );
 const START = new StartFormatter(localization, dateFormatter, { getSection: () => null } as unknown as ThemeFormatter).getStartView(ENCOUNTERS);
 const RESULTS = new ResultsView(PASSAGES, EVOLUTION);
@@ -164,7 +168,15 @@ const render = (
                 ?.props;
         (target?.onPress as () => void)();
     };
-    const quotes = nodes.flatMap((node) => (node.props.quote === undefined ? [] : [node.props.quote]));
+    const quotes = nodes.flatMap((node) =>
+        node.props.quote === undefined
+            ? []
+            : [
+                  (node.props.quote as PassageQuote).collapsed
+                      .map((segment) => segment.text)
+                      .join(''),
+              ],
+    );
     const findStageIndex = (): number =>
         nodes.findIndex(
             (node) => typeof node.type === 'function' && (node.type as { name: string }).name === 'StageSection',

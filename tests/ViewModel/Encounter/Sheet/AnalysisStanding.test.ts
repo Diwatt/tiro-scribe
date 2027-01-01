@@ -2,12 +2,14 @@ import dayjs from 'dayjs';
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { DeviceState, EncounterProgress, EncounterProgressInput, EncounterReadiness, PipelineActivityReading, WaitReason } from '@/Pipeline';
 import { EncounterJobStatus, EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
 import { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
+import { AttributedSubject } from '@/ViewModel/Encounter/Sheet/Value/AttributedSubject';
 import { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
 import { MissingSummary } from '@/ViewModel/Encounter/Sheet/Value/MissingSummary';
 import { UnmeasuredVoice } from '@/ViewModel/Encounter/Sheet/Value/UnmeasuredVoice';
@@ -30,9 +32,8 @@ const makeItem = (step: StepKey, status: QueueItemStatus): QueueItem =>
 const makeLoaded = (items: QueueItem[]): LoadedEncounter =>
     new LoadedEncounter(
         makeEncounter(),
-        [new SpeechTurn('turn-0', 0, 1_000, 'Opening words.', 'patient', 0.9)],
-        null,
-        null,
+        [new SpeechTurn('turn-0', 0, 1_000, 'Opening words.', 0.9, new SpeakerAttribution('patient'))],
+        new AttributedSubject(null, null),
         new MissingSummary(),
         new UnmeasuredVoice(),
         EncounterJobStatus.fromQueueItems(items, true),
@@ -65,9 +66,9 @@ describe('AnalysisStanding.fromLoaded', () => {
         expect(standing.isSummaryWritten).toBe(true);
         expect(standing.isAudioDestroyed).toBe(true);
         expect(standing.hasSpeech).toBe(true);
-        expect(standing.summaryJob).toBe(EncounterSummaryJobState.Missing);
-        expect(standing.waitReason).toBeNull();
-        expect(standing.isCharging).toBe(false);
+        expect(standing.pass.summaryJob).toBe(EncounterSummaryJobState.Missing);
+        expect(standing.pass.waitReason).toBeNull();
+        expect(standing.pass.isCharging).toBe(false);
     });
 
     it('copies the summary job state the queue carries', () => {
@@ -78,7 +79,7 @@ describe('AnalysisStanding.fromLoaded', () => {
             PipelineActivityReading.initial(),
         );
 
-        expect(standing.summaryJob).toBe(EncounterSummaryJobState.Queued);
+        expect(standing.pass.summaryJob).toBe(EncounterSummaryJobState.Queued);
     });
 
     it('keeps the wait reason of the queue while the encounter is queued', () => {
@@ -91,24 +92,24 @@ describe('AnalysisStanding.fromLoaded', () => {
                 makeLoaded(items),
                 running,
                 PipelineActivityReading.initial(),
-            ).waitReason,
+            ).pass.waitReason,
         ).toBe(WaitReason.ThermalModerateOrWorse);
         expect(
             AnalysisStanding.fromLoaded(
                 makeLoaded(items),
                 waiting,
                 PipelineActivityReading.initial(),
-            ).waitReason,
+            ).pass.waitReason,
         ).toBe(WaitReason.ChargingRequired);
     });
 
     it('reads the charging state of the device', () => {
-        const activity = PipelineActivityReading.initial().setLastDeviceState(
+        const activity = PipelineActivityReading.initial().withLastDeviceState(
             DeviceState.unknown().withCharging(true),
         );
 
         expect(
-            AnalysisStanding.fromLoaded(makeLoaded([]), QueueContent.EMPTY, activity).isCharging,
+            AnalysisStanding.fromLoaded(makeLoaded([]), QueueContent.EMPTY, activity).pass.isCharging,
         ).toBe(true);
     });
 });

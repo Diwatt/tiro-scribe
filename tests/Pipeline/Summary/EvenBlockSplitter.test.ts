@@ -1,9 +1,10 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { EvenBlockSplitter } from '@/Pipeline/Summary/EvenBlockSplitter';
 import { SummaryBlockBudget } from '@/Pipeline/Summary/Value/SummaryBlockBudget';
 
 const turnOf = (index: number, startTime: number, endTime: number): SpeechTurn =>
-    new SpeechTurn(`turn-${index}`, startTime, endTime, 'a'.repeat(40), SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9);
+    new SpeechTurn(`turn-${index}`, startTime, endTime, 'a'.repeat(40), 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL));
 
 const cutIndicesOf = (turns: readonly SpeechTurn[], budget: SummaryBlockBudget, nbBlocks: number): number[] | null =>
     new EvenBlockSplitter(turns, budget, budget.getPrefixCosts(turns), nbBlocks).getCutIndices();

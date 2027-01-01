@@ -1,9 +1,7 @@
 /**
- * Thermal status levels shared by every platform. The numeric values are the
- * level codes: the Android PowerManager status codes
- * (PowerManager.THERMAL_STATUS_*) are used verbatim, and iOS thermal states
- * are mapped onto them by the native module (ThermalLevelMapper on iOS).
- * Shutdown only ever arrives from Android.
+ * Thermal status levels shared by every platform. The numeric values are the Android PowerManager
+ * status codes; iOS thermal states are mapped onto them by the native module. Shutdown only ever
+ * arrives from Android.
  */
 export enum ThermalStatusLevel {
     Nominal = 0,

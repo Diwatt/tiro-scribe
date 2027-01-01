@@ -1,18 +1,20 @@
 import { Container } from '@/Core/Container';
-import type { Encounter, EncounterSummary } from '@/Entity';
+import type { Encounter, EncounterSummary, Transcription } from '@/Entity';
 import { EncounterRepository, PatientRepository } from '@/Repository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { LoadedVoiceIdentification } from './Value/LoadedVoiceIdentification';
 
 /**
- * VoiceIdentificationLoader - reads what the voice identification screen
- * needs for one encounter: the encounter, its subject, the summary paragraphs
- * and the optional closest confirmed subject. A missing encounter, a
- * subjectless encounter or an already named confirmed subject resolves to
- * null: no identification is needed.
+ * VoiceIdentificationLoader - reads what the voice identification screen needs for one
+ * encounter: the encounter, its subject, the summary paragraphs and the optional
+ * closest confirmed subject. A missing encounter, a subjectless one or an already
+ * named confirmed subject resolves to null.
  */
 export class VoiceIdentificationLoader {
+    public static readonly TRANSCRIPT_OPENING_MAX_TURNS = 12;
+    public static readonly TRANSCRIPT_OPENING_MAX_CHARS = 1_200;
+
     public constructor(
         private readonly encounterRepository: EncounterRepository,
         private readonly patientRepository: PatientRepository,
@@ -45,7 +47,7 @@ export class VoiceIdentificationLoader {
         );
     }
 
-    /** The complete summary's paragraphs, else a single transcript excerpt. */
+    /** The complete summary's paragraphs, else the opening transcript turns. */
     private async getSummaryParagraphs(
         encounter: Encounter,
         summary: EncounterSummary | null,
@@ -57,9 +59,33 @@ export class VoiceIdentificationLoader {
             }
         }
         const transcription = await this.encounterRepository.findTranscription(encounter);
-        const excerpt = transcription?.getOpeningWords() ?? '';
 
-        return excerpt === '' ? [] : [excerpt];
+        return this.getTranscriptOpening(transcription);
+    }
+
+    /** The opening turns, bounded in turns and characters, enough context for
+     * the recap and the name suggestion while the summary is missing. */
+    private getTranscriptOpening(transcription: Transcription | null): readonly string[] {
+        if (transcription === null) {
+            return [];
+        }
+        const parts: string[] = [];
+        let nbChars = 0;
+        for (const turn of transcription
+            .getSpeechTurns()
+            .slice(0, VoiceIdentificationLoader.TRANSCRIPT_OPENING_MAX_TURNS)) {
+            const text = turn.text.trim();
+            if (text === '') {
+                continue;
+            }
+            if (nbChars + text.length > VoiceIdentificationLoader.TRANSCRIPT_OPENING_MAX_CHARS) {
+                break;
+            }
+            parts.push(text);
+            nbChars += text.length;
+        }
+
+        return parts.length === 0 ? [] : [parts.join(' ')];
     }
 }
 

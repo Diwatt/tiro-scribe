@@ -14,6 +14,7 @@ import {
     Patient,
     QueueItem,
     QueueItemStatus,
+    SpeakerAttribution,
     SpeechTurn,
     StepKey,
     Transcription,
@@ -45,7 +46,7 @@ const ENCOUNTER_UNKNOWN_PATIENT = new Encounter({ therapistId: 'therapist-1',
 
 const TRANSCRIPTION = new Transcription({
     encounterId: 'enc-assigned',
-    speechTurns: [new SpeechTurn('turn-0', 0, 1_200, 'Opening words.', 'patient', 0.9)],
+    speechTurns: [new SpeechTurn('turn-0', 0, 1_200, 'Opening words.', 0.9, new SpeakerAttribution('patient'))],
 });
 
 const makeDiarisedQueueItems = (

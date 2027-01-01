@@ -6,7 +6,6 @@ import { ModelRow, ModelRowState } from '@/ViewModel/Model/Value/ModelRow';
 import { DeviceRequirement } from '@/Service/Value/DeviceRequirement';
 import { LanguageOption } from '@/ViewModel/Onboarding/Value/LanguageOption';
 import { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
-import { RunningEncounterView } from '@/ViewModel/Queue/Value/RunningEncounterView';
 import { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
@@ -72,26 +71,6 @@ describe('AnalysisStage', () => {
         expect(new AnalysisStage('Recognition', '', AnalysisStageStatus.Ask).isAsking()).toBe(true);
         expect(new AnalysisStage('Transcription', '', AnalysisStageStatus.Done).isAsking()).toBe(false);
     });
-
-    it('reads a whole bar once the stage is done', () => {
-        expect(new AnalysisStage('Transcription', '', AnalysisStageStatus.Done).getProgress(0.25)).toBe(1);
-    });
-
-    it('reads the running progress while the stage runs', () => {
-        expect(new AnalysisStage('Transcription', '', AnalysisStageStatus.Running).getProgress(0.25)).toBe(0.25);
-    });
-
-    it('clamps the running progress between empty and whole', () => {
-        const running = new AnalysisStage('Transcription', '', AnalysisStageStatus.Running);
-
-        expect(running.getProgress(2)).toBe(1);
-        expect(running.getProgress(-1)).toBe(0);
-    });
-
-    it('reads an empty bar while the stage is todo or asking', () => {
-        expect(new AnalysisStage('Speakers', '', AnalysisStageStatus.Todo).getProgress(0.5)).toBe(0);
-        expect(new AnalysisStage('Recognition', '', AnalysisStageStatus.Ask).getProgress(0.5)).toBe(0);
-    });
 });
 
 describe('ModelRow', () => {
@@ -118,13 +97,6 @@ describe('QueuedEncounterView', () => {
 
     it('is not interrupted by default', () => {
         expect(new QueuedEncounterView('1', 'Yesterday', '55 min').isInterrupted()).toBe(false);
-    });
-});
-
-describe('RunningEncounterView', () => {
-    it('clamps the running progress', () => {
-        expect(RunningEncounterView.create('Today', '48 min', '', [], 2, false, null).runningProgress).toBe(1);
-        expect(RunningEncounterView.create('Today', '48 min', '', [], -1, false, null).runningProgress).toBe(0);
     });
 });
 

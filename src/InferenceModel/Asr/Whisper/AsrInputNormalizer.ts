@@ -4,9 +4,7 @@ import { Container } from '@/Core/Container';
  * AsrInputNormalizer - the deterministic PCM conditioning of the buffer handed
  * to Whisper: a quiet or far-field phrase is raised toward the speech level the
  * model expects, a silent or noise-only buffer stays untouched, and the soft
- * knee keeps every sample inside (-1, 1) without hard clipping. The encrypted
- * recording is never rewritten: only the in-memory copy given to the engine
- * changes, so the prosody pass keeps the raw stream.
+ * knee keeps every sample inside (-1, 1). Only the in-memory copy changes.
  */
 export class AsrInputNormalizer {
     /** RMS the model reads best: -20 dBFS. */

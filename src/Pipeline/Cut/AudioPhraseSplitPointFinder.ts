@@ -17,7 +17,7 @@ export class AudioPhraseSplitPointFinder {
         private readonly sampleRateHz: number,
         private readonly windowSamples: number,
     ) {
-        this.searchFrames = Math.ceil(policy.energySearchMs / this.getFrameMs());
+        this.searchFrames = Math.ceil(policy.tuning.energySearchMs / this.getFrameMs());
         this.minTailFrames = Math.floor(policy.minCutTailMs / this.getFrameMs());
         this.nbMaxFrames = Math.floor(this.toSamples(policy.maxRunMs) / windowSamples);
     }
@@ -25,7 +25,7 @@ export class AudioPhraseSplitPointFinder {
     public getNbFramesBeforeCut(storedFrames: readonly AudioPhraseFrame[]): number {
         const nbFrames = Math.min(storedFrames.length, this.nbMaxFrames);
         const searchStart = Math.max(this.minTailFrames, nbFrames - this.searchFrames);
-        if (this.policy.microPauseMinFrames > 0) {
+        if (this.policy.tuning.microPauseMinFrames > 0) {
             const pauseCut = this.getPauseCut(storedFrames, nbFrames, searchStart);
             if (pauseCut !== null) {
                 return pauseCut;
@@ -47,7 +47,7 @@ export class AudioPhraseSplitPointFinder {
         if (searchRuns.length === 0) {
             return null;
         }
-        const pauseRuns = searchRuns.filter((run) => run.isLongEnoughFor(this.policy.microPauseMinFrames));
+        const pauseRuns = searchRuns.filter((run) => run.isLongEnoughFor(this.policy.tuning.microPauseMinFrames));
         const candidates = pauseRuns.length > 0 ? pauseRuns : searchRuns;
 
         return this.getLongestRun(candidates).endFrame + 1;

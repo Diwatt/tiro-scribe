@@ -8,7 +8,6 @@ import { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryStat
 import { VaultRecoveryPresenter } from '@/ViewModel/Start/Recovery/VaultRecoveryPresenter';
 import { VaultRecoveryCause } from '@/ViewModel/Start/Recovery/Value/VaultRecoveryCause';
 
-jest.mock('@legendapp/state', () => jest.requireActual('../../../stubs/LegendAppStateStub'));
 
 describe(VaultRecoveryState, () => {
     const mockLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() } as unknown as AppLogger;

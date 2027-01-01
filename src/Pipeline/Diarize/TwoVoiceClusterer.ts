@@ -5,10 +5,9 @@ import type { VoiceprintVector } from './Value/PhraseVoiceprint';
 
 /**
  * TwoVoiceClusterer - the pure clustering behind the voice split:
- * minimum-variance agglomeration over the voiceprints cut at two voices, then
- * the median smoothing of the side sequence. It follows the dense groups
- * instead of outlier phrases; the native TiroDsp clusterer runs the same
- * algorithm and the TypeScript reference below takes over when it is absent.
+ * minimum-variance agglomeration cut at two voices, then the median smoothing
+ * of the side sequence. The native TiroDsp clusterer runs the same algorithm;
+ * the TypeScript reference below takes over when it is absent.
  */
 export class TwoVoiceClusterer {
     public static readonly VOICE_COUNT = 2;
@@ -43,10 +42,8 @@ export class TwoVoiceClusterer {
     }
 
     /** The side sequence after the majority vote: each phrase takes the
-     * majority voice of its neighbourhood, a tie keeping the phrase's own
-     * side. The window runs over the phrases in stream order, so isolated
-     * flips are repaired while genuine runs of two phrases survive - the
-     * patient's short turns stay visible. */
+     * majority voice of its neighbourhood, a tie keeping its own side. The
+     * window runs in stream order, so genuine short runs survive. */
     public static getSmoothedSides(sides: readonly number[], medianWindowPhrases: number): number[] {
         const half = Math.floor(medianWindowPhrases / 2);
         return sides.map((side, index) => {

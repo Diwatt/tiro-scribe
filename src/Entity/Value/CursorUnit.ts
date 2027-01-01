@@ -1,9 +1,7 @@
 /**
- * CursorUnit - the unit of a QueueItem cursor (processingOffset): milliseconds
- * of stream for the pass steps (vad), the segment index for the
- * per-segment steps (plan, asr), the turn index for the per-turn steps
- * (prosody), the clip index for diarization and the block index for the
- * session summary.
+ * CursorUnit - the unit of a QueueItem cursor (processingOffset): ms of stream
+ * for the pass steps (vad), segment index for plan/asr, turn index for prosody,
+ * clip index for diarization and block index for the session summary.
  */
 export enum CursorUnit {
     Ms = 'ms',

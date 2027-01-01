@@ -1,6 +1,6 @@
 import { AppLogger } from '@/Core/AppLogger';
 import { AsrEngineIdentity, AsrTranscriptionRequest, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
-import { AsrTranscriptionReport } from '@/InferenceModel/Asr';
+import { AsrTranscriptionReport, TokenGenerationReport } from '@/InferenceModel/Asr';
 import { AudioFileDecoder } from '@/DevConsole/Ingest/AudioFileDecoder';
 import { WhisperEngine } from '@/InferenceModel/Asr';
 import { EncryptionRoundTripTimer } from '@/DevConsole/Benchmark/EncryptionRoundTripTimer';
@@ -79,7 +79,7 @@ const makeTranscription = (): AsrTranscription =>
         [new SpeechSegment(0, 1000, ' bonjour', 0.9)],
         'fr',
         [5, 6],
-        new AsrTranscriptionReport(1, 3, 2, 0, false, 0, null, 10, 20, 30),
+        new AsrTranscriptionReport(1, new TokenGenerationReport(2, 0, 3, false, 0, null), 10, 20, 30),
     );
 
 describe(WhisperFreeDecodeState, () => {

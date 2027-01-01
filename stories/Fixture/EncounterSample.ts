@@ -1,6 +1,7 @@
+import dayjs from 'dayjs';
 import { Speaker } from '@/Entity';
 import { Container } from '@/Core/Container';
-import { SpeechTurn } from '@/Entity';
+import { SpeakerAttribution, SpeechTurn } from '@/Entity';
 import {
     EncounterComparabilityIssue,
     EncounterProsodyComparison,
@@ -11,13 +12,20 @@ import {
     ProsodyMeasure,
     ProsodyMeasureKind,
     ProsodyTrack,
+    ProsodyTrackSet,
     RecentMark,
+    RecordingContext,
+    SessionContext,
+    VoiceHistory,
+    VoiceHistoryPoint,
+    VoiceHistorySeries,
 } from '@/Pipeline';
 import { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import { PaceKind, PaceNote } from '@/ViewModel/Encounter/Sheet/Value/PaceNote';
 import { SpeakerTalk } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalk';
 import { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
 import { TranscriptLine } from '@/ViewModel/Encounter/Sheet/Value/TranscriptLine';
+import { TranscriptMark } from '@/ViewModel/Encounter/Sheet/Value/TranscriptMark';
 import { TranscriptSegment } from '@/ViewModel/Encounter/Sheet/Value/TranscriptSegment';
 import { TurnCue, TurnCueKind } from '@/ViewModel/Encounter/Sheet/Value/TurnCue';
 import { TurnTiming } from '@/ViewModel/Encounter/Sheet/Value/TurnTiming';
@@ -48,7 +56,7 @@ export class EncounterSample {
             'Subject',
             'Rather better. I sleep a little more, I wake up less at night.',
             '02:20',
-            new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 2400)),
+            new TranscriptMark(new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 2400))),
         ),
         TranscriptLine.create('sample-2', Speaker.Therapist, 'You', 'What changed, in your view?', '02:41'),
         new TranscriptLine(
@@ -63,7 +71,7 @@ export class EncounterSample {
                 TranscriptSegment.speech('so I stay off my phone.'),
             ],
             '02:47',
-            new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 1100), new PaceNote(PaceKind.Fast, 172)),
+            new TranscriptMark(new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 1100), new PaceNote(PaceKind.Fast, 172))),
         ),
         TranscriptLine.create(
             'sample-4',
@@ -71,7 +79,7 @@ export class EncounterSample {
             'You',
             'And at the weekend, do you',
             '03:12',
-            TurnTiming.createInterrupted(),
+            new TranscriptMark(TurnTiming.createInterrupted()),
         ),
         TranscriptLine.create(
             'sample-5',
@@ -79,7 +87,7 @@ export class EncounterSample {
             'Subject',
             'The weekend is the same, I see people.',
             '03:14',
-            new TurnTiming(new TurnCue(TurnCueKind.Overlap, 1300)),
+            new TranscriptMark(new TurnTiming(new TurnCue(TurnCueKind.Overlap, 1300))),
         ),
         TranscriptLine.create(
             'sample-6',
@@ -98,21 +106,21 @@ export class EncounterSample {
                 TranscriptSegment.speech('We met on Sunday, it was tense.'),
             ],
             '03:26',
-            new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 4900), new PaceNote(PaceKind.Slow, 96)),
+            new TranscriptMark(new TurnTiming(new TurnCue(TurnCueKind.ResponseDelay, 4900), new PaceNote(PaceKind.Slow, 96))),
         ),
     ];
 
     public static readonly TURNS: readonly SpeechTurn[] = [
-        new SpeechTurn('sample-turn-0', 134_000, 138_500, 'How has the week been since last time?', 'therapist', 0.9),
-        new SpeechTurn('sample-turn-1', 140_000, 152_500, 'Rather better. I sleep a little more, I wake up less at night.', 'patient', 0.9),
-        new SpeechTurn('sample-turn-2', 161_000, 164_000, 'What changed, in your view?', 'therapist', 0.9),
-        new SpeechTurn('sample-turn-3', 165_000, 216_000, 'I went back to work, mornings only. It makes me get up. And in the evening I am tired, so I stay off my phone.', 'patient', 0.9),
-        new SpeechTurn('sample-turn-4', 220_000, 228_500, 'And at the weekend, do you see people?', 'therapist', 0.9),
-        new SpeechTurn('sample-turn-5', 229_000, 240_000, 'The weekend is the same, I see people.', 'patient', 0.9),
-        new SpeechTurn('sample-turn-6', 246_000, 252_000, 'And with your sister, could you talk again?', 'therapist', 0.9),
-        new SpeechTurn('sample-turn-7', 1_456_000, 1_512_000, 'We met on Sunday, it was tense. I left early.', 'patient', 0.9),
-        new SpeechTurn('sample-turn-8', 1_516_000, 1_522_500, 'What made it tense?', 'therapist', 0.9),
-        new SpeechTurn('sample-turn-9', 2_620_000, 2_745_000, 'She asked about work again. I did not want to explain, I changed the subject and we stopped there.', 'patient', 0.9),
+        new SpeechTurn('sample-turn-0', 134_000, 138_500, 'How has the week been since last time?', 0.9, new SpeakerAttribution('therapist')),
+        new SpeechTurn('sample-turn-1', 140_000, 152_500, 'Rather better. I sleep a little more, I wake up less at night.', 0.9, new SpeakerAttribution('patient')),
+        new SpeechTurn('sample-turn-2', 161_000, 164_000, 'What changed, in your view?', 0.9, new SpeakerAttribution('therapist')),
+        new SpeechTurn('sample-turn-3', 165_000, 216_000, 'I went back to work, mornings only. It makes me get up. And in the evening I am tired, so I stay off my phone.', 0.9, new SpeakerAttribution('patient')),
+        new SpeechTurn('sample-turn-4', 220_000, 228_500, 'And at the weekend, do you see people?', 0.9, new SpeakerAttribution('therapist')),
+        new SpeechTurn('sample-turn-5', 229_000, 240_000, 'The weekend is the same, I see people.', 0.9, new SpeakerAttribution('patient')),
+        new SpeechTurn('sample-turn-6', 246_000, 252_000, 'And with your sister, could you talk again?', 0.9, new SpeakerAttribution('therapist')),
+        new SpeechTurn('sample-turn-7', 1_456_000, 1_512_000, 'We met on Sunday, it was tense. I left early.', 0.9, new SpeakerAttribution('patient')),
+        new SpeechTurn('sample-turn-8', 1_516_000, 1_522_500, 'What made it tense?', 0.9, new SpeakerAttribution('therapist')),
+        new SpeechTurn('sample-turn-9', 2_620_000, 2_745_000, 'She asked about work again. I did not want to explain, I changed the subject and we stopped there.', 0.9, new SpeakerAttribution('patient')),
     ];
 
     public static readonly TIMELINE: SpeakerTalkTimeline = SpeakerTalkTimeline.of(
@@ -122,7 +130,12 @@ export class EncounterSample {
 
     public static readonly VOICE: VoiceComparisonView = EncounterSample.readVoice(new HabitStatus(8, 24, true), true);
     public static readonly VOICE_STABLE: VoiceComparisonView = EncounterSample.readVoice(new HabitStatus(8, 24, true), false);
-    public static readonly VOICE_BUILDING: VoiceComparisonView = EncounterSample.readVoice(new HabitStatus(3, 21, true), false);
+    public static readonly VOICE_BUILDING: VoiceComparisonView = EncounterSample.readVoice(
+        new HabitStatus(4, 21, true),
+        false,
+        [],
+        EncounterSample.getEarlierHistory(),
+    );
     public static readonly VOICE_NOT_COMPARABLE: VoiceComparisonView = EncounterSample.readVoice(
         new HabitStatus(8, 24, false),
         false,
@@ -135,10 +148,44 @@ export class EncounterSample {
         true,
     );
 
+    /** Four invented earlier encounters, then the read one: a higher pitch, the rest alike. */
+    private static getEarlierHistory(): VoiceHistory {
+        const seriesOf = (kind: ProsodyMeasureKind, values: readonly number[]): VoiceHistorySeries =>
+            new VoiceHistorySeries(
+                kind,
+                values.map(
+                    (value, index) =>
+                        new VoiceHistoryPoint(
+                            `sample-${index}`,
+                            dayjs('2026-10-07').add(index * 7, 'day'),
+                            value,
+                            false,
+                            null,
+                            index === values.length - 1,
+                        ),
+                ),
+                null,
+            );
+
+        return new VoiceHistory(
+            new Map([
+                [ProsodyMeasureKind.MedianPitch, seriesOf(ProsodyMeasureKind.MedianPitch, [141, 145, 143, 147, 158])],
+                [
+                    ProsodyMeasureKind.ArticulationRate,
+                    seriesOf(ProsodyMeasureKind.ArticulationRate, [4.5, 4.7, 4.4, 4.8, 4.6]),
+                ],
+                [ProsodyMeasureKind.LongPauses, seriesOf(ProsodyMeasureKind.LongPauses, [0.8, 1, 0.7, 0.9, 0.9])],
+            ]),
+            new HabitStatus(4, 21, true),
+            'sample-4',
+        );
+    }
+
     private static readVoice(
         status: HabitStatus,
         hasChanges: boolean,
         comparabilityIssues: readonly EncounterComparabilityIssue[] = [],
+        history: VoiceHistory | null = null,
     ): VoiceComparisonView {
         const pitch = new ProsodyTrack(
             Array.from({ length: 52 }, (_, index) => 172 - 14 * Math.exp(-(((index - 27) / 9) ** 2)) + ((index * 7) % 9) - 4),
@@ -175,19 +222,13 @@ export class EncounterSample {
         const report = new EncounterProsodyComparison(
             status,
             measures,
-            pitch,
-            articulation,
-            intensity,
-            52,
+            new ProsodyTrackSet(pitch, articulation, intensity),
+            new RecordingContext(30, '', ''),
             4,
-            30,
-            '',
-            '',
-            null,
-            null,
+            new SessionContext(52, null, null),
             comparabilityIssues,
         );
 
-        return Container.get(VoiceTabPresenter).getView(report);
+        return Container.get(VoiceTabPresenter).getView(report, history);
     }
 }

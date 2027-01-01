@@ -32,14 +32,8 @@ export interface GlobalActivityBarProps {
 }
 
 /**
- * Presentational / pure component.
- *
- * - Does not read any stores.
- * - Always controlled via props.
- * - Keeps UI isolated and easy to test.
- *
- * Note: we treat an omitted `status` as `ActivityStatus.Ready` (hidden) to
- * avoid accidentally showing the bar when consumers forget to pass a status.
+ * Pure presentational component: reads no store and is controlled through its props.
+ * An omitted `status` counts as `ActivityStatus.Ready`, so the bar stays hidden.
  */
 export function GlobalActivityBar(props: GlobalActivityBarProps): React.JSX.Element {
     const { status: propStatus, message: propMessage, icon: propIcon } = props;

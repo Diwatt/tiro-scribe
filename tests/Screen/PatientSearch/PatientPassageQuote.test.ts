@@ -1,62 +1,94 @@
 import React from 'react';
 import { PatientPassageQuote } from '@/Screen/PatientSearch/PatientPassageQuote';
-import { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
+import { PassageQuote } from '@/ViewModel/PatientSearch/Value/PassageQuote';
+import { PassageSegment } from '@/ViewModel/PatientSearch/Value/PassageSegment';
 
-const LONG = PassageView.NB_COLLAPSED_LINES + 1;
-
-const render = (nbLines: number | null, isOpen = false) => {
-    const setNbLines = jest.fn();
-    const setIsOpen = jest.fn();
-    jest.spyOn(React, 'useState')
-        .mockImplementationOnce(() => [nbLines, setNbLines])
-        .mockImplementationOnce(() => [isOpen, setIsOpen]);
-    const fragment = PatientPassageQuote({ quote: 'words' }) as unknown as {
-        props: { children: [{ props: Record<string, unknown> }, { props: Record<string, unknown> } | null] };
-    };
-    const [text, readMore] = fragment.props.children;
-
-    return { text: text.props, readMore: readMore?.props ?? null, setNbLines, setIsOpen };
-};
+type Node = { type: unknown; props: Record<string, unknown> };
 
 jest.mock('@/Localization', () => ({
     useLocalization: () => ({ LL: { subjectSearch: { readMore: () => 'Read more' } } }),
 }));
 
+const collapsedSegments = (): PassageSegment[] => [
+    new PassageSegment('…son nom, ', false),
+    new PassageSegment('Marc', true),
+    new PassageSegment(' ', false),
+    new PassageSegment('Aurèle', true),
+    new PassageSegment(' est venu…', false),
+];
+
+const fullSegments = (): PassageSegment[] => [
+    new PassageSegment('Voici son nom, ', false),
+    new PassageSegment('Marc', true),
+    new PassageSegment(' ', false),
+    new PassageSegment('Aurèle', true),
+    new PassageSegment(' est venu trois fois.', false),
+];
+
+const quoteOf = (hasMore: boolean): PassageQuote => new PassageQuote(collapsedSegments(), fullSegments(), hasMore);
+
+const render = (quote: PassageQuote, isOpen = false) => {
+    const setIsOpen = jest.fn();
+    jest.spyOn(React, 'useState').mockImplementationOnce(() => [isOpen, setIsOpen]);
+    const fragment = PatientPassageQuote({ quote }) as unknown as {
+        props: { children: [Node, Node | null] };
+    };
+    const [text, readMore] = fragment.props.children;
+
+    return { text, readMore, setIsOpen };
+};
+
+const childrenOf = (node: Node): Array<string | Node> => node.props.children as Array<string | Node>;
+
+const textOf = (node: Node): string =>
+    childrenOf(node)
+        .map((child) => (typeof child === 'string' ? child : String((child as Node).props.children)))
+        .join('');
+
+const boldTextsOf = (node: Node): string[] =>
+    childrenOf(node)
+        .filter((child): child is Node => typeof child !== 'string')
+        .map((child) => String(child.props.children));
+
 describe('PatientPassageQuote', () => {
     afterEach(() => jest.restoreAllMocks());
 
-    it('measures the whole quote on the first layout only', () => {
-        const event = { nativeEvent: { lines: [{}, {}] } };
-        const first = render(null);
-        (first.text.onTextLayout as (value: unknown) => void)(event);
-        const next = render(2);
-        (next.text.onTextLayout as (value: unknown) => void)(event);
+    it('renders the visible window with the matched words in bold', () => {
+        const { text } = render(quoteOf(true));
 
-        expect(first.text.numberOfLines).toBeUndefined();
-        expect(first.setNbLines).toHaveBeenCalledWith(2);
-        expect(next.setNbLines).not.toHaveBeenCalled();
+        expect(textOf(text)).toBe('…son nom, Marc Aurèle est venu…');
+        expect(boldTextsOf(text)).toEqual(['Marc', 'Aurèle']);
     });
 
-    it('shows a short quote whole', () => {
-        const { text, readMore } = render(PassageView.NB_COLLAPSED_LINES);
+    it('keeps the bold style on the matched segments only', () => {
+        const { text } = render(quoteOf(true));
+        const styles = childrenOf(text)
+            .filter((child): child is Node => typeof child !== 'string')
+            .map((child) => child.props.style as { fontWeight?: string });
 
-        expect(text.numberOfLines).toBeUndefined();
-        expect(readMore).toBeNull();
+        expect(styles).toEqual([{ fontWeight: '700' }, { fontWeight: '700' }]);
     });
 
-    it('cuts a long quote until the reader asks for the rest', () => {
-        const { text, readMore, setIsOpen } = render(LONG);
+    it('offers the read-more action on a windowed quote and opens it', () => {
+        const { readMore, setIsOpen } = render(quoteOf(true));
 
-        (readMore?.onPress as () => void)();
+        (readMore?.props.onPress as () => void)();
 
-        expect(text.numberOfLines).toBe(PassageView.NB_COLLAPSED_LINES);
         expect(setIsOpen).toHaveBeenCalledWith(true);
     });
 
-    it('shows a long quote whole once opened', () => {
-        const { text, readMore } = render(LONG, true);
+    it('shows the whole passage with its matched words once opened', () => {
+        const { text, readMore } = render(quoteOf(true), true);
 
-        expect(text.numberOfLines).toBeUndefined();
+        expect(textOf(text)).toBe('Voici son nom, Marc Aurèle est venu trois fois.');
+        expect(boldTextsOf(text)).toEqual(['Marc', 'Aurèle']);
+        expect(readMore).toBeNull();
+    });
+
+    it('shows a short quote whole without any read-more action', () => {
+        const { text, readMore } = render(quoteOf(false));
+
+        expect(boldTextsOf(text)).toEqual(['Marc', 'Aurèle']);
         expect(readMore).toBeNull();
     });
 });

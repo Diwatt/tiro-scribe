@@ -12,6 +12,8 @@
 
 import { PipelineException } from '@/Exception';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
+import { AudioCutterTuning } from '../../../src/Pipeline/Cut/Value/AudioCutterTuning';
+import { VoicingThreshold } from '../../../src/Pipeline/Cut/Value/VoicingThreshold';
 import { CutPhraseBuilder } from '../../../src/Pipeline/Cut/CutPhraseBuilder';
 import { AudioPhrase } from '../../../src/Pipeline/Cut/AudioPhrase';
 import { AudioPhraseSplitPointFinder } from '../../../src/Pipeline/Cut/AudioPhraseSplitPointFinder';
@@ -23,7 +25,15 @@ const SEGMENT_MS = 32;
 const VOICED = 0.9;
 const SILENT = 0.05;
 const POLICY = AudioCutterPolicy.createForAsr(30000);
-const SMALL_MAX_POLICY = new AudioCutterPolicy(640, 96, 64, 512, 960, 64, 0.5, 0.35, 1);
+const SMALL_MAX_POLICY = new AudioCutterPolicy(
+    640,
+    96,
+    64,
+    512,
+    64,
+    new AudioCutterTuning(960, 0, 64),
+    new VoicingThreshold(0.5, 0.35, 1),
+);
 
 const makeRun = (policy: AudioCutterPolicy = POLICY): AudioPhrase =>
     new AudioPhrase(

@@ -10,6 +10,7 @@ In call order.
 | File | Role |
 |---|---|
 | `PipelineBootstrapper` | The cold start: measures the recordings a crash left interrupted, gives every encounter its queue rows and replays the steps stamped with an outdated model version. Throws on failure, the caller decides how the app survives a failed boot. |
+| `BootTuning` | The device tuning of the cold start: restores the learned duty-cycle profile into the throttle, then journals the boot on the hardware it runs on. An unreadable profile leaves the neutral start in place. |
 | `InterruptedRecordingRecoverer` | The boot-time handling of a session a crash cut short: reads what the encrypted file actually carries, moves the encounter to `ToProcess` with the interruption signal, and leaves a still-live capture alone. |
 | `StepGraph` | The declared step graph: which step serves a key, the creation order, which steps a model-version change resets. Validated at construction — a duplicate key, a missing dependency or a cycle fail before anything is scheduled. |
 | `StepQueue` | Creates the `QueueItem` of every registered step for an encounter, idempotently, and backfills existing encounters so a step added later gets its item too. The execution mode comes from the injected `ProcessingProfile`. |
@@ -28,8 +29,9 @@ Data with their own small rules, no I/O, no orchestration.
 |---|---|
 | Step job | `ReservedStepJob` (the step job reserved on the queue and ready for the throttle call), `ActivityStepJob` (the step job running at the moment), `FinishedStepJob` (the last step job run to its end) |
 | Wait | `ActivityWait` (the throttle's reason, the resume condition, the planned duration) |
-| Publication | `PipelineActivityReading` (+ `ActivityPhase`: idle, processing, waiting, paused) |
-| Encounter view | `EncounterProcessingStatus` (+ `…Kind`, derived from the queue items), `EncounterProgress` (how far the background processing went) |
+| Publication | `PipelineActivityReading` (+ `ActivityPhase`: idle, processing, waiting, paused), `ProcessingPublication` (the activity and the finished-step announcer the orchestration publishes to) |
+| Encounter view | `EncounterProcessingStatus` (+ `…Kind`, derived from the queue items), `EncounterProgress` (how far the background processing went), `TranscriptionCoverage` (the speech turns and summary blocks the persisted transcription already carries), `EncounterDurationForecast` (the per-step duration forecast of one encounter), `EncounterStorage` (the encounter rows, queue rows and audio files a pass works on) |
+| Signals | `ProcessingSignal` (the recording status, the model installation announcer and the app state observer the lifecycle subscribes to), `BackgroundGrantAccounting` (the lease coordinator, the clock and the journal of the granted background periods) |
 | Configuration | `ProcessingProfile` (the execution mode written on every `QueueItem`) |
 
 ## Not here

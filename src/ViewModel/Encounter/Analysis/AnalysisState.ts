@@ -15,6 +15,7 @@ import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
 import { AnalysisLoader } from './AnalysisLoader';
 import { AnalysisPresenter } from './AnalysisPresenter';
+import { PipelineWatchCollection } from './Value/PipelineWatchCollection';
 import type { AnalysisView } from './Value/AnalysisView';
 import type { LoadedAnalysis } from './Value/LoadedAnalysis';
 
@@ -41,9 +42,7 @@ export class AnalysisState {
         private readonly encounterRepository: EncounterRepository,
         private readonly loader: AnalysisLoader,
         private readonly presenter: AnalysisPresenter,
-        private readonly queueState: QueueState,
-        private readonly pipelineActivity: PipelineActivity,
-        private readonly pipelineLifecycle: PipelineLifecycle,
+        private readonly pipeline: PipelineWatchCollection,
         private readonly patientListState: PatientListState,
     ) {
         this.view$ = this.loadState.load$;
@@ -67,7 +66,7 @@ export class AnalysisState {
     }
 
     public async assignToSuggestedPatient(): Promise<void> {
-        const closestPatientId = this.analyzed?.patientConfirmation?.closest?.patientId ?? null;
+        const closestPatientId = this.analyzed?.attachedSubject.confirmation?.closest?.patientId ?? null;
         if (closestPatientId === null) {
             return;
         }
@@ -103,7 +102,7 @@ export class AnalysisState {
     }
 
     public getAssignablePatients(): PatientRowView[] {
-        const provisionalPatientId = this.analyzed?.patientConfirmation?.provisionalPatientId ?? null;
+        const provisionalPatientId = this.analyzed?.attachedSubject.confirmation?.provisionalPatientId ?? null;
         const query = this.query$.get().trim().toLocaleLowerCase();
 
         return this.patientListState.patients$
@@ -146,7 +145,7 @@ export class AnalysisState {
     }
 
     public async openSelector(): Promise<void> {
-        if (this.analyzed?.patientConfirmation == null) {
+        if (this.analyzed?.attachedSubject.confirmation == null) {
             return;
         }
         this.isSelectorOpen$.set(true);
@@ -166,9 +165,9 @@ export class AnalysisState {
     }
 
     private listenForUpdates(): void {
-        this.stopQueueSubscription = this.queueState.queue$.onChange(() => this.publish());
-        this.stopActivitySubscription = this.pipelineActivity.subscribe(() => this.publish());
-        this.stopProcessingSubscription = this.pipelineLifecycle.onProcessingFinished(() => void this.refresh());
+        this.stopQueueSubscription = this.pipeline.queue.queue$.onChange(() => this.publish());
+        this.stopActivitySubscription = this.pipeline.activity.subscribe(() => this.publish());
+        this.stopProcessingSubscription = this.pipeline.lifecycle.onProcessingFinished(() => void this.refresh());
     }
 
     private publish(): void {
@@ -177,7 +176,7 @@ export class AnalysisState {
             return;
         }
         this.loadState.showReady(
-            this.presenter.getView(analyzed, this.queueState.queue$.get(), this.pipelineActivity.getReading()),
+            this.presenter.getView(analyzed, this.pipeline.queue.queue$.get(), this.pipeline.activity.getReading()),
         );
     }
 
@@ -222,9 +221,11 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(AnalysisLoader),
             Container.get(AnalysisPresenter),
-            Container.get(QueueState),
-            Container.get(PipelineActivity),
-            Container.get(PipelineLifecycle),
+            new PipelineWatchCollection(
+                Container.get(QueueState),
+                Container.get(PipelineActivity),
+                Container.get(PipelineLifecycle),
+            ),
             Container.get(PatientListState),
         ),
 );

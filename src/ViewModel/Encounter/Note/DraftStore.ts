@@ -1,39 +1,30 @@
 import { Container } from '@/Core/Container';
+import { EncounterNoteRepository } from '@/Repository';
 
-/*
- * ==========================================================================
- * TODO(data) - THE NOTES ARE NOT SAVED (DESIGN.md 2.9, frame F6)
- * --------------------------------------------------------------------------
- * Missing: a note entity (one per encounter), its repository and migration
- * in the encrypted database, and its deletion with the encounter.
- * Until then the text lives in memory and is gone when the app closes: the
- * screen says so and the row is shown in development builds only.
- * To plug: replace the map below by the repository, make isPersisted()
- * answer true, then open the row to every build. Never log the text.
- * ==========================================================================
+/**
+ * DraftStore - the therapist's notes of each encounter, one free text per
+ * encounter in the encrypted database. Every write goes to disk at once; the
+ * text is never logged.
  */
-
-/** DraftStore - the therapist's notes of each encounter, one free text per encounter. */
 export class DraftStore {
-    private readonly textByEncounterId = new Map<string, string>();
+    public constructor(private readonly repository: EncounterNoteRepository) {}
 
     /** Adds one line at the end; the existing text is never rewritten. */
-    public appendLine(encounterUuid: string, line: string): void {
-        const text = this.getText(encounterUuid).trimEnd();
-        this.setText(encounterUuid, text === '' ? line : `${text}\n${line}`);
+    public async appendLine(encounterUuid: string, line: string): Promise<void> {
+        const text = (await this.getText(encounterUuid)).trimEnd();
+
+        await this.setText(encounterUuid, text === '' ? line : `${text}\n${line}`);
     }
 
-    public getText(encounterUuid: string): string {
-        return this.textByEncounterId.get(encounterUuid) ?? '';
+    public async getText(encounterUuid: string): Promise<string> {
+        const note = await this.repository.findByEncounter(encounterUuid);
+
+        return note?.getText() ?? '';
     }
 
-    public isPersisted(): boolean {
-        return false;
-    }
-
-    public setText(encounterUuid: string, text: string): void {
-        this.textByEncounterId.set(encounterUuid, text);
+    public async setText(encounterUuid: string, text: string): Promise<void> {
+        await this.repository.saveText(encounterUuid, text);
     }
 }
 
-Container.register(DraftStore, () => new DraftStore());
+Container.register(DraftStore, () => new DraftStore(Container.get(EncounterNoteRepository)));

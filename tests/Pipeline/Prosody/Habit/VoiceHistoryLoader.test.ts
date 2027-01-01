@@ -12,12 +12,17 @@ import {
     EncounterComparability,
     EncounterComparabilityIssue,
     EncounterProsodyMeasurement,
+    EncounterTimeline,
     HabitStatus,
     MeasureHabitComparator,
+    MeasureProvenance,
     PatientHabitHistoryLoader,
+    ProsodyAggregate,
     ProsodyMeasureKind,
     ProsodyStep,
     ProsodyTrack,
+    ProsodyTrackSet,
+    TurnCoverage,
     VoiceHistoryLoader,
 } from '@/Pipeline';
 import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
@@ -53,22 +58,26 @@ const readingOf = (
     } = {},
 ): EncounterProsodyMeasurement =>
     new EncounterProsodyMeasurement(
-        overrides.values ?? new Map([[ProsodyMeasureKind.ArticulationRate, marker]]),
+        new ProsodyAggregate(
+            overrides.values ?? new Map([[ProsodyMeasureKind.ArticulationRate, marker]]),
+            null,
+        ),
         [],
-        overrides.spokenMs ?? 300_000,
-        overrides.nbPatientTurns ?? 20,
-        overrides.nbVoicedPatientTurns ?? 20,
-        0,
+        new EncounterTimeline(600_000, overrides.spokenMs ?? 300_000),
+        new TurnCoverage(
+            overrides.nbPatientTurns ?? 20,
+            overrides.nbVoicedPatientTurns ?? 20,
+            0,
+            overrides.hasSufficientVoicedCoverage ?? true,
+        ),
+        new MeasureProvenance(
+            overrides.dspVersion ?? ProsodyStep.DSP_VERSION,
+            overrides.modelVersion ?? '1.0.0',
+            overrides.signalToNoiseDb === undefined ? 20 : overrides.signalToNoiseDb,
+            overrides.deviceModel ?? 'Pixel 10a',
+        ),
+        new ProsodyTrackSet(new ProsodyTrack([], 0, 1), new ProsodyTrack([], 0, 1), new ProsodyTrack([], 0, 1)),
         null,
-        overrides.hasSufficientVoicedCoverage ?? true,
-        overrides.dspVersion ?? ProsodyStep.DSP_VERSION,
-        overrides.modelVersion ?? '1.0.0',
-        new ProsodyTrack([], 0, 1),
-        new ProsodyTrack([], 0, 1),
-        new ProsodyTrack([], 0, 1),
-        600_000,
-        overrides.signalToNoiseDb === undefined ? 20 : overrides.signalToNoiseDb,
-        overrides.deviceModel ?? 'Pixel 10a',
     );
 
 const defaultQualitiesOf = (

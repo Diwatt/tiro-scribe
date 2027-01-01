@@ -26,6 +26,8 @@ import { StorageFootprint } from '@/Service/Value/StorageFootprint';
 import type { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { SettingsPresenter } from '@/ViewModel/Settings/SettingsPresenter';
 import { SettingsState } from '@/ViewModel/Settings/SettingsState';
+import { SourceCollection } from '@/ViewModel/Settings/Value/SourceCollection';
+import { VaultKeyCollection } from '@/ViewModel/Start/Value/VaultKeyCollection';
 
 const display = new SettingsFormatter(new Localization());
 
@@ -76,18 +78,22 @@ const makeState = (sources: Sources = {}) => {
     const state = new SettingsState(
         { isScenarioMode: false } as unknown as AppConfig,
         appRouter,
-        { findCurrent: jest.fn().mockResolvedValue(sources.therapist), persist: jest.fn() } as unknown as TherapistRepository,
-        keyfile as unknown as DatabaseKeyfileStore,
-        {
-            measure:
-                storageFootprint instanceof Error
-                    ? jest.fn().mockRejectedValue(storageFootprint)
-                    : jest.fn().mockResolvedValue(storageFootprint),
-        } as unknown as StorageFootprintReader,
-        queueItemRepository,
+        new SourceCollection(
+            { findCurrent: jest.fn().mockResolvedValue(sources.therapist), persist: jest.fn() } as unknown as TherapistRepository,
+            queueItemRepository,
+            {
+                measure:
+                    storageFootprint instanceof Error
+                        ? jest.fn().mockRejectedValue(storageFootprint)
+                        : jest.fn().mockResolvedValue(storageFootprint),
+            } as unknown as StorageFootprintReader,
+        ),
         logger,
-        keyEncryption as unknown as DatabaseKeyCipher,
-        biometricKeyVault as unknown as BiometricKeyVault,
+        new VaultKeyCollection(
+            keyfile as unknown as DatabaseKeyfileStore,
+            keyEncryption as unknown as DatabaseKeyCipher,
+            biometricKeyVault as unknown as BiometricKeyVault,
+        ),
         localization,
         presenter,
     );
@@ -166,7 +172,7 @@ describe('SettingsState.load', () => {
 
     it('logs a failed therapist read', async () => {
         const { state, logger } = makeState();
-        (state as unknown as { therapistRepository: { findCurrent: jest.Mock } }).therapistRepository.findCurrent.mockRejectedValue(
+        (state as unknown as { sources: { therapist: { findCurrent: jest.Mock } } }).sources.therapist.findCurrent.mockRejectedValue(
             new Error('locked'),
         );
 
@@ -177,7 +183,7 @@ describe('SettingsState.load', () => {
 
     it('logs an unreadable keyfile', async () => {
         const { state, logger } = makeState();
-        (state as unknown as { databaseKeyfile: { read: jest.Mock } }).databaseKeyfile.read.mockRejectedValue(
+        (state as unknown as { vaultKeys: { keyfile: { read: jest.Mock } } }).vaultKeys.keyfile.read.mockRejectedValue(
             new Error('invalid keyfile'),
         );
 

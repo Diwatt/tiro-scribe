@@ -1,16 +1,12 @@
 import type { DeviceMemory } from './DeviceMemory';
+import { PowerReading } from './PowerReading';
+import { ThermalReading } from './ThermalReading';
 import { ThermalStatus } from './ThermalStatus';
 
 /**
- * DeviceState - one reading of the phone signals the throttle consumes:
- * thermal status and headroom, the memory reading, charging and power saver,
- * the battery level, the recording state. thermalHeadroom is normalized (0 =
- * cool, 1.0 = the SEVERE threshold); isThermalHeadroomMeasured tells a
- * measured value (Android API 31+) from a level-derived estimate (iOS, or an
- * Android estimator that answered NaN) - thermal rules only trust the
- * measured one. batteryLevel is 0-1 and null where the platform could not
- * answer; memory is null where the module could not answer - unknown readings
- * never block.
+ * DeviceState - one reading of the phone signals the throttle consumes: the
+ * thermal reading, the power reading, the memory and the recording state.
+ * Unknown readings are null and never block.
  */
 export class DeviceState {
     /** Measured headroom past this normalized level engages strain (downgrade).
@@ -27,16 +23,35 @@ export class DeviceState {
         ThermalStatus.Shutdown,
     ];
 
+    public readonly batteryLevel: number | null;
+    public readonly isCharging: boolean;
+    public readonly isPowerSaverActive: boolean;
+    public readonly isRecordingInProgress: boolean;
+    public readonly isThermalHeadroomMeasured: boolean;
+    public readonly memory: DeviceMemory | null;
+    public readonly thermalHeadroom: number | null;
+    public readonly thermalStatus: ThermalStatus;
+
+    private readonly powerReading: PowerReading;
+    private readonly thermalReading: ThermalReading;
+
     public constructor(
-        public readonly thermalStatus: ThermalStatus,
-        public readonly thermalHeadroom: number | null,
-        public readonly isThermalHeadroomMeasured: boolean,
-        public readonly isRecordingInProgress: boolean,
-        public readonly isCharging: boolean,
-        public readonly isPowerSaverActive: boolean,
-        public readonly batteryLevel: number | null,
-        public readonly memory: DeviceMemory | null,
-    ) {}
+        thermalReading: ThermalReading,
+        powerReading: PowerReading,
+        isRecordingInProgress: boolean,
+        memory: DeviceMemory | null,
+    ) {
+        this.thermalReading = thermalReading;
+        this.powerReading = powerReading;
+        this.isRecordingInProgress = isRecordingInProgress;
+        this.memory = memory;
+        this.thermalStatus = thermalReading.thermalStatus;
+        this.thermalHeadroom = thermalReading.thermalHeadroom;
+        this.isThermalHeadroomMeasured = thermalReading.isThermalHeadroomMeasured;
+        this.isCharging = powerReading.isCharging;
+        this.isPowerSaverActive = powerReading.isPowerSaverActive;
+        this.batteryLevel = powerReading.batteryLevel;
+    }
 
     /** The available RAM in megabytes, rounded: null where the platform
      * could not answer. */
@@ -51,7 +66,7 @@ export class DeviceState {
     /** The reading where every signal is unknown: a failed read answers this
      * instead of breaking the close-out. */
     public static unknown(): DeviceState {
-        return new DeviceState(ThermalStatus.Unknown, null, false, false, false, false, null, null);
+        return new DeviceState(ThermalReading.unknown(), PowerReading.unknown(), false, null);
     }
 
     public isThermalSevereOrWorse(): boolean {
@@ -91,31 +106,18 @@ export class DeviceState {
     /** The same reading with one simulated signal: the bench overrides a value,
      * everything else stays measured. */
     public withBatteryLevel(batteryLevel: number | null): DeviceState {
-        return this.cloneWith(this.thermalStatus, this.isCharging, batteryLevel);
+        return this.cloneWith(this.thermalReading, this.powerReading.withBatteryLevel(batteryLevel));
     }
 
     public withCharging(isCharging: boolean): DeviceState {
-        return this.cloneWith(this.thermalStatus, isCharging, this.batteryLevel);
+        return this.cloneWith(this.thermalReading, this.powerReading.withCharging(isCharging));
     }
 
     public withThermalStatus(thermalStatus: ThermalStatus): DeviceState {
-        return this.cloneWith(thermalStatus, this.isCharging, this.batteryLevel);
+        return this.cloneWith(this.thermalReading.withThermalStatus(thermalStatus), this.powerReading);
     }
 
-    private cloneWith(
-        thermalStatus: ThermalStatus,
-        isCharging: boolean,
-        batteryLevel: number | null,
-    ): DeviceState {
-        return new DeviceState(
-            thermalStatus,
-            this.thermalHeadroom,
-            this.isThermalHeadroomMeasured,
-            this.isRecordingInProgress,
-            isCharging,
-            this.isPowerSaverActive,
-            batteryLevel,
-            this.memory,
-        );
+    private cloneWith(thermalReading: ThermalReading, powerReading: PowerReading): DeviceState {
+        return new DeviceState(thermalReading, powerReading, this.isRecordingInProgress, this.memory);
     }
 }

@@ -23,6 +23,7 @@ import { IngestProgress } from '@/Scenario/Value/IngestProgress';
 import { IngestResult } from '@/Scenario/Value/IngestResult';
 import { Pack } from '@/Scenario/Value/Pack';
 import { ScenarioState } from '@/ViewModel/Scenario/ScenarioState';
+import { PackStorage } from '@/ViewModel/Scenario/Value/PackStorage';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
 import type { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
 import { type ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
@@ -79,7 +80,7 @@ const makeState = (
         }),
     };
     const packLocation = { getDirectoryPath: jest.fn(() => '/sdcard/Android/data/com.tiroscribe.app/files/scenario') };
-    const journal = { read: jest.fn(async () => new Set(options.ingested ?? [])) };
+    const journal = { getSessionIds: jest.fn(async () => new Set(options.ingested ?? [])) };
     const ingestor = {
         pause: jest.fn(),
         resume: jest.fn(),
@@ -121,13 +122,15 @@ const makeState = (
     };
     const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
     const state = new ScenarioState(
-        packReader as unknown as PackReader,
-        packLocation as unknown as PackLocation,
-        journal as unknown as IngestJournal,
+        new PackStorage(
+            packReader as unknown as PackReader,
+            packLocation as unknown as PackLocation,
+            journal as unknown as IngestJournal,
+            runEraser as unknown as RunEraser,
+        ),
         ingestor as unknown as Ingestor,
         therapistEnroller as unknown as TherapistEnroller,
         formatter,
-        runEraser as unknown as RunEraser,
         logger,
     );
 
@@ -150,8 +153,8 @@ describe('ScenarioState', () => {
         await harness.state.load();
 
         const view = viewOf(harness.state);
-        expect(view?.missingPackTitle).toBe(LL.scenario.missingPackTitle());
-        expect(view?.missingPackBody).toContain('/sdcard/Android/data/com.tiroscribe.app/files/scenario');
+        expect(view?.missingPack.title).toBe(LL.scenario.missingPackTitle());
+        expect(view?.missingPack.body).toContain('/sdcard/Android/data/com.tiroscribe.app/files/scenario');
     });
 
     it('shows the pack guests, their journal state and the practitioner line once loaded', async () => {
@@ -172,8 +175,8 @@ describe('ScenarioState', () => {
         await harness.state.load();
 
         const view = viewOf(harness.state);
-        expect(view?.missingPackTitle).toBe(LL.scenario.missingPackTitle());
-        expect(view?.failureLabel).toContain('broken manifest');
+        expect(view?.missingPack.title).toBe(LL.scenario.missingPackTitle());
+        expect(view?.control.failureLabel).toContain('broken manifest');
     });
 
     it('enrolls the therapist voice from the pack sample when the pack loads', async () => {
@@ -275,7 +278,7 @@ describe('ScenarioState', () => {
             LL.scenario.progressSession({ guest: 'Invité 1', index: 1, total: 2 }),
         );
         const view = viewOf(harness.state);
-        expect(view?.noticeLabel).toBe(LL.scenario.doneNotice());
+        expect(view?.control.noticeLabel).toBe(LL.scenario.doneNotice());
         expect(view?.progress).toBeNull();
     });
 
@@ -296,9 +299,9 @@ describe('ScenarioState', () => {
         await harness.state.ingestAll();
 
         const view = viewOf(harness.state);
-        expect(view?.failureLabel).toContain('disk full');
+        expect(view?.control.failureLabel).toContain('disk full');
         expect(view?.progress).toBeNull();
-        expect(view?.pauseActionLabel).toBeNull();
+        expect(view?.control.pauseActionLabel).toBeNull();
     });
 
     it('pauses at the session boundary and restarts the same request on resume', async () => {
@@ -306,7 +309,7 @@ describe('ScenarioState', () => {
         await harness.state.load();
         await harness.state.ingestGuest('guest-1');
 
-        expect(viewOf(harness.state).pauseActionLabel).toBe(LL.scenario.resume());
+        expect(viewOf(harness.state).control.pauseActionLabel).toBe(LL.scenario.resume());
 
         await harness.state.togglePause();
 
@@ -336,7 +339,7 @@ describe('ScenarioState', () => {
     it('clears the scenario data and reads the pack again', async () => {
         const harness = makeState({ ingested: ['g1-s1'] });
         await harness.state.load();
-        harness.journal.read.mockResolvedValue(new Set());
+        harness.journal.getSessionIds.mockResolvedValue(new Set());
 
         await harness.state.resetData();
 
@@ -350,7 +353,7 @@ describe('ScenarioState', () => {
 
         await harness.state.resetData();
 
-        expect(viewOf(harness.state).failureLabel).toContain('disk busy');
+        expect(viewOf(harness.state).control.failureLabel).toContain('disk busy');
     });
 
     it('ignores a reset while a session runs', async () => {
@@ -386,6 +389,6 @@ describe('ScenarioState', () => {
 
         await harness.state.enrollTherapist();
 
-        expect(viewOf(harness.state).failureLabel).toContain('too short');
+        expect(viewOf(harness.state).control.failureLabel).toContain('too short');
     });
 });

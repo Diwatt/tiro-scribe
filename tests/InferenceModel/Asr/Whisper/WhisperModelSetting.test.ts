@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AsrException } from '@/Exception';
-import { WhisperModelSetting } from '@/InferenceModel/Asr';
+import { TokenRuleSetting, WhisperModelSetting } from '@/InferenceModel/Asr';
 
 const MODEL_DIR = path.join(__dirname, '..', '..', '..', '..', 'fixtures-local', 'models', 'whisper-large-v3-turbo');
 
@@ -15,14 +15,14 @@ describeWithModelAssets(WhisperModelSetting, () => {
     it('reads the turbo model ids from its own generation config and added tokens', () => {
         const tokens = WhisperModelSetting.fromAssets(readJson('generation_config.json'), readJson('added_tokens.json'));
 
-        expect(tokens.eosId).toBe(50257);
+        expect(tokens.tokenRule.eosId).toBe(50257);
         expect(tokens.sotId).toBe(50258);
-        expect(tokens.noTimestampsId).toBe(50364);
-        expect(tokens.timestampBeginId).toBe(50365);
-        expect(tokens.suppressTokens.length).toBeGreaterThanOrEqual(80);
-        expect(tokens.suppressTokens).toContain(50258);
-        expect(tokens.beginSuppressTokens).toEqual([220, 50257]);
-        expect(tokens.maxInitialTimestampIndex).toBe(50);
+        expect(tokens.tokenRule.noTimestampsId).toBe(50364);
+        expect(tokens.tokenRule.timestampBeginId).toBe(50365);
+        expect(tokens.tokenRule.suppressTokens.length).toBeGreaterThanOrEqual(80);
+        expect(tokens.tokenRule.suppressTokens).toContain(50258);
+        expect(tokens.tokenRule.beginSuppressTokens).toEqual([220, 50257]);
+        expect(tokens.tokenRule.maxInitialTimestampIndex).toBe(50);
         expect(tokens.getLanguageTokenId('fr')).toBe(50265);
         expect(tokens.transcribeTaskId).toBe(50360);
     });
@@ -56,7 +56,12 @@ describeWithModelAssets(WhisperModelSetting, () => {
 
 describe(WhisperModelSetting, () => {
     it('builds the native token rule from the model ids and suppression lists', () => {
-        const settings = new WhisperModelSetting(50257, 50258, 50364, 50365, [1, 2], [220], 50, { fr: 50265 }, 50360);
+        const settings = new WhisperModelSetting(
+            new TokenRuleSetting(50257, 50364, 50365, 50, [1, 2], [220]),
+            50258,
+            { fr: 50265 },
+            50360,
+        );
 
         const rule = settings.buildTokenRule();
 

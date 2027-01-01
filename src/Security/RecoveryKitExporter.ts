@@ -18,11 +18,7 @@ export class RecoveryKitExporter {
         await Clipboard.setStringAsync(recoveryCode);
     }
 
-    /**
-     * Generates a PDF from the recovery code and writes it to a temp file.
-     * @returns File URI of the generated PDF.
-     * @throws On print failure.
-     */
+    /** Writes a temp PDF of the recovery code and returns its URI; throws on print failure. */
     public async generatePdf(recoveryCode: string): Promise<string> {
         const html = this.buildHtml(recoveryCode);
         const { uri } = await Print.printToFileAsync({ html });
@@ -30,10 +26,7 @@ export class RecoveryKitExporter {
         return uri;
     }
 
-    /**
-     * Opens the OS share sheet for the given file URI.
-     * @throws If sharing is not available on this device.
-     */
+    /** Opens the OS share sheet for the file URI; throws when sharing is unavailable. */
     public async share(uri: string): Promise<void> {
         const canShare = await Sharing.isAvailableAsync();
         if (!canShare) {

@@ -16,11 +16,11 @@ export class ParakeetContractReader {
         jointProgram: ExecuTorchProgram,
         setting: ParakeetUltraSetting,
     ): ParakeetModelContract {
-        const encoderInputShape = [1, setting.melWindowFrames, setting.numMelBins];
-        const encoderOutputShape = [1, setting.nbEncoderFrames, setting.decoderHiddenSize];
-        const hiddenStateShape = [setting.numDecoderLayers, 1, setting.decoderHiddenSize];
-        const predictionShape = [1, 1, setting.decoderHiddenSize];
-        const jointOutputShape = [1, 1, setting.vocabSize + setting.nbDurationClasses];
+        const encoderInputShape = [1, setting.geometry.melWindowFrames, setting.geometry.numMelBins];
+        const encoderOutputShape = [1, setting.geometry.nbEncoderFrames, setting.geometry.decoderHiddenSize];
+        const hiddenStateShape = [setting.geometry.numDecoderLayers, 1, setting.geometry.decoderHiddenSize];
+        const predictionShape = [1, 1, setting.geometry.decoderHiddenSize];
+        const jointOutputShape = [1, 1, setting.decoding.vocabSize + setting.decoding.nbDurationClasses];
 
         this.expectTensor(encoderProgram, 'input', 0, 'float32', encoderInputShape);
         this.expectTensor(encoderProgram, 'output', 0, 'float32', encoderOutputShape);
@@ -50,7 +50,7 @@ export class ParakeetContractReader {
         dtype: ExecuTorchDType,
         shape: readonly number[],
     ): void {
-        const schema = direction === 'input' ? program.inputSchema : program.outputSchema;
+        const schema = direction === 'input' ? program.schemas.inputSchema : program.schemas.outputSchema;
         const label = `${ParakeetModelContract.FORWARD_METHOD} ${direction} ${index}`;
         const parameter = this.getTensor(schema, index, program.path, label);
         if (parameter.getDtype() !== dtype) {

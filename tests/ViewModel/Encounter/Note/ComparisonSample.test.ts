@@ -1,10 +1,10 @@
-import { SpeechTurn } from '@/Entity';
+import { SpeakerAttribution, SpeechTurn } from '@/Entity';
 import { Localization } from '@/Localization';
 import { ComparisonSample } from '@/ViewModel/Encounter/Note/ComparisonSample';
 
 const sample = new ComparisonSample(new Localization());
 const turn = (text: string, startMs: number, speaker = 'patient'): SpeechTurn =>
-    new SpeechTurn(`turn-${startMs}`, startMs, startMs + 1_000, text, speaker, 1);
+    new SpeechTurn(`turn-${startMs}`, startMs, startMs + 1_000, text, 1, new SpeakerAttribution(speaker));
 
 const TURNS = [
     turn('A question asked by the therapist', 0, SpeechTurn.THERAPIST_SPEAKER_LABEL),

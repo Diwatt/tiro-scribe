@@ -7,10 +7,8 @@ import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import type { IntegrityChecker } from '@/InferenceModel/Installation/IntegrityChecker';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
-import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ModelDownloadQueue } from '@/InferenceModel/Installation/ModelDownloadQueue';
 import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
-import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
 import { observable } from '@legendapp/state';
 
 const CAPABILITY = 'vad';
@@ -46,8 +44,12 @@ describe('Downloader', () => {
         hasAllFiles: jest.Mock;
         erase: jest.Mock;
     };
-    let checksums: { verify: jest.Mock };
-    let queueManager: { getActiveDownload: jest.Mock; add: jest.Mock; getOrCreateDownload: jest.Mock };
+    let queueManager: {
+        getActiveDownload: jest.Mock;
+        add: jest.Mock;
+        getOrCreateDownload: jest.Mock;
+        createCompletedDownload: jest.Mock;
+    };
     let configResolver: {
         findInstalled: jest.Mock;
         getLanguage: jest.Mock;
@@ -71,8 +73,6 @@ describe('Downloader', () => {
             configResolver as unknown as ModelConfigResolver,
             integrity as unknown as IntegrityChecker,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
-            { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationAnnouncer,
-            checksums as unknown as ChecksumVerifier,
         );
     };
 
@@ -87,7 +87,6 @@ describe('Downloader', () => {
             hasAllFiles: jest.fn(() => false),
             erase: jest.fn(),
         };
-        checksums = { verify: jest.fn() };
         state$ = observable<DownloadState>(DownloadState.Downloading);
         configResolver = {
             findInstalled: jest.fn(async () => null),
@@ -103,6 +102,14 @@ describe('Downloader', () => {
             getActiveDownload: jest.fn(() => undefined),
             add: jest.fn(async () => ({}) as never),
             getOrCreateDownload: jest.fn(),
+            createCompletedDownload: jest.fn(
+                (downloadConfig: ModelConfig) =>
+                    ({
+                        config: downloadConfig,
+                        state$: observable<DownloadState>(DownloadState.Completed),
+                        getState: (): DownloadState => DownloadState.Completed,
+                    }) as unknown as ModelDownload,
+            ),
         };
     });
 
@@ -114,6 +121,7 @@ describe('Downloader', () => {
             await flushPromises();
 
             expect(download.getState()).toBe(DownloadState.Completed);
+            expect(queueManager.createCompletedDownload).toHaveBeenCalledWith(config);
             expect(configResolver.resolveOverNetwork).not.toHaveBeenCalled();
             expect(queueManager.add).not.toHaveBeenCalled();
         });
@@ -133,6 +141,7 @@ describe('Downloader', () => {
             const download = await makeDownloader().download(CAPABILITY);
 
             expect(download.getState()).toBe(DownloadState.Completed);
+            expect(queueManager.createCompletedDownload).toHaveBeenCalledWith(config);
             expect(configResolver.markAsInstalled).toHaveBeenCalledWith(config, undefined);
             expect(queueManager.add).not.toHaveBeenCalled();
         });

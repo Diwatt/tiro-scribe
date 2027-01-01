@@ -4,7 +4,6 @@ import { Localization } from '@/Localization';
 import type {
     EvolutionSearchResult,
     PatientIndexPreparation,
-    TranscriptSearchHit,
     TranscriptSearchResult,
 } from '@/Retrieval';
 import { PatientFormatter } from '../Wording/PatientFormatter';
@@ -62,13 +61,14 @@ export class PatientSearchPresenter {
         passages: TranscriptSearchResult,
         evolution: EvolutionSearchResult | null,
         encountersById: ReadonlyMap<string, Encounter>,
-        openedHitsByEncounterId: ReadonlyMap<string, readonly TranscriptSearchHit[]>,
+        expandedEncounterIds: ReadonlySet<string>,
+        query = '',
     ): ResultsView {
         return new ResultsView(
-            this.passageFormatter.getPassagesView(passages, encountersById),
+            this.passageFormatter.getPassagesView(passages, encountersById, query),
             evolution === null
                 ? null
-                : this.evolutionFormatter.getEvolutionView(evolution, encountersById, openedHitsByEncounterId),
+                : this.evolutionFormatter.getEvolutionView(evolution, encountersById, expandedEncounterIds, query),
         );
     }
 

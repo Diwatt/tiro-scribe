@@ -12,10 +12,9 @@ import { ReservedStepJob } from './Value/ReservedStepJob';
 
 /**
  * StepJobReserver - reserves the next ready job of a pass: scans the
- * processable candidates, refreshes each seed cursor from the step
- * contract before judging readiness (the live pass publishes its cursor
- * while the item already exists), completes the ones without upstream
- * work, and marks the first ready one Running.
+ * processable candidates, refreshes each seed cursor from the step contract
+ * before judging readiness, completes the ones without upstream work, and marks
+ * the first ready one Running.
  */
 export class StepJobReserver {
     public constructor(

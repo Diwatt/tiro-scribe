@@ -32,7 +32,7 @@ export function VoiceChangeExplanation({
 }: Props): React.JSX.Element {
     const hasHistory = historyMeasure != null && historyMeasure.getPlottedPoints().length > 0;
     const { LL } = useLocalization();
-    const marks = change.recent.map((mark) => {
+    const marks = change.recent.marks.map((mark) => {
         if (mark === RecentMark.OutOfRange) {
             return RecentStripMark.OutOfRange;
         }
@@ -48,13 +48,13 @@ export function VoiceChangeExplanation({
             </Pressable>
             <View style={STYLES.heading}>
                 <Text style={STYLES.title} accessibilityRole="header">
-                    {change.title}
+                    {change.heading.title}
                 </Text>
                 <View style={STYLES.figureLine}>
                     <VoiceFigure figure={change.figure} isLarge />
                     <VoiceGapScale gap={change.gap} isLarge />
                 </View>
-                <Text style={STYLES.sentence}>{change.todaySentence}</Text>
+                <Text style={STYLES.sentence}>{change.explanation.todaySentence}</Text>
             </View>
             {hasHistory && historyMeasure != null ? (
                 <Panel>
@@ -64,26 +64,26 @@ export function VoiceChangeExplanation({
                         label={LL.voiceHistory.chartLabel({ name: historyMeasure.name })}
                         height={120}
                     />
-                    {historyMeasure.habitRangeLabel !== null ? (
-                        <Text style={STYLES.body}>{historyMeasure.habitRangeLabel}</Text>
+                    {historyMeasure.habit.rangeLabel !== null ? (
+                        <Text style={STYLES.body}>{historyMeasure.habit.rangeLabel}</Text>
                     ) : null}
-                    <Text style={STYLES.body}>{change.recentSince}</Text>
+                    <Text style={STYLES.body}>{change.recent.since}</Text>
                 </Panel>
-            ) : change.recent.length > 0 ? (
+            ) : change.recent.marks.length > 0 ? (
                 <Panel>
                     <Text style={STYLES.cardTitle}>{LL.voiceTab.recentTitle()}</Text>
-                    <RecentStrip marks={marks} label={change.recentLabel} />
-                    <Text style={STYLES.body}>{change.recentSince}</Text>
+                    <RecentStrip marks={marks} label={change.recent.label} />
+                    <Text style={STYLES.body}>{change.recent.since}</Text>
                 </Panel>
             ) : null}
-            {change.moments === null ? null : (
-                <VoiceMomentPanel moments={change.moments} onOpenTranscript={onOpenTranscript} />
+            {change.explanation.moments === null ? null : (
+                <VoiceMomentPanel moments={change.explanation.moments} onOpenTranscript={onOpenTranscript} />
             )}
             <View style={STYLES.definition}>
                 <Text style={STYLES.definitionTitle}>{LL.voiceTab.definitionTitle()}</Text>
-                <Text style={STYLES.body}>{change.definition}</Text>
+                <Text style={STYLES.body}>{change.explanation.definition}</Text>
             </View>
-            <VoiceTechnicalFigures rows={change.technicalRows} />
+            <VoiceTechnicalFigures rows={change.explanation.technicalRows} />
             <VoiceHistoryLink onPress={onOpenHistory} />
             <Text style={STYLES.footnote}>{LL.voiceTab.disclaimer()}</Text>
         </View>

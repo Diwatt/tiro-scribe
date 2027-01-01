@@ -11,12 +11,9 @@ export interface DevOverlayCardProps {
 }
 
 /**
- * DevOverlayCard - the expanded overlay panel: the phone grid (charger,
- * battery, thermal, power saver, memory, recording) above the processing
- * grid (phase, the running job and its elapsed time, what the pipeline waits
- * for, the pace, the last finished job, the ready-now count and the queue
- * counters). A one-second tick re-renders the elapsed times and the wait
- * countdowns between pipeline publishes. Every value carries a stable testID.
+ * The expanded overlay panel: the phone grid above the processing grid, both refreshed by a
+ * one-second tick that re-renders elapsed times and wait countdowns between pipeline publishes.
+ * Every value carries a stable testID.
  */
 export function DevOverlayCard({ reading, onCollapse }: DevOverlayCardProps): React.JSX.Element {
     const [nowMs, setNowMs] = React.useState(() => Date.now());
@@ -49,12 +46,12 @@ export function DevOverlayCard({ reading, onCollapse }: DevOverlayCardProps): Re
                 <Text style={STYLES.section}>
                     Phone
                 </Text>
-                <OverlayValue testID="overlay-charging" label="Charging" value={reading.device.isCharging ? 'yes' : 'no'} />
+                <OverlayValue testID="overlay-charging" label="Charging" value={reading.device.live.isCharging ? 'yes' : 'no'} />
                 <OverlayValue testID="overlay-battery" label="Battery" value={reading.getBatteryLabel()} />
                 <OverlayValue
                     testID="overlay-thermal"
                     label="Thermal"
-                    value={`${reading.getThermalLabel()}${reading.device.thermalHeadroom == null ? '' : ` (${reading.device.thermalHeadroom.toFixed(2)})`}`}
+                    value={`${reading.getThermalLabel()}${reading.device.live.thermalHeadroom == null ? '' : ` (${reading.device.live.thermalHeadroom.toFixed(2)})`}`}
                 />
                 <OverlayValue
                     testID="overlay-power-saver"

@@ -3,12 +3,8 @@ import { AsrException } from '@/Exception';
 
 /**
  * WhisperTokenDecoder - byte-level BPE decoder of an exported Whisper model,
- * read from its own files (vocab.json + added_tokens.json) instead of a
- * borrowed vocabulary: Whisper encodes text as raw UTF-8 bytes (GPT-2 byte
- * alphabet), so accented French survives where a SentencePiece vocabulary
- * mangles it. Added tokens (specials, language tags, timestamps) decode to
- * nothing — the decode loop consumes them itself. Encoding stays unused: the
- * transcribe prompt is pure special-token ids.
+ * read from its own vocab.json and added_tokens.json: Whisper encodes text as
+ * raw UTF-8 bytes, so accented French survives. Added tokens decode to nothing.
  */
 export class WhisperTokenDecoder {
     private static readonly VOCAB_SCHEMA = z.record(z.string(), z.number());

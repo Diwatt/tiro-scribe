@@ -1,11 +1,10 @@
 import { Lock } from 'lucide-react-native';
 import type React from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { NavigationBar, PillButton, ScreenFrame, Tag, Text } from '@/Components';
+import { NavigationBar, PillButton, ScreenFrame, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
-import { Tone } from '@/theme/Tone';
 import { Typeface } from '@/theme/Typeface';
 import { TypeScale } from '@/theme/TypeScale';
 import type { DraftView } from '@/ViewModel/Encounter/Note/Value/DraftView';
@@ -27,14 +26,13 @@ export function DraftScreen({ view, text, onChangeText, onCompare, onBack }: Pro
             <NavigationBar
                 backLabel={LL.encounterScreen.tabSummary()}
                 onBack={onBack}
-                trailing={<Text style={STYLES.saved}>{view.savedLabel}</Text>}
+                trailing={<Text style={STYLES.saved}>{LL.encounterNote.saved()}</Text>}
             />
             <View style={STYLES.heading}>
                 <Text style={TypeScale.TITLE} accessibilityRole="header">
                     {LL.encounterNote.title()}
                 </Text>
                 <Text style={STYLES.subtitle}>{view.subtitle}</Text>
-                {view.isSample ? <Tag label={LL.sampleContent.tag()} tone={Tone.Pending} /> : null}
             </View>
             <TextInput
                 value={text}
@@ -47,10 +45,17 @@ export function DraftScreen({ view, text, onChangeText, onCompare, onBack }: Pro
                 placeholderTextColor={PaperInk.TEXT_MUTED}
                 style={[STYLES.box, Typeface.resolve(STYLES.input)]}
             />
-            <PillButton label={LL.encounterNote.compare()} height={50} isDisabled={text.trim() === ''} onPress={onCompare} />
+            {view.hasComparison ? (
+                <PillButton
+                    label={LL.encounterNote.compare()}
+                    height={50}
+                    isDisabled={text.trim() === ''}
+                    onPress={onCompare}
+                />
+            ) : null}
             <View style={STYLES.foot}>
                 <Lock size={14} color={PaperInk.TEXT_MUTED} strokeWidth={2.2} />
-                <Text style={STYLES.footnote}>{view.footnote}</Text>
+                <Text style={STYLES.footnote}>{LL.encounterNote.footnote()}</Text>
             </View>
         </ScreenFrame>
     );

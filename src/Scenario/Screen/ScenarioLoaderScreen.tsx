@@ -36,52 +36,63 @@ export function ScenarioLoaderScreen(props: Props): React.JSX.Element {
             <NavigationBar backLabel={LL.shell.back()} onBack={props.onBack} />
             <View style={STYLES.heading}>
                 <Text style={[TypeScale.TITLE, STYLES.title]} accessibilityRole="header">
-                    {view.title}
+                    {view.heading.title}
                 </Text>
-                <Text style={TypeScale.CAPTION}>{view.subtitle}</Text>
+                <Text style={TypeScale.CAPTION}>{view.heading.subtitle}</Text>
             </View>
-            {view.missingPackTitle === null || view.missingPackBody === null ? null : (
+            {view.missingPack.isShown() ? (
                 <Panel isTonal style={STYLES.panel}>
-                    <Text style={STYLES.panelTitle}>{view.missingPackTitle}</Text>
-                    <Text style={STYLES.panelBody}>{view.missingPackBody}</Text>
+                    <Text style={STYLES.panelTitle}>{view.missingPack.title}</Text>
+                    <Text style={STYLES.panelBody}>{view.missingPack.body}</Text>
                     <Text style={STYLES.command}>{view.installCommand}</Text>
-                    <PillButton label={view.reloadLabel} kind={ButtonKind.Outline} isCompact onPress={props.onReload} />
+                    <PillButton
+                        label={view.control.reloadLabel}
+                        kind={ButtonKind.Outline}
+                        isCompact
+                        onPress={props.onReload}
+                    />
                 </Panel>
-            )}
+            ) : null}
             {view.therapist === null ? null : (
                 <ScenarioTherapistRow
                     view={view.therapist}
-                    isDisabled={view.isRunning}
+                    isDisabled={view.control.isRunning}
                     onEnroll={props.onEnrollTherapist}
                 />
             )}
-            {view.failureLabel === null ? null : <Text style={STYLES.failure}>{view.failureLabel}</Text>}
+            {view.control.failureLabel === null ? null : (
+                <Text style={STYLES.failure}>{view.control.failureLabel}</Text>
+            )}
             {view.progress === null ? null : <ScenarioProgressCard view={view.progress} />}
-            {view.noticeLabel === null ? null : <Text style={STYLES.notice}>{view.noticeLabel}</Text>}
-            {view.pauseActionLabel === null ? null : (
-                <PillButton label={view.pauseActionLabel} kind={ButtonKind.Outline} onPress={props.onTogglePause} />
+            {view.control.noticeLabel === null ? null : <Text style={STYLES.notice}>{view.control.noticeLabel}</Text>}
+            {view.control.pauseActionLabel === null ? null : (
+                <PillButton label={view.control.pauseActionLabel} kind={ButtonKind.Outline} onPress={props.onTogglePause} />
             )}
             <GroupedList>
                 {view.guests.map((guest) => (
                     <ScenarioGuestRow
                         key={guest.id}
                         guest={guest}
-                        isDisabled={view.isRunning}
+                        isDisabled={view.control.isRunning}
                         onIngest={props.onIngestGuest}
                     />
                 ))}
             </GroupedList>
-            {view.ingestAllLabel === null ? null : (
-                <PillButton label={view.ingestAllLabel} isDisabled={view.isRunning} onPress={props.onIngestAll} />
+            {view.control.ingestAllLabel === null ? null : (
+                <PillButton
+                    label={view.control.ingestAllLabel}
+                    isDisabled={view.control.isRunning}
+                    onPress={props.onIngestAll}
+                />
             )}
             <PillButton
-                label={view.resetLabel}
+                label={view.control.resetLabel}
                 kind={ButtonKind.Outline}
-                isDisabled={view.isRunning}
+                isDisabled={view.control.isRunning}
                 onPress={props.onResetData}
             />
-            <Text style={STYLES.note}>{view.note}</Text>
-            {view.missingPackTitle === null ? <Text style={STYLES.command}>{view.installCommand}</Text> : null}
+            <Text style={STYLES.note}>{view.heading.note}</Text>
+            {view.missingPack.title === null ? <Text style={STYLES.command}>{view.installCommand}</Text> : null}
         </ScreenFrame>
     );
 }

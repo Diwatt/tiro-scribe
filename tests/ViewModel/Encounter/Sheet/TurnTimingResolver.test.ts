@@ -1,4 +1,4 @@
-import { SpeechTurn } from '@/Entity';
+import { SpeakerAttribution, SpeechTurn } from '@/Entity';
 import { TurnCueKind } from '@/ViewModel/Encounter/Sheet/Value/TurnCue';
 import { TurnTiming } from '@/ViewModel/Encounter/Sheet/Value/TurnTiming';
 import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolver';
@@ -6,7 +6,7 @@ import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolv
 const resolver = new TurnTimingResolver();
 
 const makeTurn = (id: string, speakerLabel: string, startTime: number, endTime: number): SpeechTurn =>
-    new SpeechTurn(id, startTime, endTime, 'text', speakerLabel, 0.9);
+    new SpeechTurn(id, startTime, endTime, 'text', 0.9, new SpeakerAttribution(speakerLabel));
 
 const cueOf = (turns: SpeechTurn[], id: string) => resolver.resolve(turns).get(id)?.cue ?? null;
 

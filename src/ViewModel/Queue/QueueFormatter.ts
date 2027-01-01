@@ -5,32 +5,23 @@ import type { EncounterProgress, EncounterReadiness, WaitReason } from '@/Pipeli
 import type { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import type { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
 import { EncounterHeadingFormatter } from '../Wording/EncounterHeadingFormatter';
-import { AnalysisStageBuilder } from './AnalysisStageBuilder';
-import type { AnalysisStage } from './Value/AnalysisStage';
-import { AnalysisStageStatus } from './Value/AnalysisStageStatus';
 import { QueuedEncounterView } from './Value/QueuedEncounterView';
 import { QueueBannerView, QueueStatusKind } from './Value/QueueBannerView';
-import { RunningEncounterView } from './Value/RunningEncounterView';
 import { WaitReasonCategory } from './Value/WaitReasonCategory';
 import { WaitReasonClassifier } from './WaitReasonClassifier';
 
 /**
  * QueueFormatter – the transcription queue's presentation: it translates the
- * queued encounters and their step progress into the home tile and the
- * queue screen models. The pipeline steps fold into the stages the
- * therapist reads: voice detection and its segment plan read as one stage.
+ * queued encounters and their step progress into the home tiles and the
+ * waiting screen models.
  */
 export class QueueFormatter {
     public static readonly CHARGER_REASONS: readonly WaitReason[] = WaitReasonClassifier.CHARGER_REASONS;
     public static readonly COOLING_REASONS: readonly WaitReason[] = WaitReasonClassifier.COOLING_REASONS;
 
-    /** The stages in pipeline order, each one the steps it folds. */
-    public static readonly STAGE_STEPS: ReadonlyArray<readonly StepKey[]> = AnalysisStageBuilder.STAGE_STEPS;
-
     public constructor(
         private readonly localization: Localization,
         private readonly headingFormatter: EncounterHeadingFormatter,
-        private readonly stageBuilder: AnalysisStageBuilder,
     ) {}
 
     /** Which encounter the home tile is about: its date and its duration. */
@@ -39,28 +30,6 @@ export class QueueFormatter {
         const title = this.headingFormatter.getTitle(encounter.getCreatedAt());
 
         return `${title} · ${this.headingFormatter.getDuration(encounter.getTotalDuration())}`;
-    }
-
-    public getRunningEncounter(queuedEncounter: QueuedEncounterProgress, isWaitingForRetry: boolean): RunningEncounterView {
-        const stages = this.stageBuilder.getStages(queuedEncounter.progress, queuedEncounter.runningStep);
-        const runningStageSteps = QueueFormatter.STAGE_STEPS.find(
-            (steps) => queuedEncounter.runningStep !== null && steps.includes(queuedEncounter.runningStep),
-        );
-        const runningProgress =
-            runningStageSteps === undefined
-                ? 0
-                : (this.stageBuilder.getStageRatio(queuedEncounter.progress, runningStageSteps) ?? 0);
-        const readiness = queuedEncounter.readiness;
-
-        return RunningEncounterView.create(
-            this.headingFormatter.getTitle(queuedEncounter.encounter.getCreatedAt()),
-            this.headingFormatter.getDuration(queuedEncounter.encounter.getTotalDuration()),
-            this.getRunningEncounterDetail(stages, runningProgress, isWaitingForRetry),
-            stages,
-            runningProgress,
-            readiness.isReadable,
-            readiness.isAnalysisComplete ? null : this.getRemainingLabel(readiness),
-        );
     }
 
     /** The home running tile's title: a held queue reads as paused whatever the
@@ -124,23 +93,18 @@ export class QueueFormatter {
         );
     }
 
-    /** The running card's detail line: the retry wording inside a failed-pass
-     * backoff, the running stage and its percent, or the resume wording. */
-    private getRunningEncounterDetail(
-        stages: readonly AnalysisStage[],
-        runningProgress: number,
-        isWaitingForRetry: boolean,
-    ): string {
+    /** Why the waiting encounters wait, null when none does; an advancing pass means they come next. */
+    public getWaitingStatus(queueContent: QueueContent, isCharging: boolean): QueueBannerView | null {
+        if (queueContent.waiting.length === 0) {
+            return null;
+        }
+        const status = this.getStatus(queueContent, isCharging);
+        if (status === null || !status.isActive()) {
+            return status;
+        }
         const queue = this.localization.getLL().queue;
-        if (isWaitingForRetry) {
-            return queue.retryWait();
-        }
-        const runningStage = stages.find((stage) => stage.state === AnalysisStageStatus.Running);
-        if (runningStage === undefined) {
-            return queue.resumes();
-        }
 
-        return queue.runningDetail({ stage: runningStage.title, percent: Math.round(runningProgress * 100) });
+        return new QueueBannerView(QueueStatusKind.Queued, queue.afterRunning(), queue.queuedDetail());
     }
 
     /** A readable waiting encounter says what remains instead of a plain pending;
@@ -181,6 +145,5 @@ Container.register(
         new QueueFormatter(
             Container.get(Localization),
             Container.get(EncounterHeadingFormatter),
-            Container.get(AnalysisStageBuilder),
         ),
 );

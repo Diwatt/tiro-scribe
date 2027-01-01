@@ -40,7 +40,7 @@ function NoteComparisonRoute(): React.JSX.Element {
                 <ComparisonScreen
                     view={view}
                     onOpen={(startMs) => state.openEncounterAt(startMs)}
-                    onAdd={(startMs) => state.addToNotes(startMs)}
+                    onAdd={(startMs) => void state.addToNotes(startMs)}
                     onRetry={() => void state.retry()}
                     onBack={() => state.goBack()}
                 />

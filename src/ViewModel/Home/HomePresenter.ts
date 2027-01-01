@@ -10,6 +10,7 @@ import { HomeScreenView } from './Value/HomeScreenView';
 import { HomePatientCard } from './Value/HomePatientCard';
 import type { LoadedHome } from './Value/LoadedHome';
 import type { LoadedHomePatientCard } from './Value/LoadedHomePatientCard';
+import { QueuePanelView } from './Value/QueuePanelView';
 
 /** HomePresenter - the home screen's wording: it assembles the formatter output
  * and the loaded facts into the one view the screen renders. */
@@ -60,11 +61,13 @@ export class HomePresenter {
             this.homeFormatter.getDateLabel(loaded.nowMs),
             loaded.recent,
             this.getSubjectCard(loaded.patientCard),
-            runningPercent,
-            this.queueFormatter.getRunningTitle(queueContent, loaded.isCharging),
-            runningDetail,
-            queueContent.waiting.length,
-            loaded.isCharging,
+            new QueuePanelView(
+                queueContent.waiting.length,
+                loaded.isCharging,
+                runningPercent,
+                this.queueFormatter.getRunningTitle(queueContent, loaded.isCharging),
+                runningDetail,
+            ),
             this.homeFormatter.getDownloadPanel(loaded.installSummary),
             this.homeFormatter.getRecordHero(loaded.installSummary, freeSpace),
         );

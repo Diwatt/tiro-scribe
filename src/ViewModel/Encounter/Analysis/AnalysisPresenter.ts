@@ -81,7 +81,7 @@ export class AnalysisPresenter {
     }
 
     private getConfirmation(analyzed: LoadedAnalysis): AnalysisConfirmation | null {
-        const confirmation = analyzed.patientConfirmation;
+        const confirmation = analyzed.attachedSubject.confirmation;
         if (confirmation === null) {
             return null;
         }
@@ -101,6 +101,24 @@ export class AnalysisPresenter {
         }
 
         return queueContent.waiting.find((entry) => entry.encounter.getUuid() === encounterUuid) ?? null;
+    }
+
+    /** The running stage and its percent, null between two stages. */
+    private getRunningDetail(running: QueuedEncounterProgress | null): string | null {
+        const runningStep = running?.runningStep ?? null;
+        if (running === null || runningStep === null) {
+            return null;
+        }
+        const steps = AnalysisStageBuilder.STAGE_STEPS.find((stageSteps) => stageSteps.includes(runningStep));
+        if (steps === undefined) {
+            return null;
+        }
+        const ratio = this.stageBuilder.getStageRatio(running.progress, steps) ?? 0;
+
+        return this.localization.getLL().queue.runningDetail({
+            stage: this.stageBuilder.getStageTitle(runningStep),
+            percent: Math.round(ratio * 100),
+        });
     }
 
     private getSpeakersDetail(analyzed: LoadedAnalysis): string {
@@ -169,24 +187,25 @@ export class AnalysisPresenter {
         if (waitReason !== null || !isRunning) {
             return new AnalysisStatus(AnalysisStatusKind.Waiting, queue.queued(), queue.queuedDetail());
         }
+        const runningDetail = this.getRunningDetail(queueContent.running);
 
         return isCharging
-            ? new AnalysisStatus(AnalysisStatusKind.Active, queue.charging())
-            : new AnalysisStatus(AnalysisStatusKind.Active, queue.activeOnBattery());
+            ? new AnalysisStatus(AnalysisStatusKind.Active, queue.charging(), runningDetail)
+            : new AnalysisStatus(AnalysisStatusKind.Active, queue.activeOnBattery(), runningDetail);
     }
 
     private getSubjectStage(analyzed: LoadedAnalysis): AnalysisStage {
         const analysis = this.localization.getLL().analysis;
-        if (analyzed.patientConfirmation !== null) {
+        if (analyzed.attachedSubject.confirmation !== null) {
             return new AnalysisStage(analysis.recognition(), analysis.recognitionAsk(), AnalysisStageStatus.Ask);
         }
-        if (analyzed.subject === null) {
+        if (analyzed.attachedSubject.subject === null) {
             return new AnalysisStage(analysis.recognition(), '', AnalysisStageStatus.Todo);
         }
 
         return new AnalysisStage(
             analysis.recognition(),
-            this.patientFormatter.getSubjectName(analyzed.subject),
+            this.patientFormatter.getSubjectName(analyzed.attachedSubject.subject),
             AnalysisStageStatus.Done,
         );
     }

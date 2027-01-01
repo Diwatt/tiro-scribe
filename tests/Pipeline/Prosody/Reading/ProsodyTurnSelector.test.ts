@@ -5,6 +5,8 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { ProsodyMeasurePolicy, ProsodyTurnRoute, ProsodyTurnSelector } from '@/Pipeline';
 
 const turnOf = (
@@ -13,7 +15,7 @@ const turnOf = (
     speakerConfidence: number | null,
     startTime = 0,
     endTime = 1_000,
-): SpeechTurn => new SpeechTurn(id, startTime, endTime, 'texte', speakerLabel, 0.9, 'fr', speakerConfidence, 0);
+): SpeechTurn => new SpeechTurn(id, startTime, endTime, 'texte', 0.9, new SpeakerAttribution(speakerLabel, speakerConfidence), new AsrOrigin('fr', 0));
 
 describe('ProsodyTurnSelector', () => {
     const selector = (): ProsodyTurnSelector => new ProsodyTurnSelector(ProsodyMeasurePolicy.default());

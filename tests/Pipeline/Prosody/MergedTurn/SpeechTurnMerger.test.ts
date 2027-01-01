@@ -5,13 +5,15 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { ProsodyTurnSelection, SpeechTurnMerger } from '@/Pipeline';
 
 const retainedTurnOf = (id: string, startTime: number, endTime: number, speakerLabel: string): SpeechTurn =>
-    new SpeechTurn(id, startTime, endTime, 'texte', speakerLabel, 0.9, 'fr', 1, 0);
+    new SpeechTurn(id, startTime, endTime, 'texte', 0.9, new SpeakerAttribution(speakerLabel, 1), new AsrOrigin('fr', 0));
 
 const excludedTurnOf = (id: string, startTime: number, endTime: number, speakerLabel: string): SpeechTurn =>
-    new SpeechTurn(id, startTime, endTime, 'texte', speakerLabel, 0.9, 'fr', 0.4, 0);
+    new SpeechTurn(id, startTime, endTime, 'texte', 0.9, new SpeakerAttribution(speakerLabel, 0.4), new AsrOrigin('fr', 0));
 
 describe('SpeechTurnMerger', () => {
     const merger = (): SpeechTurnMerger => new SpeechTurnMerger();

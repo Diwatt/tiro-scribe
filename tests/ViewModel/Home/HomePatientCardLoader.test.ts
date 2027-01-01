@@ -8,7 +8,7 @@ jest.mock('@/Core/Container', () => ({
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
-import { Encounter, EncounterSummary, NamedPatient, NumberedPatient, Patient, SpeechTurn, Transcription } from '@/Entity';
+import { Encounter, EncounterSummary, NamedPatient, NumberedPatient, Patient, SpeakerAttribution, SpeechTurn, Transcription } from '@/Entity';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
 import { PatientRepository as PatientRepositoryClass } from '@/Repository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
@@ -129,7 +129,7 @@ describe('HomePatientCardLoader', () => {
             transcriptions: {
                 'enc-prov': new Transcription({
                     encounterId: 'enc-prov',
-                    speechTurns: [new SpeechTurn('turn-0', 0, 1_200, 'Opening words.', 'patient', 0.9)],
+                    speechTurns: [new SpeechTurn('turn-0', 0, 1_200, 'Opening words.', 0.9, new SpeakerAttribution('patient'))],
                 }),
             },
         });
@@ -236,33 +236,63 @@ describe('HomePatientCardLoader', () => {
         expect((await loader.load())?.kind).toBe(HomePatientCardKind.NewVoice);
     });
 
-    it('offers the soft card on the first subject once its first summary is complete', async () => {
+    it('offers the soft card on the first subject with its newest encounter and summary line', async () => {
         const firstEncounter = makeEncounter('enc-first', CONFIRMED_FIRST.uuid, '2026-11-01T10:30:00Z');
         const newerEncounter = makeEncounter('enc-first-newer', CONFIRMED_FIRST.uuid, '2026-11-20T10:30:00Z');
         const loader = makeLoader({
             patients: [CONFIRMED_FIRST],
             encountersNewestFirst: [newerEncounter, firstEncounter],
             encounterByPatient: [newerEncounter, firstEncounter],
-            summaries: { 'enc-first': makeSummary('enc-first', 'The opening line.\n\nSecond paragraph.') },
+            summaries: { 'enc-first-newer': makeSummary('enc-first-newer', 'The opening line.\n\nSecond paragraph.') },
         });
 
         const card = await loader.load();
 
         expect(card?.kind).toBe(HomePatientCardKind.FirstName);
-        expect(card?.encounter.getUuid()).toBe('enc-first');
+        expect(card?.encounter.getUuid()).toBe('enc-first-newer');
         expect(card?.excerpt).toBe('The opening line.');
     });
 
-    it('hides the soft card while the first summary is not complete', async () => {
+    it('keeps the soft card while the summary is missing, on the transcript excerpt', async () => {
         const firstEncounter = makeEncounter('enc-first', CONFIRMED_FIRST.uuid, '2026-11-01T10:30:00Z');
         const loader = makeLoader({
             patients: [CONFIRMED_FIRST],
             encountersNewestFirst: [firstEncounter],
             encounterByPatient: [firstEncounter],
             summaries: { 'enc-first': makeSummary('enc-first', 'Partial.', false) },
+            transcriptions: {
+                'enc-first': new Transcription({
+                    encounterId: 'enc-first',
+                    speechTurns: [new SpeechTurn('turn-0', 0, 1_200, 'Opening words.', 0.9, new SpeakerAttribution('patient'))],
+                }),
+            },
         });
 
-        expect(await loader.load()).toBeNull();
+        const card = await loader.load();
+
+        expect(card?.kind).toBe(HomePatientCardKind.FirstName);
+        expect(card?.excerpt).toBe('Opening words.');
+    });
+
+    it('prefers the confirmed subject without a label seen most recently', async () => {
+        const older = makeEncounter('enc-older', CONFIRMED_FIRST.uuid, '2026-11-01T10:30:00Z');
+        const newer = makeEncounter('enc-newer', PROVISIONAL.uuid, '2026-11-20T10:30:00Z');
+        const justConfirmed = new Patient({
+            uuid: PROVISIONAL.uuid,
+            createdAt: dayjs.utc('2026-02-01T10:00:00Z'),
+            displayRank: 2,
+            isConfirmed: true,
+        });
+        const loader = makeLoader({
+            patients: [CONFIRMED_FIRST, justConfirmed],
+            encountersNewestFirst: [newer, older],
+            encounterByPatient: [newer, older],
+        });
+
+        const card = await loader.load();
+
+        expect(card?.kind).toBe(HomePatientCardKind.FirstName);
+        expect(card?.encounter.getUuid()).toBe('enc-newer');
     });
 
     it('hides the soft card once the first subject carries a memorable label', async () => {

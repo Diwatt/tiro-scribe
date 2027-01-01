@@ -3,12 +3,10 @@ import { PcmSampleConverter } from '@/Math';
 import { RecordingSampleReader } from './RecordingSampleReader';
 
 /**
- * RecordingReaderCache - the recording reader of one pipeline pass, held
- * open across jobs and tied to ONE encounter: a job of another encounter, or
- * a segment behind the read position, closes the held reader and the next
- * open restarts that encounter's recording from its beginning - the reader
- * never rewinds. The encounter binding lives in this one object, so no caller
- * keeps a reader/key pair coherent by hand.
+ * RecordingReaderCache - the recording reader of one pipeline pass, held open
+ * across jobs and tied to ONE encounter: another encounter, or a segment behind
+ * the read position, closes the held reader. The reader never rewinds, and the
+ * encounter binding lives in this one object.
  */
 export class RecordingReaderCache {
     private reader: RecordingSampleReader | null = null;

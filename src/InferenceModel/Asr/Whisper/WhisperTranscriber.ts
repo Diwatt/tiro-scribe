@@ -1,3 +1,4 @@
+import { TokenGenerationReport } from '../Contract/Value/TokenGenerationReport';
 import { SpeechSegment } from '../Transcript/SpeechSegment';
 import { TailLoopGuard } from './TailLoopGuard';
 import type { TokenGenerationResult } from './Value/TokenGenerationResult';
@@ -30,22 +31,23 @@ export class WhisperTranscriber {
 
         return new WhisperTranscriptionResult(
             segments,
-            generated.nbGeneratedTokens,
-            generated.nbSpecialTokens,
-            generated.nbDecodeSteps,
-            generated.isTruncated || suspectedBreakMs !== null,
-            generated.nbLoopBreaks + (suspectedBreakMs !== null ? 1 : 0),
-            generated.loopBreakMs ?? suspectedBreakMs,
+            new TokenGenerationReport(
+                generated.generation.nbGeneratedTokens,
+                generated.generation.nbSpecialTokens,
+                generated.generation.nbDecodeSteps,
+                generated.generation.isTruncated || suspectedBreakMs !== null,
+                generated.generation.nbLoopBreaks + (suspectedBreakMs !== null ? 1 : 0),
+                generated.generation.loopBreakMs ?? suspectedBreakMs,
+            ),
             generated.tokenIds,
             generated.encodeMs,
             generated.decodeMs,
         );
     }
 
-    /** Cuts the generated tokens into dated segments: text framed by a closed
-     * timestamp pair is one segment; trailing text under an unclosed timestamp
-     * closes at the segment length (nothing is dropped). A broken loop marks
-     * the segment holding the kept pattern with a low confidence. */
+    /** Cuts the generated tokens into dated segments: a closed timestamp pair
+     * frames one, trailing text closes at the segment length, and a broken loop
+     * lowers the confidence of the segment holding the kept pattern. */
     private segmentsFromTokens(
         tokens: readonly number[],
         tokenLogProbs: readonly number[],
@@ -58,11 +60,12 @@ export class WhisperTranscriber {
 
         for (let index = 0; index < tokens.length; index++) {
             const token = tokens[index];
-            if (token === this.modelSettings.eosId) {
+            if (token === this.modelSettings.tokenRule.eosId) {
                 break;
             }
-            if (token !== undefined && token >= this.modelSettings.timestampBeginId) {
-                const endMs = (token - this.modelSettings.timestampBeginId) * WhisperTranscriber.MS_PER_TIMESTAMP;
+            if (token !== undefined && token >= this.modelSettings.tokenRule.timestampBeginId) {
+                const endMs =
+                    (token - this.modelSettings.tokenRule.timestampBeginId) * WhisperTranscriber.MS_PER_TIMESTAMP;
                 this.appendSegment(segments, startMs, endMs, textTokens, textLogProbs, false);
                 startMs = endMs;
                 continue;

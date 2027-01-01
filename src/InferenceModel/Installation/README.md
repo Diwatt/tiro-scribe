@@ -18,7 +18,7 @@ In call order.
 | `ExpoNetworkStateReader` | Reads the connection from expo-network and signals its changes. Unknown or unreadable reads as cellular, so the download asks for the consent instead of bypassing the policy. |
 | `ConfigProvider` | Fetches the remote catalogue: one config by capability, all of them, or their total size. No disk access. |
 | `CatalogueCache` | The local copy of the last working catalogue entry: one versioned JSON per capability and language under `Documents/models/catalogue/`. Format and file I/O live here, like the keyfile store. An absent, corrupt or unknown-version file reads as a miss, a failed write never interrupts the download, and `invalidate` drops an entry the contract rejected. |
-| `ModelDownloadQueue` | Tracks active download sessions: persists queue entries through `ModelDownloadTaskRepository` and caches one download per capability while it runs. |
+| `ModelDownloadQueue` | Tracks active download sessions: persists queue entries through `ModelDownloadTaskRepository` and caches one download per capability while it runs. It also builds the already-completed download an installed bundle answers with, so every download is built from the same collaborators. |
 | `ModelDownload` | Executes one queued download: state and progress tracking, one file at a time through the transfer, verification and promotion, then the install announcement. |
 | `HttpFileTransfer` | Downloads a file into a `.part`, resuming from the bytes already on disk; the caller verifies the part and promotes it, so a corrupted part never becomes the artifact. Streams in bounded chunks. |
 | `ChecksumVerifier` | Verifies the SHA-256 checksum of a downloaded file. |

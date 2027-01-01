@@ -36,14 +36,7 @@ export class Cryptography {
         return combined.toString('base64');
     }
 
-    /**
-     * Derive a deterministic byte sequence from key material.
-     * Uses PBKDF2 + AES-256-CTR as a PRF (pseudorandom function).
-     * @param keyHex - hex-encoded key material
-     * @param salt - additional salt string
-     * @param byteLength - number of bytes to produce
-     * @returns Buffer of deterministic random bytes
-     */
+    /** Deterministic bytes from key material: low-iteration PBKDF2 PRF + AES-256-CTR. */
     public generateDeterministicBytes(keyHex: string, salt: string, byteLength: number): Buffer {
         // PRF, not password hardening: iterations stay low (see PBKDF2_PRF_ITERATIONS)
         const key = QuickCrypto.pbkdf2Sync(keyHex, salt, Cryptography.PBKDF2_PRF_ITERATIONS, Cryptography.KEY_BYTES, 'sha256');
@@ -61,14 +54,8 @@ export class Cryptography {
         return QuickCrypto.createHash('sha256').update(text).digest().toString('hex');
     }
 
-    /** True when the error is a GCM authentication failure (wrong key / tampered
-     * ciphertext), as raised by decipher.final(). Any other error is internal.
-     * Message-based on purpose: the crypto bridge builds its errors outside the
-     * JS realm, so `instanceof Error` is not reliable. Two shapes exist: the
-     * Node-style 'unable to authenticate data' and the quick-crypto native
-     * bridge 'Cipher final failed' (its decipher-final error carries an empty
-     * OpenSSL reason on device); for a well-formed GCM input a failed final is
-     * the tag check failing. */
+    /** Message-based GCM authentication failure check (wrong key or tampered ciphertext);
+     * the bridge raises outside the JS realm, so `instanceof Error` is unreliable. */
     public static isAuthenticationFailure(error: unknown): boolean {
         // The crypto bridge builds its errors outside the JS realm: `instanceof Error` is not reliable.
         const message = (error instanceof Error ? error.message : String(error)).toLowerCase();

@@ -6,18 +6,9 @@ import { TwoVoiceClusterer } from './TwoVoiceClusterer';
 
 /**
  * VoiceSplitter - splits the encounter's phrases across its own voices,
- * determined by the in-session voice space alone, never an absolute
- * threshold. It cuts the normalized phrase voiceprints into the two voices of
- * the encounter over the minimum-variance clusterer and assigns each
- * phrase to the majority voice of its neighbours, so a phrase's speaker is
- * determined by which side of the encounter's own voice space it lands on -
- * robust to the room, the microphone and the voice. Only the phrases whose
- * voicedMs cleared the calibration floor shape the split: a mostly silent phrase (a
- * cut that landed in a pause) carries a voiceprint too diluted to vote. When
- * the two centroids stay too close the encounter carries a single voice
- * (monologue, single-speaker fixture): the split is not forced, every phrase
- * shares the one group. The thresholds come from the DiarizationCalibration the
- * caller passes in; the clustering itself lives in TwoVoiceClusterer.
+ * determined by the in-session voice space alone, never an absolute threshold.
+ * Only the phrases whose voicedMs cleared the calibration floor shape the
+ * split; two centroids too close mean one voice and the split is not forced.
  */
 export class VoiceSplitter {
     /** The normalized mean of the given vectors, null when there is none. */
@@ -117,10 +108,9 @@ export class VoiceSplitter {
         return centroids;
     }
 
-    /** The two-voice clustering guarded by the mono-voice bound: two centroids at
-     * least calibration.monoSpeakerAbove alike mean one voice, not two - the guard
-     * a split of a single voice always falls into (both halves are the same
-     * words). A collapsed split hands back the one all-voice centroid. */
+    /** The two-voice clustering guarded by the mono-voice bound: two centroids
+     * at least calibration.monoSpeakerAbove alike mean one voice, and a
+     * collapsed split hands back the one all-voice centroid. */
     private static determineTwoVoiceCentroidPair(
         eligibleVectors: readonly VoiceprintVector[],
         calibration: DiarizationCalibration,

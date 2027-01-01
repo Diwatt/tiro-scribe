@@ -9,9 +9,14 @@ import {
     EncounterComparability,
     EncounterComparabilityIssue,
     EncounterProsodyMeasurement,
+    EncounterTimeline,
+    MeasureProvenance,
+    ProsodyAggregate,
     ProsodyMeasureKind,
     ProsodyStep,
     ProsodyTrack,
+    ProsodyTrackSet,
+    TurnCoverage,
 } from '@/Pipeline';
 
 const readingOf = (
@@ -26,22 +31,23 @@ const readingOf = (
     } = {},
 ): EncounterProsodyMeasurement =>
     new EncounterProsodyMeasurement(
-        new Map([[ProsodyMeasureKind.ArticulationRate, 4]]),
+        new ProsodyAggregate(new Map([[ProsodyMeasureKind.ArticulationRate, 4]]), null),
         [],
-        overrides.spokenMs ?? 300_000,
-        overrides.nbPatientTurns ?? 200,
-        overrides.nbPatientTurns ?? 200,
-        0,
+        new EncounterTimeline(600_000, overrides.spokenMs ?? 300_000),
+        new TurnCoverage(
+            overrides.nbPatientTurns ?? 200,
+            overrides.nbPatientTurns ?? 200,
+            0,
+            overrides.hasSufficientVoicedCoverage ?? true,
+        ),
+        new MeasureProvenance(
+            overrides.dspVersion ?? ProsodyStep.DSP_VERSION,
+            overrides.modelVersion ?? '1.0.0',
+            overrides.signalToNoiseDb === undefined ? 30 : overrides.signalToNoiseDb,
+            overrides.deviceModel ?? 'iPad8,10',
+        ),
+        new ProsodyTrackSet(new ProsodyTrack([], 0, 1), new ProsodyTrack([], 0, 1), new ProsodyTrack([], 0, 1)),
         null,
-        overrides.hasSufficientVoicedCoverage ?? true,
-        overrides.dspVersion ?? ProsodyStep.DSP_VERSION,
-        overrides.modelVersion ?? '1.0.0',
-        new ProsodyTrack([], 0, 1),
-        new ProsodyTrack([], 0, 1),
-        new ProsodyTrack([], 0, 1),
-        600_000,
-        overrides.signalToNoiseDb === undefined ? 30 : overrides.signalToNoiseDb,
-        overrides.deviceModel ?? 'iPad8,10',
     );
 
 describe('EncounterComparability', () => {
@@ -198,7 +204,7 @@ describe('EncounterComparability', () => {
             readingOf({ dspVersion: 'prosody-dsp@2.1.0' }),
         ];
         for (const candidate of candidates) {
-            const isDisplayedComparable = comparability.getIssues(candidate, current.deviceModel).length === 0;
+            const isDisplayedComparable = comparability.getIssues(candidate, current.provenance.deviceModel).length === 0;
             expect(isDisplayedComparable).toBe(comparability.isComparable(candidate, current));
         }
     });

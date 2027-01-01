@@ -31,6 +31,7 @@ import {
     ParakeetTokenizer,
     InstalledParakeetEngine,
     ParakeetUltraSetting,
+    ProgramLocation,
 } from '@/InferenceModel/Asr';
 import { ParakeetUltraEngine } from '@/InferenceModel/Asr/Parakeet/ParakeetUltraEngine';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
@@ -114,9 +115,7 @@ describe('InstalledParakeetEngine', () => {
             expect.anything(),
             expect.anything(),
             AsrEngineIdentity.fromConfig(CATALOGUE_CONFIG),
-            '/bundle/encoder.pte',
-            '/bundle/decoder.pte',
-            '/bundle/joint.pte',
+            new ProgramLocation('/bundle/encoder.pte', '/bundle/decoder.pte', '/bundle/joint.pte'),
         );
         expect(mockEngine.initialize).toHaveBeenCalled();
         expect(await parakeet.isReady()).toBe(true);

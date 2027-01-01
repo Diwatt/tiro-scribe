@@ -1,12 +1,8 @@
 /**
  * DeviceMemory - the phone's memory reading: what the process could still
- * allocate, the device total, the platform low-RAM classification (reported
- * by Android, estimated on iOS) and the OS memory-pressure flag - whether the
- * device sits close to its low-memory killer line (Android) or jetsam margin
- * (iOS). Every field is concrete: a signal always describes a known reading -
- * when the platform could not answer, the reading is absent (DeviceState
- * .memory is null) and an absent reading never blocks a decision, only a
- * known-pressured one does.
+ * allocate, the device total, the low-RAM classification and the OS
+ * memory-pressure flag (the low-memory killer line on Android, jetsam on iOS).
+ * A signal only describes a known reading; an absent one never blocks.
  */
 export class DeviceMemory {
     public constructor(

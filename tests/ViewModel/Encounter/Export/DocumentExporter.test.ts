@@ -72,7 +72,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import type { AppLogger } from '@/Core/AppLogger';
-import { Encounter, EncounterSummary, SpeechTurn, Transcription } from '@/Entity';
+import { Encounter, EncounterSummary, SpeakerAttribution, SpeechTurn, Transcription } from '@/Entity';
 import { SharingUnavailableException } from '@/Exception';
 import { Localization } from '@/Localization';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
@@ -105,8 +105,8 @@ const makeTranscription = (modelName = 'parakeet-ultra-int8', modelVersion = '8d
         modelName,
         modelVersion,
         speechTurns: [
-            new SpeechTurn('turn-1', 134_000, 135_500, 'How has the week been?', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9),
-            new SpeechTurn('turn-2', 140_000, 142_000, 'Rather better.', 'patient', 0.9),
+            new SpeechTurn('turn-1', 134_000, 135_500, 'How has the week been?', 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL)),
+            new SpeechTurn('turn-2', 140_000, 142_000, 'Rather better.', 0.9, new SpeakerAttribution('patient')),
         ],
     });
 const TRANSCRIPTION = makeTranscription();
@@ -216,7 +216,7 @@ describe('DocumentExporter.getDocumentHtml', () => {
         const options = new ExportRequest(ExportFormat.Pdf, true, false, false);
         const transcription = new Transcription({
             encounterId: ENCOUNTER_UUID,
-            speechTurns: [new SpeechTurn('t', 0, 1_000, 'a < b & c "d"', 'patient', 0.9)],
+            speechTurns: [new SpeechTurn('t', 0, 1_000, 'a < b & c "d"', 0.9, new SpeakerAttribution('patient'))],
         });
 
         const html = exporter.getDocumentHtml(ENCOUNTER, transcription, SUMMARY, options);

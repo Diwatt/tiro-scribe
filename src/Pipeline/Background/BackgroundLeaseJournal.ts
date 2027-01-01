@@ -3,11 +3,9 @@ import type { BackgroundLeaseReport } from './Value/BackgroundLeaseReport';
 
 /**
  * BackgroundLeaseJournal - the granted background-processing period reports
- * closed since the last removal. The lifecycle logs one report per grant
- * period; a run harness (the e2e ScenarioRunner, a bench harness) removes
- * the added reports and turns them into its own metrics, so the period
- * counters survive neither the session nor anything outside it - the same
- * shape as AsrDecodeJournal.
+ * closed since the last removal. A run harness (the e2e ScenarioRunner, a bench
+ * harness) removes the added reports and turns them into its own metrics: the
+ * counters survive neither the session nor anything outside it.
  */
 export class BackgroundLeaseJournal {
     private readonly reports: BackgroundLeaseReport[] = [];

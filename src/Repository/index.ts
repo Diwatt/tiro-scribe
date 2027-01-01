@@ -6,11 +6,11 @@
 
 export { AdaptiveDutyCycleCalibrationRepository } from './AdaptiveDutyCycleCalibrationRepository';
 export { AsrSegmentRepository } from './AsrSegmentRepository';
-
-export { ModelDownloadTaskRepository } from './ModelDownloadTaskRepository';
 export { EncounterAcousticQualityRepository } from './EncounterAcousticQualityRepository';
+export { EncounterNoteRepository } from './EncounterNoteRepository';
 export { EncounterRepository } from './EncounterRepository';
 export { EncounterVadTrackRepository } from './EncounterVadTrackRepository';
+export { ModelDownloadTaskRepository } from './ModelDownloadTaskRepository';
 export { PatientRepository } from './PatientRepository';
 export { QueueItemRepository } from './QueueItemRepository';
 export { SpeechTrackStatementRepository } from './SpeechTrackStatementRepository';

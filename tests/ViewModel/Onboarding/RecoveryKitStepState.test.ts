@@ -19,6 +19,7 @@ import type { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore, Recove
 import type { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import type { AppStartup } from '@/ViewModel/Start/AppStartup';
 import { RecoveryKitStepState } from '@/ViewModel/Onboarding/RecoveryKitStepState';
+import { VaultKeyCollection } from '@/ViewModel/Start/Value/VaultKeyCollection';
 
 const KEYFILE_WITHOUT_BIOMETRY = { version: 1, slots: { password: {}, recovery: {} } };
 const KEYFILE_WITH_BIOMETRY = { version: 1, slots: { password: {}, recovery: {}, biometry: { alias: 'a', encrypted: 'e' } } };
@@ -69,9 +70,11 @@ const makeState = () => {
     const state = new RecoveryKitStepState(
         logger,
         recoveryKit,
-        keyfile as unknown as DatabaseKeyfileStore,
-        keyEncryption as unknown as DatabaseKeyCipher,
-        biometricKeyVault as unknown as BiometricKeyVault,
+        new VaultKeyCollection(
+            keyfile as unknown as DatabaseKeyfileStore,
+            keyEncryption as unknown as DatabaseKeyCipher,
+            biometricKeyVault as unknown as BiometricKeyVault,
+        ),
         globalActivityStatus,
         localization,
         appStartup as unknown as AppStartup,

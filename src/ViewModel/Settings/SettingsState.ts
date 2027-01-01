@@ -15,8 +15,10 @@ import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProf
 import { QueueItemRepository, TherapistRepository } from '@/Repository';
 import { BiometricKeyVault, DatabaseKeyCipher, DatabaseKeyfileStore } from '@/Security';
 import type { StorageFootprint } from '@/Service/Value/StorageFootprint';
+import { VaultKeyCollection } from '@/ViewModel/Start/Value/VaultKeyCollection';
 import { StorageFootprintReader } from '@/Service/StorageFootprintReader';
 import { SettingsPresenter } from './SettingsPresenter';
+import { SourceCollection } from './Value/SourceCollection';
 import { LoadedSettingsProfile } from './Value/LoadedSettingsProfile';
 import type { HomeView } from './Value/HomeView';
 import type { ProfileView } from './Value/ProfileView';
@@ -54,13 +56,9 @@ export class SettingsState {
     public constructor(
         private readonly appConfig: AppConfig,
         private readonly appRouter: AppRouter,
-        private readonly therapistRepository: TherapistRepository,
-        private readonly databaseKeyfile: DatabaseKeyfileStore,
-        private readonly storageFootprintReader: StorageFootprintReader,
-        private readonly queueItemRepository: QueueItemRepository,
+        private readonly sources: SourceCollection,
         private readonly logger: AppLogger,
-        private readonly keyEncryption: DatabaseKeyCipher,
-        private readonly biometricKeyVault: BiometricKeyVault,
+        private readonly vaultKeys: VaultKeyCollection,
         private readonly localization: Localization,
         private readonly presenter: SettingsPresenter,
     ) {
@@ -118,12 +116,12 @@ export class SettingsState {
      * still pending (running ones finish, completed ones stay). */
     public async saveSummaryPrepared(isOn: boolean): Promise<void> {
         try {
-            const therapist = await this.therapistRepository.findCurrent();
+            const therapist = await this.sources.therapist.findCurrent();
             if (therapist == null) {
                 return;
             }
             therapist.setSummaryPrepared(isOn);
-            await this.therapistRepository.persist(therapist);
+            await this.sources.therapist.persist(therapist);
             this.isSummaryPrepared$.set(isOn);
             if (!isOn) {
                 await this.removePendingSummaryItems();
@@ -140,12 +138,12 @@ export class SettingsState {
      * and read, nothing is scheduled. */
     public async saveNotifyWhenReady(isOn: boolean): Promise<void> {
         try {
-            const therapist = await this.therapistRepository.findCurrent();
+            const therapist = await this.sources.therapist.findCurrent();
             if (therapist == null) {
                 return;
             }
             therapist.setNotifyWhenReady(isOn);
-            await this.therapistRepository.persist(therapist);
+            await this.sources.therapist.persist(therapist);
             this.isNotifyWhenReady$.set(isOn);
         } catch (error: unknown) {
             this.logger.warn('[SettingsState] notify preference save failed', {
@@ -158,12 +156,12 @@ export class SettingsState {
      * waiting, so the new timing applies without re-onboarding. */
     public async saveTiming(timing: TranscriptionTiming): Promise<void> {
         try {
-            const therapist = await this.therapistRepository.findCurrent();
+            const therapist = await this.sources.therapist.findCurrent();
             if (therapist == null) {
                 return;
             }
             therapist.setProcessingTiming(timing);
-            await this.therapistRepository.persist(therapist);
+            await this.sources.therapist.persist(therapist);
             this.processingTiming$.set(timing);
             await this.applyTimingToPendingItems(timing);
         } catch (error: unknown) {
@@ -188,41 +186,41 @@ export class SettingsState {
     }
 
     private async applyTimingToPendingItems(timing: TranscriptionTiming): Promise<void> {
-        const pending = await this.queueItemRepository.find({ status: QueueItemStatus.Pending });
-        const failed = await this.queueItemRepository.find({ status: QueueItemStatus.Failed });
+        const pending = await this.sources.queueItem.find({ status: QueueItemStatus.Pending });
+        const failed = await this.sources.queueItem.find({ status: QueueItemStatus.Failed });
         const mode = ProcessingProfile.modeOfTiming(timing);
         for (const item of [...pending, ...failed]) {
             item.setExecutionMode(mode);
         }
-        await this.queueItemRepository.persistMany([...pending, ...failed]);
+        await this.sources.queueItem.persistMany([...pending, ...failed]);
     }
 
     private async disableBiometry(): Promise<void> {
-        const content = await this.databaseKeyfile.read();
+        const content = await this.vaultKeys.keyfile.read();
         const alias = content.slots.biometry?.alias ?? null;
-        await this.databaseKeyfile.write(this.keyEncryption.revokeBiometrySlot(content));
+        await this.vaultKeys.keyfile.write(this.vaultKeys.encryption.revokeBiometrySlot(content));
         if (alias !== null) {
-            await this.biometricKeyVault.delete(alias);
+            await this.vaultKeys.biometricVault.delete(alias);
         }
     }
 
     /** The master password always unlocks the vault; the keyfile's biometry slot adds the device biometrics. */
     private async enableBiometry(): Promise<void> {
         const dbKey = Database.getDatabaseKey();
-        const content = await this.databaseKeyfile.read();
-        const alias = this.keyEncryption.createBiometryAlias();
+        const content = await this.vaultKeys.keyfile.read();
+        const alias = this.vaultKeys.encryption.createBiometryAlias();
         const ll = this.localization.getLL();
-        await this.biometricKeyVault.createWrappingKey(alias);
+        await this.vaultKeys.biometricVault.createWrappingKey(alias);
         try {
-            const encrypted = await this.biometricKeyVault.wrap(
+            const encrypted = await this.vaultKeys.biometricVault.wrap(
                 alias,
                 dbKey,
                 ll.unlockVault.biometryTitle(),
                 ll.unlockVault.biometryCancel(),
             );
-            await this.databaseKeyfile.write(this.keyEncryption.withBiometrySlot(content, alias, encrypted));
+            await this.vaultKeys.keyfile.write(this.vaultKeys.encryption.withBiometrySlot(content, alias, encrypted));
         } catch (error: unknown) {
-            await this.biometricKeyVault.delete(alias);
+            await this.vaultKeys.biometricVault.delete(alias);
             throw error;
         }
     }
@@ -240,7 +238,7 @@ export class SettingsState {
 
     private async loadProcessing(): Promise<void> {
         try {
-            const therapist = await this.therapistRepository.findCurrent();
+            const therapist = await this.sources.therapist.findCurrent();
             if (therapist == null) {
                 return;
             }
@@ -254,7 +252,7 @@ export class SettingsState {
 
     private async loadProfile(): Promise<void> {
         try {
-            const therapist = await this.therapistRepository.findCurrent();
+            const therapist = await this.sources.therapist.findCurrent();
             if (therapist === null) {
                 return;
             }
@@ -269,8 +267,8 @@ export class SettingsState {
     private async loadSecurity(): Promise<void> {
         try {
             const hasBiometry =
-                (await this.databaseKeyfile.exists()) &&
-                (await this.databaseKeyfile.read()).slots.biometry !== undefined;
+                (await this.vaultKeys.keyfile.exists()) &&
+                (await this.vaultKeys.keyfile.read()).slots.biometry !== undefined;
             this.isBiometricOn$.set(hasBiometry);
             this.isSecurityRead$.set(true);
         } catch (error: unknown) {
@@ -280,17 +278,17 @@ export class SettingsState {
 
     private async loadStorage(): Promise<void> {
         try {
-            this.storageFootprint$.set(await this.storageFootprintReader.measure());
+            this.storageFootprint$.set(await this.sources.storageFootprint.measure());
         } catch (error: unknown) {
             this.logger.warn('[SettingsState] storage load failed', { message: ErrorMessage.describe(error) });
         }
     }
 
     private async removePendingSummaryItems(): Promise<void> {
-        const pending = await this.queueItemRepository.find({ status: QueueItemStatus.Pending });
+        const pending = await this.sources.queueItem.find({ status: QueueItemStatus.Pending });
         for (const item of pending) {
             if (item.getStep() === StepKey.EncounterSummary) {
-                await this.queueItemRepository.delete(item);
+                await this.sources.queueItem.delete(item);
             }
         }
     }
@@ -308,13 +306,17 @@ Container.register(
         new SettingsState(
             Container.get(AppConfig),
             Container.get(AppRouter),
-            Container.get(TherapistRepository),
-            Container.get(DatabaseKeyfileStore),
-            Container.get(StorageFootprintReader),
-            Container.get(QueueItemRepository),
+            new SourceCollection(
+                Container.get(TherapistRepository),
+                Container.get(QueueItemRepository),
+                Container.get(StorageFootprintReader),
+            ),
             Container.get(AppLogger),
-            Container.get(DatabaseKeyCipher),
-            Container.get(BiometricKeyVault),
+            new VaultKeyCollection(
+                Container.get(DatabaseKeyfileStore),
+                Container.get(DatabaseKeyCipher),
+                Container.get(BiometricKeyVault),
+            ),
             Container.get(Localization),
             Container.get(SettingsPresenter),
         ),

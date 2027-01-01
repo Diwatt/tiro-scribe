@@ -44,14 +44,6 @@ export class QueueScreenState {
         this.appRouter.open(RoutePath.ANALYSIS, { encounterUuid });
     }
 
-    public openCurrent(): void {
-        const running = this.queueState.queue$.get().running;
-        if (running === null) {
-            return;
-        }
-        this.openEncounter(running.encounter.getUuid());
-    }
-
     private getScreenView(): QueueScreenView {
         return this.presenter.getView(this.queueState.queue$.get(), this.deviceMonitor.isCharging$.get());
     }

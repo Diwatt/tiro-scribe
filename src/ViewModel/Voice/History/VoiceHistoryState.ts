@@ -5,7 +5,7 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
 import { RoutePath } from '@/Navigation';
-import { ProsodyMeasureKind } from '@/Pipeline';
+import type { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { VoiceHistoryPresenter } from './VoiceHistoryPresenter';
 import type { VoiceHistoryView } from './Value/VoiceHistoryView';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
@@ -15,10 +15,10 @@ import { VoiceHistoryScreenLoader } from './VoiceHistoryScreenLoader';
 /**
  * VoiceHistoryState - the "voice over time" screen of one patient: the
  * reference encounter (the one the screen was opened from, or the latest)
- * anchors the series and the habit band; the measure selection is view state.
+ * anchors the series and the habit band; the opened aspect is view state.
  */
 export class VoiceHistoryState {
-    public readonly selectedKind$: Observable<ProsodyMeasureKind> = observable(ProsodyMeasureKind.MedianPitch);
+    public readonly selectedAspect$: Observable<VoiceAspect | null> = observable<VoiceAspect | null>(null);
     public readonly view$: ObservableObject<ScreenLoad<VoiceHistoryView>>;
 
     private readonly loadState = new ScreenLoadState<VoiceHistoryView>();
@@ -34,8 +34,22 @@ export class VoiceHistoryState {
         this.view$ = this.loadState.load$;
     }
 
+    public closeAspect(): void {
+        this.selectedAspect$.set(null);
+    }
+
+    /** Back from an opened aspect returns to the overview first. */
     public goBack(): void {
+        if (this.hasOpenAspect()) {
+            this.closeAspect();
+
+            return;
+        }
         this.appRouter.back();
+    }
+
+    public hasOpenAspect(): boolean {
+        return this.selectedAspect$.get() !== null;
     }
 
     public async load(patientUuid: string, referenceEncounterUuid?: string): Promise<void> {
@@ -51,6 +65,10 @@ export class VoiceHistoryState {
         }
     }
 
+    public openAspect(aspect: VoiceAspect): void {
+        this.selectedAspect$.set(aspect);
+    }
+
     public openEncounter(encounterUuid: string): void {
         this.appRouter.open(RoutePath.ENCOUNTER, { encounterUuid });
     }
@@ -61,10 +79,6 @@ export class VoiceHistoryState {
             return;
         }
         await this.load(patientUuid, this.referenceEncounterUuid);
-    }
-
-    public select(kind: ProsodyMeasureKind): void {
-        this.selectedKind$.set(kind);
     }
 
     private publishFailure(patientUuid: string, error: unknown): void {

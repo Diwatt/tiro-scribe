@@ -22,14 +22,8 @@ export class ConfigProvider {
         private readonly inferenceModels: InferenceModelClient,
     ) {}
 
-    /**
-     * Get a single model configuration by capability key.
-     * @param key - Capability identifier (e.g., 'speaker_id')
-     * @param appLanguage - Optional language filter
-     * @param variantId - Optional catalogue variant id the caller runs (the selected ASR engine)
-     * @throws {ApiClientException} If capability is unknown
-     * @throws {InferenceModelDownloaderException} If API request fails
-     */
+    /** Single model configuration for one capability key; throws ApiClientException on an
+     * unknown capability and InferenceModelDownloaderException on an API failure. */
     public async getConfig(key: string, appLanguage?: string, variantId?: string): Promise<ModelConfig> {
         try {
             const resolved =
@@ -64,11 +58,8 @@ export class ConfigProvider {
         }
     }
 
-    /**
-     * Get all model configurations.
-     * @param appLanguage - Optional language filter
-     * @throws {InferenceModelDownloaderException} If API request fails
-     */
+    /** All model configurations, optionally filtered by app language;
+     * an API failure throws InferenceModelDownloaderException. */
     public async getConfigs(appLanguage?: string): Promise<Record<string, ModelConfig>> {
         try {
             const configs = await this.inferenceModels.getInferenceModels(appLanguage);
@@ -89,10 +80,7 @@ export class ConfigProvider {
         }
     }
 
-    /**
-     * Calculate total size of all model configurations.
-     * @param appLanguage - Optional language filter
-     */
+    /** Total size in bytes of every file of every model configuration. */
     public async getTotalSize(appLanguage?: string): Promise<number> {
         const configs = await this.getConfigs(appLanguage);
         let totalSize = 0;

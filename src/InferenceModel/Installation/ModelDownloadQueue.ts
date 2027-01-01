@@ -69,6 +69,19 @@ export class ModelDownloadQueue {
     }
 
     /** The in-flight download of a capability, or one exact variant when named. */
+    /** A download already Completed over a throwaway queue entry: a bundle
+     * already on disk answers without touching the repository. */
+    public createCompletedDownload(config: ModelConfig): ModelDownload {
+        return ModelDownload.createCompleted(
+            config.capability,
+            config,
+            this.logger,
+            this.artifactStorage,
+            this.checksumVerifier,
+            this.installationAnnouncer,
+        );
+    }
+
     public getActiveDownload(capability: string, variantId?: string): ModelDownload | null {
         if (variantId != null) {
             const download = this.activeDownloads.get(variantId);

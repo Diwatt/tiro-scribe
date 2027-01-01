@@ -37,21 +37,21 @@ export class SummaryFormatter {
 
     private getPendingView(standing: AnalysisStanding): SummaryContentView {
         const screen = this.localization.getLL().encounterScreen;
-        if (standing.summaryJob === EncounterSummaryJobState.Missing) {
+        if (standing.pass.summaryJob === EncounterSummaryJobState.Missing) {
             return SummaryContentView.onDemand(
                 screen.summaryOnDemandTitle(),
                 screen.summaryOnDemandBody(),
                 screen.summaryOnDemandAction(),
             );
         }
-        if (standing.summaryJob === EncounterSummaryJobState.Exhausted) {
+        if (standing.pass.summaryJob === EncounterSummaryJobState.Exhausted) {
             return SummaryContentView.failed(
                 screen.summaryFailedTitle(),
                 screen.summaryFailedBody(),
                 screen.summaryFailedAction(),
             );
         }
-        const category = WaitReasonClassifier.getCategory(standing.waitReason, standing.isCharging);
+        const category = WaitReasonClassifier.getCategory(standing.pass.waitReason, standing.pass.isCharging);
         if (category === WaitReasonCategory.CoolingDown || category === WaitReasonCategory.WaitingForCharge) {
             return SummaryContentView.waitingForCharge(
                 screen.summaryWaitingTitle(),

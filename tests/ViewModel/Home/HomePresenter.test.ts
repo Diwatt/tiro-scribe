@@ -23,7 +23,6 @@ import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
 import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
 import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
-import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import { HomePresenter } from '@/ViewModel/Home/HomePresenter';
@@ -39,7 +38,7 @@ const homeFormatter = new HomeFormatter(localization, settingsFormatter);
 const headingFormatter = new EncounterHeadingFormatter(localization);
 const patientFormatter = new PatientFormatter(localization, headingFormatter);
 const previewFormatter = new EncounterPreviewFormatter(localization, patientFormatter);
-const queueFormatter = new QueueFormatter(localization, headingFormatter, new AnalysisStageBuilder(localization));
+const queueFormatter = new QueueFormatter(localization, headingFormatter);
 const presenter = new HomePresenter(homeFormatter, queueFormatter, previewFormatter, patientFormatter, headingFormatter);
 
 const NOW_MS = dayjs.utc('2026-11-04T10:30:00Z').valueOf();
@@ -96,11 +95,11 @@ describe('HomePresenter', () => {
         expect(view.dateLabel).toBe(homeFormatter.getDateLabel(NOW_MS));
         expect(view.recent).toEqual([]);
         expect(view.patientCard).toBeNull();
-        expect(view.runningPercent).toBeNull();
-        expect(view.runningTitle).toBeNull();
-        expect(view.runningDetail).toBeNull();
-        expect(view.nbWaitingEncounters).toBe(0);
-        expect(view.isCharging).toBe(false);
+        expect(view.queue.runningPercent).toBeNull();
+        expect(view.queue.runningTitle).toBeNull();
+        expect(view.queue.runningDetail).toBeNull();
+        expect(view.queue.nbWaiting).toBe(0);
+        expect(view.queue.isCharging).toBe(false);
         expect(view.installPanel).toBeNull();
     });
 
@@ -108,9 +107,9 @@ describe('HomePresenter', () => {
         const running = queuedOf(StepKey.Asr);
         const view = presenter.getView(readingsOf({ queueContent: new QueueContent(running, []) }));
 
-        expect(view.runningPercent).toBe(running.progress.getPercent());
-        expect(view.runningDetail).toBe(queueFormatter.getRunningDetail(running));
-        expect(view.runningTitle).toBe(queueFormatter.getRunningTitle(new QueueContent(running, []), false));
+        expect(view.queue.runningPercent).toBe(running.progress.getPercent());
+        expect(view.queue.runningDetail).toBe(queueFormatter.getRunningDetail(running));
+        expect(view.queue.runningTitle).toBe(queueFormatter.getRunningTitle(new QueueContent(running, []), false));
     });
 
     it('counts the waiting encounters and reports the charging state', () => {
@@ -119,8 +118,8 @@ describe('HomePresenter', () => {
             readingsOf({ queueContent: new QueueContent(null, [waiting, waiting]), isCharging: true }),
         );
 
-        expect(view.nbWaitingEncounters).toBe(2);
-        expect(view.isCharging).toBe(true);
+        expect(view.queue.nbWaiting).toBe(2);
+        expect(view.queue.isCharging).toBe(true);
     });
 
     it('appends the free disk space to the record hero when the device answers', () => {

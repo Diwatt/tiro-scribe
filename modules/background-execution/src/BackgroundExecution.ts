@@ -5,12 +5,10 @@ import type { ExecutionRequestReason } from './ExecutionRequestException';
 import { ExecutionRequestException } from './ExecutionRequestException';
 
 /**
- * BackgroundExecution - the one TypeScript layer facing the native module,
- * on the model of the Wake Lock API: request at the session end, an object
- * granted by the system, release or a system release announced through the
- * grant. One grant at a time: a request while a grant is active returns it.
- * A missing native module surfaces as a startup error, never a swallowed
- * rejection.
+ * The one TypeScript layer facing the native module, on the model of the Wake Lock API: request at
+ * the session end, an object granted by the system, release or a system release announced through
+ * the grant. One grant at a time: a request while a grant is active returns it. A missing native
+ * module surfaces as a startup error, never a swallowed rejection.
  */
 export class BackgroundExecution {
     /** Maps the native rejection codes to the typed reason: the request
@@ -26,10 +24,8 @@ export class BackgroundExecution {
     private native: NativeBackgroundExecution | null = null;
     private activeGrant: ExecutionGrant | null = null;
 
-    /** Requests the granted execution: resolves once the system confirmed it
-     * (the Android keep-alive entered the foreground, the iOS launch handler
-     * ran). Rejects when the system refuses, the service fails, or the
-     * request stays silent past its deadline. */
+    /** Requests the granted execution: resolves once the system confirmed it, rejects when the
+     * system refuses, the service fails, or the request stays silent past its deadline. */
     public async request(options: ExecutionRequestOptions): Promise<ExecutionGrant> {
         if (this.activeGrant && !this.activeGrant.isReleased) {
             return this.activeGrant;

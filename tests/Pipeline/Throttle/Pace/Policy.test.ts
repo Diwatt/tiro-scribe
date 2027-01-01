@@ -10,6 +10,8 @@
 
 import {
     DeviceState,
+    ThermalReading,
+    PowerReading,
     ThermalStatus,
     Preference,
     Policy,
@@ -50,13 +52,9 @@ const stateOf = (
     isThermalHeadroomMeasured = false,
 ): DeviceState =>
     new DeviceState(
-        thermalStatus,
-        headroom,
-        isThermalHeadroomMeasured,
+        new ThermalReading(thermalStatus, headroom, isThermalHeadroomMeasured),
+        new PowerReading(isCharging, isPowerSaverActive, batteryLevel),
         isRecordingInProgress,
-        isCharging,
-        isPowerSaverActive,
-        batteryLevel,
         null,
     );
 

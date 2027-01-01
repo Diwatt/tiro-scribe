@@ -13,15 +13,10 @@ import { StepGraph } from './StepGraph';
 import { ProcessingProfile } from './Value/ProcessingProfile';
 
 /**
- * StepQueue - creates the QueueItem of every registered step for an
- * encounter, idempotently (one item per encounter+step, unique index), and
- * backfills existing encounters so a step added later gets its item too. The
- * record step has no item: the recorder owns its own state. Steps and their
- * cursor jobs come from the injected StepGraph — the queue knows no step
- * The execution mode written on each item comes from the injected
- * ProcessingProfile (plan § 3): one source of truth per item, the throttle
- * applies it. The invalidation walk (model-version change, corrupted output)
- * lives in StepInvalidator.
+ * StepQueue - creates the QueueItem of every registered step for an encounter,
+ * idempotently (one item per encounter+step), and backfills existing
+ * encounters so a step added later gets its item too. The record step has no
+ * item: the recorder owns its own state.
  */
 export class StepQueue {
     public constructor(
@@ -81,10 +76,9 @@ export class StepQueue {
         }
     }
 
-    /** The execution mode of a new item: the therapist timing, except a step
-     * the therapist disabled - no item means no run, and the backfill recreates
-     * it once re-enabled. A missing therapist row (pre-onboarding boot) keeps
-     * the profile default. */
+    /** The execution mode of a new item: the therapist timing, null for a step
+     * the therapist disabled (the backfill recreates it once enabled). A
+     * missing therapist row keeps the profile default. */
     private async getMode(step: Step): Promise<ExecutionMode | null> {
         const therapist = await this.therapistRepository.findCurrent();
         if (therapist == null) {

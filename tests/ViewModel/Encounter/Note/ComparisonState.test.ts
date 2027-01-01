@@ -3,8 +3,10 @@ jest.mock('@/Core/Container', () => ({ Container: { register: jest.fn(), get: je
 import type { AppConfig } from '@/Core/AppConfig';
 import type { AppLogger } from '@/Core/AppLogger';
 import type { AppRouter } from '@/Core/AppRouter';
+import type { EncounterNote } from '@/Entity/EncounterNote';
 import { Localization } from '@/Localization';
 import { RoutePath } from '@/Navigation';
+import type { EncounterNoteRepository } from '@/Repository/EncounterNoteRepository';
 import { ComparisonPresenter } from '@/ViewModel/Encounter/Note/ComparisonPresenter';
 import { ComparisonSample } from '@/ViewModel/Encounter/Note/ComparisonSample';
 import { ComparisonState } from '@/ViewModel/Encounter/Note/ComparisonState';
@@ -18,11 +20,33 @@ import { SaidPassage } from '@/ViewModel/Encounter/Note/Value/SaidPassage';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
 import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 
+const makeNoteRepository = () => {
+    const texts = new Map<string, string>();
+    const repository = {
+        findByEncounter: jest.fn(async (encounterUuid: string) =>
+            texts.has(encounterUuid)
+                ? ({ getText: () => texts.get(encounterUuid) } as unknown as EncounterNote)
+                : null,
+        ),
+        saveText: jest.fn(async (encounterUuid: string, text: string) => {
+            if (text === '') {
+                texts.delete(encounterUuid);
+
+                return;
+            }
+            texts.set(encounterUuid, text);
+        }),
+    };
+
+    return { repository, texts };
+};
+
 const makeState = (isReadable = true, isDev = true) => {
     const loader = { load: jest.fn().mockResolvedValue({ isReadable, speechTurns: [] }) };
     const appRouter = { back: jest.fn(), open: jest.fn() };
     const logger = { error: jest.fn() };
-    const store = new DraftStore();
+    const { repository, texts } = makeNoteRepository();
+    const store = new DraftStore(repository as unknown as EncounterNoteRepository);
     const sampleContent = new SampleContent({ isDev } as unknown as AppConfig);
     const presenter = new ComparisonPresenter(
         new Localization(),
@@ -43,7 +67,7 @@ const makeState = (isReadable = true, isDev = true) => {
         sampleContent,
     );
 
-    return { state, loader, appRouter, logger, store, compare };
+    return { state, loader, appRouter, logger, store, compare, repository, texts };
 };
 
 const kindOf = (state: ComparisonState): ComparisonKind | null => {
@@ -65,13 +89,13 @@ describe('ComparisonState', () => {
     afterEach(() => jest.useRealTimers());
 
     it('runs, then shows the differences', async () => {
-        const { state, store, compare } = makeState();
-        store.setText('enc-1', 'My line');
+        const { state, texts, compare } = makeState();
+        texts.set('enc-1', 'My line');
         await state.load('enc-1');
 
         expect(kindOf(state)).toBe(ComparisonKind.Running);
 
-        jest.advanceTimersByTime(ComparisonSample.DURATION_MS);
+        await jest.advanceTimersByTimeAsync(ComparisonSample.DURATION_MS);
 
         expect(compare).toHaveBeenCalledWith('My line', []);
         expect(kindOf(state)).toBe(ComparisonKind.Result);
@@ -80,25 +104,74 @@ describe('ComparisonState', () => {
     it('waits while the transcript is not readable', async () => {
         const { state, compare } = makeState(false);
         await state.load('enc-1');
-        jest.advanceTimersByTime(ComparisonSample.DURATION_MS);
+        await jest.advanceTimersByTimeAsync(ComparisonSample.DURATION_MS);
 
         expect(kindOf(state)).toBe(ComparisonKind.Waiting);
         expect(compare).not.toHaveBeenCalled();
     });
 
     it('adds a passage to the notes once, on demand', async () => {
-        const { state, store } = makeState();
+        const { state, texts } = makeState();
         await state.load('enc-1');
-        jest.advanceTimersByTime(ComparisonSample.DURATION_MS);
+        await jest.advanceTimersByTimeAsync(ComparisonSample.DURATION_MS);
 
-        state.addToNotes(1);
-        expect(store.getText('enc-1')).toBe('');
+        await state.addToNotes(1);
+        expect(texts.get('enc-1')).toBeUndefined();
 
-        state.addToNotes(61_000);
-        state.addToNotes(61_000);
+        await state.addToNotes(61_000);
+        await state.addToNotes(61_000);
 
-        expect(store.getText('enc-1')).toBe('One sentence');
+        expect(texts.get('enc-1')).toBe('One sentence');
         expect(isAdded(state)).toBe(true);
+    });
+
+    it('shows a failed screen when the notes cannot be read', async () => {
+        const { state, repository } = makeState();
+        repository.findByEncounter.mockRejectedValueOnce(new Error('disk unreadable'));
+
+        await state.load('enc-1');
+        await jest.advanceTimersByTimeAsync(ComparisonSample.DURATION_MS);
+
+        expect(state.view$.get().verdict).toBe(ScreenLoadVerdict.Failed);
+    });
+
+    it('leaves the passage out of the notes when the write fails', async () => {
+        const { state, repository, texts, logger } = makeState();
+        await state.load('enc-1');
+        await jest.advanceTimersByTimeAsync(ComparisonSample.DURATION_MS);
+        repository.saveText.mockRejectedValueOnce(new Error('disk full'));
+
+        await state.addToNotes(61_000);
+
+        expect(texts.get('enc-1')).toBeUndefined();
+        expect(isAdded(state)).toBe(false);
+        expect(JSON.stringify(logger.error.mock.calls)).not.toContain('One sentence');
+    });
+
+    it('adds nothing before an encounter is loaded', async () => {
+        const { state, repository } = makeState();
+
+        await state.addToNotes(61_000);
+
+        expect(repository.saveText).not.toHaveBeenCalled();
+    });
+
+    it('does not mark a passage added once the screen was left', async () => {
+        const { state, repository } = makeState();
+        await state.load('enc-1');
+        await jest.advanceTimersByTimeAsync(ComparisonSample.DURATION_MS);
+        let finish: () => void = () => undefined;
+        const pending = new Promise<void>((resolve) => {
+            finish = resolve;
+        });
+        repository.saveText.mockImplementationOnce(() => pending);
+
+        const adding = state.addToNotes(61_000);
+        state.dispose();
+        finish();
+        await adding;
+
+        expect(isAdded(state)).toBe(false);
     });
 
     it('stops the comparison once the screen is left', async () => {
@@ -106,7 +179,7 @@ describe('ComparisonState', () => {
         await state.load('enc-1');
 
         state.dispose();
-        jest.advanceTimersByTime(ComparisonSample.DURATION_MS);
+        await jest.advanceTimersByTimeAsync(ComparisonSample.DURATION_MS);
 
         expect(compare).not.toHaveBeenCalled();
     });
@@ -121,8 +194,8 @@ describe('ComparisonState', () => {
     });
 
     it('reports a failure without logging the notes, then retries', async () => {
-        const { state, loader, logger, store } = makeState();
-        store.setText('enc-1', 'private words');
+        const { state, loader, logger, texts } = makeState();
+        texts.set('enc-1', 'private words');
         loader.load.mockRejectedValueOnce(new Error('boom'));
         await state.load('enc-1');
 
@@ -172,7 +245,7 @@ describe('ComparisonState', () => {
     it('never runs the sample engine in a release build', async () => {
         const { state, loader, compare } = makeState(true, false);
         await state.load('enc-1');
-        jest.advanceTimersByTime(ComparisonSample.DURATION_MS);
+        await jest.advanceTimersByTimeAsync(ComparisonSample.DURATION_MS);
 
         expect(loader.load).not.toHaveBeenCalled();
         expect(compare).not.toHaveBeenCalled();

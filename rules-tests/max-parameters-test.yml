@@ -1,0 +1,8 @@
+id: max-parameters
+valid:
+  - "class Pace { public constructor(public readonly a: number, public readonly b: number, public readonly c: number, public readonly d: number, public readonly e: number, public readonly f: number, public readonly g: number) {} }"
+  - "class Pace { public constructor(public readonly a: number, /** Comments are not parameters. */ public readonly b: number, public readonly c: number, public readonly d: number, public readonly e: number, public readonly f: number, public readonly g: number) {} }"
+  - "const pace = new Pace(1, 2, 3, 4, 5, 6, 7, 8);"
+invalid:
+  - "class Pace { public constructor(public readonly a: number, public readonly b: number, public readonly c: number, public readonly d: number, public readonly e: number, public readonly f: number, public readonly g: number, public readonly h: number) {} }"
+  - "class Pace { public getLevel(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h?: number): number { return 0; } }"

@@ -26,9 +26,9 @@ export class ParakeetDecoder {
     }
 
     public async resetState(): Promise<void> {
-        this.workspace.zerosBuffer.fill(0);
-        this.workspace.hiddenTensor.setData(this.workspace.zerosBuffer);
-        this.workspace.cellTensor.setData(this.workspace.zerosBuffer);
+        this.workspace.buffers.zeros.fill(0);
+        this.workspace.tensors.hidden.setData(this.workspace.buffers.zeros);
+        this.workspace.tensors.cell.setData(this.workspace.buffers.zeros);
     }
 
     /** Feeds one token and returns the prediction state; the hidden state
@@ -37,20 +37,20 @@ export class ParakeetDecoder {
         if (this.isDisposed) {
             throw new ExecuTorchException('Parakeet decoder is disposed: reload the model');
         }
-        this.workspace.tokenBuffer[0] = BigInt(tokenId);
-        this.workspace.tokenTensor.setData(this.workspace.tokenBuffer);
+        this.workspace.buffers.token[0] = BigInt(tokenId);
+        this.workspace.tensors.token.setData(this.workspace.buffers.token);
         await this.program.executeAsync(
             ParakeetModelContract.FORWARD_METHOD,
-            [this.workspace.tokenTensor, this.workspace.hiddenTensor, this.workspace.cellTensor],
-            [this.workspace.predictionTensor, this.workspace.hiddenNextTensor, this.workspace.cellNextTensor],
+            [this.workspace.tensors.token, this.workspace.tensors.hidden, this.workspace.tensors.cell],
+            [this.workspace.tensors.prediction, this.workspace.tensors.hiddenNext, this.workspace.tensors.cellNext],
         );
-        this.workspace.predictionTensor.getData(this.workspace.predictionBuffer);
-        this.workspace.hiddenNextTensor.getData(this.workspace.hiddenNextBuffer);
-        this.workspace.cellNextTensor.getData(this.workspace.cellNextBuffer);
-        this.workspace.hiddenTensor.setData(this.workspace.hiddenNextBuffer);
-        this.workspace.cellTensor.setData(this.workspace.cellNextBuffer);
+        this.workspace.tensors.prediction.getData(this.workspace.buffers.prediction);
+        this.workspace.tensors.hiddenNext.getData(this.workspace.buffers.hiddenNext);
+        this.workspace.tensors.cellNext.getData(this.workspace.buffers.cellNext);
+        this.workspace.tensors.hidden.setData(this.workspace.buffers.hiddenNext);
+        this.workspace.tensors.cell.setData(this.workspace.buffers.cellNext);
 
-        return this.workspace.predictionBuffer;
+        return this.workspace.buffers.prediction;
     }
 
     public dispose(): void {
@@ -58,11 +58,11 @@ export class ParakeetDecoder {
             return;
         }
         this.isDisposed = true;
-        this.workspace.tokenTensor.dispose();
-        this.workspace.hiddenTensor.dispose();
-        this.workspace.cellTensor.dispose();
-        this.workspace.predictionTensor.dispose();
-        this.workspace.hiddenNextTensor.dispose();
-        this.workspace.cellNextTensor.dispose();
+        this.workspace.tensors.token.dispose();
+        this.workspace.tensors.hidden.dispose();
+        this.workspace.tensors.cell.dispose();
+        this.workspace.tensors.prediction.dispose();
+        this.workspace.tensors.hiddenNext.dispose();
+        this.workspace.tensors.cellNext.dispose();
     }
 }

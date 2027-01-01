@@ -25,6 +25,7 @@ import type { Clock } from '@/Pipeline';
 import type { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import { AudioRecordingState } from '@/ViewModel/Encounter/Recording/AudioRecordingState';
 import { RecordingScreenState } from '@/ViewModel/Encounter/Recording/RecordingScreenState';
+import { ReadinessCollection } from '@/ViewModel/Encounter/Recording/Value/ReadinessCollection';
 import type { RecordingReadiness } from '@/ViewModel/Model/RecordingReadiness';
 import type { VoiceLevelFormatter } from '@/ViewModel/Encounter/Recording/VoiceLevelFormatter';
 
@@ -62,9 +63,11 @@ const makeState = (options: {
         makeLogger(),
         appRouter as unknown as AppRouter,
         audioRecording as unknown as AudioRecordingState,
-        recordingReadiness as unknown as RecordingReadiness,
+        new ReadinessCollection(
+            recordingReadiness as unknown as RecordingReadiness,
+            deviceSettingsOpener as unknown as DeviceSettingsOpener,
+        ),
         { getView: jest.fn() } as unknown as VoiceLevelFormatter,
-        deviceSettingsOpener as unknown as DeviceSettingsOpener,
         localization,
         clock,
     );

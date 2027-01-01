@@ -1,4 +1,5 @@
 import type { ProsodyMeasureKind, VoiceRegisterDistribution } from '@/Pipeline';
+import type { HabitBasis } from './HabitBasis';
 import type { VoiceChangeView } from './VoiceChangeView';
 import { VoiceComparisonVerdict } from './VoiceComparisonVerdict';
 import type { VoiceHeadline } from './VoiceHeadline';
@@ -13,15 +14,13 @@ export class ComparedVoiceView {
         public readonly changes: readonly VoiceChangeView[],
         public readonly usualAspects: readonly VoiceUsualAspectView[],
         public readonly headline: VoiceHeadline,
-        public readonly nbHabitEncounters: number,
-        public readonly spokenMinutes: number,
-        public readonly nbExcludedTurns: number,
+        public readonly basis: HabitBasis,
         public readonly measures: readonly VoiceMeasureValue[],
         public readonly voiceRegistries: VoiceRegisterDistribution | null = null,
     ) {}
 
     public findChange(kind: ProsodyMeasureKind): VoiceChangeView | null {
-        return this.changes.find((change) => change.kind === kind) ?? null;
+        return this.changes.find((change) => change.heading.kind === kind) ?? null;
     }
 
     public hasChanges(): boolean {

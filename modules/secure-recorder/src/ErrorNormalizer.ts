@@ -2,14 +2,8 @@ import { ErrorCode } from './ErrorCode';
 import type { SecureRecorderError } from './Type';
 
 /**
- * Normalizes unknown errors into SecureRecorderError format.
- * Single responsibility: Error normalization logic.
- *
- * Handles:
- * - Native exceptions with code property (Android/iOS)
- * - JavaScript Error objects
- * - Plain objects with code/message
- * - Unknown errors (fallback to UNKNOWN_ERROR)
+ * Normalizes unknown errors into SecureRecorderError: native exceptions carrying a code,
+ * JavaScript Error objects, plain code/message objects, anything else as UNKNOWN_ERROR.
  */
 export class ErrorNormalizer {
     public normalize(error: unknown): SecureRecorderError {
@@ -39,10 +33,7 @@ export class ErrorNormalizer {
         };
     }
 
-    /**
-     * Mapping from native exception class name patterns to error codes.
-     * Used as fallback when native code doesn't expose code property directly.
-     */
+    /** Native exception class name patterns mapped to their error code. */
     private static readonly errorNameMappings: ReadonlyArray<{
         patterns: string[];
         code: ErrorCode;
@@ -54,10 +45,7 @@ export class ErrorNormalizer {
         { patterns: ['KeyStoreException', 'KeyStore'], code: ErrorCode.KeychainError },
     ];
 
-    /**
-     * Mapping from error message patterns to error codes.
-     * Used for iOS SecureRecorderError enum cases.
-     */
+    /** Error message patterns mapped to their error code, for iOS SecureRecorderError enum cases. */
     private static readonly errorMessageMappings: ReadonlyArray<{
         patterns: string[];
         code: ErrorCode;
@@ -69,10 +57,7 @@ export class ErrorNormalizer {
         { patterns: ['Keychain', 'KeyStore'], code: ErrorCode.KeychainError },
     ];
 
-    /**
-     * Extracts error code from error name/type.
-     * Maps native exception class names to TypeScript error codes.
-     */
+    /** Maps a native exception class name, or an iOS SecureRecorderError message, to its error code. */
     private extractCodeFromErrorName(errorName: string, message?: string): ErrorCode | null {
         // Check Android exception class name patterns
         for (const mapping of ErrorNormalizer.errorNameMappings) {

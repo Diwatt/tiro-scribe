@@ -1,20 +1,15 @@
-import { type ProsodyMeasureKind, RecentMark, type ShiftDirection } from '@/Pipeline';
+import { type ProsodyMeasureKind, RecentMark } from '@/Pipeline';
+import type { HabitReference } from './HabitReference';
+import type { HabitShift } from './HabitShift';
 import type { VoiceAspect } from './VoiceAspect';
-import type { VoiceGapLevel } from './VoiceGapLevel';
 
 /** One measure out of the patient's habit, as the Voice tab shows it: usual value, today's value, gap level. */
 export class VoiceChange {
     public constructor(
         public readonly kind: ProsodyMeasureKind,
         public readonly aspect: VoiceAspect,
-        public readonly direction: ShiftDirection,
-        public readonly value: number,
-        public readonly usualValue: number,
-        public readonly habitLow: number,
-        public readonly habitHigh: number,
-        public readonly robustZScore: number,
-        public readonly gapRatio: number,
-        public readonly level: VoiceGapLevel,
+        public readonly habit: HabitReference,
+        public readonly shift: HabitShift,
         public readonly nbEncounters: number,
         public readonly recent: readonly RecentMark[],
     ) {}

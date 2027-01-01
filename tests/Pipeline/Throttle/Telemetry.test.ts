@@ -1,10 +1,13 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
+import { SegmentPlace } from '@/Pipeline/Step/Value/SegmentPlace';
 import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
 import { Adjustment } from '@/Pipeline/Throttle/Cooldown/Value/Adjustment';
 import { Cooldown } from '@/Pipeline/Throttle/Cooldown/Value/Cooldown';
@@ -35,10 +38,15 @@ const makeLogger = (): AppLogger =>
     }) as unknown as AppLogger;
 
 const nominalState = (): DeviceState =>
-    new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, null);
+    new DeviceState(
+        new ThermalReading(ThermalStatus.Nominal, null, false),
+        new PowerReading(false, false, 1.0),
+        false,
+        null,
+    );
 
 const timingOf = (): StepJobTiming =>
-    new StepJobTiming('encounter-uuid', 0, 1, false, false, 20_000, 10_000, 0.5);
+    new StepJobTiming('encounter-uuid', new SegmentPlace(0, 1, false, false), 20_000, 10_000, 0.5);
 
 const finishedJobOf = (timing: StepJobTiming | null = null): FinishedStepJob =>
     new FinishedStepJob(StepKey.Asr, 1000, true, timing);
@@ -91,13 +99,9 @@ describe('Telemetry', () => {
         const logger = makeLogger();
         const telemetry = new Telemetry(logger);
         const state = new DeviceState(
-            ThermalStatus.Nominal,
-            null,
+            new ThermalReading(ThermalStatus.Nominal, null, false),
+            new PowerReading(false, false, 1.0),
             false,
-            false,
-            false,
-            false,
-            1.0,
             new DeviceMemory(3_000_000_000, 16_000_000_000, false, true),
         );
 

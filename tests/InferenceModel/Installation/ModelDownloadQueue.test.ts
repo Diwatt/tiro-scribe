@@ -6,6 +6,7 @@ import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVer
 import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
 import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
 import type { ModelDownloadTaskRepository } from '@/Repository/ModelDownloadTaskRepository';
+import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 
 const makeConfig = (id: string, capability = 'asr'): ModelConfig => ({
     capability,
@@ -75,6 +76,18 @@ describe(ModelDownloadQueue, () => {
 
             expect(parakeetDownload).not.toBe(whisperDownload);
             expect(parakeetDownload.config.id).toBe('asr-parakeet-ultra-int8');
+        });
+    });
+
+    describe('createCompletedDownload', () => {
+        it('answers a Completed download over the handed config without touching the repository', () => {
+            const config = makeConfig('asr-parakeet-ultra-int8');
+
+            const download = queue.createCompletedDownload(config);
+
+            expect(download.config).toBe(config);
+            expect(download.getState()).toBe(DownloadState.Completed);
+            expect(repository.persist).not.toHaveBeenCalled();
         });
     });
 

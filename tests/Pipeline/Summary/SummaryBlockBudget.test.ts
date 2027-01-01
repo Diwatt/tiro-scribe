@@ -1,8 +1,9 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { SummaryBlockBudget } from '@/Pipeline/Summary/Value/SummaryBlockBudget';
 
 const turnOf = (text: string, startTime: number, endTime: number): SpeechTurn =>
-    new SpeechTurn('turn', startTime, endTime, text, SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9);
+    new SpeechTurn('turn', startTime, endTime, text, 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL));
 
 describe(SummaryBlockBudget, () => {
     const budget = new SummaryBlockBudget(100, 10_000, 8);

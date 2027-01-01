@@ -7,9 +7,10 @@ describe(PseudonymPrompt, () => {
     it('asks for short images read line by line with the useful bounds', () => {
         const systemPrompt = prompt.getSystemPrompt('en');
 
-        expect(systemPrompt).toContain('5 short images');
+        expect(systemPrompt).toContain('6 short images');
         expect(systemPrompt).toContain('one image per line');
         expect(systemPrompt).toContain('2 to 4 words each');
+        expect(systemPrompt).toContain('lowercase except the first letter');
         expect(systemPrompt).toContain('Never use a name, a place, a job, an age or an illness');
     });
 
@@ -22,7 +23,7 @@ describe(PseudonymPrompt, () => {
     });
 
     it('names the encounter language explicitly', () => {
-        expect(prompt.getSystemPrompt('fr')).toContain('suggest 5 short images in French');
+        expect(prompt.getSystemPrompt('fr')).toContain('suggest 6 short images in French');
         expect(prompt.getSystemPrompt('fr-CA')).toContain('in French');
     });
 

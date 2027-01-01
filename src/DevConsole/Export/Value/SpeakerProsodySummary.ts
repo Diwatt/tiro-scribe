@@ -2,11 +2,10 @@ import type { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import { Statistics } from '@/Math';
 
 /**
- * SpeakerProsodySummary - the aggregated prosody of one speaker's turns in the
- * encounter export: the median voiced F0 and the averages of the intensity,
- * the rate and the voiced ratio. Zero marks a measure the turn could not take
- * (no voiced frame, no word): it stays out of the aggregates, and an aggregate
- * with no sample left reads null.
+ * The aggregated prosody of one speaker's turns in the encounter export: median voiced F0 and the
+ * averages of intensity, rate and voiced ratio. Zero marks a measure the turn could not take (no
+ * voiced frame, no word): it stays out of the aggregates, and an aggregate with no sample left
+ * reads null.
  */
 export class SpeakerProsodySummary {
     public constructor(

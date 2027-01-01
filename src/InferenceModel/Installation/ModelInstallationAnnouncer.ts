@@ -1,11 +1,10 @@
 import { Container } from '@/Core/Container';
 
 /**
- * ModelInstallationAnnouncer - the one place a finished install announces itself:
- * a download publishes on completion, and whoever waits on a fresh
- * model subscribes. The installation layer never imports the pipeline - the
- * pipeline lifecycle subscribes itself at start(), so the announcement needs
- * no knowledge of it.
+ * ModelInstallationAnnouncer - the one place a finished install announces
+ * itself: a download publishes on completion, whoever waits on a fresh model
+ * subscribes. The installation layer never imports the pipeline, which
+ * subscribes itself at start().
  */
 export class ModelInstallationAnnouncer {
     private readonly listeners: Set<() => void> = new Set();

@@ -17,6 +17,9 @@ import type { LlmBundle } from './Value/LlmBundle';
  */
 export class LlmRunner {
     public static readonly CAPABILITY = 'llm';
+    /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
+     * for the tokenizer and the prompt buffers. */
+    public static readonly ESTIMATED_RAM_BYTES = 2_900_000_000;
 
     private chatTemplate: LlmChatTemplate | null = null;
     private loadMs = 0;
@@ -38,13 +41,9 @@ export class LlmRunner {
         this.logger.debug('[LlmRunner] bundle disposed');
     }
 
-    /** Generates the assistant answer to one user message, formatted with the
-     * bundle's chat template. onToken sees every decoded token.
-     *
-     * The runner keeps its KV cache position across calls, so a fresh single-turn
-     * prompt must reset it first: without that, the second request prefills on top
-     * of the first and the window overflows with a position that no longer relates
-     * to the prompt size. */
+    /** Generates the assistant answer to one user message through the bundle's
+     * chat template; onToken sees every decoded token. The KV cache position
+     * outlives a call, so a fresh single-turn prompt must reset it first. */
     public async generateChat(
         message: string,
         config?: llm.LLMGenerationConfig,

@@ -4,11 +4,9 @@ import type { NativeRecorderModule, SecureRecorderError } from './Type';
 import type { DecryptedChunk } from './Type/DecryptedChunk';
 
 /**
- * DecryptedStreamReader - object handle on a native pull reader opened on an
- * encrypted audio file. readNext() returns the next decrypted block in stream
- * order (empty + isLast once exhausted); close() releases the native reader
- * early when the consumer abandons mid-stream. The reader id never leaves
- * this class.
+ * Object handle on a native pull reader opened on an encrypted audio file: readNext() returns the
+ * next decrypted block in stream order (empty + isLast once exhausted), close() releases the
+ * native reader when the consumer abandons mid-stream. The reader id never leaves this class.
  */
 export class DecryptedStreamReader {
     private static readonly errorNormalizer = new ErrorNormalizer();

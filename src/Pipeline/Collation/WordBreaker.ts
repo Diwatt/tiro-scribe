@@ -4,21 +4,17 @@ import { ComparedWord } from './Value/ComparedWord';
 
 /**
  * WordBreaker - splits a text into the words the alignment compares: one
- * compared word per run of letters and digits, any other character (punctuation,
- * apostrophe, dash, space) breaking the run. The surface text keeps its accents
- * and case, the comparison form is lower-cased and stripped of diacritics. A
- * track word carrying spaces breaks into several compared words, all sharing the
- * same source word and its bounds.
+ * compared word per run of letters and digits, any other character breaking the
+ * run. The surface text keeps its accents and case, the comparison form is
+ * lower-cased and stripped of diacritics.
  */
 export class WordBreaker {
     /** The combining marks NFD splits the accents into: removing them gives the
      * accent-insensitive comparison form. */
     private static readonly DIACRITICS_PATTERN = /\p{Mn}/gu;
 
-    /** Every letter and digit of every script: the bench runs in French, a
-     * speaker's name or a borrowed word still has to come through. Property
-     * escapes are safe on Hermes, whose compiler validates the property names
-     * and therefore owns the tables. */
+    /** Every letter and digit of every script: property escapes are safe on
+     * Hermes, whose compiler validates the property names and owns the tables. */
     private static readonly WORD_PATTERN = /[\p{L}\p{N}]+/gu;
 
     /** How many words the text carries, by the same word definition as the

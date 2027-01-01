@@ -1,9 +1,8 @@
 /**
- * Application theme configuration (Semantic Naming).
- * Extends Material Design 3 (MD3) with Scribe brand for hierarchy and a
- * semantic palette (error, success, info, processing, pending, warning) for
- * medical/research contexts. All theme colors except the raw primitive hex
- * values are derived via colord (darken, lighten, mix, alpha).
+ * Application theme configuration: Material Design 3 (MD3) extended with the
+ * Scribe brand hierarchy and a semantic palette (error, success, info,
+ * processing, pending, warning). All colors except the raw primitive hex values
+ * are derived via colord (darken, lighten, mix, alpha).
  */
 
 import { colord, extend } from 'colord';

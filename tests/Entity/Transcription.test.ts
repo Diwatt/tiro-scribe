@@ -1,4 +1,6 @@
 import { SpeechTurn } from '../../src/Entity/SpeechTurn';
+import { AsrOrigin } from '../../src/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '../../src/Entity/Value/SpeakerAttribution';
 import { Transcription } from '../../src/Entity/Transcription';
 
 describe('Transcription', () => {
@@ -19,8 +21,8 @@ describe('Transcription', () => {
     it('derives the total duration from the latest speechTurn end', () => {
         const transcription = new Transcription({ encounterId: 'encounter-1',
             speechTurns: [
-                new SpeechTurn('turn-1', 0, 800, 'first', 'unassigned', 1),
-                new SpeechTurn('turn-2', 1200, 2500, 'second', 'unassigned', 1),
+                new SpeechTurn('turn-1', 0, 800, 'first', 1, new SpeakerAttribution('unassigned')),
+                new SpeechTurn('turn-2', 1200, 2500, 'second', 1, new SpeakerAttribution('unassigned')),
             ],
         });
 
@@ -36,8 +38,8 @@ describe('Transcription', () => {
             const transcription = new Transcription({
                 encounterId: 'encounter-1',
                 speechTurns: [
-                    new SpeechTurn('turn-1', 0, 800, 'first words', 'unassigned', 1),
-                    new SpeechTurn('turn-2', 1200, 2500, 'second', 'unassigned', 1),
+                    new SpeechTurn('turn-1', 0, 800, 'first words', 1, new SpeakerAttribution('unassigned')),
+                    new SpeechTurn('turn-2', 1200, 2500, 'second', 1, new SpeakerAttribution('unassigned')),
                 ],
             });
 
@@ -52,8 +54,8 @@ describe('Transcription', () => {
     describe('replaceSegmentTurns', () => {
         it('replaces the turns of a segment without duplicating them on replay', () => {
             const transcription = new Transcription({ encounterId: 'encounter-1', speechTurns: [] });
-            transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
-            transcription.replaceSegmentTurns(0, [new SpeechTurn('b', 0, 500, 'replayed', 'unattributed', 0.9, 'fr', null, 0)]);
+            transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0))]);
+            transcription.replaceSegmentTurns(0, [new SpeechTurn('b', 0, 500, 'replayed', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0))]);
 
             const turns = transcription.getSpeechTurns();
             expect(turns).toHaveLength(1);
@@ -63,9 +65,9 @@ describe('Transcription', () => {
 
         it('keeps the turns of other segments', () => {
             const transcription = new Transcription({ encounterId: 'encounter-1', speechTurns: [] });
-            transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
-            transcription.replaceSegmentTurns(1, [new SpeechTurn('b', 500, 900, 'two', 'unattributed', 0.9, 'fr', null, 1)]);
-            transcription.replaceSegmentTurns(0, [new SpeechTurn('c', 0, 500, 'one again', 'unattributed', 0.9, 'fr', null, 0)]);
+            transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0))]);
+            transcription.replaceSegmentTurns(1, [new SpeechTurn('b', 500, 900, 'two', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 1))]);
+            transcription.replaceSegmentTurns(0, [new SpeechTurn('c', 0, 500, 'one again', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0))]);
 
             const turns = transcription.getSpeechTurns();
             expect(turns.map((turn) => turn.id)).toEqual(['c', 'b']);
@@ -83,8 +85,8 @@ describe('Transcription', () => {
                 confidence: 0.9,
             } as unknown as SpeechTurn;
             const transcription = new Transcription({ encounterId: 'encounter-1', speechTurns: [legacy] });
-            transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 'unattributed', 0.9, 'fr', null, 0)]);
-            transcription.replaceSegmentTurns(1, [new SpeechTurn('b', 1200, 1500, 'two', 'unattributed', 0.9, 'fr', null, 1)]);
+            transcription.replaceSegmentTurns(0, [new SpeechTurn('a', 0, 500, 'one', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0))]);
+            transcription.replaceSegmentTurns(1, [new SpeechTurn('b', 1200, 1500, 'two', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 1))]);
 
             const turns = transcription.getSpeechTurns();
             expect(turns.map((turn) => turn.id)).toEqual(['a', 'legacy', 'b']);
@@ -95,8 +97,8 @@ describe('Transcription', () => {
         const attributedTranscription = (): Transcription => {
             const transcription = new Transcription({ encounterId: 'encounter-1',
                 speechTurns: [
-                    new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0),
-                    new SpeechTurn('turn-2', 1200, 2500, 'second', 'unattributed', 0.8, 'fr', null, 1),
+                    new SpeechTurn('turn-1', 0, 800, 'first', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0)),
+                    new SpeechTurn('turn-2', 1200, 2500, 'second', 0.8, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 1)),
                 ],
             });
             transcription.applySpeakerAttribution([
@@ -108,7 +110,7 @@ describe('Transcription', () => {
         };
 
         it('withAttribution moves only the speaker fields', () => {
-            const source = new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 3);
+            const source = new SpeechTurn('turn-1', 0, 800, 'first', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 3));
             const attributed = SpeechTurn.withAttribution(source, 'therapist', 0.7, null);
 
             expect(attributed.id).toBe('turn-1');
@@ -123,7 +125,7 @@ describe('Transcription', () => {
         });
 
         it('withoutAttribution brings the turn back to its pre-diarization state', () => {
-            const source = new SpeechTurn('turn-1', 0, 800, 'first', 'therapist', 0.9, 'fr', 0.7, 0);
+            const source = new SpeechTurn('turn-1', 0, 800, 'first', 0.9, new SpeakerAttribution('therapist', 0.7), new AsrOrigin('fr', 0));
             const reset = SpeechTurn.withoutAttribution(source);
 
             expect(reset.speakerLabel).toBe(SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL);
@@ -147,13 +149,13 @@ describe('Transcription', () => {
 
         it('applySpeakerAttribution rejects a count mismatch and a turn order mix-up', () => {
             const transcription = new Transcription({ encounterId: 'encounter-1',
-                speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0)],
+                speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0))],
             });
 
             expect(() => transcription.applySpeakerAttribution([])).toThrow('carries 0 turns for 1 stored turns');
             expect(() =>
                 transcription.applySpeakerAttribution([
-                    new SpeechTurn('other-id', 0, 800, 'first', 'therapist', 0.9, 'fr', 1, 0),
+                    new SpeechTurn('other-id', 0, 800, 'first', 0.9, new SpeakerAttribution('therapist', 1), new AsrOrigin('fr', 0)),
                 ]),
             ).toThrow('mismatches the stored turn turn-1');
         });
@@ -178,8 +180,8 @@ describe('Transcription', () => {
                 modelVersion: '',
                 speechTurns: JSON.parse(
                     JSON.stringify([
-                        new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0),
-                        new SpeechTurn('turn-2', 1200, 2500, 'second', 'unattributed', 0.4, 'fr', 0.85, 1),
+                        new SpeechTurn('turn-1', 0, 800, 'first', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0)),
+                        new SpeechTurn('turn-2', 1200, 2500, 'second', 0.4, new SpeakerAttribution('unattributed', 0.85), new AsrOrigin('fr', 1)),
                     ]),
                 ),
             });
@@ -200,7 +202,7 @@ describe('Transcription', () => {
 
         it('hasSpeakerAttribution follows the attribution state', () => {
             const unattributed = new Transcription({ encounterId: 'encounter-1',
-                speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 'unattributed', 0.9, 'fr', null, 0)],
+                speechTurns: [new SpeechTurn('turn-1', 0, 800, 'first', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0))],
             });
             expect(unattributed.hasSpeakerAttribution()).toBe(false);
 

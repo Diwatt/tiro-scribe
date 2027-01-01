@@ -2,6 +2,7 @@ import { Container } from '@/Core/Container';
 import { ErrorMessage, InsufficientMemoryException } from '@/Exception';
 import type { DeviceMemory } from '../DeviceState/Value/DeviceMemory';
 import type { StepDemand } from '../Throttle/Value/StepDemand';
+import { LlmProbe } from './LlmProbe';
 import type { ModelLoader } from './ModelLoader';
 import { RegistryModelLoader } from './RegistryModelLoader';
 import { ReservedModelCollection } from './Value/ReservedModelCollection';
@@ -9,34 +10,28 @@ import { ReservedModelCollection } from './Value/ReservedModelCollection';
 export type { ModelLoader };
 
 /**
- * ModelCache - the model lifecycle behind the throttle (plan § 6): load on
- * first demand, hand out frozen reservations, free what the next grant does
- * not demand and everything unreserved once the queue goes idle - an 8 GB
- * phone never keeps a 1.5 GB ASR model resident through a diarization pass or
- * after the last job. Reservations are scoped by owner: a job grant reserves
- * under the worker owner, the live vad pass under its own, and one owner's
- * release never lifts another owner's protection (a finished job can never
- * evict the model a running capture holds). The load gate reads the OS
- * memory-pressure signal (the low-memory killer margin on Android, the jetsam
- * margin on iOS): a device under pressure frees first and waits, a
- * tight-but-quiet device loads. A null (unknown) reading never blocks a load
- * - the pressure flag is calibrated on device.
- *
- * @throws InsufficientMemoryException when the OS reading reports memory
- * pressure - every unreserved model is freed first, the throttle waits for a
- * fresh reading.
- * @throws ModelUnavailableException when the loader reports the model as
- * unavailable - the throttle waits, the queue item never fails.
+ * ModelCache - the model lifecycle behind the throttle: load on first demand,
+ * reservations scoped by owner, eviction of what the next grant does not demand
+ * and of everything unreserved on idle. A null memory reading never blocks.
+ * @throws InsufficientMemoryException under OS pressure; ModelUnavailableException when unavailable.
  */
 export class ModelCache {
+    private lastFreeExceptMs: number | null = null;
     private readonly loaded = new Map<string, unknown>();
     private readonly reservationsByOwner = new Map<string, Set<string>>();
 
-    public constructor(private readonly loader: ModelLoader) {}
+    public constructor(
+        private readonly loader: ModelLoader,
+        // SAFETY: an absent probe stays silent; the container supplies the logging one.
+        private readonly probe: LlmProbe = LlmProbe.silent(),
+    ) {}
 
     public async load(requirements: StepDemand, memory: DeviceMemory | null): Promise<void> {
         const missing = requirements.capabilities.filter((capability) => !this.loaded.has(capability));
         if (missing.length === 0) {
+            this.logWarmLoads(requirements.capabilities, memory);
+            this.lastFreeExceptMs = null;
+
             return;
         }
         const isUnderMemoryPressure = memory?.isUnderMemoryPressure ?? false;
@@ -46,23 +41,34 @@ export class ModelCache {
                 `The OS reports memory pressure while loading ${requirements.capabilities.join(', ')}, the throttle waits for the device to breathe`,
             );
         }
+        this.logWarmLoads(
+            requirements.capabilities.filter((capability) => this.loaded.has(capability)),
+            memory,
+        );
         for (const capability of missing) {
+            const startedAtMs = Date.now();
             this.loaded.set(capability, await this.loader.load(capability));
+            this.probe.logModelLoad(capability, false, this.lastFreeExceptMs, Date.now() - startedAtMs, memory);
         }
+        this.lastFreeExceptMs = null;
     }
 
-    /** Unloads every loaded model no owner keeps reserved and the given
-     * demand does not list: the proactive half of the eviction - a step grant
-     * frees what the previous steps left resident instead of stacking (the
-     * ASR model leaves before the diarization pass starts). */
+    /** Unloads every loaded model no owner keeps reserved and the given demand
+     * does not list: the proactive half of the eviction. */
     public async freeExcept(capabilities: readonly string[]): Promise<void> {
+        let totalUnloadMs: number | null = null;
         for (const [capability, model] of [...this.loaded.entries()]) {
             if (this.isReserved(capability) || capabilities.includes(capability)) {
                 continue;
             }
             this.loaded.delete(capability);
+            const startedAtMs = Date.now();
             await this.loader.unload(capability, model);
+            const unloadMs = Date.now() - startedAtMs;
+            this.probe.logModelUnload(capability, unloadMs);
+            totalUnloadMs = (totalUnloadMs ?? 0) + unloadMs;
         }
+        this.lastFreeExceptMs = totalUnloadMs;
     }
 
     /** Unloads every loaded unreserved model: the queue went idle (or the
@@ -72,9 +78,7 @@ export class ModelCache {
     }
 
     /** Unloads the listed capabilities whatever their reservation: after a JS
-     * reload the loaded programs may be bound to the previous native session,
-     * so the next load installs a fresh program instead of serving the stale
-     * one. A failed unload propagates to the caller, who logs it. */
+     * reload the next load installs a fresh program instead of the stale one. */
     public async unloadCapabilities(capabilities: readonly string[]): Promise<void> {
         for (const capability of capabilities) {
             const model = this.loaded.get(capability);
@@ -82,7 +86,9 @@ export class ModelCache {
                 continue;
             }
             this.loaded.delete(capability);
+            const startedAtMs = Date.now();
             await this.loader.unload(capability, model);
+            this.probe.logModelUnload(capability, Date.now() - startedAtMs);
         }
     }
 
@@ -125,6 +131,14 @@ export class ModelCache {
 
         return false;
     }
+
+    private logWarmLoads(capabilities: readonly string[], memory: DeviceMemory | null): void {
+        for (const capability of capabilities) {
+            if (this.loaded.has(capability)) {
+                this.probe.logModelLoad(capability, true, this.lastFreeExceptMs, 0, memory);
+            }
+        }
+    }
 }
 
-Container.register(ModelCache, () => new ModelCache(Container.get(RegistryModelLoader)));
+Container.register(ModelCache, () => new ModelCache(Container.get(RegistryModelLoader), Container.get(LlmProbe)));

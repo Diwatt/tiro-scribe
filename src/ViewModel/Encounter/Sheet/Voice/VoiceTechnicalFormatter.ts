@@ -19,20 +19,20 @@ export class VoiceTechnicalFormatter {
         return [
             new VoiceTechnicalRow(
                 voiceTab.technicalValue(),
-                `${VoiceFormatter.formatValue(change.kind, change.value, locale)} ${unit}`,
+                `${VoiceFormatter.formatValue(change.kind, change.shift.value, locale)} ${unit}`,
             ),
             new VoiceTechnicalRow(
                 voiceTab.technicalHabit(),
                 voiceTab.range({
-                    low: VoiceFormatter.formatValue(change.kind, change.habitLow, locale),
-                    high: VoiceFormatter.formatValue(change.kind, change.habitHigh, locale),
+                    low: VoiceFormatter.formatValue(change.kind, change.habit.low, locale),
+                    high: VoiceFormatter.formatValue(change.kind, change.habit.high, locale),
                     unit,
                 }),
             ),
             new VoiceTechnicalRow(
                 voiceTab.technicalGap(),
                 voiceTab.technicalGapValue({
-                    amount: DecimalLabel.format(Math.abs(change.robustZScore), locale, 1),
+                    amount: DecimalLabel.format(Math.abs(change.shift.robustZScore), locale, 1),
                 }),
             ),
             new VoiceTechnicalRow(

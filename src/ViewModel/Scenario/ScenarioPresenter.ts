@@ -3,6 +3,10 @@ import { Container } from '@/Core/Container';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import type { Guest, IngestProgress, Pack, Session } from '@/Scenario';
+import { MissingPackView } from './Value/MissingPackView';
+import { PackControlView } from './Value/PackControlView';
+import { PackHeadingView } from './Value/PackHeadingView';
+import type { PackSnapshot } from './Value/PackSnapshot';
 import { ScenarioGuestView } from './Value/ScenarioGuestView';
 import { ScenarioPackView } from './Value/ScenarioPackView';
 import { ScenarioProgressView } from './Value/ScenarioProgressView';
@@ -25,58 +29,52 @@ export class ScenarioPresenter {
         const directoryLabel = directory ?? '';
 
         return new ScenarioPackView(
-            Ll.scenario.title(),
-            Ll.scenario.subtitle(),
-            Ll.scenario.note(),
-            Ll.scenario.missingPackTitle(),
-            Ll.scenario.missingPackBody({ directory: directoryLabel }),
+            new PackHeadingView(Ll.scenario.title(), Ll.scenario.subtitle(), Ll.scenario.note()),
+            new MissingPackView(
+                Ll.scenario.missingPackTitle(),
+                Ll.scenario.missingPackBody({ directory: directoryLabel }),
+            ),
             Ll.scenario.installCommand({ directory: directoryLabel }),
             [],
             null,
             null,
-            null,
-            null,
-            null,
-            failureMessage === null ? null : Ll.scenario.failure({ message: failureMessage }),
-            Ll.scenario.reload(),
-            false,
-            Ll.scenario.resetData(),
+            new PackControlView(
+                false,
+                null,
+                null,
+                null,
+                failureMessage === null ? null : Ll.scenario.failure({ message: failureMessage }),
+                Ll.scenario.reload(),
+                Ll.scenario.resetData(),
+            ),
         );
     }
 
-    public getPackView(
-        directory: string | null,
-        pack: Pack,
-        ingestedSessionIds: ReadonlySet<string>,
-        isTherapistEnrolled: boolean,
-        isTherapistEnrolling: boolean,
-        phase: ScenarioRunPhase,
-        progress: ScenarioProgressView | null,
-        failureMessage: string | null,
-    ): ScenarioPackView {
+    public getPackView(directory: string | null, snapshot: PackSnapshot): ScenarioPackView {
         const Ll = this.localization.getLL();
+        const pack = snapshot.pack;
+        const phase = snapshot.phase;
         const isRunning = phase === ScenarioRunPhase.Running;
         const hasPendingSession = pack.guests.some((guest) =>
-            guest.sessions.some((session) => !ingestedSessionIds.has(session.id)),
+            guest.sessions.some((session) => !snapshot.ingestedSessionIds.has(session.id)),
         );
 
         return new ScenarioPackView(
-            Ll.scenario.title(),
-            Ll.scenario.subtitle(),
-            Ll.scenario.note(),
-            null,
-            null,
+            new PackHeadingView(Ll.scenario.title(), Ll.scenario.subtitle(), Ll.scenario.note()),
+            MissingPackView.ABSENT,
             Ll.scenario.installCommand({ directory: directory ?? '' }),
-            pack.guests.map((guest) => this.getGuestView(guest, ingestedSessionIds, Ll)),
-            hasPendingSession ? Ll.scenario.ingestAll() : null,
-            this.getTherapistView(pack, isTherapistEnrolled, isTherapistEnrolling, Ll),
-            progress,
-            this.getPauseActionLabel(phase, Ll),
-            this.getNoticeLabel(phase, Ll),
-            failureMessage === null ? null : Ll.scenario.failure({ message: failureMessage }),
-            Ll.scenario.reload(),
-            isRunning,
-            Ll.scenario.resetData(),
+            pack.guests.map((guest) => this.getGuestView(guest, snapshot.ingestedSessionIds, Ll)),
+            this.getTherapistView(pack, snapshot.isTherapistEnrolled, snapshot.isTherapistEnrolling, Ll),
+            snapshot.progress,
+            new PackControlView(
+                isRunning,
+                hasPendingSession ? Ll.scenario.ingestAll() : null,
+                this.getPauseActionLabel(phase, Ll),
+                this.getNoticeLabel(phase, Ll),
+                snapshot.failureMessage === null ? null : Ll.scenario.failure({ message: snapshot.failureMessage }),
+                Ll.scenario.reload(),
+                Ll.scenario.resetData(),
+            ),
         );
     }
 

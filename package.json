@@ -143,6 +143,7 @@
     "tiro-dsp": "workspace:*",
     "typesafe-i18n": "^5.27.1",
     "uuid": "^13.0.2",
+    "validator": "^13.15.35",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -167,6 +168,7 @@
     "@types/semver": "^7.8.0",
     "@types/sql.js": "^1.16.1",
     "@types/stopword": "^2.0.3",
+    "@types/validator": "^13.15.11",
     "babel-jest": "^29.7.0",
     "babel-plugin-module-resolver": "^5.0.3",
     "babel-plugin-transform-inline-environment-variables": "^0.4.4",

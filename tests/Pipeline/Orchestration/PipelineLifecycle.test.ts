@@ -42,7 +42,12 @@ import {
     WaitReason,
     AsrSegmentPlanningStep,
     AudioDestroyer,
+    BackgroundGrantAccounting,
     BootTuningReporter,
+    EncounterStorage,
+    ProcessingPublication,
+    ProcessingSignal,
+    StepCompletionAnnouncer,
 } from '@/Pipeline';
 import { ModelUnavailableException } from '@/Exception';
 import { Localization } from '@/Localization';
@@ -51,13 +56,14 @@ import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import type { ModelLoader } from '@/Pipeline';
 import { AppStateObserver } from '@/Pipeline';
-import { DeviceState, ThermalStatus } from '@/Pipeline';
+import { DeviceState, PowerReading, ThermalReading, ThermalStatus } from '@/Pipeline';
 import { BackgroundLeaseCoordinator } from '@/Pipeline';
 import type { Clock } from '@/Pipeline/Clock';
 import type { SystemDeviceStateReader } from '@/Pipeline/DeviceState/SystemDeviceStateReader';
 import { FailedStepRetrier } from '@/Pipeline/Orchestration/FailedStepRetrier';
 import { PipelineBootstrapper } from '@/Pipeline/Orchestration/PipelineBootstrapper';
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
+import { BootTuning } from '@/Pipeline/Orchestration/BootTuning';
 import { ProcessingLoop } from '@/Pipeline/Orchestration/ProcessingLoop';
 import type { InterruptedRecordingRecoverer } from '@/Pipeline/Orchestration/InterruptedRecordingRecoverer';
 import type { AbandonedAudioDestroyer } from '@/Pipeline/Recording/AbandonedAudioDestroyer';
@@ -149,12 +155,10 @@ class CountingWorker extends PipelineWorker {
     ) {
         super(
             registry,
-            queueItemRepository,
-            encounterRepository,
+            new EncounterStorage(queueItemRepository, encounterRepository, audioDestroyer),
             stepJobThrottler,            clock,
             logger,
-            audioDestroyer,
-            activity,
+            new ProcessingPublication(activity, new StepCompletionAnnouncer()),
         );
     }
 
@@ -304,10 +308,12 @@ describe('PipelineLifecycle', () => {
                 makeLogger(),
             ),
             { destroy: jest.fn(async (): Promise<void> => {}) } as unknown as AbandonedAudioDestroyer,
-            makeLogger(),
-            new BootTuningReporter(makeLogger(), { read: jest.fn(async () => ({ memory: null })) } as never),
-            throttleParts.stepJobThrottler,
-            makeSilentAdaptiveDutyCycleCalibrationRepository(),
+            new BootTuning(
+                makeSilentAdaptiveDutyCycleCalibrationRepository(),
+                throttleParts.stepJobThrottler,
+                new BootTuningReporter(makeLogger(), { read: jest.fn(async () => ({ memory: null })) } as never),
+                makeLogger(),
+            ),
         );
         const loop = new ProcessingLoop(worker, makeLogger());
         const retry = new FailedStepRetrier(clock, activity);
@@ -316,12 +322,8 @@ describe('PipelineLifecycle', () => {
             loop,
             retry,
             queue,
-            recordingStatus,
-            installationAnnouncer,
-            appStateFeed,
-            backgroundFeed,
-            clock,
-            grantPeriodJournal,
+            new ProcessingSignal(recordingStatus, installationAnnouncer, appStateFeed),
+            new BackgroundGrantAccounting(backgroundFeed, clock, grantPeriodJournal),
             makeLogger(),
         );
     };
@@ -538,7 +540,12 @@ describe('PipelineLifecycle', () => {
     });
 
     it('a battery-low pass holds inside the throttle until the charger, then finishes', async () => {
-        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.15, roomyMemory());
+        const lowBattery = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, null, false),
+            new PowerReading(false, false, 0.15),
+            false,
+            roomyMemory(),
+        );
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 
@@ -560,7 +567,12 @@ describe('PipelineLifecycle', () => {
 
     it('a thermal-strain pass holds on the cooling delay, then finishes', async () => {
         const clock = new ManualClock();
-        const severe = new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory());
+        const severe = new DeviceState(
+            new ThermalReading(ThermalStatus.Severe, null, false),
+            new PowerReading(false, false, 1.0),
+            false,
+            roomyMemory(),
+        );
         const deviceStateReader = new FakeDeviceStateReader(severe);
         buildLifecycle(clock, deviceStateReader);
 
@@ -613,7 +625,12 @@ describe('PipelineLifecycle', () => {
     });
 
     it('a stop() during a throttle wait exits at once and nothing resumes it', async () => {
-        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.15, roomyMemory());
+        const lowBattery = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, null, false),
+            new PowerReading(false, false, 0.15),
+            false,
+            roomyMemory(),
+        );
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 
@@ -718,7 +735,12 @@ describe('PipelineLifecycle', () => {
     });
 
     it('a foreground return after stop() never resumes the processing', async () => {
-        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.15, roomyMemory());
+        const lowBattery = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, null, false),
+            new PowerReading(false, false, 0.15),
+            false,
+            roomyMemory(),
+        );
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 
@@ -737,7 +759,12 @@ describe('PipelineLifecycle', () => {
     });
 
     it('an opened background grant after stop() never resumes the processing', async () => {
-        const lowBattery = new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.15, roomyMemory());
+        const lowBattery = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, null, false),
+            new PowerReading(false, false, 0.15),
+            false,
+            roomyMemory(),
+        );
         const deviceStateReader = new FakeDeviceStateReader(lowBattery);
         buildLifecycle(new ManualClock(), deviceStateReader);
 

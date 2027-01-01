@@ -1,11 +1,6 @@
 /**
- * ModelArtifactStorage – Manages file system operations for inference model artifacts.
- *
- * Single Responsibility: Handle storage, retrieval, and management of model artifacts
- * including path resolution, directory creation, file operations, and cache management.
- *
- * This class provides a clean abstraction over the file system for model artifacts,
- * ensuring consistent path resolution and proper error handling.
+ * ModelArtifactStorage – file system side of the model artifacts: path
+ * resolution, directory creation, file lookup and size, over expo-file-system.
  */
 
 import { Directory, File, Paths } from 'expo-file-system';
@@ -25,12 +20,7 @@ export class ModelArtifactStorage {
         private readonly appConfig: AppConfig,
     ) {}
 
-    /**
-     * Ensures that storage directories exist for a model configuration.
-     * Creates the artifact storage directory and configuration-specific directory if they don't exist.
-     *
-     * @param config - The model configuration
-     */
+    /** Creates the artifact storage directory and the config's own one if absent. */
     public async ensureDirectories(config: ModelConfig): Promise<void> {
         const subdir = this.appConfig.artifactStorageDirName;
         const modelsDir = new Directory(Paths.document, subdir);
@@ -46,13 +36,8 @@ export class ModelArtifactStorage {
         }
     }
 
-    /**
-     * Gets a File object for a specific model artifact.
-     *
-     * @param config - The model configuration
-     * @param file - The artifact file metadata
-     * @returns A File object representing the artifact on the file system
-     */
+    /** The File of one artifact on disk; throws InferenceModelDownloaderException
+     * when the config has no id or the URL carries no filename. */
     public getFile(config: ModelConfig, file: InferenceModelFile): File {
         const filename = this.extractFilenameFromUrl(file.url);
 
@@ -72,15 +57,8 @@ export class ModelArtifactStorage {
         return new File(Paths.document, this.appConfig.artifactStorageDirName, config.id, filename);
     }
 
-    /**
-     * Resolves the bundle file carrying the requested role.
-     * Legacy payloads without roles fall back to the first file for 'model'.
-     *
-     * @param config - The model configuration
-     * @param role - The role to resolve ('model', 'config', 'tokenizer', ...)
-     * @returns The file metadata declaring the role
-     * @throws {InferenceModelDownloaderException} If the configuration has no files, or the role is not declared and has no fallback
-     */
+    /** The bundle file declaring the role; legacy payloads without roles fall back
+     * to the first file for 'model', and an empty file list throws. */
     public getFileByRole(config: ModelConfig, role: InferenceModelFileRole): InferenceModelFile {
         if (config.files.length === 0) {
             throw new InferenceModelDownloaderException(
@@ -102,29 +80,14 @@ export class ModelArtifactStorage {
         );
     }
 
-    /**
-     * Resolves the bundle file carrying the requested role into a lazily-read
-     * artifact (URI stable, text read from disk on demand). Legacy payloads
-     * without roles fall back to the first file for 'model'.
-     *
-     * @param config - The model configuration
-     * @param role - The role to resolve ('model', 'config', 'tokenizer', ...)
-     * @returns The artifact for the role
-     * @throws {InferenceModelDownloaderException} If the configuration has no files, or the role is not declared and has no fallback
-     */
+    /** The role's artifact: a stable URI plus lazy text reads; resolves its file
+     * through getFileByRole, so the same fallback and errors apply. */
     public getArtifact(config: ModelConfig, role: InferenceModelFileRole): ModelArtifact {
         const file = this.getFileByRole(config, role);
         return new ModelArtifact(this.getFile(config, file), this.getUri(config, file));
     }
 
-    /**
-     * Gets the absolute file URI for a specific model artifact.
-     * Ensures the result always starts with `file://` or `/`.
-     *
-     * @param config - The model configuration
-     * @param file - The artifact file metadata
-     * @returns The absolute URI to the artifact file
-     */
+    /** The absolute URI of one artifact, always starting with `file://` or `/`. */
     public getUri(config: ModelConfig, file: InferenceModelFile): string {
         let uri = this.getFile(config, file).uri;
         if (!uri.startsWith('file://') && !uri.startsWith('/')) {
@@ -133,24 +96,12 @@ export class ModelArtifactStorage {
         return uri;
     }
 
-    /**
-     * Erases one artifact file without failing when it is absent: the repair
-     * path removes the whole capability bundle before re-downloading it.
-     *
-     * @param config - The model configuration
-     * @param file - The artifact file metadata
-     */
+    /** Erases one artifact file, tolerating its absence. */
     public erase(config: ModelConfig, file: InferenceModelFile): void {
         FileEraser.eraseIfPresent(this.getFile(config, file));
     }
 
-    /**
-     * Checks if all files for a model configuration have been downloaded.
-     *
-     * @param config - The model configuration
-     * @returns True if all artifact files exist on the file system
-     * @throws {InferenceModelDownloaderException} If the configuration has no files
-     */
+    /** Whether every file of the config exists on disk; an empty file list throws. */
     public hasAllFiles(config: ModelConfig): boolean {
         if (config.files.length === 0) {
             throw new InferenceModelDownloaderException(
@@ -176,22 +127,16 @@ export class ModelArtifactStorage {
         return modelsDirectory.size ?? 0;
     }
 
-    /**
-     * Converts a relative path to an absolute
-     * file URI.  The conversion logic lives here so that the expo-file-system
-     * dependency is confined to a single class and can be mocked easily in tests.
-     */
+    /** Absolute file URI of a relative path: the single expo-file-system entry
+     * point, so mocking one class covers it. */
     private toAbsoluteUri(relativePath: string): string {
         const segments = relativePath.split('/');
         const file = new File(Paths.document, ...segments);
         return file.uri;
     }
 
-    /**
-     * Extracts filename from a URL.
-     * @private
-     * @throws {InferenceModelDownloaderException} If the URL is invalid or doesn't contain a filename
-     */
+    /** The filename of a URL, percent-decoded; throws InferenceModelDownloaderException
+     * when the URL is invalid or carries no filename. */
     private extractFilenameFromUrl(url: string): string {
         try {
             // grab last segment of pathname; simple and works in runtime

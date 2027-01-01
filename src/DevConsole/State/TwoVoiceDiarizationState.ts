@@ -7,40 +7,28 @@ import { Container } from '@/Core/Container';
 import type { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { StepKey } from '@/Entity/Value/StepKey';
-import { Biocode, SpeakerVector, SpeakerVectorExtractor } from '@/InferenceModel/SpeakerRecognition';
-import { EncounterRecorder, PipelineActivity, PipelineLifecycle, TherapistVoiceReferenceLoader } from '@/Pipeline';
+import { EncounterRecorder, PipelineActivity, PipelineLifecycle } from '@/Pipeline';
 import { DiarizationCalibration } from '@/Pipeline/Diarize/Value/DiarizationCalibration';
 import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { EncounterRepository } from '@/Repository';
 import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptFormatter';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
+import { TherapistVoiceBench } from '../Benchmark/TherapistVoiceBench';
 import { CaptureAssertion } from '../E2e/CaptureAssertion';
 import { E2eEncounterPurger } from '../E2e/E2eEncounterPurger';
 import { ScenarioRunDirectory } from '../E2e/ScenarioRunDirectory';
 import { BenchmarkException } from '../Exception/BenchmarkException';
-import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
-import { EnrollmentRecording } from '../Seed/EnrollmentRecording';
-import { TherapistSeeder } from '../Seed/TherapistSeeder';
 import { BenchCheckReading } from '../Value/BenchCheckReading';
 import { SimilarityCell } from '../Value/SimilarityCell';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '../Value/SmokeCheck';
-import { SpeakerLineSimilarity } from '../Value/SpeakerLineSimilarity';
 import { TimeRange } from '../Value/TimeRange';
-import { TherapistEnrollmentState } from './TherapistEnrollmentState';
 import { ErrorMessage } from '@/Exception';
 
 /**
- * TwoVoiceDiarizationState - the DevConsole bench of the real two-voice
- * dialogue fixture (podcast_16k.wav: ten minutes of French dialog in a
- * deliberately average room): seeds the therapist from the whole enrollment
- * file(s) - a close capture, optionally completed by a far one, the real
- * onboarding captures being the default close source - or reuses the enrolled
- * therapist when the re-seed is off - replays the dialogue
- * through the synthetic microphone into a real recording, runs the whole
- * pipeline and reports the attribution facts (speaker split, uncertain
- * turns, attribution wall time). No per-turn ground truth exists for the
- * fixture: the accuracy verdict is a physical iPad session (M4 L167), the
- * distributions themselves come from the calibration section below.
+ * The DevConsole bench of the real two-voice dialogue fixture (podcast_16k.wav): seeds the
+ * therapist from the enrollment captures or reuses the enrolled one, replays the dialogue through
+ * the synthetic microphone into a real recording, runs the pipeline and reports the attribution
+ * facts (speaker split, uncertain turns, wall time). Per-turn ground truth needs a physical iPad.
  */
 export class TwoVoiceDiarizationState {
     public static readonly PLAYBACK_SPEED = 10;
@@ -49,9 +37,6 @@ export class TwoVoiceDiarizationState {
     /** The scenario name of the bench run directory: each run records its
      * encounter in the purge manifest of Documents/e2e/<scenario>-<timestamp>/. */
     public static readonly RUN_SCENARIO_NAME = 'diarization-2voices';
-
-    /** Solo-range chunking for the calibration section: one embedding per chunk, the profile is the mean. */
-    public static readonly CALIBRATION_CHUNK_MS = 10_000;
 
     /** The bench run id the metrics land under: date and time, readable and
      * sortable, so recent benchs tell apart from older ones in the jsonl. */
@@ -92,12 +77,9 @@ export class TwoVoiceDiarizationState {
         private readonly encounterRecorder: EncounterRecorder,
         private readonly pipelineLifecycle: PipelineLifecycle,
         private readonly pipelineActivity: PipelineActivity,
-        private readonly therapistSeeder: TherapistSeeder,
-        private readonly therapistVoiceReferenceLoader: TherapistVoiceReferenceLoader,
         private readonly encounterRepository: EncounterRepository,
         private readonly encounterPurge: E2eEncounterPurger,
-        private readonly audioFileDecoder: AudioFileDecoder,
-        private readonly speakerVectorExtractor: SpeakerVectorExtractor,
+        private readonly therapistVoiceBench: TherapistVoiceBench,
     ) {}
 
     public isLoading(): boolean {
@@ -239,8 +221,8 @@ export class TwoVoiceDiarizationState {
         );
 
         try {
-            await this.seedCalibrationReference(wavPath, therapistRange);
-            const cells = await this.scoreCalibrationProfiles(wavPath, therapistRange, patientRange);
+            this.markCalibrationRunning(SmokeCheckId.CalibrationSeparation);
+            const cells = await this.therapistVoiceBench.scoreCalibration(wavPath, therapistRange, patientRange);
             this.writeCalibrationMetrics(cells, wavPath);
             this.reportCalibrationSeparation(cells);
         } catch (error: unknown) {
@@ -251,28 +233,6 @@ export class TwoVoiceDiarizationState {
         } finally {
             this.calibrationState$.isLoading.set(false);
         }
-    }
-
-    /** One cell per (actual voice, enrolled profile): the similarity distribution of one voice's chunks against a profile. Static for the tests. */
-    public static scoreSimilarityMatrix(similarities: readonly SpeakerLineSimilarity[]): readonly SimilarityCell[] {
-        const grouped = new Map<string, number[]>();
-        for (const entry of similarities) {
-            const key = `${entry.actualVoice}->${entry.profile}`;
-            grouped.set(key, [...(grouped.get(key) ?? []), entry.similarity]);
-        }
-
-        return [...grouped.entries()].map(([key, values]) => {
-            const [actualVoice, profile] = key.split('->');
-
-            return new SimilarityCell(
-                actualVoice,
-                profile,
-                Math.min(...values),
-                Math.max(...values),
-                values.length,
-                SimilarityCell.getMean(values),
-            );
-        });
     }
 
     public static summarizeTurns(turns: readonly SpeechTurn[]): TwoVoiceAttributionSummary {
@@ -303,69 +263,6 @@ export class TwoVoiceDiarizationState {
             nbUnattributedTurns,
             nbUncertainTurns,
         );
-    }
-
-    private async seedCalibrationReference(wavPath: string, therapistRange: TimeRange): Promise<void> {
-        this.markCalibrationRunning(SmokeCheckId.CalibrationSeparation);
-        const therapist = await this.therapistSeeder.seedFromRecording(
-            wavPath,
-            therapistRange,
-            TherapistEnrollmentState.DEV_ACCOUNT,
-        );
-        const reference = await this.therapistVoiceReferenceLoader.load();
-        if (reference === null) {
-            throw new BenchmarkException(
-                `The seeded therapist ${therapist.getUuid()} resolved no voice reference`,
-                'NO_VOICE_REFERENCE',
-            );
-        }
-    }
-
-    /** Profiles one biocode per solo range from its chunk vectors, then scores every chunk against every profile. */
-    private async scoreCalibrationProfiles(
-        wavPath: string,
-        therapistRange: TimeRange,
-        patientRange: TimeRange,
-    ): Promise<readonly SimilarityCell[]> {
-        const therapistChunks = await this.extractCalibrationChunkVectors(wavPath, therapistRange);
-        const patientChunks = await this.extractCalibrationChunkVectors(wavPath, patientRange);
-        if (therapistChunks.length === 0 || patientChunks.length === 0) {
-            throw new BenchmarkException('A solo range is too short for even one chunk of speech', 'RANGE_TOO_SHORT');
-        }
-        const profiles = new Map<string, Biocode>([
-            [VoiceLabel.THERAPIST, Biocode.of(TwoVoiceDiarizationState.getMeanProfile(therapistChunks))],
-            [VoiceLabel.PATIENT, Biocode.of(TwoVoiceDiarizationState.getMeanProfile(patientChunks))],
-        ]);
-
-        const similarities: SpeakerLineSimilarity[] = [];
-        for (const [actualVoice, chunks] of [
-            [VoiceLabel.THERAPIST, therapistChunks],
-            [VoiceLabel.PATIENT, patientChunks],
-        ] as const) {
-            for (const chunkVector of chunks) {
-                const chunkBiocode = Biocode.of(chunkVector);
-                for (const [profile, profileBiocode] of profiles) {
-                    similarities.push(
-                        new SpeakerLineSimilarity(actualVoice, profile, chunkBiocode.getSimilarityTo(profileBiocode)),
-                    );
-                }
-            }
-        }
-
-        return TwoVoiceDiarizationState.scoreSimilarityMatrix(similarities);
-    }
-
-    private async extractCalibrationChunkVectors(wavPath: string, range: TimeRange): Promise<SpeakerVector[]> {
-        const vectors: SpeakerVector[] = [];
-        let chunkStartMs = range.startMs;
-        while (chunkStartMs < range.endMs) {
-            const chunkEndMs = Math.min(chunkStartMs + TwoVoiceDiarizationState.CALIBRATION_CHUNK_MS, range.endMs);
-            const pcm = await this.audioFileDecoder.decodeRange(wavPath, new TimeRange(chunkStartMs, chunkEndMs));
-            vectors.push(await this.speakerVectorExtractor.extract(pcm));
-            chunkStartMs = chunkEndMs;
-        }
-
-        return vectors;
     }
 
     private writeCalibrationMetrics(cells: readonly SimilarityCell[], wavPath: string): void {
@@ -402,34 +299,17 @@ export class TwoVoiceDiarizationState {
         }
         const calibration = DiarizationCalibration.calibrated();
         const isSeparated =
-            genuine.every((cell) => cell.minSimilarity >= calibration.therapistNamingFloor) &&
-            impostor.every((cell) => cell.maxSimilarity < calibration.therapistNamingFloor);
+            genuine.every((cell) => cell.minSimilarity >= calibration.therapistNaming.floor) &&
+            impostor.every((cell) => cell.maxSimilarity < calibration.therapistNaming.floor);
         if (!isSeparated) {
             this.markCalibrationFailed(
                 SmokeCheckId.CalibrationSeparation,
                 summary,
-                `genuine and impostor distributions overlap the ${calibration.therapistNamingFloor} threshold`,
+                `genuine and impostor distributions overlap the ${calibration.therapistNaming.floor} threshold`,
             );
             return;
         }
         this.markCalibrationPassed(SmokeCheckId.CalibrationSeparation, summary);
-    }
-
-    /** The profile of one solo range: the mean of its chunk vectors, re-normalized to unit length. */
-    private static getMeanProfile(chunks: readonly SpeakerVector[]): SpeakerVector {
-        const nbDimensions = chunks[0].vector.length;
-        const mean = new Array<number>(nbDimensions).fill(0);
-        let confidenceSum = 0;
-        for (const chunk of chunks) {
-            for (let dimension = 0; dimension < nbDimensions; dimension += 1) {
-                mean[dimension] += chunk.vector[dimension];
-            }
-            confidenceSum += chunk.confidence;
-        }
-        const magnitude = Math.sqrt(mean.reduce((sum, value) => sum + value * value, 0));
-        const normalized = magnitude === 0 ? mean : mean.map((value) => value / magnitude);
-
-        return new SpeakerVector(normalized, confidenceSum / chunks.length);
     }
 
     private static isOrderedRange(startMs: number, endMs: number): boolean {
@@ -475,25 +355,11 @@ export class TwoVoiceDiarizationState {
 
     private async seedTherapist(wavPath: string, enrollmentFarWavPath: string | null): Promise<void> {
         this.markRunning(SmokeCheckId.DiarizationEnrollment);
-        const closeRecording = new EnrollmentRecording(wavPath, await this.readWholeFileRange(wavPath));
-        const farRecording =
-            enrollmentFarWavPath !== null
-                ? new EnrollmentRecording(enrollmentFarWavPath, await this.readWholeFileRange(enrollmentFarWavPath))
-                : null;
-        const therapist = await this.therapistSeeder.seedFromRecording(
-            closeRecording.recordingPath,
-            closeRecording.voiceRange,
-            TherapistEnrollmentState.DEV_ACCOUNT,
-            farRecording,
-        );
-        const reference = await this.therapistVoiceReferenceLoader.load();
-        if (reference === null) {
-            throw new BenchmarkException('The seeded therapist resolved no voice reference', 'NO_VOICE_REFERENCE');
-        }
-        const farSummary = farRecording === null ? 'close only' : `close + far (${farRecording.recordingPath})`;
+        const seed = await this.therapistVoiceBench.seedFromCaptures(wavPath, enrollmentFarWavPath);
+        const farSummary = seed.farWavPath === null ? 'close only' : `close + far (${seed.farWavPath})`;
         this.markPassed(
             SmokeCheckId.DiarizationEnrollment,
-            `therapist ${therapist.getUuid()} seeded from ${closeRecording.recordingPath} (${closeRecording.voiceRange.endMs} ms), ${farSummary}`,
+            `therapist ${seed.therapistUuid} seeded from ${seed.closeWavPath} (${seed.closeDurationMs} ms), ${farSummary}`,
         );
     }
 
@@ -502,16 +368,8 @@ export class TwoVoiceDiarizationState {
      * seeding. */
     private async requireEnrolledTherapist(): Promise<void> {
         this.markRunning(SmokeCheckId.DiarizationEnrollment);
-        const reference = await this.therapistVoiceReferenceLoader.load();
-        if (reference === null) {
-            throw new BenchmarkException('No enrolled therapist to reuse: run the re-seed first', 'NO_VOICE_REFERENCE');
-        }
+        await this.therapistVoiceBench.requireEnrolled();
         this.markPassed(SmokeCheckId.DiarizationEnrollment, 'reusing the enrolled therapist (no re-seed)');
-    }
-
-    /** The enrollment reads the capture in full: the range spans the file's measured duration. */
-    private async readWholeFileRange(wavPath: string): Promise<TimeRange> {
-        return new TimeRange(0, await CaptureAssertion.readFixtureDurationMs(wavPath));
     }
 
     private async captureReplay(wavPath: string, runDirectory: ScenarioRunDirectory): Promise<Encounter> {
@@ -681,11 +539,8 @@ Container.register(
             Container.get(EncounterRecorder),
             Container.get(PipelineLifecycle),
             Container.get(PipelineActivity),
-            Container.get(TherapistSeeder),
-            Container.get(TherapistVoiceReferenceLoader),
             Container.get(EncounterRepository),
             Container.get(E2eEncounterPurger),
-            Container.get(AudioFileDecoder),
-            Container.get(SpeakerVectorExtractor),
+            Container.get(TherapistVoiceBench),
         ),
 );

@@ -1,9 +1,7 @@
 /**
- * NextTokenRange – The token ids the rules allow for one step, as two
- * contiguous ranges: the text side of the vocabulary and the timestamp side.
- * A range whose first id reaches its end id is closed for this step. The
- * timestamp grammar carves them out; the notimestamps mode opens the whole
- * vocabulary as text instead.
+ * NextTokenRange – the token ids the rules allow for one step, as two
+ * contiguous ranges, text side and timestamp side. A range whose first id
+ * reaches its end id is closed for this step.
  */
 export class NextTokenRange {
     public constructor(

@@ -26,10 +26,8 @@ export class EncounterFinalizer {
     ) {}
 
     /** A step whose every dependency completed and whose job is still not ready
-     * will never receive input: its upstream output is frozen (an invalidation
-     * rewinds the whole downstream chain), so the item completes without a job.
-     * This is how an encounter whose recording stream ended shorter than its
-     * declared duration finishes as transcribed. */
+     * will never receive input: its upstream output is frozen, so the item
+     * completes without a job. */
     public async completeItemWithoutUpstreamWork(step: Step, item: QueueItem): Promise<void> {
         const isEveryDependencyCompleted = await this.queueItemRepository.isEveryDependencyCompleted(
             item.getEncounterId(),

@@ -5,6 +5,7 @@ import { EncounterAcousticQuality, SpeechTurn } from '@/Entity';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import type { AppLogger } from '@/Core/AppLogger';
 import { EncounterExporter } from '@/DevConsole/Export/EncounterExporter';
+import { EncounterProsodyExporter } from '@/DevConsole/Export/EncounterProsodyExporter';
 import type { Encounter } from '@/Entity/Encounter';
 import type { SpeechTrackStatement } from '@/Entity/SpeechTrackStatement';
 import type { SpokenPhrase } from '@/Entity/SpokenPhrase';
@@ -17,6 +18,7 @@ import {
     TrackSignal,
     TranscriptCollator,
     ProsodyMeasureKind,
+    ReferenceTurn,
     RejectedMeasure,
     RejectedMeasureKind,
     ResponseDelaySummary,
@@ -105,14 +107,9 @@ const collatedOf = (): CollatedTranscript =>
     new CollatedTranscript(
         [
             new CollatedTurn(
-                't1',
-                0,
-                1200,
-                'Bonjour le monde',
+                new ReferenceTurn('t1', 0, 1200, 'Bonjour le monde', 'patient', 0.9),
                 [],
                 [new VariantReading('monde', [new WordVariant('soda', 'mondes')])],
-                'patient',
-                0.9,
                 [new TrackSignal('soda', TurnAgreement.Divergent, 1, 0.8)],
             ),
         ],
@@ -131,8 +128,10 @@ const makeExporter = (
     speechTurns: readonly SpeechTurn[] = [],
     prosodyFacts: EncounterProsodyMeasurement | null = null,
     isProsodyReadingFailing = false,
-): EncounterExporter =>
-    new EncounterExporter(
+): EncounterExporter => {
+    const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
+
+    return new EncounterExporter(
         { findByEncounter: jest.fn(async (id: string) => phrases[id] ?? []) } as unknown as SpokenPhraseRepository,
         { findByEncounter: jest.fn(async (id: string) => statements[id] ?? []) } as unknown as SpeechTrackStatementRepository,
         { collate: jest.fn(async () => collated) } as unknown as EncounterCollator,
@@ -141,19 +140,25 @@ const makeExporter = (
             findEncounterSummary: jest.fn(async () => summary),
             findTranscription: jest.fn(async () => ({ getSpeechTurns: () => speechTurns })),
         } as unknown as EncounterRepository,
-        { findByEncounter: jest.fn(async (id: string) => prosody[id] ?? []) } as unknown as TurnProsodyRecordRepository,
-        { findByEncounter: jest.fn(async (id: string) => qualities[id] ?? null) } as unknown as EncounterAcousticQualityRepository,
-        {
-            read: jest.fn(() => {
-                if (isProsodyReadingFailing) {
-                    throw new Error('reading failed');
-                }
+        new EncounterProsodyExporter(
+            { findByEncounter: jest.fn(async (id: string) => prosody[id] ?? []) } as unknown as TurnProsodyRecordRepository,
+            {
+                findByEncounter: jest.fn(async (id: string) => qualities[id] ?? null),
+            } as unknown as EncounterAcousticQualityRepository,
+            {
+                read: jest.fn(() => {
+                    if (isProsodyReadingFailing) {
+                        throw new Error('reading failed');
+                    }
 
-                return prosodyFacts;
-            }),
-        } as unknown as EncounterProsodyReader,
-        { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger,
+                    return prosodyFacts;
+                }),
+            } as unknown as EncounterProsodyReader,
+            logger,
+        ),
+        logger,
     );
+};
 
 const makeProsodyRow = (
     turnId: string,
@@ -308,7 +313,7 @@ describe(EncounterExporter, () => {
             text.split(' ').map((word, index) => new SpeechWord(word, startMs + index * 300, startMs + index * 300 + 300, 1));
         const collated = Container.get(TranscriptCollator).collate(
             new CollationRequest(
-                [new SpeechTurn('t1', 0, 2_000, 'je dors tres mal la nuit', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9)],
+                [new SpeechTurn('t1', 0, 2_000, 'je dors tres mal la nuit', 0.9)],
                 REFERENCE,
                 [
                     new Track('speech', TrackMode.Complete, [
@@ -374,8 +379,8 @@ describe(EncounterExporter, () => {
                 new RejectedMeasure(RejectedMeasureKind.Pitch, 999, 1200),
                 new RejectedMeasure(RejectedMeasureKind.Pause, 45000),
             ],
-            nbExcludedTurns: 2,
-            responseDelay: new ResponseDelaySummary(480, 1900, 7),
+            aggregate: { responseDelay: new ResponseDelaySummary(480, 1900, 7), values: measureValues },
+            turnCoverage: { nbExcludedTurns: 2 },
             getValue: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,
         } as unknown as EncounterProsodyMeasurement;
         const exporter = makeExporter({}, {}, null, null, {

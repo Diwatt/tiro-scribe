@@ -28,6 +28,7 @@ import { Localization } from '@/Localization';
 import type { AppStateObserver } from '@/Pipeline';
 import type { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
+import { InstallCollection } from '@/ViewModel/Model/Value/InstallCollection';
 import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
 import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
@@ -148,10 +149,8 @@ describe('ModelInstallState', () => {
         };
         state = new ModelInstallState(
             logger,
-            installer,
-            authorizer,
+            new InstallCollection(installer, downloader as unknown as Downloader, authorizer),
             deviceSettingsOpener as unknown as DeviceSettingsOpener,
-            downloader as unknown as Downloader,
             modelsFormatter,
             localization,
             appStateObserver as unknown as AppStateObserver,

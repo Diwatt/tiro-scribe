@@ -1,7 +1,7 @@
 import { ChosenToken, TiroDsp, TiroDspUnavailableException, GrammarState, TokenRule } from 'tiro-dsp';
 import type { AppLogger } from '@/Core/AppLogger';
 import { AsrException } from '@/Exception';
-import { NextTokenRange, TimestampsMode, NextTokenPicker, NextTokenScoreVector, WhisperModelSetting } from '@/InferenceModel/Asr';
+import { NextTokenRange, TimestampsMode, NextTokenPicker, NextTokenScoreVector, TokenRuleSetting, WhisperModelSetting } from '@/InferenceModel/Asr';
 
 const VOCAB = 50_500; // wide enough for TS_BEGIN + MAX_INITIAL_TIMESTAMP_INDEX + 1
 const TS_BEGIN = 50365;
@@ -29,7 +29,12 @@ const makeRules = (
     logger: AppLogger = makeLogger(),
 ): NextTokenPicker =>
     new NextTokenPicker(
-        new WhisperModelSetting(EOS, 50258, NOTIMESTAMPS, TS_BEGIN, suppressTokens, [220, EOS], MAX_INITIAL_TIMESTAMP_INDEX, { fr: 50265 }, 50360),
+        new WhisperModelSetting(
+            new TokenRuleSetting(EOS, NOTIMESTAMPS, TS_BEGIN, MAX_INITIAL_TIMESTAMP_INDEX, suppressTokens, [220, EOS]),
+            50258,
+            { fr: 50265 },
+            50360,
+        ),
         dsp,
         logger,
     );

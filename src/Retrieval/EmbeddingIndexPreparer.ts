@@ -10,6 +10,8 @@ import { EmbeddingIndexStep, ModelCache, StepDemand, SystemDeviceStateReader, Tr
 import type { TranscriptChunkDraft } from '@/Pipeline/Chunking/Value/TranscriptChunkDraft';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TranscriptChunkRepository } from '@/Repository/TranscriptChunkRepository';
+import { EmbeddingModelAccess } from './Value/EmbeddingModelAccess';
+import { EncounterTranscriptAccess } from './Value/EncounterTranscriptAccess';
 import { PatientIndexPreparation } from './Value/PatientIndexPreparation';
 
 /**
@@ -23,28 +25,23 @@ export class EmbeddingIndexPreparer {
     public static readonly ESTIMATED_RAM_BYTES = EmbeddingIndexStep.ESTIMATED_RAM_BYTES;
 
     public constructor(
-        private readonly downloader: Downloader,
-        private readonly modelConfigResolver: ModelConfigResolver,
-        private readonly modelCache: ModelCache,
-        private readonly deviceStateReader: SystemDeviceStateReader,
-        private readonly transcriptChunkRepository: TranscriptChunkRepository,
-        private readonly encounterRepository: EncounterRepository,
-        private readonly transcriptChunker: TranscriptChunker,
+        private readonly modelAccess: EmbeddingModelAccess,
+        private readonly transcriptAccess: EncounterTranscriptAccess,
         private readonly logger: AppLogger,
     ) {}
 
     public async prepare(patientId: string): Promise<PatientIndexPreparation> {
-        const encounters = await this.encounterRepository.findByPatient(patientId);
+        const encounters = await this.transcriptAccess.encounterRepository.findByPatient(patientId);
         let hasReservation = false;
         try {
-            if ((await this.modelConfigResolver.findInstalled(EmbeddingModel.CAPABILITY)) === null) {
-                await this.downloader.ensureDownloaded(EmbeddingModel.CAPABILITY);
+            if ((await this.modelAccess.modelConfigResolver.findInstalled(EmbeddingModel.CAPABILITY)) === null) {
+                await this.modelAccess.downloader.ensureDownloaded(EmbeddingModel.CAPABILITY);
             }
             const requirements = EmbeddingIndexPreparer.createRequirements();
-            await this.modelCache.freeExcept([EmbeddingModel.CAPABILITY]);
-            const deviceState = await this.deviceStateReader.read();
-            await this.modelCache.load(requirements, deviceState.memory);
-            const models = this.modelCache.reserve(
+            await this.modelAccess.modelCache.freeExcept([EmbeddingModel.CAPABILITY]);
+            const deviceState = await this.modelAccess.deviceStateReader.read();
+            await this.modelAccess.modelCache.load(requirements, deviceState.memory);
+            const models = this.modelAccess.modelCache.reserve(
                 EmbeddingIndexPreparer.RESERVATION_OWNER,
                 requirements.capabilities,
             );
@@ -55,8 +52,8 @@ export class EmbeddingIndexPreparer {
             return new PatientIndexPreparation(true, nbIndexedEncounters, encounters.length);
         } catch (error: unknown) {
             if (hasReservation) {
-                this.modelCache.releaseReservations(EmbeddingIndexPreparer.RESERVATION_OWNER);
-                await this.modelCache.freeUnreserved();
+                this.modelAccess.modelCache.releaseReservations(EmbeddingIndexPreparer.RESERVATION_OWNER);
+                await this.modelAccess.modelCache.freeUnreserved();
             }
             this.logger.warn('[EmbeddingIndexPreparer] preparation unavailable', {
                 patientUuid: patientId,
@@ -68,8 +65,8 @@ export class EmbeddingIndexPreparer {
     }
 
     public async releaseModel(): Promise<void> {
-        this.modelCache.releaseReservations(EmbeddingIndexPreparer.RESERVATION_OWNER);
-        await this.modelCache.freeUnreserved();
+        this.modelAccess.modelCache.releaseReservations(EmbeddingIndexPreparer.RESERVATION_OWNER);
+        await this.modelAccess.modelCache.freeUnreserved();
     }
 
     private static createRequirements(): StepDemand {
@@ -111,17 +108,17 @@ export class EmbeddingIndexPreparer {
     }
 
     private async getDrafts(encounter: Encounter): Promise<readonly TranscriptChunkDraft[]> {
-        const transcription = await this.encounterRepository.findTranscription(encounter);
+        const transcription = await this.transcriptAccess.encounterRepository.findTranscription(encounter);
         const turns = transcription?.getSpeechTurns() ?? [];
         if (turns.length === 0) {
             return [];
         }
 
-        return this.transcriptChunker.chunk(turns);
+        return this.transcriptAccess.transcriptChunker.chunk(turns);
     }
 
     private async hasCurrentChunks(encounterId: string, config: EmbeddingConfig): Promise<boolean> {
-        return this.transcriptChunkRepository.hasCurrentModelChunks(
+        return this.transcriptAccess.transcriptChunkRepository.hasCurrentModelChunks(
             encounterId,
             config.modelName,
             config.modelVersion,
@@ -140,7 +137,7 @@ export class EmbeddingIndexPreparer {
         }
         const vectors = await model.getRunner().embedBatch(drafts.map((draft) => draft.text));
         const chunks = EmbeddingIndexPreparer.getChunks(encounterId, drafts, vectors, config);
-        await this.transcriptChunkRepository.persistBatch(chunks);
+        await this.transcriptAccess.transcriptChunkRepository.persistBatch(chunks);
         this.logger.debug('[EmbeddingIndexPreparer] encounter indexed', {
             encounterUuid: encounterId,
             nbChunks: chunks.length,
@@ -178,13 +175,17 @@ Container.register(
     EmbeddingIndexPreparer,
     () =>
         new EmbeddingIndexPreparer(
-            Container.get(Downloader),
-            Container.get(ModelConfigResolver),
-            Container.get(ModelCache),
-            Container.get(SystemDeviceStateReader),
-            Container.get(TranscriptChunkRepository),
-            Container.get(EncounterRepository),
-            Container.get(TranscriptChunker),
+            new EmbeddingModelAccess(
+                Container.get(Downloader),
+                Container.get(ModelConfigResolver),
+                Container.get(ModelCache),
+                Container.get(SystemDeviceStateReader),
+            ),
+            new EncounterTranscriptAccess(
+                Container.get(TranscriptChunkRepository),
+                Container.get(EncounterRepository),
+                Container.get(TranscriptChunker),
+            ),
             Container.get(AppLogger),
         ),
 );

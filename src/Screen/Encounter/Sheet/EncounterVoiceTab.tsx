@@ -1,15 +1,16 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
+import { VoiceAspectExplanation } from '@/Screen/Voice/VoiceAspectExplanation';
 import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
 import type { VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
 import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
 import { VoiceChangeExplanation } from '../Voice/VoiceChangeExplanation';
 import { VoiceComparedOverview } from '../Voice/VoiceComparedOverview';
+import { VoiceEarlierOverview } from '../Voice/VoiceEarlierOverview';
 import { VoiceHistoryLink } from '../Voice/VoiceHistoryLink';
-import { VoiceLearningCard } from '../Voice/VoiceLearningCard';
 import { VoiceMeasureList } from '../Voice/VoiceMeasureList';
-import { VoiceMeasureScaleList } from '../Voice/VoiceMeasureScaleList';
 import { VoiceStateCard } from '../Voice/VoiceStateCard';
 
 interface Props {
@@ -22,7 +23,7 @@ interface Props {
     onOpenTranscript?: () => void;
 }
 
-/** Voice tab: the verdict picks the content, and one opened change replaces the overview. */
+/** Voice tab: the verdict picks the content, and one opened change or aspect replaces the overview. */
 export function EncounterVoiceTab({
     view,
     selectedKind,
@@ -32,20 +33,23 @@ export function EncounterVoiceTab({
     onOpenVoiceHistory,
     onOpenTranscript,
 }: Props): React.JSX.Element {
+    const { LL } = useLocalization();
     if (view.verdict === VoiceComparisonVerdict.Unavailable || view.verdict === VoiceComparisonVerdict.Processing) {
         return <VoiceStateCard view={view} />;
     }
-    if (view.verdict !== VoiceComparisonVerdict.Compared) {
+    if (view.verdict === VoiceComparisonVerdict.Building) {
+        const aspect = selectedKind === null ? null : (voiceHistory?.findAspectByMeasure(selectedKind) ?? null);
+
+        return aspect === null ? (
+            <VoiceEarlierOverview view={view} onSelect={onSelectChange} onOpenVoiceHistory={onOpenVoiceHistory} />
+        ) : (
+            <VoiceAspectExplanation aspect={aspect} backLabel={LL.voiceTab.detailBack()} onBack={onCloseChange} />
+        );
+    }
+    if (view.verdict === VoiceComparisonVerdict.NotComparable) {
         return (
             <View style={STYLES.tab}>
-                {view.verdict === VoiceComparisonVerdict.Building ? (
-                    <>
-                        <VoiceLearningCard view={view} onOpenHistory={onOpenVoiceHistory} />
-                        <VoiceMeasureScaleList scales={view.scales} previousLabel={view.previousLabel} />
-                    </>
-                ) : (
-                    <VoiceStateCard view={view} />
-                )}
+                <VoiceStateCard view={view} />
                 <VoiceMeasureList measures={view.measures} />
                 <VoiceHistoryLink onPress={onOpenVoiceHistory} />
             </View>
@@ -56,7 +60,7 @@ export function EncounterVoiceTab({
         return (
             <VoiceChangeExplanation
                 change={selected}
-                historyMeasure={voiceHistory?.getMeasure(selected.kind) ?? null}
+                historyMeasure={voiceHistory?.getMeasure(selected.heading.kind) ?? null}
                 onOpenHistory={onOpenVoiceHistory}
                 onOpenTranscript={onOpenTranscript}
                 onBack={onCloseChange}

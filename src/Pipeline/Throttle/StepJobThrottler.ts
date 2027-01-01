@@ -30,7 +30,9 @@ import { WaitReason } from './Postponement/Value/WaitReason';
 import { Reserver } from './Resource/Reserver';
 import type { ReservationAttempt } from './Resource/Value/ReservationAttempt';
 import { Telemetry } from './Telemetry';
+import { CooldownLearning } from './Value/CooldownLearning';
 import { Grant } from './Value/Grant';
+import { JobAdmission } from './Value/JobAdmission';
 import { JobSlot } from './Value/JobSlot';
 import { PassReport } from './Value/PassReport';
 import type { Permission } from './Value/Permission';
@@ -55,29 +57,22 @@ export class StepJobThrottler {
     private passAccumulator: PassAccumulator;
 
     public constructor(
-        private readonly deviceStateReader: SystemDeviceStateReader,
-        private readonly pacePolicy: Policy,
-        private readonly postponementScheduler: Scheduler,
-        private readonly resourceReserver: Reserver,
-        private readonly cooldownCalculator: Calculator,
-        private readonly cooldownRatioAdjuster: RatioAdjuster,
-        private readonly calibrationRepository: AdaptiveDutyCycleCalibrationRepository,
-        private readonly stepDurationRepository: StepDurationCalibrationRepository,
+        private readonly admission: JobAdmission,
+        private readonly learning: CooldownLearning,
         private readonly telemetry: Telemetry,
         private readonly clock: Clock,
         private readonly activity: PipelineActivity,
-        private readonly createPassAccumulator: () => PassAccumulator,
     ) {
-        this.passAccumulator = this.createPassAccumulator();
+        this.passAccumulator = this.learning.createPassAccumulator();
     }
 
     /** @throws {PipelineException} When a job is already in flight: the
      * worker asks one job at a time, a second request is a bug. */
     public async askPermission(requirements: StepDemand, mode: ExecutionMode): Promise<Permission> {
         this.jobSlot.assertFree();
-        const deviceState = await this.deviceStateReader.read();
+        const deviceState = await this.admission.deviceStateReader.read();
         this.activity.setLastDeviceState(deviceState);
-        const ruling = this.pacePolicy.decide(deviceState, mode, this.strainLatch);
+        const ruling = this.admission.pacePolicy.decide(deviceState, mode, this.strainLatch);
         this.strainLatch = ruling.strainLatch;
         const decision = ruling.decision;
         this.announceThermalPaceChange(decision, deviceState);
@@ -98,9 +93,9 @@ export class StepJobThrottler {
     public async reportFinished(finishedStepJob: FinishedStepJob): Promise<void> {
         const pace = this.jobSlot.getRunningPace();
         this.activity.setLastJob(finishedStepJob);
-        this.resourceReserver.release();
+        this.admission.resourceReserver.release();
         const deviceStateAfter = await this.readDeviceStateAfterJob();
-        this.lastCooldown = this.cooldownCalculator.compute(
+        this.lastCooldown = this.learning.calculator.compute(
             pace,
             finishedStepJob.durationMs,
             deviceStateAfter,
@@ -115,7 +110,7 @@ export class StepJobThrottler {
             this.coolingRecheck.hasWaitedSinceLastJob,
         );
         this.coolingRecheck = this.coolingRecheck.withJobFinished();
-        const adjustment = this.cooldownRatioAdjuster.adjust(
+        const adjustment = this.learning.ratioAdjuster.adjust(
             observation,
             this.passAccumulator,
             this.learnedCalibration,
@@ -138,7 +133,7 @@ export class StepJobThrottler {
      * unload only logs - the job's own failure handling continues either way. */
     public async unloadCapabilitiesForStaleSession(capabilities: readonly string[]): Promise<void> {
         try {
-            await this.resourceReserver.unloadCapabilities(capabilities);
+            await this.admission.resourceReserver.unloadCapabilities(capabilities);
             this.telemetry.logStaleCapabilityUnload(capabilities);
         } catch (error: unknown) {
             this.telemetry.logStaleCapabilityUnloadFailure(capabilities, error);
@@ -150,13 +145,13 @@ export class StepJobThrottler {
     public async endPass(): Promise<PassReport> {
         this.jobSlot = this.jobSlot.withFree();
         this.coolingRecheck = this.coolingRecheck.withDisarmed();
-        this.resourceReserver.release();
-        await this.resourceReserver.releaseModels();
+        this.admission.resourceReserver.release();
+        await this.admission.resourceReserver.releaseModels();
         this.learnedCalibration = this.learnedCalibration.withFoldedPass(this.passAccumulator, this.clock.now());
         const passReport = this.buildPassReport();
-        this.passAccumulator = this.createPassAccumulator();
+        this.passAccumulator = this.learning.createPassAccumulator();
         try {
-            await this.calibrationRepository.saveCalibration(passReport.calibration);
+            await this.learning.calibrationRepository.saveCalibration(passReport.calibration);
         } catch (error: unknown) {
             this.telemetry.logCalibrationSaveFailure(error);
         }
@@ -173,15 +168,15 @@ export class StepJobThrottler {
      * cooling recheck, the strain latch and the cooldown debt stay untouched. */
     public resetLearning(): void {
         this.learnedCalibration = this.learnedCalibration.withLearningReset();
-        this.passAccumulator = this.createPassAccumulator();
+        this.passAccumulator = this.learning.createPassAccumulator();
     }
 
     /** The learned calibration as the persisted entity, stamped with this
      * device identity. */
     public getCalibration(): AdaptiveDutyCycleCalibration {
         return this.learnedCalibration.toCalibration(
-            this.calibrationRepository.getModelId(),
-            this.calibrationRepository.getPlatform(),
+            this.learning.calibrationRepository.getModelId(),
+            this.learning.calibrationRepository.getPlatform(),
         );
     }
 
@@ -217,7 +212,7 @@ export class StepJobThrottler {
             return new Refusal(decision.reason);
         }
         if (decision.verdict === Verdict.Waiting) {
-            const postponement = this.postponementScheduler.scheduleFor(
+            const postponement = this.admission.postponementScheduler.scheduleFor(
                 decision,
                 deviceState,
                 this.coolingRecheck.delayMs,
@@ -229,7 +224,7 @@ export class StepJobThrottler {
             return this.postpone(postponement);
         }
         if (remainingCooldownMs > 0) {
-            return this.postpone(this.postponementScheduler.scheduleCooldown(remainingCooldownMs));
+            return this.postpone(this.admission.postponementScheduler.scheduleCooldown(remainingCooldownMs));
         }
 
         return this.reserveGranted(requirements, decision, deviceState);
@@ -261,7 +256,7 @@ export class StepJobThrottler {
      * state, and the cooldown falls back to the full one. */
     private async readDeviceStateAfterJob(): Promise<DeviceState> {
         try {
-            return await this.deviceStateReader.read();
+            return await this.admission.deviceStateReader.read();
         } catch (error: unknown) {
             this.telemetry.logPostJobReadFailure(error);
 
@@ -276,7 +271,7 @@ export class StepJobThrottler {
      * failure never breaks the job's closing. */
     private async recordStepDuration(finishedStepJob: FinishedStepJob): Promise<void> {
         try {
-            await this.stepDurationRepository.recordFinishedJob(finishedStepJob.step, finishedStepJob.durationMs);
+            await this.learning.stepDurationRepository.recordFinishedJob(finishedStepJob.step, finishedStepJob.durationMs);
         } catch (error: unknown) {
             this.telemetry.logCalibrationSaveFailure(error);
         }
@@ -290,7 +285,7 @@ export class StepJobThrottler {
         this.jobSlot = this.jobSlot.withReserving();
         let attempt: ReservationAttempt;
         try {
-            attempt = await this.resourceReserver.reserve(requirements, deviceState);
+            attempt = await this.admission.resourceReserver.reserve(requirements, deviceState);
         } catch (error) {
             this.jobSlot = this.jobSlot.withFree();
 
@@ -302,7 +297,7 @@ export class StepJobThrottler {
                 this.telemetry.logMemoryWait(deviceState);
             }
 
-            return this.postpone(this.postponementScheduler.scheduleResourceRetry(attempt.reason));
+            return this.postpone(this.admission.postponementScheduler.scheduleResourceRetry(attempt.reason));
         }
         const pace = decision.pace;
         this.jobSlot = this.jobSlot.withRunning(pace);
@@ -316,17 +311,21 @@ Container.register(
     StepJobThrottler,
     () =>
         new StepJobThrottler(
-            Container.get(SystemDeviceStateReader),
-            Container.get(Policy),
-            Container.get(Scheduler),
-            Container.get(Reserver),
-            Container.get(Calculator),
-            Container.get(RatioAdjuster),
-            Container.get(AdaptiveDutyCycleCalibrationRepository),
-            Container.get(StepDurationCalibrationRepository),
+            new JobAdmission(
+                Container.get(SystemDeviceStateReader),
+                Container.get(Policy),
+                Container.get(Scheduler),
+                Container.get(Reserver),
+            ),
+            new CooldownLearning(
+                Container.get(Calculator),
+                Container.get(RatioAdjuster),
+                Container.get(AdaptiveDutyCycleCalibrationRepository),
+                Container.get(StepDurationCalibrationRepository),
+                Container.factory(PassAccumulator),
+            ),
             Container.get(Telemetry),
             Container.get(SystemClock),
             Container.get(PipelineActivity),
-            Container.factory(PassAccumulator),
         ),
 );

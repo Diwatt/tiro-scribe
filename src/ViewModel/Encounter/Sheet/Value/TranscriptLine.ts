@@ -1,11 +1,10 @@
 import type { Speaker } from '@/Entity';
+import { TranscriptMark } from './TranscriptMark';
 import { TranscriptSegment } from './TranscriptSegment';
-import { TurnTiming } from './TurnTiming';
 
 /** One speechTurn of a transcript, attributed to a localized speaker label,
  * with its timing cues. The id is the speechTurn the line was built from: it
- * keys the rendered list across refreshes. isUncertain marks a turn whose
- * speaker or whose own words read doubtful on the display thresholds. */
+ * keys the rendered list across refreshes. */
 export class TranscriptLine {
     public constructor(
         public readonly id: string,
@@ -13,10 +12,7 @@ export class TranscriptLine {
         public readonly speakerLabel: string,
         public readonly segments: readonly TranscriptSegment[],
         public readonly time: string,
-        public readonly timing = TurnTiming.NONE,
-        public readonly isUncertain = false,
-        public readonly startMs = 0,
-        public readonly cueLabel: string | null = null,
+        public readonly mark = TranscriptMark.NONE,
     ) {}
 
     /** The single uppercase letter shown on the speaker badge. */
@@ -37,22 +33,9 @@ export class TranscriptLine {
         speakerLabel: string,
         text: string,
         time: string,
-        timing = TurnTiming.NONE,
-        isUncertain = false,
-        startMs = 0,
-        cueLabel: string | null = null,
+        mark = TranscriptMark.NONE,
     ): TranscriptLine {
-        return new TranscriptLine(
-            id,
-            speaker,
-            speakerLabel,
-            [TranscriptSegment.speech(text)],
-            time,
-            timing,
-            isUncertain,
-            startMs,
-            cueLabel,
-        );
+        return new TranscriptLine(id, speaker, speakerLabel, [TranscriptSegment.speech(text)], time, mark);
     }
 
     public static isFirstOfGroup(lines: readonly TranscriptLine[], index: number): boolean {

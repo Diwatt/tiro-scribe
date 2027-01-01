@@ -3,7 +3,7 @@ import { SpeechTurn } from '@/Entity';
 import { Track, TrackMode, UnclaimedWordCollection } from '@/Pipeline';
 
 function turnOf(startTime: number, endTime: number): SpeechTurn {
-    return new SpeechTurn('t1', startTime, endTime, '', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9);
+    return new SpeechTurn('t1', startTime, endTime, '', 0.9);
 }
 
 function streamOf(words: SpeechWord[]): UnclaimedWordCollection {

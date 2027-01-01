@@ -27,9 +27,7 @@ const PreEncounterRoute = observer(function PreEncounterRoute(): React.JSX.Eleme
             patient={view.patient ?? undefined}
             lastSummary={view.lastSummary ?? undefined}
             checks={view.checks}
-            isSelectorOpen={view.isSelectorOpen}
-            patients={view.patients}
-            query={view.query}
+            selector={view.selector}
             onModeChange={(isManual) => state.setMode(isManual)}
             onChangePatient={() => state.openSelector()}
             onSelectPatient={(patientId) => void state.selectPatient(patientId)}

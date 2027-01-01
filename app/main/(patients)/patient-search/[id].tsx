@@ -3,8 +3,8 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type React from 'react';
 import { useCallback, useEffect } from 'react';
 import { Container } from '@/Core/Container';
-import { ScreenLoadFrame } from '@/Screen/ScreenLoadFrame';
 import { PatientSearchScreen } from '@/Screen/PatientSearch/PatientSearchScreen';
+import { ScreenLoadFrame } from '@/Screen/ScreenLoadFrame';
 import { PatientSearchState } from '@/ViewModel/PatientSearch/PatientSearchState';
 
 /**
@@ -49,11 +49,11 @@ function PatientSearchRoute(): React.JSX.Element {
                     onSearch={(text) => void state.search(text)}
                     onSelectTab={(tab) => state.selectTab(tab)}
                     onToggleExpanded={() => state.togglePassages()}
-                    onOpenPassage={(passage) => state.openEncounterAt(passage.encounterId, passage.startMs)}
-                    onSeePassages={(encounterId) => void state.showEncounterPassages(encounterId)}
-                    onLaunchSynthesis={() => state.synthesis.launch()}
+                    onOpenPassage={(passage) => state.openEncounterAt(passage.target.encounterId, passage.target.startMs)}
+                    onSeePassages={(encounterId) => state.showEncounterPassages(encounterId)}
+                    onLaunchSynthesis={() => void state.synthesis.launch()}
                     onCancelSynthesis={() => state.synthesis.cancel()}
-                    onUseSummaries={() => state.synthesis.useSummaries()}
+                    onUseSummaries={() => void state.synthesis.preferSummaries()}
                     onOpenSource={(source) => state.openSource(source)}
                     onOpenModels={() => state.openModels()}
                     onRetry={() => void state.retry()}

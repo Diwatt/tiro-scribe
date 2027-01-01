@@ -2,6 +2,7 @@ import { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibrat
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { AsrPassSummaryBuilder } from '@/Pipeline/Orchestration/AsrPassSummaryBuilder';
 import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
+import { SegmentPlace } from '@/Pipeline/Step/Value/SegmentPlace';
 import { PassReport } from '@/Pipeline/Throttle/Value/PassReport';
 
 const makeReport = (): PassReport =>
@@ -14,8 +15,8 @@ const makeReport = (): PassReport =>
 describe('AsrPassSummaryBuilder', () => {
     it('builds the pass_summary of every encounter completed in the pass, once', () => {
         const builder = new AsrPassSummaryBuilder();
-        builder.add(new StepJobTiming('enc-1', 0, 2, true, false, 20_000, 16_000, 0.8));
-        builder.add(new StepJobTiming('enc-1', 1, 2, true, true, 5_000, 6_000, 1.2));
+        builder.add(new StepJobTiming('enc-1', new SegmentPlace(0, 2, true, false), 20_000, 16_000, 0.8));
+        builder.add(new StepJobTiming('enc-1', new SegmentPlace(1, 2, true, true), 5_000, 6_000, 1.2));
         builder.markEncounterCompleted('enc-1');
 
         const summaries = builder.buildCompletedPassSummaries(makeReport());
@@ -41,8 +42,8 @@ describe('AsrPassSummaryBuilder', () => {
 
     it('ignores timings without an encounter or durations', () => {
         const builder = new AsrPassSummaryBuilder();
-        builder.add(new StepJobTiming(null, null, null, false, false, 20_000, 16_000, 0.8));
-        builder.add(new StepJobTiming('enc-1', null, null, false, false, null, null, null));
+        builder.add(new StepJobTiming(null, new SegmentPlace(null, null, false, false), 20_000, 16_000, 0.8));
+        builder.add(new StepJobTiming('enc-1', new SegmentPlace(null, null, false, false), null, null, null));
         builder.markEncounterCompleted('enc-1');
 
         expect(builder.buildCompletedPassSummaries(makeReport())).toEqual([]);

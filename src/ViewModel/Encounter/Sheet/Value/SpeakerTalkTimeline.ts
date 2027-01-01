@@ -4,12 +4,9 @@ import { SpeakerTalkSpan } from './SpeakerTalkSpan';
 
 /**
  * SpeakerTalkTimeline - the encounter sheet's speaking-time facts, read from the stored
- * turns (nothing new persisted): who spoke when (merged runs on the encounter
- * time base), how long and in how many turns each speaker holds the floor,
- * and the patient's share of the spoken time. The display's binary speaker
- * assumption applies: only the therapist label is named, every other turn
- * (patient or unattributed) counts as the patient's. patientShare is null
- * when no turn carries measurable time - never a NaN ratio.
+ * turns: who spoke when (merged runs on the encounter time base), how long and in how
+ * many turns, then the patient's share. Only the therapist label is named; every other
+ * turn counts as the patient's. `patientShare` is null on an unmeasurable transcript.
  */
 export class SpeakerTalkTimeline {
     public constructor(

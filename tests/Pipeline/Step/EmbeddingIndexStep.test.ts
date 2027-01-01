@@ -1,6 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TranscriptChunk } from '@/Entity/TranscriptChunk';
 import { Transcription } from '@/Entity/Transcription';
 import { EmbeddingConfig, EmbeddingModel } from '@/InferenceModel';
@@ -31,8 +32,8 @@ const makeTranscription = (turns: readonly SpeechTurn[]): Transcription =>
     new Transcription({ encounterId: 'encounter-1', speechTurns: [...turns] });
 
 const makeTurns = (): SpeechTurn[] => [
-    new SpeechTurn('turn-1', 0, 5_000, wordsOf(20, 'therapeute'), SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9),
-    new SpeechTurn('turn-2', 5_000, 10_000, wordsOf(20, 'patient'), 'patient', 0.9),
+    new SpeechTurn('turn-1', 0, 5_000, wordsOf(20, 'therapeute'), 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL)),
+    new SpeechTurn('turn-2', 5_000, 10_000, wordsOf(20, 'patient'), 0.9, new SpeakerAttribution('patient')),
 ];
 
 class FakeChunkRepository {
@@ -341,7 +342,7 @@ describe(EmbeddingIndexStep, () => {
         const shortTurns = makeStep(
             chunkRepository,
             makeRepository(
-                makeTranscription([new SpeechTurn('turn-1', 0, 1_000, 'Oui.', 'patient', 0.9)]),
+                makeTranscription([new SpeechTurn('turn-1', 0, 1_000, 'Oui.', 0.9, new SpeakerAttribution('patient'))]),
             ),
             makeResolver(true),
             makeModelCache(),

@@ -9,15 +9,10 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { ErrorMessage } from '@/Exception';
 
 /**
- * InterruptedRecordingRecoverer - the boot-time handling of a session a crash cut short:
- * an encounter left Recording or Paused never went through stop(), so its
- * persisted duration is stale and the native session it held is gone. The
- * inspection reads what the encrypted file actually carries - its duration
- * and whether its stream ends without the flagged terminator - and the
- * encounter moves to ToProcess carrying the interruption signal, where the
- * queue backfill picks it up. A capture that is still live (a hot pipeline
- * rebuild during an active recording) skips the whole pass: the encounter it
- * records belongs to the running session, never to recovery.
+ * InterruptedRecordingRecoverer - the boot-time handling of a session a crash
+ * cut short: an encounter left Recording or Paused has a stale duration and a
+ * gone native session. The inspection reads what the encrypted file actually
+ * carries and moves the encounter to ToProcess. A still-live capture skips it.
  */
 export class InterruptedRecordingRecoverer {
     public constructor(

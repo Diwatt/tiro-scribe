@@ -14,6 +14,7 @@ import { AppStateObserver } from '@/Pipeline';
 import { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import type { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { ModelsFormatter } from '@/ViewModel/Model/ModelsFormatter';
+import { InstallCollection } from './Value/InstallCollection';
 import type { ModelDownloadActions } from './ModelDownloadActions';
 import type { RecordingReadiness } from './RecordingReadiness';
 
@@ -44,28 +45,20 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
 
     public constructor(
         private readonly logger: AppLogger,
-        private readonly modelSetup: Installer,
-        private readonly networkAuthorizer: DownloadNetworkAuthorizer,
+        private readonly install: InstallCollection,
         private readonly deviceSettingsOpener: DeviceSettingsOpener,
-        private readonly downloader: Downloader,
         private readonly modelsFormatter: ModelsFormatter,
         private readonly localization: Localization,
         private readonly appStateObserver: AppStateObserver,
     ) {
-        this.networkAuthorizer.onConnectionChange((connection) => this.handleConnectionChange(connection));
+        this.install.authorizer.onConnectionChange((connection) => this.handleConnectionChange(connection));
         // a download interrupted by the app suspension resumes where it stopped
         this.appStateObserver.onForeground(() => {
             void this.resumeInstallation();
         });
     }
 
-    /**
-     * Ensure setup is complete - checks if models are downloaded.
-     * If models are needed:
-     *   - If Wi-Fi is connected: start download immediately
-     *   - If Wi-Fi is NOT connected: show modal to prompt user to enable Wi-Fi
-     * Safe to call multiple times - only runs once.
-     */
+    /** Runs once at setup: starts the missing downloads, or surfaces the Wi-Fi prompt on a metered network. */
     public async ensureSetupComplete(): Promise<void> {
         if (this.initialized$.get()) {
             return;
@@ -111,17 +104,16 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
         }
         try {
             await Promise.all(
-                retryable.map((download) => this.downloader.retryDownload(download, this.localization.getLocale())),
+                retryable.map((download) =>
+                    this.install.downloader.retryDownload(download, this.localization.getLocale()),
+                ),
             );
         } catch (error: unknown) {
             await this.handleRetryFailure(error);
         }
     }
 
-    /**
-     * Open Wi-Fi settings and start monitoring for Wi-Fi availability.
-     * When Wi-Fi becomes available, the download will start automatically.
-     */
+    /** Opens the OS Wi-Fi settings and watches for a connection; the download then starts on its own. */
     public async openWifiSettings(): Promise<void> {
         await this.deviceSettingsOpener.openWifiSettings();
         this.startWifiMonitoring();
@@ -131,7 +123,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
      * Proceed with download on cellular network (user confirmed).
      */
     public async proceedWithCellularDownload(): Promise<void> {
-        this.networkAuthorizer.approveCellular();
+        this.install.authorizer.approveCellular();
         await this.beginModelDownload();
     }
 
@@ -139,7 +131,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
      * Check if all required models are already downloaded.
      */
     public async isAllModelsReady(): Promise<boolean> {
-        return this.modelSetup.isInstalled();
+        return this.install.installer.isInstalled();
     }
 
     /**
@@ -148,7 +140,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
     public async beginModelDownload(): Promise<void> {
         this.setupModalVisible$.set(false);
         this.isInstallStartFailed$.set(false);
-        this.downloadProgress$.set(await this.modelSetup.getDownloadProgress());
+        this.downloadProgress$.set(await this.install.installer.getDownloadProgress());
     }
 
     /**
@@ -219,7 +211,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
     }
 
     private async refreshCatalogueTotalBytes(): Promise<void> {
-        const totalBytes = await this.modelSetup.getTotalDownloadBytes();
+        const totalBytes = await this.install.installer.getTotalDownloadBytes();
         if (totalBytes > 0) {
             this.catalogueTotalBytes$.set(totalBytes);
         }
@@ -241,7 +233,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
         if (this.wifiRetryUnsubscribe !== null) {
             return;
         }
-        this.wifiRetryUnsubscribe = this.networkAuthorizer.onDownloadAllowed(() => {
+        this.wifiRetryUnsubscribe = this.install.authorizer.onDownloadAllowed(() => {
             void this.resumeInstallation();
         });
     }
@@ -254,7 +246,7 @@ export class ModelInstallState implements ModelDownloadActions, RecordingReadine
     private async surfaceNetworkRefusal(refusal: DownloadNetworkRefusal): Promise<void> {
         if (refusal === DownloadNetworkRefusal.WifiRequired || refusal === DownloadNetworkRefusal.UnknownConnection) {
             this.isUnknownConnection$.set(refusal === DownloadNetworkRefusal.UnknownConnection);
-            this.downloadSizeMB$.set(Math.round((await this.modelSetup.getTotalDownloadBytes()) / (1024 * 1024)));
+            this.downloadSizeMB$.set(Math.round((await this.install.installer.getTotalDownloadBytes()) / (1024 * 1024)));
             this.presentSetupModal();
 
             return;
@@ -273,10 +265,12 @@ Container.register(
     () =>
         new ModelInstallState(
             Container.get(AppLogger),
-            Container.get(Installer),
-            Container.get(DownloadNetworkAuthorizer),
+            new InstallCollection(
+                Container.get(Installer),
+                Container.get(Downloader),
+                Container.get(DownloadNetworkAuthorizer),
+            ),
             Container.get(DeviceSettingsOpener),
-            Container.get(Downloader),
             Container.get(ModelsFormatter),
             Container.get(Localization),
             Container.get(AppStateObserver),

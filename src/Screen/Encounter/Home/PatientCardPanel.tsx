@@ -12,7 +12,7 @@ interface Props {
 }
 
 /** The home's subject card: an ochre block for a provisional voice waiting for
- * confirmation, a soft one for the first subject waiting for its symbol. */
+ * confirmation, a soft one for a confirmed subject still missing its name. */
 export function PatientCardPanel({ card, onIdentify }: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const isNewVoice = card.kind === HomePatientCardKind.NewVoice;

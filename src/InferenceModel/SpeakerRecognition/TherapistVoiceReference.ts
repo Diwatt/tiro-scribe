@@ -5,12 +5,9 @@ import { TherapistSimilarity } from './TherapistSimilarity';
 
 /**
  * TherapistVoiceReference - the voice reference the diarization pass compares
- * every segment against: the enrolled therapist's raw capture(s) at the two
- * distances (close ~30 cm, far ~2 m across the room - one reference each,
- * never averaged) and the master key rotation that turns a session's patient
- * centroid into its persistable biocode. Built once by TherapistVoiceReferenceLoader;
- * the master key never leaves it. The far reference may be absent (legacy
- * single capture): the close one carries the naming alone.
+ * every segment against: the therapist's raw capture(s), one per distance,
+ * never averaged, plus the master key rotation that turns a patient centroid
+ * into its biocode. The far reference may be absent; the key never leaves here.
  */
 export class TherapistVoiceReference {
     public constructor(

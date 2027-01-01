@@ -4,7 +4,7 @@ import { ENTITY_CLASSES } from '@/Entity';
 import { Patient } from '@/Entity/Patient';
 import { Therapist } from '@/Entity/Therapist';
 import { Transcription } from '@/Entity/Transcription';
-import { SpeechTurn } from '@/Entity';
+import { SpeakerAttribution, SpeechTurn } from '@/Entity';
 import { RecoveryStatus } from '@/Entity/Value/RecoveryStatus';
 import { EncounterStatus } from '@/Entity/Value/EncounterStatus';
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
@@ -26,7 +26,7 @@ import { PatientMatcher } from '@/Pipeline/Diarize/PatientMatcher';
 
 dayjs.extend(utc);
 
-const makeSpeechTurns = (text: string): SpeechTurn[] => [new SpeechTurn('turn-1', 0, 1200, text, 'unassigned', 1)];
+const makeSpeechTurns = (text: string): SpeechTurn[] => [new SpeechTurn('turn-1', 0, 1200, text, 1, new SpeakerAttribution('unassigned'))];
 
 const makeRepository = async (): Promise<{
     repository: EncounterRepository;

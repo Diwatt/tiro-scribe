@@ -5,15 +5,10 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { HardwareVerifierException } from '../Exception';
 
 /**
- * MinimumHardwareVerifier – Verifies the device meets the hardware requirements.
- * Runs on app launch. Rejects incompatible devices so the app shows "Device Incompatible" and blocks navigation.
- *
- * Handles one single device: minRamGigabytes and minVersion are set in the constructor; isCompatible() checks
- * the current device against those mins. DeviceCompatibilityVerifier holds the matrix and creates one verifier per platform.
- *
- * Device.osVersion (semver), Device.totalMemory, Device.deviceType (PHONE/TABLET), Device.supportedCpuArchitectures (64-bit).
- * RAM: Device.totalMemory so the gate is stable across restarts and battery saver.
- * Uses expo-device: osName, osVersion, totalMemory, supportedCpuArchitectures, deviceType.
+ * MinimumHardwareVerifier - checks the current device against the constructor's
+ * min RAM and min OS version; an incompatible device is rejected on launch and
+ * the app shows "Device Incompatible". Uses Device.osVersion (semver),
+ * totalMemory, deviceType (PHONE/TABLET) and supportedCpuArchitectures (64-bit).
  */
 export class MinimumHardwareVerifier {
     // --- public ---

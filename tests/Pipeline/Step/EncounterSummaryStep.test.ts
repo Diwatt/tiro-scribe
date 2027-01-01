@@ -2,6 +2,7 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterSummary } from '@/Entity/EncounterSummary';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import { Therapist } from '@/Entity/Therapist';
@@ -9,6 +10,7 @@ import { Transcription } from '@/Entity/Transcription';
 import { LlmRunner } from '@/InferenceModel';
 import type { ModelConfigResolver } from '@/InferenceModel';
 import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
+import { LlmProbe, LlmProbePhase } from '@/Pipeline/ModelLoading/LlmProbe';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { EncounterSummaryPlanner } from '@/Pipeline/Summary/EncounterSummaryPlanner';
 import { PromptLanguage } from '@/Pipeline/PromptLanguage';
@@ -28,7 +30,7 @@ const makeTranscription = (turns: readonly SpeechTurn[]): Transcription =>
     new Transcription({ encounterId: 'encounter-1', speechTurns: [...turns] });
 
 const turnOf = (id: string, startTime: number, endTime: number, speaker: string, text: string): SpeechTurn =>
-    new SpeechTurn(id, startTime, endTime, text, speaker, 0.9);
+    new SpeechTurn(id, startTime, endTime, text, 0.9, new SpeakerAttribution(speaker));
 
 const TWO_TURNS = (): SpeechTurn[] => [
     turnOf('turn-a', 0, 1_200, SpeechTurn.THERAPIST_SPEAKER_LABEL, 'comment ça va ?'),
@@ -160,8 +162,15 @@ const makeStep = (
         repository as unknown as EncounterRepository,
         resolver,
         suggester as unknown as PseudonymSuggester,
+        new LlmProbe(logger),
         logger,
     );
+
+const probePayloadsOf = (logger: AppLogger): Array<Record<string, unknown>> =>
+    (logger.info as jest.Mock).mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.startsWith(LlmProbe.PREFIX))
+        .map((line) => JSON.parse(line.slice(LlmProbe.PREFIX.length + 1)) as Record<string, unknown>);
 
 describe(EncounterSummaryStep, () => {
     const VALID_REPLY = 'Le patient a parlé de son sommeil et de sa peur de l\'abandon.';
@@ -384,7 +393,8 @@ describe(EncounterSummaryStep, () => {
             turnOf('turn-b', 1_000, 2_000, 'patient', longText),
         ]);
         const runner = new FakeLlmRunner(['Résumé prose du bloc 0.', 'Résumé prose du bloc 1.', VALID_REPLY]);
-        const step = makeStep(repository, makeResolver(true));
+        const logger = makeLogger();
+        const step = makeStep(repository, makeResolver(true), logger);
         const models = makeModels(runner);
 
         expect(await step.runJob('encounter-1', 0, TARGET, models, new AbortController().signal)).toBe(1);
@@ -405,6 +415,67 @@ describe(EncounterSummaryStep, () => {
         expect(runner.calls[2].user).toContain('[block 1] Résumé prose du bloc 0.');
         expect(runner.calls[2].user).toContain('[block 2] Résumé prose du bloc 1.');
         expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', VALID_REPLY);
+        expect(probePayloadsOf(logger).map((payload) => payload.phase)).toEqual([
+            LlmProbePhase.Map,
+            LlmProbePhase.Map,
+            LlmProbePhase.Reduce,
+        ]);
+    });
+
+    it('emits the numeric [LlmProbe] line for a single-pass generation without any text', async () => {
+        const repository = new FakeRepository();
+        const logger = makeLogger();
+        const runner = new FakeLlmRunner([VALID_REPLY]);
+
+        await makeStep(repository, makeResolver(true), logger).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        const lines = (logger.info as jest.Mock).mock.calls.map((call) => String(call[0]));
+        const probeLine = lines.find((line) => line.startsWith(LlmProbe.PREFIX)) ?? '';
+
+        expect(JSON.parse(probeLine.slice(LlmProbe.PREFIX.length + 1))).toEqual({
+            event: 'llm_generate',
+            phase: LlmProbePhase.SinglePass,
+            promptTokens: 10,
+            outputTokens: 1,
+            prefillMs: 1,
+            decodeMs: 1,
+            totalMs: 2,
+            prefillTokPerSec: 10_000,
+            decodeMsPerTok: 1,
+            hitCeiling: false,
+        });
+        expect(probeLine).not.toContain('comment ça va');
+        expect(probeLine).not.toContain('je dors mal');
+        expect(probeLine).not.toContain(VALID_REPLY);
+        expect(probeLine).not.toContain('Summarize');
+    });
+
+    it('flags the probe hitCeiling once the reply reaches the token cap', async () => {
+        const repository = new FakeRepository();
+        const logger = makeLogger();
+        const runner = new FakeLlmRunner(['Le patient a parlé de son sommeil. Il dort mieux.']);
+        runner.numTokens = EncounterSummaryStep.MAX_NEW_TOKENS;
+
+        await makeStep(repository, makeResolver(true), logger).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect(probePayloadsOf(logger)[0]).toMatchObject({
+            event: 'llm_generate',
+            phase: LlmProbePhase.SinglePass,
+            outputTokens: EncounterSummaryStep.MAX_NEW_TOKENS,
+            hitCeiling: true,
+        });
     });
 
     it('stamps the prompt-v9 summary contract for invalidation without touching upstream steps', () => {

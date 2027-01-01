@@ -7,10 +7,9 @@ import { VectorLengthMismatchException } from '@/Exception';
  * reads instead of re-implementing the loops.
  */
 export class VectorMath {
-    /** The scale-invariant cosine of two vectors: 1 for the same direction,
-     * 0 when either vector is the zero vector.
-     * @throws VectorLengthMismatchException when the two vectors differ in dimension
-     */
+    /** The scale-invariant cosine of two vectors: 1 for the same direction, 0
+     * when either is the zero vector.
+     * @throws VectorLengthMismatchException when the vectors differ in dimension */
     public static getCosine(left: readonly number[], right: readonly number[]): number {
         if (left.length !== right.length) {
             throw new VectorLengthMismatchException(`Vector length mismatch: ${left.length} vs ${right.length}`);

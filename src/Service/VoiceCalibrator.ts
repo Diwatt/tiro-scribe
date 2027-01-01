@@ -29,11 +29,7 @@ export class VoiceCalibrator {
     ) {}
 
     /**
-     * Perform voice calibration in two phases:
-     *   1. record and decrypt a voice sample to PCM
-     *   2. extract speaker embedding + project to a Biocode
-     *
-     * These steps are split so callers can show UI progress for each stage.
+     * Records the sample and returns its decrypted PCM.
      */
     public async captureVoiceSample(durationMs: number): Promise<Float32Array> {
         try {
@@ -61,13 +57,8 @@ export class VoiceCalibrator {
         }
     }
 
-    /**
-     * Convert PCM into the therapist's raw unit-length speaker embedding for
-     * one capture distance - no projection, the phone owner's own voice
-     * reference. The speech-quality gate applies the capture distance's
-     * floor: a far capture reads a third of the close-range RMS for the same
-     * voice.
-     */
+    /** Converts PCM into the phone owner's raw unit-length speaker embedding at one
+     * capture distance: no projection. The quality gate applies that distance's floor. */
     public async generateBiocode(
         pcm: Float32Array,
         distance: ReferenceDistance = ReferenceDistance.Close,
@@ -100,10 +91,7 @@ export class VoiceCalibrator {
         }
     }
 
-    /**
-     /** Ensure the ONNX model session for the given capability is ready.
-     * The runtime handles downloads and session caching directly.
-     */
+    /** Loads the capability's model session once; the runtime handles downloads and caching. */
     private async ensureModel(capability: string): Promise<void> {
         if (this.modelInitialized) {
             return;

@@ -1,7 +1,7 @@
-import { TokenGenerationProgress, WhisperModelSetting } from '@/InferenceModel/Asr';
+import { TokenGenerationProgress, TokenRuleSetting, WhisperModelSetting } from '@/InferenceModel/Asr';
 
 const makeSettings = (): WhisperModelSetting =>
-    new WhisperModelSetting(50257, 50258, 50364, 50365, [], [], 50, { fr: 50265 }, 50360);
+    new WhisperModelSetting(new TokenRuleSetting(50257, 50364, 50365, 50, [], []), 50258, { fr: 50265 }, 50360);
 
 describe(TokenGenerationProgress, () => {
     it('records the emitted tokens, their log-probabilities and the last one', () => {

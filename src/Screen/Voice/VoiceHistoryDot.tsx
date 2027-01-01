@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Circle } from 'react-native-svg';
 import type { PointView } from '@/ViewModel/Voice/History/Value/PointView';
+import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
 import { PaperInk } from '@/theme/PaperInk';
 
 interface Props {
@@ -9,12 +10,12 @@ interface Props {
     centerY: number;
 }
 
-/** One dot of the voice history: usual grey, ochre out of habit, dashed when set aside, ringed on the current encounter. */
+/** One dot of the voice history: usual grey, ink when to confirm, ochre out of habit, dashed when set aside, ringed on the current encounter. */
 export function VoiceHistoryDot({ point, centerX, centerY }: Props): React.JSX.Element | null {
-    if (point.value === null && !point.isExcluded) {
+    if (point.value === null && point.tone !== PointTone.Excluded) {
         return null;
     }
-    if (point.isExcluded) {
+    if (point.tone === PointTone.Excluded) {
         return (
             <>
                 <Circle
@@ -33,13 +34,15 @@ export function VoiceHistoryDot({ point, centerX, centerY }: Props): React.JSX.E
         );
     }
 
+    const quietColor = point.tone === PointTone.Different ? PaperInk.INK : PaperInk.VOICE_EARLIER;
+
     return (
         <>
             <Circle
                 cx={centerX}
                 cy={centerY}
                 r={7}
-                fill={point.isOutOfHabit ? PaperInk.OCHRE : PaperInk.VOICE_EARLIER}
+                fill={point.tone === PointTone.Changed ? PaperInk.OCHRE : quietColor}
             />
             {point.isCurrentEncounter ? (
                 <Circle cx={centerX} cy={centerY} r={11} fill="none" stroke={PaperInk.INK} strokeWidth={1.4} />

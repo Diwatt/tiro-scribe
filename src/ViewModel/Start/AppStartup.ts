@@ -16,6 +16,8 @@ import { DocumentExporter } from '@/ViewModel/Encounter/Export/DocumentExporter'
 import { ActivityStatus } from '@/Entity';
 import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import { VaultRecoveryState } from './Recovery/VaultRecoveryState';
+import { ColdBootCollection } from './Value/ColdBootCollection';
+import { SessionEntry } from './Value/SessionEntry';
 import { VaultFileState, VaultFileStore } from './VaultFileStore';
 
 export enum StartupState {
@@ -49,15 +51,11 @@ export class AppStartup {
     public constructor(
         initialState: StartupState,
         private readonly activityStatus: ActivityBarState,
-        private readonly deviceGate: DeviceCompatibilityVerifier,
         private readonly downloader: Downloader,
-        private readonly getAccessStatus: () => Promise<TherapistAccessStatus>,
         private readonly localization: Localization,
         private readonly logger: AppLogger,
-        private readonly pipelineStart: () => void,
-        private readonly orphanVaultReset: VaultRecoveryState,
-        private readonly vaultLifecycle: VaultFileStore,
-        private readonly documentExporter: DocumentExporter,
+        private readonly coldBoot: ColdBootCollection,
+        private readonly sessionEntry: SessionEntry,
     ) {
         this.state = observable<StartupState>(initialState);
     }
@@ -84,15 +82,15 @@ export class AppStartup {
         files' classification decides between unlock, recovery and first-install
         creation. */
     public async start(): Promise<void> {
-        this.documentExporter.sweepCache();
+        this.coldBoot.documentExporter.sweepCache();
 
-        if (!this.deviceGate.isCompatible()) {
+        if (!this.coldBoot.deviceGate.isCompatible()) {
             this.state.set(StartupState.HardwareRejected);
             return;
         }
 
         try {
-            const fileState = await this.vaultLifecycle.getFileState();
+            const fileState = await this.coldBoot.vaultLifecycle.getFileState();
             switch (fileState) {
                 case VaultFileState.SetupInterrupted:
                     // The keyfile is written before any vault data, so a
@@ -100,20 +98,20 @@ export class AppStartup {
                     // is lossless, and a reload before the finalize restarts
                     // onboarding instead of stranding the user on a reset screen.
                     this.logger.warn('[Gate] wiping an interrupted empty vault');
-                    await this.vaultLifecycle.resetVaultFiles();
-                    await this.vaultLifecycle.createVault();
+                    await this.coldBoot.vaultLifecycle.resetVaultFiles();
+                    await this.coldBoot.vaultLifecycle.createVault();
                     await this.run();
                     return;
                 case VaultFileState.KeyfileOrphan:
                     // the recovery screen names which orphan the reset stands in
-                    this.orphanVaultReset.markOrphanState(fileState);
+                    this.coldBoot.orphanRecovery.markOrphanState(fileState);
                     this.state.set(StartupState.Recovery);
                     return;
                 case VaultFileState.Present:
                     this.state.set(StartupState.Unlock);
                     return;
                 case VaultFileState.Absent:
-                    await this.vaultLifecycle.createVault();
+                    await this.coldBoot.vaultLifecycle.createVault();
                     await this.run();
             }
         } catch (error: unknown) {
@@ -122,7 +120,7 @@ export class AppStartup {
                 message,
                 errorDetails: error instanceof Error ? error.stack : undefined,
             });
-            this.orphanVaultReset.markBootAsFailed(message);
+            this.coldBoot.orphanRecovery.markBootAsFailed(message);
 
             this.state.set(StartupState.Recovery);
         }
@@ -135,17 +133,17 @@ export class AppStartup {
 
         // re-checked on every run: unlock, restore or recovery may re-enter
         // long after the cold boot cleared the same gate
-        const compatible = this.deviceGate.isCompatible();
+        const compatible = this.coldBoot.deviceGate.isCompatible();
         if (!compatible) {
             this.state.set(StartupState.HardwareRejected);
             return;
         }
 
-        const status = await this.getAccessStatus();
+        const status = await this.sessionEntry.getAccessStatus();
         switch (status) {
             case TherapistAccessStatus.Active:
                 this.state.set(StartupState.Ready);
-                this.pipelineStart();
+                this.sessionEntry.startPipeline();
                 return;
             case TherapistAccessStatus.NoTherapist:
                 break;
@@ -233,22 +231,26 @@ Container.register(
         new AppStartup(
             StartupState.Booting,
             Container.get(ActivityBarState),
-            Container.get(DeviceCompatibilityVerifier),
             Container.get(Downloader),
-            // lazy: the ORM instantiates TherapistRepository itself and is not
-            // ready while the startup graph resolves (VaultRecoveryState builds
-            // before Database.initialize)
-            () => Container.get(TherapistRepository).getAccessStatus(),
             Container.get(Localization),
             Container.get(AppLogger),
-            // lazy: the pipeline resolves the repositories that only exist
-            // after Database.initialize (the unlock reached Active)
-            () => {
-                Container.get(PipelineLifecycle).start();
-                Container.get(BackgroundLeaseCoordinator).start();
-            },
-            Container.get(VaultRecoveryState),
-            Container.get(VaultFileStore),
-            Container.get(DocumentExporter),
+            new ColdBootCollection(
+                Container.get(DeviceCompatibilityVerifier),
+                Container.get(VaultFileStore),
+                Container.get(VaultRecoveryState),
+                Container.get(DocumentExporter),
+            ),
+            new SessionEntry(
+                // lazy: the ORM instantiates TherapistRepository itself and is not
+                // ready while the startup graph resolves (VaultRecoveryState builds
+                // before Database.initialize)
+                () => Container.get(TherapistRepository).getAccessStatus(),
+                // lazy: the pipeline resolves the repositories that only exist
+                // after Database.initialize (the unlock reached Active)
+                () => {
+                    Container.get(PipelineLifecycle).start();
+                    Container.get(BackgroundLeaseCoordinator).start();
+                },
+            ),
         ),
 );

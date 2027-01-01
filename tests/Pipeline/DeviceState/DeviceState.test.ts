@@ -1,29 +1,23 @@
 import { DeviceMemory } from '../../../src/Pipeline/DeviceState/Value/DeviceMemory';
 import { DeviceState } from '../../../src/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '../../../src/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '../../../src/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '../../../src/Pipeline/DeviceState/Value/ThermalStatus';
 
 const stateOf = (): DeviceState =>
     new DeviceState(
-        ThermalStatus.Moderate,
-        0.4,
-        true,
+        new ThermalReading(ThermalStatus.Moderate, 0.4, true),
+        new PowerReading(false, false, 0.8),
         false,
-        false,
-        false,
-        0.8,
         new DeviceMemory(4_000, 8_000, false, false),
     );
 
 describe(DeviceState, () => {
     it('answers the available RAM in megabytes, rounded', () => {
         const state = new DeviceState(
-            ThermalStatus.Nominal,
-            null,
+            new ThermalReading(ThermalStatus.Nominal, null, false),
+            new PowerReading(true, false, null),
             false,
-            false,
-            true,
-            false,
-            null,
             new DeviceMemory(3_400_000_000, 8_000_000_000, false, false),
         );
 
@@ -31,20 +25,40 @@ describe(DeviceState, () => {
     });
 
     it('answers null RAM where the platform could not answer', () => {
-        const state = new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, null, null);
+        const state = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, null, false),
+            new PowerReading(true, false, null),
+            false,
+            null,
+        );
 
         expect(state.getAvailableRamMb()).toBeNull();
     });
     it('is cold at or under the measured release threshold and warm above it', () => {
-        const cold = new DeviceState(ThermalStatus.Nominal, 0.7, true, false, false, false, 0.8, null);
-        const warm = new DeviceState(ThermalStatus.Nominal, 0.71, true, false, false, false, 0.8, null);
+        const cold = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, 0.7, true),
+            new PowerReading(false, false, 0.8),
+            false,
+            null,
+        );
+        const warm = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, 0.71, true),
+            new PowerReading(false, false, 0.8),
+            false,
+            null,
+        );
 
         expect(cold.isCold()).toBe(true);
         expect(warm.isCold()).toBe(false);
     });
 
     it('keeps the measured Pixel 10a headroom warm and below the downgrade threshold', () => {
-        const pixel = new DeviceState(ThermalStatus.Nominal, 0.74, true, false, false, false, 0.3, null);
+        const pixel = new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, 0.74, true),
+            new PowerReading(false, false, 0.3),
+            false,
+            null,
+        );
 
         expect(pixel.isCold()).toBe(false);
         expect(pixel.thermalHeadroom).toBeLessThan(DeviceState.HEADROOM_DOWNGRADE_THRESHOLD);

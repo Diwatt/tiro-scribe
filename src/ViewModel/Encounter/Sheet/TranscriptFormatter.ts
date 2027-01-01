@@ -4,6 +4,7 @@ import { DecimalLabel, Localization } from '@/Localization';
 import { TimecodeFormatter } from '../../Wording/TimecodeFormatter';
 import { TurnTimingResolver } from './TurnTimingResolver';
 import { TranscriptLine } from './Value/TranscriptLine';
+import { TranscriptMark } from './Value/TranscriptMark';
 import { type TurnCue, TurnCueKind } from './Value/TurnCue';
 import { TurnTiming } from './Value/TurnTiming';
 
@@ -26,7 +27,7 @@ export class TranscriptFormatter {
         }
         let focusLine = lines[0] as TranscriptLine;
         for (const line of lines) {
-            if (line.startMs <= startMs && line.startMs >= focusLine.startMs) {
+            if (line.mark.startMs <= startMs && line.mark.startMs >= focusLine.mark.startMs) {
                 focusLine = line;
             }
         }
@@ -48,10 +49,12 @@ export class TranscriptFormatter {
                 this.getSpeakerLabel(speaker, patientName),
                 speechTurn.text,
                 TimecodeFormatter.getTimecode(speechTurn.startTime),
-                timing,
-                this.isUncertain(speechTurn),
-                speechTurn.startTime,
-                this.getCueLabel(timing),
+                new TranscriptMark(
+                    timing,
+                    this.isUncertain(speechTurn),
+                    speechTurn.startTime,
+                    this.getCueLabel(timing),
+                ),
             );
         });
     }
@@ -59,7 +62,7 @@ export class TranscriptFormatter {
     /** The legend of the cue kinds the lines actually carry, null without any cue. */
     public getTimingNote(lines: readonly TranscriptLine[]): string | null {
         const screen = this.localization.getLL().encounterScreen;
-        const kinds = new Set(lines.map((line) => line.timing.cue?.kind));
+        const kinds = new Set(lines.map((line) => line.mark.timing.cue?.kind));
         const cues: string[] = [];
         if (kinds.has(TurnCueKind.ResponseDelay)) {
             cues.push(screen.timingCueResponseDelay());

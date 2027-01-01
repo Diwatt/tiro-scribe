@@ -1,5 +1,4 @@
 
-jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
 
 // prevent native/expo modules from being bundled during unit tests
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));

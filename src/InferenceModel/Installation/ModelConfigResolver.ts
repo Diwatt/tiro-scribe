@@ -14,14 +14,9 @@ import { ModelVariantContract } from './ModelVariantContract';
 
 /**
  * ModelConfigResolver - the one place a capability turns into its config: the
- * local catalogue first, the network only when the entry misses. The language is
- * resolved here once, so the cache key a write uses is exactly the one a later
- * read uses. Every write goes through markAsInstalled, so a newer remote version
- * whose files are not downloaded yet never evicts the working offline entry. The
- * ASR engine choice selects the catalogue variant and gives each engine its own
- * cache entry, so a DevConsole switch never serves the other engine's config.
- * Every cached entry is checked against the variant contract of this build: a
- * stale variant is invalidated and refreshed instead of being served.
+ * local catalogue first, the network only when the entry misses. Language and
+ * ASR engine variant are part of the cache key, every write goes through
+ * markAsInstalled, and a stale variant contract is invalidated and refreshed.
  */
 export class ModelConfigResolver {
     public constructor(
@@ -52,10 +47,8 @@ export class ModelConfigResolver {
         return appLanguage ?? this.localization.getLocale();
     }
 
-    /** Whether the capability is usable now: the installed entry first, the
-     * network when the local one is missing. A bundle already on disk primes the
-     * catalogue on the way, so the first online boot makes the next one offline.
-     * Never throws. */
+    /** Whether the capability is usable now: installed entry first, network when
+     * it misses. Never throws. */
     public async isInstalled(capability: string, appLanguage?: string): Promise<boolean> {
         const language = this.getLanguage(appLanguage);
         if ((await this.findInstalled(capability, language)) !== null) {

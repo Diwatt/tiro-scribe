@@ -11,6 +11,7 @@ import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import { PipelineException } from '@/Exception';
 import { type LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { LlmProbe, LlmProbePhase } from '../ModelLoading/LlmProbe';
 import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
 import { PseudonymSuggester } from '../Naming/PseudonymSuggester';
 import { EncounterSummaryPlanner } from '../Summary/EncounterSummaryPlanner';
@@ -75,6 +76,7 @@ export class EncounterSummaryStep implements Step {
         private readonly encounterRepository: EncounterRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
         private readonly pseudonymSuggester: PseudonymSuggester,
+        private readonly probe: LlmProbe,
         private readonly logger: AppLogger,
     ) {}
 
@@ -149,10 +151,8 @@ export class EncounterSummaryStep implements Step {
         return transcription === null ? null : this.planner.plan(transcription.getSpeechTurns());
     }
 
-    /** One map call, retried once on an empty reply; a block that still comes
-     * back empty persists empty with a warning rather than failing the whole
-     * encounter summary. On a one-block encounter the block text is already the
-     * final summary: the merge job never exists. */
+    /** One map call, retried once on an empty reply; a block still empty persists
+     * empty with a warning. On a one-block encounter the block text is the summary. */
     private async summarizeBlock(
         encounter: Encounter,
         plan: SummaryBlockPlan,
@@ -204,12 +204,21 @@ export class EncounterSummaryStep implements Step {
         const maxNewTokens = isSingleBlock
             ? EncounterSummaryStep.MAX_NEW_TOKENS
             : EncounterSummaryStep.MAP_MAX_NEW_TOKENS;
+        const phase = isSingleBlock ? LlmProbePhase.SinglePass : LlmProbePhase.Map;
         const user = this.prompt.formatBlockUser(plan);
         for (let attempt = 1; attempt <= EncounterSummaryStep.MAX_ATTEMPTS; attempt += 1) {
             if (signal.aborted) {
                 return this.getEmptyBlock(plan);
             }
-            const text = await this.generate(system, user, runner, maxNewTokens, encounter.getLanguageTag(), signal);
+            const text = await this.generate(
+                system,
+                user,
+                runner,
+                maxNewTokens,
+                phase,
+                encounter.getLanguageTag(),
+                signal,
+            );
             if (signal.aborted) {
                 return this.getEmptyBlock(plan);
             }
@@ -274,6 +283,7 @@ export class EncounterSummaryStep implements Step {
                 user,
                 runner,
                 EncounterSummaryStep.MAX_NEW_TOKENS,
+                LlmProbePhase.Reduce,
                 encounter.getLanguageTag(),
                 signal,
             );
@@ -328,6 +338,7 @@ export class EncounterSummaryStep implements Step {
         user: string,
         runner: LlmRunner,
         maxNewTokens: number,
+        phase: LlmProbePhase,
         languageTag: string | null,
         signal: AbortSignal,
     ): Promise<string> {
@@ -347,6 +358,7 @@ export class EncounterSummaryStep implements Step {
                 },
             );
             nbGeneratedTokens = stats.numTokens;
+            this.probe.logGeneration(phase, stats, maxNewTokens);
             this.logger.debug('[EncounterSummaryStep] llm call', {
                 promptTokens: stats.prefill.numTokens,
                 outputTokens: stats.numTokens,
@@ -374,10 +386,8 @@ export class EncounterSummaryStep implements Step {
         };
     }
 
-    /** A reply that reached the token ceiling may stop mid-sentence: the
-     * sentence segmenter drops the last, potentially incomplete segment; a
-     * single segment becomes empty so the block retries instead of persisting
-     * a fragment. */
+    /** A reply that reached the token ceiling may stop mid-sentence: the sentence
+     * segmenter drops the last segment, and a lone one becomes empty to retry. */
     private static trimSentenceCutAtCeiling(text: string, languageTag: string | null): string {
         const segmenter = new Segmenter(languageTag ?? undefined, { granularity: 'sentence' });
         const segments = [...segmenter.segment(text)].map((segment) => segment.segment);
@@ -401,6 +411,7 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(ModelConfigResolver),
             Container.get(PseudonymSuggester),
+            Container.get(LlmProbe),
             Container.get(AppLogger),
         ),
 );

@@ -5,6 +5,8 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     PitchTurnSelector,
@@ -15,7 +17,7 @@ import {
 
 const prosodyTurnOf = (id: string, hz: number): ProsodyTurn =>
     new ProsodyTurn(
-        new SpeechTurn(id, 0, 1_000, 'texte', 'patient', 0.9, 'fr', 1, 0),
+        new SpeechTurn(id, 0, 1_000, 'texte', 0.9, new SpeakerAttribution('patient', 1), new AsrOrigin('fr', 0)),
         new TurnProsodyRecord({
             encounterId: 'encounter-1',
             turnId: id,

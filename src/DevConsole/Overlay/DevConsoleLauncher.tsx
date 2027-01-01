@@ -12,11 +12,9 @@ import { PaperInk } from '@/theme/PaperInk';
 import { DevOverlayState } from './DevOverlayState';
 
 /**
- * DevConsoleLauncher - the floating button that opens the dev console from
- * any screen. It ships only in dev builds (the DevConsole graph is
- * Metro-blocked from release bundles) and hides while the console is the
- * current route. Drag it anywhere: the position persists across launches;
- * a tap without drag still opens the console.
+ * The floating button that opens the dev console from any screen: it ships only in dev builds and
+ * hides while the console is the current route. The drag position persists across launches; a tap
+ * without drag still opens the console.
  */
 export const DevConsoleLauncher = observer(function DevConsoleLauncher(): React.JSX.Element | null {
     const appRouter = Container.get(AppRouter);

@@ -35,11 +35,11 @@ export class WhisperContractReader {
     }
 
     private readEncodingsOutput(encoder: ExecuTorchProgram): ExecuTorchParameter {
-        return this.getTensorOutput(encoder.outputSchema, WhisperModelContract.ENCODER_METHOD, 0, encoder.path);
+        return this.getTensorOutput(encoder.schemas.outputSchema, WhisperModelContract.ENCODER_METHOD, 0, encoder.path);
     }
 
     private readNbMemorySlots(state: ExecuTorchProgram): number {
-        const stepInputs = this.getTensorInputs(state.inputSchema, WhisperModelContract.STEP_METHOD, state.path);
+        const stepInputs = this.getTensorInputs(state.schemas.inputSchema, WhisperModelContract.STEP_METHOD, state.path);
         const writeMaskInput = stepInputs[2];
         if (writeMaskInput == null || !writeMaskInput.isTensor()) {
             throw new ExecuTorchException(
@@ -64,7 +64,7 @@ export class WhisperContractReader {
 
     private readScoresShape(state: ExecuTorchProgram): readonly number[] {
         const scoresOutput = this.getTensorOutput(
-            state.outputSchema,
+            state.schemas.outputSchema,
             WhisperModelContract.STEP_METHOD,
             0,
             state.path,
@@ -106,7 +106,7 @@ export class WhisperContractReader {
     }
 
     private checkFillReturnsNothing(state: ExecuTorchProgram): void {
-        const fillOutputs = state.outputSchema.get(WhisperModelContract.FILL_METHOD);
+        const fillOutputs = state.schemas.outputSchema.get(WhisperModelContract.FILL_METHOD);
         if (fillOutputs == null) {
             throw new ExecuTorchException(
                 `State program '${state.path}' declares no method '${WhisperModelContract.FILL_METHOD}'`,
@@ -121,7 +121,7 @@ export class WhisperContractReader {
     }
 
     private checkNoInGraphPolicy(state: ExecuTorchProgram): void {
-        if (state.outputSchema.has(WhisperModelContract.POLICY_METHOD)) {
+        if (state.schemas.outputSchema.has(WhisperModelContract.POLICY_METHOD)) {
             throw new ExecuTorchException(
                 `State program '${state.path}' exposes '${WhisperModelContract.POLICY_METHOD}': the token choice lives in ` +
                     `TypeScript since the 17/11 decision — re-export the bundle without the in-graph policy`,

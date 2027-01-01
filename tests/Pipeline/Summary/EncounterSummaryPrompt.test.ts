@@ -1,4 +1,5 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import { PromptLanguage } from '@/Pipeline/PromptLanguage';
 import { EncounterSummaryPrompt } from '@/Pipeline/Summary/EncounterSummaryPrompt';
@@ -6,8 +7,8 @@ import { SummaryBlockPlan } from '@/Pipeline/Summary/Value/SummaryBlockPlan';
 
 const planOf = (): SummaryBlockPlan =>
     new SummaryBlockPlan(0, [
-        new SpeechTurn('turn-a', 0, 1_200, 'comment ça va ?', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9),
-        new SpeechTurn('turn-b', 1_200, 3_400, 'je dors mal', 'patient', 0.8),
+        new SpeechTurn('turn-a', 0, 1_200, 'comment ça va ?', 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL)),
+        new SpeechTurn('turn-b', 1_200, 3_400, 'je dors mal', 0.8, new SpeakerAttribution('patient')),
     ]);
 
 describe(EncounterSummaryPrompt, () => {

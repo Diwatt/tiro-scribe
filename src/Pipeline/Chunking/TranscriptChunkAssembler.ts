@@ -11,9 +11,9 @@ import type { TranscriptChunkPiece } from './Value/TranscriptChunkPiece';
  */
 export class TranscriptChunkAssembler {
     public static readonly MIN_CHUNK_WORDS = 15;
+    public static readonly PATIENT_PREFIX = 'P:';
+    public static readonly THERAPIST_PREFIX = 'T:';
 
-    private static readonly PATIENT_PREFIX = 'P:';
-    private static readonly THERAPIST_PREFIX = 'T:';
     private static readonly WHITESPACE_PATTERN = /\s+/g;
 
     private readonly drafts: TranscriptChunkDraft[] = [];

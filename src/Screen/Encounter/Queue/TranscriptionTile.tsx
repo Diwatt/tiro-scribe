@@ -8,7 +8,7 @@ interface Props {
     runningPercent: number | null;
     runningTitle: string | null;
     runningDetail: string | null;
-    onOpenQueue: () => void;
+    onOpen: () => void;
 }
 
 /** The running transcription, with its circular progress. */
@@ -16,14 +16,14 @@ export function TranscriptionTile({
     runningPercent,
     runningTitle,
     runningDetail,
-    onOpenQueue,
+    onOpen,
 }: Props): React.JSX.Element | null {
     if (runningPercent === null || runningTitle === null) {
         return null;
     }
 
     return (
-        <Pressable onPress={onOpenQueue} accessibilityRole="button" style={[STYLES.tile, STYLES.tileRunning]}>
+        <Pressable onPress={onOpen} accessibilityRole="button" style={[STYLES.tile, STYLES.tileRunning]}>
             <ProgressRing percent={runningPercent} />
             <View style={STYLES.texts}>
                 <Text style={[STYLES.title, STYLES.runningInk]}>{runningTitle}</Text>

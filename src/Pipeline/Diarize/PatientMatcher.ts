@@ -8,13 +8,10 @@ import { PatientRepository } from '@/Repository/PatientRepository';
 import type { PatientCandidate } from '@/Repository/Value/PatientCandidate';
 
 /**
- * PatientMatcher - the multi-session identity: the patient repository offers
- * the compatible patients, confirmed or provisional, whose biocode clears the
- * candidate floor, and the matcher either silently attaches the encounter
- * above the calibrated thresholds, or creates a provisional patient waiting
- * for the user confirmation (DESIGN §2.3 B). A suggested candidate is always
- * a confirmed patient. An encounter that already carries an explicit patient
- * keeps it: the matcher never overwrites a manual attachment.
+ * PatientMatcher - the multi-session identity: it silently attaches the
+ * encounter above the calibrated thresholds, or creates a provisional patient
+ * waiting for user confirmation. A suggested candidate is always a confirmed
+ * patient, and an encounter with an explicit patient keeps it.
  */
 export class PatientMatcher {
     /** Calibrated on CAM++ 250f (Mac, 27/12): 16 same-speaker pairs scored

@@ -14,9 +14,8 @@ type NativeModel = Model & { readonly threadCount?: unknown };
 
 /**
  * Real backend over the react-native-executorch native module. The native
- * payload is untrusted: its method schema is validated through the Zod
- * boundary and mapped to the domain classes (ExecuTorchProgramSchema), and the
- * JSI functions are probed before a program is handed out. The program's path
+ * payload is untrusted: the Zod boundary validates its method schema and the
+ * JSI functions are probed before a program is handed out. The program path
  * comes from the JS side, the single source of truth for what was loaded.
  */
 export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
@@ -41,8 +40,7 @@ export class ReactNativeExecuTorchBackend implements ExecuTorchBackend {
 
         return new ExecuTorchProgram(
             path,
-            schemas.inputSchema,
-            schemas.outputSchema,
+            schemas,
             backends,
             typeof native.threadCount === 'number' ? native.threadCount : null,
             execute,

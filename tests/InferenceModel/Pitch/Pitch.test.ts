@@ -2,6 +2,7 @@ import {
     ExecuTorchDimension,
     ExecuTorchParameter,
     ExecuTorchProgram,
+    ExecuTorchProgramSchemaCollection,
     ExecuTorchRuntime,
 } from '@/InferenceModel/ExecuTorch';
 import { Pitch } from '@/InferenceModel/Pitch/Pitch';
@@ -66,8 +67,7 @@ const createHarness = (options: {
     );
     const program = new ExecuTorchProgram(
         '/bundle/crepe.pte',
-        new Map(),
-        outputSchema,
+        new ExecuTorchProgramSchemaCollection(new Map(), outputSchema),
         new Map(),
         null,
         () => {

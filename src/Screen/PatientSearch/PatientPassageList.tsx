@@ -29,7 +29,7 @@ export function PatientPassageList({
         <>
             <PatientResultHeading title={view.title} detail={view.periodLabel} />
             {view.getVisiblePassages(isExpanded).map((passage) => (
-                <PatientPassageCard key={passage.chunkId} passage={passage} onOpen={onOpenPassage} />
+                <PatientPassageCard key={passage.target.chunkId} passage={passage} onOpen={onOpenPassage} />
             ))}
             {remainingLabel === null ? null : (
                 <PillButton

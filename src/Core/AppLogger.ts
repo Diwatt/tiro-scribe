@@ -6,11 +6,10 @@ import { TiroScribeException } from '@/Exception';
 import { LogChannel } from './LogChannel';
 
 /**
- * AppLogger – central react-native-logs singleton with env-aware defaults.
- * A registry of named channels, each with its own transport: the default
- * app channel (human lines, severity by environment) always exists and is
- * what getChannel() answers without a name, the tuning channel (one JSON
- * line per event in the journal file, always on) is reached by name.
+ * AppLogger - central react-native-logs registry of named channels, each with
+ * its own transport: the default app channel (human lines, severity by
+ * environment) answers getChannel() without a name, the tuning channel (one
+ * JSON line per event in the journal file, always on) is reached by name.
  */
 export class AppLogger {
     public static readonly DEFAULT_CHANNEL = 'app';
@@ -26,9 +25,8 @@ export class AppLogger {
         ]);
     }
 
-    /** The named channel - the default app channel when no name is given,
-     * tuning for the journal: an unknown name is a programming error,
-     * channels are declared here, never invented by callers.
+    /** The named channel, the app channel by default. An unknown name is a
+     * programming error: channels are declared here.
      * @throws {TiroScribeException} When no channel carries this name. */
     public getChannel(name: string = AppLogger.DEFAULT_CHANNEL): LogChannel {
         const channel = this.channels.get(name);

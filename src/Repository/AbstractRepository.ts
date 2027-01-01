@@ -4,12 +4,9 @@ import { Container } from '@/Core/Container';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 
 /** Base repository: keeps the app-wide write contract. Every write runs as one
- * exclusive unit of the write queue on its own fork — an upsert writes the
- * entity's current values by primary key, so the caller's in-memory entity
- * never needs the fork's identity map. After a write the entity leaves the
- * shared identity map: the next read hits the database and sees the fork's
- * values. `runWrite` composes the multi-row or insert-shaped writes of one
- * aggregate into a single unit. */
+ * exclusive unit of the write queue on its own fork; after a write the entity
+ * leaves the shared identity map, so the next read sees the fork's values.
+ * `runWrite` composes the multi-row writes of one aggregate into a single unit. */
 export abstract class AbstractRepository<TEntity extends object> extends EntityRepository<TEntity> {
     public async persist(entity: TEntity): Promise<TEntity> {
         await this.writeQueue.run((entityManager) => entityManager.upsert(entity));

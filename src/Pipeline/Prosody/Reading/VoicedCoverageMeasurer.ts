@@ -21,7 +21,7 @@ export class VoicedCoverageMeasurer {
             return new VoicedCoverage(nbVoicedPatientTurns, false);
         }
         const measuredTurns = prosodyTurns.filter((turn) => turn.isMeasured());
-        if (measuredTurns.length / patientTurns.length < this.policy.minMeasuredTurnRatio) {
+        if (measuredTurns.length / patientTurns.length < this.policy.coverageFloor.minMeasuredTurnRatio) {
             return new VoicedCoverage(nbVoicedPatientTurns, false);
         }
         let totalFrames = 0;
@@ -33,7 +33,7 @@ export class VoicedCoverageMeasurer {
         const weightedVoicedRatio = totalFrames > 0 ? voicedFrames / totalFrames : 0;
         const voicedMs = voicedFrames * VoicedCoverageMeasurer.FRAME_DURATION_MS;
         const hasSufficientCoverage =
-            weightedVoicedRatio >= this.policy.minVoicedRatio && voicedMs >= this.policy.minVoicedMs;
+            weightedVoicedRatio >= this.policy.coverageFloor.minVoicedRatio && voicedMs >= this.policy.coverageFloor.minVoicedMs;
 
         return new VoicedCoverage(nbVoicedPatientTurns, hasSufficientCoverage);
     }

@@ -1,4 +1,5 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TranscriptChunker } from '@/Pipeline/Chunking/TranscriptChunker';
 import { TranscriptTurnSplitter } from '@/Pipeline/Chunking/TranscriptTurnSplitter';
 import type { TranscriptChunkDraft } from '@/Pipeline/Chunking/Value/TranscriptChunkDraft';
@@ -9,7 +10,7 @@ const PATIENT = 'patient';
 const wordsOf = (nbWords: number, word = 'mot'): string => Array.from({ length: nbWords }, () => word).join(' ');
 
 const turnOf = (id: string, startTime: number, endTime: number, speakerLabel: string, text: string): SpeechTurn =>
-    new SpeechTurn(id, startTime, endTime, text, speakerLabel, 0.9);
+    new SpeechTurn(id, startTime, endTime, text, 0.9, new SpeakerAttribution(speakerLabel));
 
 const chunkOf = (turns: readonly SpeechTurn[]): TranscriptChunkDraft[] =>
     new TranscriptChunker(new TranscriptTurnSplitter()).chunk(turns);

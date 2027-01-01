@@ -3,6 +3,7 @@ import { InsufficientMemoryException } from '@/Exception';
 import { LlmRunner } from '@/InferenceModel/Llm/LlmRunner';
 import type { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import type { ModelCache, SystemDeviceStateReader } from '@/Pipeline';
+import { LlmProbe } from '@/Pipeline/ModelLoading/LlmProbe';
 import type { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { PseudonymPrompt } from '@/Pipeline/Naming/PseudonymPrompt';
 import { PseudonymSuggester } from '@/Pipeline/Naming/PseudonymSuggester';
@@ -13,7 +14,7 @@ const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
 const GENERATION_STATS = {
-    prefill: { numTokens: 120 },
+    prefill: { durationMs: 300, numTokens: 120 },
     numTokens: 24,
     durationMs: 800,
 } as never;
@@ -61,6 +62,7 @@ const makeSuggester = (reply = REPLY): SuggesterMocks => {
         deviceStateReader as unknown as SystemDeviceStateReader,
         new PseudonymPrompt(new PromptLanguage()),
         new SymbolicNameChecker(new PromptLanguage()),
+        new LlmProbe(logger),
         logger,
     );
 
@@ -103,6 +105,29 @@ describe('PseudonymSuggester', () => {
         expect(modelCache.freeUnreserved).toHaveBeenCalledTimes(1);
     });
 
+    it('probes the pseudonym generation with its phase and numeric timings', async () => {
+        const { suggester, logger } = makeSuggester();
+
+        await suggester.suggest('The patient sleeps badly.', 'en');
+
+        const line = (logger.info as jest.Mock).mock.calls
+            .map((call) => String(call[0]))
+            .find((candidate) => candidate.startsWith(LlmProbe.PREFIX));
+        expect(JSON.parse(String(line).slice(LlmProbe.PREFIX.length + 1))).toMatchObject({
+            event: 'llm_generate',
+            phase: 'pseudonym',
+            promptTokens: 120,
+            outputTokens: 24,
+            prefillMs: 300,
+            decodeMs: 800,
+            totalMs: 1100,
+            prefillTokPerSec: 400,
+            decodeMsPerTok: 33.3,
+            hitCeiling: false,
+        });
+        expect(String(line)).not.toContain('The patient sleeps badly.');
+    });
+
     it('returns the first three valid images of the reply', async () => {
         const { suggester, generatePrompt } = makeSuggester();
 
@@ -123,7 +148,7 @@ describe('PseudonymSuggester', () => {
         const names = await suggester.suggest('Le patient dort mal.', 'fr');
 
         expect(generatePrompt).toHaveBeenCalledWith(
-            expect.stringContaining('suggest 5 short images in French'),
+            expect.stringContaining('suggest 6 short images in French'),
             new PseudonymPrompt(new PromptLanguage()).getUserPrompt('Le patient dort mal.'),
             expect.anything(),
             expect.any(Function),
@@ -131,14 +156,10 @@ describe('PseudonymSuggester', () => {
         expect(names).toEqual(['Invisible cœur en prière', 'Ouverte la porte', 'Long est l\'hiver']);
     });
 
-    it('strips bullets and numbering from the reply lines', async () => {
-        const { suggester } = makeSuggester('- The wolf man\n\n1) The open door\n• The long winter');
+    it('ignores a reply line carrying list markers, quotes or a final period', async () => {
+        const { suggester } = makeSuggester('- The wolf man\n"The open door"\nThe long winter.\nThe quiet shore');
 
-        expect(await suggester.suggest('The patient sleeps badly.', 'en')).toEqual([
-            'The wolf man',
-            'The open door',
-            'The long winter',
-        ]);
+        expect(await suggester.suggest('The patient sleeps badly.', 'en')).toEqual(['The quiet shore']);
     });
 
     it('skips a duplicated image and keeps its first spelling', async () => {

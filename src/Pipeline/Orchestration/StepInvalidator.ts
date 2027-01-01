@@ -12,8 +12,7 @@ import { StepGraph } from './StepGraph';
  * StepInvalidator - the invalidation walk of the declared step graph: a version
  * change rewinds the step, its descendants and the upstream steps that produced
  * nothing; at startup, an item stamped with a replaced version replays. A step
- * that reads the recording only rewinds while that audio stays readable: never
- * erase a result that could not be recomputed (R1).
+ * that reads the recording only rewinds while that audio stays readable.
  */
 export class StepInvalidator {
     public constructor(

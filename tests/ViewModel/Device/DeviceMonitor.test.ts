@@ -17,7 +17,7 @@ jest.mock('expo-battery', () => ({
 
 import * as Battery from 'expo-battery';
 import type { AppLogger } from '@/Core/AppLogger';
-import { DeviceState, ThermalStatus } from '@/Pipeline';
+import { DeviceState, PowerReading, ThermalReading, ThermalStatus } from '@/Pipeline';
 import type { PipelineLifecycle, SystemDeviceStateReader } from '@/Pipeline';
 import type { DiskSpaceReader } from '@/Service/DiskSpaceReader';
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
@@ -35,7 +35,12 @@ describe('DeviceMonitor', () => {
 
     const buildReading = (
         deviceStateReader: SystemDeviceStateReader = {
-            read: jest.fn(async () => new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, null, null)),
+            read: jest.fn(async () => new DeviceState(
+                new ThermalReading(ThermalStatus.Nominal, null, false),
+                new PowerReading(false, false, null),
+                false,
+                null,
+            )),
         } as unknown as SystemDeviceStateReader,
         logger: AppLogger = makeLogger(),
     ): DeviceMonitor => {
@@ -64,7 +69,12 @@ describe('DeviceMonitor', () => {
 
     it('reads the charging state from the device reader at construction', async () => {
         const chargingReader = {
-            read: jest.fn(async () => new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, 0.9, null)),
+            read: jest.fn(async () => new DeviceState(
+                new ThermalReading(ThermalStatus.Nominal, null, false),
+                new PowerReading(true, false, 0.9),
+                false,
+                null,
+            )),
         } as unknown as SystemDeviceStateReader;
         const reading = buildReading(chargingReader);
         await tick();

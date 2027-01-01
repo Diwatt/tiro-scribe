@@ -2,29 +2,24 @@ import { File, Paths } from 'expo-file-system';
 import { TiroDsp } from 'tiro-dsp';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
-import { AsrException } from '@/Exception';
+import { AsrException, ErrorMessage } from '@/Exception';
 import {
     AsrEngineIdentity,
     AsrInputNormalizer,
     AsrWaveformPreparer,
+    EncoderStateLocation,
     WhisperEngine,
     WhisperModel,
     WhisperModelSetting,
     WhisperTokenDecoder,
 } from '@/InferenceModel/Asr';
 import type { AsrEngineFactory } from '@/Pipeline';
-import { ErrorMessage } from '@/Exception';
 
 /**
- * DocumentsWhisperEngineFactory - the free-decode bench's engine builder: it
- * assembles the production WhisperEngine over the app's real ExecuTorch
- * backend (react-native-executorch, dynamic import so test graphs never pull
- * the native module) from the fixture assets pushed by hand into Documents
- * (generation_config.json, added_tokens.json, vocab.json next to the pushed
- * programs): every id comes from the model's own files, the suppression list
- * is the model's own - exactly what the Mac reference decoded with. The
- * pipeline never reaches here: the catalogue installs Whisper and the runtime
- * registry loads it (RegistryModelLoader).
+ * The free-decode bench's engine builder: the production WhisperEngine over the app's real
+ * ExecuTorch backend (dynamic import, so test graphs never pull the native module), every id and
+ * suppression list read from the model files pushed by hand into Documents. The pipeline never
+ * reaches here: the catalogue installs Whisper and RegistryModelLoader loads it.
  */
 export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     /** Identity of the record turbo bundle this factory exercises. */
@@ -33,9 +28,7 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     public static readonly DEFAULT_ENCODER_FILE = 'turbo_encode_xnnpack_8da8w-v2.pte';
     public static readonly DEFAULT_STATE_FILE = 'turbo_state_xnnpack_8da8w-v2.pte';
 
-    public constructor(
-        private readonly logger: AppLogger,
-    ) {}
+    public constructor(private readonly logger: AppLogger) {}
 
     public getModelIdentity(): AsrEngineIdentity {
         return new AsrEngineIdentity(
@@ -73,8 +66,7 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
                     DocumentsWhisperEngineFactory.IDENTITY_NAME,
                     DocumentsWhisperEngineFactory.IDENTITY_VERSION,
                 ),
-                encoderPath,
-                statePath,
+                new EncoderStateLocation(encoderPath, statePath),
                 new AsrWaveformPreparer(new AsrInputNormalizer(), new TiroDsp(), this.logger),
                 this.logger,
             );
@@ -87,7 +79,4 @@ export class DocumentsWhisperEngineFactory implements AsrEngineFactory {
     }
 }
 
-Container.register(
-    DocumentsWhisperEngineFactory,
-    () => new DocumentsWhisperEngineFactory(Container.get(AppLogger)),
-);
+Container.register(DocumentsWhisperEngineFactory, () => new DocumentsWhisperEngineFactory(Container.get(AppLogger)));

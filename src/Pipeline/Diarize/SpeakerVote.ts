@@ -30,9 +30,8 @@ export class SpeakerVote {
     }
 
     /** Majority label by overlapped duration; the purity runs over the phrases'
-     * covered span - intra-turn silences never dilute a turn whose phrases
-     * agree - and the reliability is the confidence the phrases carry. Null when
-     * no phrase overlaps the job. */
+     * covered span, the reliability is the confidence they carry. Null when no
+     * phrase overlaps the job. */
     public getMajority(): MajorityVoice | null {
         let coveredOverlapMs = 0;
         let majorityLabel = '';

@@ -1,5 +1,5 @@
 import { Speaker } from '@/Entity';
-import { SpeechTurn } from '@/Entity';
+import { SpeakerAttribution, SpeechTurn } from '@/Entity';
 import type { TranslationFunctions } from '@/Localization';
 import { Localization } from '@/Localization';
 import { DecimalLabel } from '@/Localization';
@@ -18,7 +18,7 @@ const makeSpeechTurn = (
     confidence = 0.9,
     endTimeMs: number = startTimeMs + 1_500,
 ): SpeechTurn =>
-    new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, endTimeMs, text, speakerLabel, confidence, null, speakerConfidence);
+    new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, endTimeMs, text, confidence, new SpeakerAttribution(speakerLabel, speakerConfidence));
 
 const localized = (label: (translation: TranslationFunctions) => string): string => {
     return label(localization.getTranslationFunctions(localization.getLocale()));
@@ -60,8 +60,8 @@ describe('TranscriptFormatter', () => {
             makeSpeechTurn('patient', 12_500, 'Better.', null, 0.9, 13_500),
         ]);
 
-        expect(lines[1].timing.cue?.kind).toBe(TurnCueKind.ResponseDelay);
-        expect(lines[1].timing.cue?.durationMs).toBe(1_500);
+        expect(lines[1].mark.timing.cue?.kind).toBe(TurnCueKind.ResponseDelay);
+        expect(lines[1].mark.timing.cue?.durationMs).toBe(1_500);
     });
 
     it('attaches a long silence cue between turns that are not an answer pair', () => {
@@ -70,8 +70,8 @@ describe('TranscriptFormatter', () => {
             makeSpeechTurn('therapist', 14_000, 'Good.', null, 0.9, 15_000),
         ]);
 
-        expect(lines[1].timing.cue?.kind).toBe(TurnCueKind.Silence);
-        expect(lines[1].timing.cue?.durationMs).toBe(3_000);
+        expect(lines[1].mark.timing.cue?.kind).toBe(TurnCueKind.Silence);
+        expect(lines[1].mark.timing.cue?.durationMs).toBe(3_000);
     });
 
     it('attaches an overlap cue when the next turn starts before the previous ends', () => {
@@ -80,14 +80,14 @@ describe('TranscriptFormatter', () => {
             makeSpeechTurn('patient', 11_500, 'The weekend is the same.', null, 0.9, 13_000),
         ]);
 
-        expect(lines[1].timing.cue?.kind).toBe(TurnCueKind.Overlap);
-        expect(lines[1].timing.cue?.durationMs).toBe(500);
+        expect(lines[1].mark.timing.cue?.kind).toBe(TurnCueKind.Overlap);
+        expect(lines[1].mark.timing.cue?.durationMs).toBe(500);
     });
 
     it('leaves the first turn without a timing cue', () => {
         const lines = display.getLines([makeSpeechTurn('therapist', 10_000, 'Hello.')]);
 
-        expect(lines[0].timing.cue).toBeNull();
+        expect(lines[0].mark.timing.cue).toBeNull();
     });
 
     it('pads sub-ten-second times and keeps minutes above 59 readable', () => {
@@ -103,13 +103,13 @@ describe('TranscriptFormatter', () => {
     it('marks a diluted speaker confidence as uncertain', () => {
         const lines = display.getLines([makeSpeechTurn('therapist', 10_000, 'Doubtful turn.', 0.3)]);
 
-        expect(lines[0].isUncertain).toBe(true);
+        expect(lines[0].mark.isUncertain).toBe(true);
     });
 
     it('marks a turn straddling two speakers as uncertain', () => {
         const lines = display.getLines([makeSpeechTurn('patient', 10_000, 'Voices mixed here.', 0.85)]);
 
-        expect(lines[0].isUncertain).toBe(true);
+        expect(lines[0].mark.isUncertain).toBe(true);
     });
 
     it('marks a speaker confidence at the display threshold as certain', () => {
@@ -118,26 +118,26 @@ describe('TranscriptFormatter', () => {
             makeSpeechTurn('therapist', 20_000, 'Fully measured turn.', 0.95),
         ]);
 
-        expect(lines[0].isUncertain).toBe(false);
-        expect(lines[1].isUncertain).toBe(false);
+        expect(lines[0].mark.isUncertain).toBe(false);
+        expect(lines[1].mark.isUncertain).toBe(false);
     });
 
     it('marks a low ASR confidence as uncertain', () => {
         const lines = display.getLines([makeSpeechTurn('patient', 10_000, 'Hesitant words.', null, 0.5)]);
 
-        expect(lines[0].isUncertain).toBe(true);
+        expect(lines[0].mark.isUncertain).toBe(true);
     });
 
     it('marks a broken-loop confidence as uncertain', () => {
         const lines = display.getLines([makeSpeechTurn('patient', 10_000, 'Stuck decode tail.', null, 0.2)]);
 
-        expect(lines[0].isUncertain).toBe(true);
+        expect(lines[0].mark.isUncertain).toBe(true);
     });
 
     it('keeps a confident turn unmarked', () => {
         const lines = display.getLines([makeSpeechTurn('patient', 10_000, 'Confident turn.', 0.9, 0.9)]);
 
-        expect(lines[0].isUncertain).toBe(false);
+        expect(lines[0].mark.isUncertain).toBe(false);
     });
 
     it('reads a legacy plain turn without missing-field errors and without a doubt mark', () => {
@@ -152,7 +152,7 @@ describe('TranscriptFormatter', () => {
         const lines = display.getLines([legacyTurn]);
 
         expect(lines[0].speaker).toBe(Speaker.Patient);
-        expect(lines[0].isUncertain).toBe(false);
+        expect(lines[0].mark.isUncertain).toBe(false);
     });
 
     it('hides the timing legend when no line carries a cue', () => {
@@ -196,8 +196,8 @@ describe('TranscriptFormatter', () => {
             makeSpeechTurn('patient', 161_000, 'Second turn.'),
         ]);
 
-        expect(lines[0].startMs).toBe(134_000);
-        expect(lines[1].startMs).toBe(161_000);
+        expect(lines[0].mark.startMs).toBe(134_000);
+        expect(lines[1].mark.startMs).toBe(161_000);
     });
 
     it('focuses the last line starting at or before the passage time', () => {
@@ -236,7 +236,7 @@ describe('TranscriptFormatter', () => {
         ]);
         const seconds = DecimalLabel.formatSeconds(1_500, localization.getLocale());
 
-        expect(lines[1].cueLabel).toBe(localized((translation) => translation.encounterScreen.responseDelay({ seconds })));
+        expect(lines[1].mark.cueLabel).toBe(localized((translation) => translation.encounterScreen.responseDelay({ seconds })));
     });
 
     it('words the cue label of a long silence in seconds', () => {
@@ -246,7 +246,7 @@ describe('TranscriptFormatter', () => {
         ]);
         const seconds = DecimalLabel.formatSeconds(3_000, localization.getLocale());
 
-        expect(lines[1].cueLabel).toBe(localized((translation) => translation.encounterScreen.silence({ seconds })));
+        expect(lines[1].mark.cueLabel).toBe(localized((translation) => translation.encounterScreen.silence({ seconds })));
     });
 
     it('words the cue label of an overlap in seconds', () => {
@@ -256,13 +256,13 @@ describe('TranscriptFormatter', () => {
         ]);
         const seconds = DecimalLabel.formatSeconds(500, localization.getLocale());
 
-        expect(lines[1].cueLabel).toBe(localized((translation) => translation.encounterScreen.overlap({ seconds })));
+        expect(lines[1].mark.cueLabel).toBe(localized((translation) => translation.encounterScreen.overlap({ seconds })));
     });
 
     it('leaves the cue label empty without a timing cue', () => {
         const lines = display.getLines([makeSpeechTurn('therapist', 10_000, 'Hello.')]);
 
-        expect(lines[0].cueLabel).toBeNull();
+        expect(lines[0].mark.cueLabel).toBeNull();
     });
 
     it('carries the speaker initial of the localized label on each line', () => {

@@ -25,7 +25,7 @@ jest.mock('@/InferenceModel/Asr/Whisper/WhisperEngine', () => ({
     WhisperEngine: jest.fn(() => mockEngine),
 }));
 
-import { AsrEngineIdentity, AsrTranscriptionRequest, InstalledWhisperEngine, WhisperModelSetting, WhisperTokenDecoder } from '@/InferenceModel/Asr';
+import { AsrEngineIdentity, AsrTranscriptionRequest, EncoderStateLocation, InstalledWhisperEngine, WhisperModelSetting, WhisperTokenDecoder } from '@/InferenceModel/Asr';
 import { WhisperEngine } from '@/InferenceModel/Asr/Whisper/WhisperEngine';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
@@ -100,8 +100,7 @@ describe('InstalledWhisperEngine', () => {
             expect.anything(),
             expect.anything(),
             AsrEngineIdentity.fromConfig(CATALOGUE_CONFIG),
-            '/bundle/encode.pte',
-            '/bundle/state.pte',
+            new EncoderStateLocation('/bundle/encode.pte', '/bundle/state.pte'),
             expect.anything(),
             expect.anything(),
         );

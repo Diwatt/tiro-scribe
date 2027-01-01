@@ -2,6 +2,7 @@ import {
     ExecuTorchDimension,
     ExecuTorchParameter,
     ExecuTorchProgram,
+    ExecuTorchProgramSchemaCollection,
     ExecuTorchRuntime,
 } from '@/InferenceModel/ExecuTorch';
 import { Vad } from '@/InferenceModel/Vad/Vad';
@@ -68,8 +69,7 @@ const createHarness = (options: {
     }
     const program = new ExecuTorchProgram(
         '/bundle/silero-vad.pte',
-        new Map(),
-        new Map([['forward', outputs]]),
+        new ExecuTorchProgramSchemaCollection(new Map(), new Map([['forward', outputs]])),
         new Map(),
         null,
         () => {

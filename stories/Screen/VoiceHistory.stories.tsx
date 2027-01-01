@@ -14,6 +14,9 @@ import {
 import { NamedPatient } from '../../src/Entity';
 import { EncounterHeadingFormatter } from '../../src/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '../../src/ViewModel/Wording/PatientFormatter';
+import { VoiceAspect } from '../../src/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import { EarlierEncounterFormatter } from '../../src/ViewModel/Voice/History/EarlierEncounterFormatter';
+import { EarlierValueComparator } from '../../src/ViewModel/Voice/History/EarlierValueComparator';
 import { VoiceHistoryPresenter } from '../../src/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { LoadFailureScreen } from '../../src/Screen/LoadFailureScreen';
 import { VoiceHistoryScreen } from '../../src/Screen/Voice/VoiceHistoryScreen';
@@ -23,26 +26,36 @@ dayjs.extend(utc);
 const localization = new Localization();
 const LL = localization.getLL();
 const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
-const display = new VoiceHistoryPresenter(localization, patientFormatter);
+const display = new VoiceHistoryPresenter(
+    localization,
+    patientFormatter,
+    new EarlierEncounterFormatter(localization),
+    new EarlierValueComparator(),
+);
 const SUBJECT = new NamedPatient('patient-2', 'Subject 2');
 
-const pointOf = (
-    encounterId: string,
-    iso: string,
-    value: number | null,
-    options: {
-        isExcluded?: boolean;
-        exclusionReason?: EncounterComparabilityIssue | null;
-        isCurrentEncounter?: boolean;
-    } = {},
-): VoiceHistoryPoint =>
-    new VoiceHistoryPoint(
-        encounterId,
-        dayjs.utc(iso),
-        value,
-        options.isExcluded ?? false,
-        options.exclusionReason ?? null,
-        options.isCurrentEncounter ?? false,
+/** One invented point a week from 2 September, the last one being the read encounter. */
+const seriesOf = (
+    kind: ProsodyMeasureKind,
+    values: readonly number[],
+    band: VoiceHistoryBand | null,
+    excludedIndexes: readonly number[] = [],
+): VoiceHistorySeries =>
+    new VoiceHistorySeries(
+        kind,
+        values.map((value, index) => {
+            const isExcluded = excludedIndexes.includes(index);
+
+            return new VoiceHistoryPoint(
+                `enc-${index + 1}`,
+                dayjs.utc('2026-09-02T10:00:00Z').add(index * 7, 'day'),
+                value,
+                isExcluded,
+                isExcluded ? EncounterComparabilityIssue.NoisyRoom : null,
+                index === values.length - 1,
+            );
+        }),
+        band,
     );
 
 const viewOf = (series: VoiceHistorySeries[], status: HabitStatus) =>
@@ -53,62 +66,49 @@ const viewOf = (series: VoiceHistorySeries[], status: HabitStatus) =>
 
 const ESTABLISHED = viewOf(
     [
-        new VoiceHistorySeries(
+        seriesOf(
             ProsodyMeasureKind.MedianPitch,
-            [
-                pointOf('enc-1', '2026-09-02T10:00:00Z', 154),
-                pointOf('enc-2', '2026-09-09T10:00:00Z', 158),
-                pointOf('enc-3', '2026-09-16T10:00:00Z', 186, { isCurrentEncounter: true }),
-            ],
-            new VoiceHistoryBand(150, 170),
+            [154, 158, 150, 155, 149, 190, 153, 156, 154, 160, 182, 184, 120, 186],
+            new VoiceHistoryBand(140, 170),
+            [5, 12],
         ),
-        new VoiceHistorySeries(
+        seriesOf(
             ProsodyMeasureKind.LongPauses,
-            [
-                pointOf('enc-1', '2026-09-02T10:00:00Z', 1.2),
-                pointOf('enc-2', '2026-09-09T10:00:00Z', 1.4),
-                pointOf('enc-3', '2026-09-16T10:00:00Z', 1.3, { isCurrentEncounter: true }),
-            ],
-            new VoiceHistoryBand(1.1, 1.5),
+            [0.8, 0.7, 0.9, 0.8, 0.7, 2, 0.9, 0.8, 0.7, 0.9, 1, 1.7, 2, 1.8],
+            new VoiceHistoryBand(0.4, 1.3),
+            [5, 12],
+        ),
+        seriesOf(
+            ProsodyMeasureKind.ArticulationRate,
+            [4.6, 4.5, 4.7, 4.6, 4.8, 4, 4.5, 4.6, 4.7, 4.6, 4.5, 4.7, 4, 4.6],
+            new VoiceHistoryBand(3.9, 5.3),
+            [5, 12],
+        ),
+        seriesOf(
+            ProsodyMeasureKind.VoicePeriodicity,
+            [12, 12.3, 11.9, 12.1, 12.4, 8, 12, 12.2, 11.8, 12.1, 12, 12.3, 9, 12.1],
+            new VoiceHistoryBand(10.5, 13.5),
+            [5, 12],
         ),
     ],
-    new HabitStatus(5, 32, true),
+    new HabitStatus(10, 32, true),
 );
 
-const EXCLUDED = viewOf(
+const LEARNING = viewOf(
     [
-        new VoiceHistorySeries(
-            ProsodyMeasureKind.MedianPitch,
-            [
-                pointOf('enc-1', '2026-09-02T10:00:00Z', 154),
-                pointOf('enc-2', '2026-09-09T10:00:00Z', 160, {
-                    isExcluded: true,
-                    exclusionReason: EncounterComparabilityIssue.NoisyRoom,
-                }),
-                pointOf('enc-3', '2026-09-16T10:00:00Z', 166, {
-                    isExcluded: true,
-                    exclusionReason: EncounterComparabilityIssue.NotEnoughSpeech,
-                    isCurrentEncounter: true,
-                }),
-            ],
-            new VoiceHistoryBand(150, 170),
-        ),
+        seriesOf(ProsodyMeasureKind.MedianPitch, [104, 140, 108, 106, 110, 119], null, [1]),
+        seriesOf(ProsodyMeasureKind.ArticulationRate, [4.4, 5, 4.7, 4.5, 4.9, 4.8], null, [1]),
+        seriesOf(ProsodyMeasureKind.LongPauses, [0, 1, 0, 0, 0, 0], null, [1]),
+        seriesOf(ProsodyMeasureKind.VoicePeriodicity, [12.2, 9, 11.8, 12.1, 11.9, 12], null, [1]),
     ],
-    new HabitStatus(5, 30, true),
+    new HabitStatus(4, 30, true),
 );
 
-const BUILDING = viewOf(
-    [
-        new VoiceHistorySeries(
-            ProsodyMeasureKind.MedianPitch,
-            [
-                pointOf('enc-1', '2026-09-02T10:00:00Z', 154, { isCurrentEncounter: true }),
-                pointOf('enc-2', '2026-09-09T10:00:00Z', 160),
-            ],
-            null,
-        ),
-    ],
-    new HabitStatus(2, 28, true),
+const FIRST = viewOf([seriesOf(ProsodyMeasureKind.MedianPitch, [154, 160], null)], new HabitStatus(1, 28, true));
+
+const SET_ASIDE = viewOf(
+    [seriesOf(ProsodyMeasureKind.MedianPitch, [154, 150, 158, 190], null, [3])],
+    new HabitStatus(0, 30, true),
 );
 
 const meta: Meta<typeof VoiceHistoryScreen> = {
@@ -120,15 +120,23 @@ export default meta;
 type Story = StoryObj<typeof VoiceHistoryScreen>;
 
 export const EstablishedHabit: Story = {
-    render: () => <VoiceHistoryScreen view={ESTABLISHED} selectedKind={ProsodyMeasureKind.MedianPitch} />,
-};
-
-export const WithExcludedEncounters: Story = {
-    render: () => <VoiceHistoryScreen view={EXCLUDED} selectedKind={ProsodyMeasureKind.MedianPitch} />,
+    render: () => <VoiceHistoryScreen view={ESTABLISHED} selectedAspect={null} />,
 };
 
 export const NotEnoughEncounters: Story = {
-    render: () => <VoiceHistoryScreen view={BUILDING} selectedKind={ProsodyMeasureKind.MedianPitch} />,
+    render: () => <VoiceHistoryScreen view={LEARNING} selectedAspect={null} />,
+};
+
+export const FirstEncounters: Story = {
+    render: () => <VoiceHistoryScreen view={FIRST} selectedAspect={null} />,
+};
+
+export const SetAsideEncounter: Story = {
+    render: () => <VoiceHistoryScreen view={SET_ASIDE} selectedAspect={null} />,
+};
+
+export const OpenedAspect: Story = {
+    render: () => <VoiceHistoryScreen view={LEARNING} selectedAspect={VoiceAspect.Pitch} />,
 };
 
 export const Error: Story = {

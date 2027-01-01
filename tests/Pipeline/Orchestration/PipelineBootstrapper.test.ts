@@ -6,6 +6,7 @@
  */
 
 import { PipelineBootstrapper } from '@/Pipeline/Orchestration/PipelineBootstrapper';
+import { BootTuning } from '@/Pipeline/Orchestration/BootTuning';
 import { BootTuningReporter } from '@/Pipeline/TuningLog/BootTuningReporter';
 import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
 import { makeSilentAdaptiveDutyCycleCalibrationRepository } from '../Throttle/ThrottleTestHarness';
@@ -33,12 +34,14 @@ const makeBootstrapper = (): {
             { ensureQueueForEveryEncounter: calls.queue } as never,
             { invalidateOutdatedSteps: calls.invalidator } as never,
             { destroy: calls.destroy } as never,
-            logger,
-            new BootTuningReporter(logger, {
-                read: jest.fn(async () => ({ memory: { totalBytes: 16_000_000_000, isLowRamDevice: false } })),
-            } as never),
-            { restoreCalibration } as unknown as StepJobThrottler,
-            makeSilentAdaptiveDutyCycleCalibrationRepository(),
+            new BootTuning(
+                makeSilentAdaptiveDutyCycleCalibrationRepository(),
+                { restoreCalibration } as unknown as StepJobThrottler,
+                new BootTuningReporter(logger, {
+                    read: jest.fn(async () => ({ memory: { totalBytes: 16_000_000_000, isLowRamDevice: false } })),
+                } as never),
+                logger,
+            ),
         ),
         calls,
         logger,
@@ -66,7 +69,7 @@ describe('PipelineBootstrapper', () => {
         await bootstrapper.run();
 
         expect(logger.info).toHaveBeenCalledWith(
-            '[PipelineBootstrapper] boot completed',
+            '[BootTuning] boot completed',
             expect.objectContaining({
                 totalMemoryMb: 16000,
                 isLowRamDevice: false,
@@ -74,7 +77,7 @@ describe('PipelineBootstrapper', () => {
                 threads: 'default',
             }),
         );
-        expect(logger.debug).not.toHaveBeenCalledWith('[PipelineBootstrapper] boot completed', expect.anything());
+        expect(logger.debug).not.toHaveBeenCalledWith('[BootTuning] boot completed', expect.anything());
     });
 
     it('stops at the first failing boot step and never reaches the boot destroy', async () => {

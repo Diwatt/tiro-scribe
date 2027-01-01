@@ -14,10 +14,7 @@ export abstract class AbstractStepState {
         // nothing to do here other than retain the logger for subclasses
     }
 
-    /**
-     * Reset to initial (non‑busy, no error) state.  Subclasses may override
-     * and call `super.reset()` if they have additional observables to clear.
-     */
+    /** Resets to the idle state; a subclass overriding it calls `super.reset()` first. */
     public reset(): void {
         this.error$.set(undefined);
         this.isBusy$.set(false);

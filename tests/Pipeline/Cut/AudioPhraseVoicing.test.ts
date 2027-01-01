@@ -11,8 +11,8 @@ describe('AudioPhraseVoicing', () => {
     it('classifies segments at or above the silence threshold as voiced', () => {
         const voicing = new AudioPhraseVoicing(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES);
 
-        voicing.appendProbability(POLICY.silenceThreshold);
-        voicing.appendProbability(POLICY.silenceThreshold - 0.01);
+        voicing.appendProbability(POLICY.voicing.silenceThreshold);
+        voicing.appendProbability(POLICY.voicing.silenceThreshold - 0.01);
 
         expect(voicing.isVoicedAt(0)).toBe(true);
         expect(voicing.isVoicedAt(1)).toBe(false);
@@ -46,7 +46,7 @@ describe('AudioPhraseVoicing', () => {
 
         voicing.appendProbability(0);
         voicing.appendProbability(0);
-        voicing.appendProbability(POLICY.voicedThreshold);
+        voicing.appendProbability(POLICY.voicing.voicedThreshold);
         voicing.appendProbability(0);
 
         expect(voicing.getNbTrailingSilentFrames()).toBe(1);
@@ -55,9 +55,9 @@ describe('AudioPhraseVoicing', () => {
     it('keeps only the flags from the given segment count on', () => {
         const voicing = new AudioPhraseVoicing(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES);
 
-        voicing.appendProbability(POLICY.voicedThreshold);
+        voicing.appendProbability(POLICY.voicing.voicedThreshold);
         voicing.appendProbability(0);
-        voicing.appendProbability(POLICY.voicedThreshold);
+        voicing.appendProbability(POLICY.voicing.voicedThreshold);
         voicing.keepFrom(1);
 
         expect(voicing.isVoicedAt(0)).toBe(false);
@@ -67,7 +67,7 @@ describe('AudioPhraseVoicing', () => {
     it('clears every flag', () => {
         const voicing = new AudioPhraseVoicing(POLICY, SAMPLE_RATE_HZ, WINDOW_SAMPLES);
 
-        voicing.appendProbability(POLICY.voicedThreshold);
+        voicing.appendProbability(POLICY.voicing.voicedThreshold);
         voicing.clear();
 
         expect(voicing.hasClosingGap()).toBe(false);

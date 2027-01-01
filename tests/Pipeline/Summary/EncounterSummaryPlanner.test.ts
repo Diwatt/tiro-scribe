@@ -1,9 +1,10 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { EncounterSummaryPlanner } from '@/Pipeline/Summary/EncounterSummaryPlanner';
 import type { SummaryBlockPlan } from '@/Pipeline/Summary/Value/SummaryBlockPlan';
 
 const turnOf = (index: number, startTime: number, endTime: number, text = 'bonjour'): SpeechTurn =>
-    new SpeechTurn(`turn-${index}`, startTime, endTime, text, SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9);
+    new SpeechTurn(`turn-${index}`, startTime, endTime, text, 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL));
 
 const turnsOf = (sizes: readonly number[], spacingMs = 1_000): SpeechTurn[] =>
     sizes.map((size, index) => turnOf(index, index * spacingMs, index * spacingMs + 500, 'a'.repeat(size)));

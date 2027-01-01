@@ -1,8 +1,8 @@
-import type { EncounterProgress, PipelineActivityReading, WaitReason } from '@/Pipeline';
+import type { PipelineActivityReading, WaitReason } from '@/Pipeline';
 import type { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import type { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
-import type { EncounterSummaryJobState } from './EncounterJobStatus';
 import type { LoadedEncounter } from './LoadedEncounter';
+import { PassStanding } from './PassStanding';
 
 /**
  * AnalysisStanding - where the encounter's background analysis stands right
@@ -23,7 +23,6 @@ export class AnalysisStanding {
             waitReason = queueContent.waitReason;
         }
         const queued = AnalysisStanding.getQueued(queueContent, loaded.encounter.getUuid());
-        const isCharging = activityReading.lastDeviceState?.isCharging === true;
 
         return new AnalysisStanding(
             loaded.queue.readiness.isReadable,
@@ -32,10 +31,12 @@ export class AnalysisStanding {
             loaded.queue.isAudioDestroyed,
             loaded.needsVoiceConfirmation,
             loaded.speechTurns.length > 0,
-            loaded.queue.summaryJob,
-            waitReason,
-            isCharging,
-            queued?.progress ?? null,
+            new PassStanding(
+                loaded.queue.summaryJob,
+                waitReason,
+                activityReading.lastDeviceState?.isCharging === true,
+                queued?.progress ?? null,
+            ),
         );
     }
 
@@ -56,10 +57,6 @@ export class AnalysisStanding {
         public readonly isAudioDestroyed: boolean,
         public readonly needsVoiceConfirmation: boolean,
         public readonly hasSpeech: boolean,
-        public readonly summaryJob: EncounterSummaryJobState,
-        public readonly waitReason: WaitReason | null,
-        public readonly isCharging: boolean,
-        /** The live progress while the encounter is queued, null otherwise. */
-        public readonly progress: EncounterProgress | null,
+        public readonly pass: PassStanding,
     ) {}
 }

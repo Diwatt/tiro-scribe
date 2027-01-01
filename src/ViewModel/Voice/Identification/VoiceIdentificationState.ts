@@ -14,6 +14,7 @@ import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
 import type { LoadedVoiceIdentification } from './Value/LoadedVoiceIdentification';
+import { RepositoryCollection } from './Value/RepositoryCollection';
 import type { VoiceIdentificationView } from './Value/VoiceIdentificationView';
 import { VoiceIdentificationLoader } from './VoiceIdentificationLoader';
 import { VoiceIdentificationPresenter } from './VoiceIdentificationPresenter';
@@ -40,12 +41,12 @@ export class VoiceIdentificationState {
     private loaded: LoadedVoiceIdentification | null = null;
     private encounterUuid: string | null = null;
     private isProvisionalConfirmed = false;
+    private suggestionRun = 0;
 
     public constructor(
         private readonly logger: AppLogger,
         private readonly appRouter: AppRouter,
-        private readonly encounterRepository: EncounterRepository,
-        private readonly patientRepository: PatientRepository,
+        private readonly repositories: RepositoryCollection,
         private readonly patientListState: PatientListState,
         private readonly suggester: PseudonymSuggester,
         private readonly loader: VoiceIdentificationLoader,
@@ -69,6 +70,9 @@ export class VoiceIdentificationState {
             this.loaded = loaded;
             this.proposals$.set([...loaded.pseudonymProposals]);
             this.loadState.showReady(this.presenter.getView(loaded));
+            if (!loaded.isProvisional && this.proposals$.get().length === 0) {
+                void this.suggestNames();
+            }
         } catch (error: unknown) {
             this.publishFailure('[VoiceIdentificationState] load failed', encounterUuid, error);
         }
@@ -92,7 +96,7 @@ export class VoiceIdentificationState {
         this.error$.set(null);
         this.isBusy$.set(true);
         try {
-            await this.encounterRepository.reassignPatientAndPruneProvisional(encounterUuid, targetPatientId);
+            await this.repositories.encounter.reassignPatientAndPruneProvisional(encounterUuid, targetPatientId);
             this.closeSelector();
             this.appRouter.replace(RoutePath.PATIENT, { patientUuid: targetPatientId });
         } catch (error: unknown) {
@@ -113,6 +117,7 @@ export class VoiceIdentificationState {
     }
 
     public dispose(): void {
+        this.suggestionRun += 1;
         this.encounterUuid = null;
         this.loaded = null;
         this.isProvisionalConfirmed = false;
@@ -185,6 +190,9 @@ export class VoiceIdentificationState {
             }
         }
         this.isNameZoneOpen$.set(true);
+        if (this.proposals$.get().length === 0) {
+            await this.suggestNames();
+        }
     }
 
     /** Keeps the numbered pseudonym: the subject was already confirmed, nothing is written. */
@@ -216,6 +224,9 @@ export class VoiceIdentificationState {
 
     /** Asks for three new symbolic pseudonyms; without a summary, nothing is requested. */
     public async suggestNames(): Promise<void> {
+        if (this.isGenerating$.get()) {
+            return;
+        }
         this.selectedProposal$.set(null);
         const loaded = this.loaded;
         const summaryText = loaded?.summaryParagraphs.join('\n\n') ?? '';
@@ -224,16 +235,25 @@ export class VoiceIdentificationState {
 
             return;
         }
+        const run = this.suggestionRun + 1;
+        this.suggestionRun = run;
         this.isGenerating$.set(true);
         try {
-            this.proposals$.set([...(await this.suggester.suggest(summaryText, loaded.encounter.getLanguageTag()))]);
+            const names = await this.suggester.suggest(summaryText, loaded.encounter.getLanguageTag());
+            if (run === this.suggestionRun) {
+                this.proposals$.set([...names]);
+            }
         } catch (error: unknown) {
             this.logger.warn('[VoiceIdentificationState] name suggestion failed', {
                 message: ErrorMessage.describe(error),
             });
-            this.proposals$.set([]);
+            if (run === this.suggestionRun) {
+                this.proposals$.set([]);
+            }
         } finally {
-            this.isGenerating$.set(false);
+            if (run === this.suggestionRun) {
+                this.isGenerating$.set(false);
+            }
         }
     }
 
@@ -247,7 +267,7 @@ export class VoiceIdentificationState {
         this.error$.set(null);
         this.isBusy$.set(true);
         try {
-            await this.patientRepository.setMemorableLabel(patientUuid, chosen);
+            await this.repositories.patient.setMemorableLabel(patientUuid, chosen);
             this.appRouter.back();
         } catch (error: unknown) {
             this.publishError(
@@ -278,7 +298,7 @@ export class VoiceIdentificationState {
         }
         this.isBusy$.set(true);
         try {
-            await this.encounterRepository.confirmProvisionalPatient(encounterUuid);
+            await this.repositories.encounter.confirmProvisionalPatient(encounterUuid);
             this.isProvisionalConfirmed = true;
 
             return true;
@@ -313,8 +333,7 @@ Container.register(
         new VoiceIdentificationState(
             Container.get(AppLogger),
             Container.get(AppRouter),
-            Container.get(EncounterRepository),
-            Container.get(PatientRepository),
+            new RepositoryCollection(Container.get(EncounterRepository), Container.get(PatientRepository)),
             Container.get(PatientListState),
             Container.get(PseudonymSuggester),
             Container.get(VoiceIdentificationLoader),

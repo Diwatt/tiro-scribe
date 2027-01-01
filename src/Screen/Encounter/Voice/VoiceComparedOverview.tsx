@@ -29,9 +29,9 @@ export function VoiceComparedOverview({ view, onSelectChange, onOpenVoiceHistory
                     <SectionLabel label={LL.voiceTab.changesSection()} />
                     {view.changes.map((change) => (
                         <VoiceChangeRow
-                            key={change.kind}
+                            key={change.heading.kind}
                             change={change}
-                            onPress={() => onSelectChange?.(change.kind)}
+                            onPress={() => onSelectChange?.(change.heading.kind)}
                         />
                     ))}
                 </>
@@ -44,7 +44,7 @@ export function VoiceComparedOverview({ view, onSelectChange, onOpenVoiceHistory
             ) : null}
             <VoiceMeasureList measures={view.measures} />
             <VoiceHistoryLink onPress={onOpenVoiceHistory} />
-            <Text style={STYLES.footnote}>{LL.voiceTab.footnote({ count: view.nbHabitEncounters })}</Text>
+            <Text style={STYLES.footnote}>{LL.voiceTab.footnote({ count: view.basis.nbHabitEncounters })}</Text>
         </View>
     );
 }

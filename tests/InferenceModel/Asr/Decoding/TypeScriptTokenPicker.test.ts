@@ -2,6 +2,7 @@ import {
     NextTokenScoreVector,
     TimestampGrammar,
     TimestampsMode,
+    TokenRuleSetting,
     TypeScriptTokenPicker,
     WhisperModelSetting,
 } from '@/InferenceModel/Asr';
@@ -14,13 +15,8 @@ const MAX_INITIAL_TIMESTAMP_INDEX = 50;
 
 const makePicker = (suppressTokens: readonly number[] = []): TypeScriptTokenPicker => {
     const settings = new WhisperModelSetting(
-        EOS,
+        new TokenRuleSetting(EOS, NOTIMESTAMPS, TS_BEGIN, MAX_INITIAL_TIMESTAMP_INDEX, suppressTokens, [220, EOS]),
         50258,
-        NOTIMESTAMPS,
-        TS_BEGIN,
-        suppressTokens,
-        [220, EOS],
-        MAX_INITIAL_TIMESTAMP_INDEX,
         { fr: 50265 },
         50360,
     );

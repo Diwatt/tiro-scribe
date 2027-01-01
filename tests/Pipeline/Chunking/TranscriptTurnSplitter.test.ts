@@ -1,11 +1,12 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TranscriptTurnSplitter } from '@/Pipeline/Chunking/TranscriptTurnSplitter';
 import type { TranscriptChunkPiece } from '@/Pipeline/Chunking/Value/TranscriptChunkPiece';
 
 const wordsOf = (nbWords: number): string => Array.from({ length: nbWords }, () => 'mot').join(' ');
 
 const turnOf = (startTime: number, endTime: number, text: string): SpeechTurn =>
-    new SpeechTurn('turn-1', startTime, endTime, text, 'patient', 0.9);
+    new SpeechTurn('turn-1', startTime, endTime, text, 0.9, new SpeakerAttribution('patient'));
 
 describe(TranscriptTurnSplitter, () => {
     const splitter = new TranscriptTurnSplitter();

@@ -25,17 +25,10 @@ import type { Step } from './Step';
 import { VadStep } from './VadStep';
 
 /**
- * SpeakerAttributionStep - the per-encounter diarization pass: ONE job
- * attributes every transcribed turn of the encounter (the diarization replays
- * the encrypted recording once, so the job is the whole encounter and the
- * cursor moves 0 -> 1). It consumes the asr step's transcription row - only
- * the speaker label and confidence of each turn move, the text, the bounds
- * and the segment plan stay. The diarization replay consumes the batch vad
- * pass's persisted speech probabilities when present and re-runs the VAD
- * otherwise (a legacy encounter or a live capture whose offline pass never
- * produced a track). Without an enrolled therapist the job completes with
- * every turn left unattributed: the attribution is a business feature, not a
- * precondition of the transcript.
+ * SpeakerAttributionStep - the per-encounter diarization pass: ONE job attributes
+ * every transcribed turn of the encounter, consuming the asr step's transcription
+ * row - only the speaker label and confidence of each turn move. Without an
+ * enrolled therapist the job completes with every turn left unattributed.
  */
 export class SpeakerAttributionStep implements Step {
     /** The artifact identity the diarization carries: changing the speaker

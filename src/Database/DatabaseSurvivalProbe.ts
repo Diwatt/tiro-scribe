@@ -5,12 +5,10 @@ import type { AppLogger } from '@/Core/AppLogger';
 import { ErrorMessage } from '@/Exception';
 
 /**
- * DatabaseSurvivalProbe – durability diagnostic: writes a marker row through a
- * raw SQLCipher connection, outside the ORM Unit of Work, and reads back the
- * accumulated markers plus the therapist row count on every unlock. A boot
- * that keeps the marker while losing ORM rows isolates the loss to the ORM
- * flush transaction; a boot that loses both points at the database file
- * identity itself.
+ * DatabaseSurvivalProbe - durability diagnostic: writes a marker row through a raw
+ * SQLCipher connection outside the ORM and reads back the markers plus the
+ * therapist count on unlock. Keeping the marker while losing ORM rows isolates
+ * the loss to the ORM flush; losing both points at the database file itself.
  */
 export class DatabaseSurvivalProbe {
     public static async run(dbKeyHex: string, logger: AppLogger): Promise<void> {

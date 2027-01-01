@@ -4,13 +4,9 @@ import type { LivePcmChunk } from './Type/LivePcmChunk';
 import type { NativeRecorderModule, SecureRecorderError } from './Type';
 
 /**
- * LivePcmStreamReader - object handle on the native live pcm absorber of the
- * running recording. readNext() returns a continuous item stream: a capture
- * lot with its absolute start sample, a gap marker for every sample range the
- * live consumer never received (queue saturation, or samples captured before
- * the stream was opened), an idle signal, or the ended signal once the session
- * finished. close() stops the absorber. The stream id never leaves
- * this class.
+ * Object handle on the native live pcm absorber of the running recording: readNext() returns a
+ * continuous item stream (capture lot, gap marker for a sample range the live consumer never
+ * received, idle, ended), close() stops the absorber. The stream id never leaves this class.
  */
 export class LivePcmStreamReader {
     private static readonly errorNormalizer = new ErrorNormalizer();

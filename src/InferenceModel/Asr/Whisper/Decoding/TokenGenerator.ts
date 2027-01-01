@@ -8,13 +8,10 @@ import { TokenGenerationProgress } from './TokenGenerationProgress';
 import { WhisperTranscriber } from '../WhisperTranscriber';
 
 /**
- * TokenGenerator – The prime+decode loop of one segment: encode the waveform,
- * memorize the encodings in the decoder program, prime the prompt (its final
- * step emits the first generated token), then step until EOS, the memory cap
- * or a stuck loop cut back to one pattern occurrence. Every machine operation
- * awaits the native worker thread (executeAsync), so the JS thread stays
- * responsive for the whole segment. The token choice itself belongs to
- * NextTokenPicker; this class owns the loop and its guards only.
+ * TokenGenerator – the prime+decode loop of one segment: encode the waveform,
+ * memorize the encodings, prime the prompt, then step until EOS, the memory
+ * cap or a stuck loop cut back to one pattern occurrence. The token choice
+ * belongs to NextTokenPicker; this class owns the loop and its guards only.
  */
 export class TokenGenerator {
     /** How many trailing tokens the stuck-loop check reviews. */
@@ -84,7 +81,7 @@ export class TokenGenerator {
     ): Promise<void> {
         let position = startPosition;
         while (progress.generatedTokens.length < nbMaxGeneratedTokens) {
-            if (progress.lastToken === this.modelSettings.eosId) {
+            if (progress.lastToken === this.modelSettings.tokenRule.eosId) {
                 break;
             }
             if (this.isStuckTokenLoop(progress.generatedTokens)) {
@@ -140,8 +137,8 @@ export class TokenGenerator {
     private getLastTimestampMs(generatedTail: readonly number[]): number | null {
         for (let index = generatedTail.length - 1; index >= 0; index--) {
             const token = generatedTail[index];
-            if (token !== undefined && token >= this.modelSettings.timestampBeginId) {
-                return (token - this.modelSettings.timestampBeginId) * TokenGenerator.MS_PER_TIMESTAMP_TOKEN;
+            if (token !== undefined && token >= this.modelSettings.tokenRule.timestampBeginId) {
+                return (token - this.modelSettings.tokenRule.timestampBeginId) * TokenGenerator.MS_PER_TIMESTAMP_TOKEN;
             }
         }
 

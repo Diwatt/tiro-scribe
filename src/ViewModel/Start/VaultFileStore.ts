@@ -49,13 +49,7 @@ export class VaultFileStore {
         return hasKeyfile ? VaultFileState.Present : VaultFileState.Absent;
     }
 
-    /** First install: creates the vault — a RAM-held dbKey and a freshly opened
-     * database. The keyfile itself is written atomically at onboarding finalize,
-     * before any vault data is persisted — a kill before that point leaves an
-     * orphan, handled by the recovery route on the next boot. The caller runs
-     * the startup session resolution right after. Refuses to run over existing
-     * vault files: a wipe is an explicit user action first
-     * (VaultRecoveryState.resetVault, after user confirmation). */
+    /** First install: a RAM-held key and a fresh database; refuses to run over existing vault files. */
     public async createVault(): Promise<void> {
         await this.refuseExistingVaultFiles();
         const dbKey = Container.get(Cryptography).randomKey(32);

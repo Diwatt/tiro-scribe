@@ -5,11 +5,11 @@
  */
 
 import { Speaker } from '@/Entity';
-import { SpeechTurn } from '@/Entity';
+import { SpeakerAttribution, SpeechTurn } from '@/Entity';
 import { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
 
 const makeTurn = (speakerLabel: string, startMs: number, endMs: number): SpeechTurn =>
-    new SpeechTurn(`turn-${startMs}`, startMs, endMs, 'words', speakerLabel, 0.9);
+    new SpeechTurn(`turn-${startMs}`, startMs, endMs, 'words', 0.9, new SpeakerAttribution(speakerLabel));
 
 describe('SpeakerTalkTimeline', () => {
     it('answers span layout percents on the encounter time base', () => {

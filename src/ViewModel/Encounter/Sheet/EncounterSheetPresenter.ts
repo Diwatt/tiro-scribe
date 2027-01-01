@@ -1,23 +1,24 @@
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
 import { EncounterProcessingStatusKind } from '@/Pipeline';
-import type { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
-import { VoiceVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceVerdict';
-import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
-import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { ProgressLineFormatter } from '@/ViewModel/Encounter/Sheet/ProgressLineFormatter';
 import { SummaryFormatter } from '@/ViewModel/Encounter/Sheet/SummaryFormatter';
 import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptFormatter';
+import type { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
+import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
 import { SpeakerTalkTimeline } from '@/ViewModel/Encounter/Sheet/Value/SpeakerTalkTimeline';
-import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
-import { SampleContent } from '@/ViewModel/Preview/SampleContent';
-import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
+import { VoiceVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceVerdict';
 import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
 import type { VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
+import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
 import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
-import { HeadingView } from './Value/HeadingView';
+import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
+import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { EncounterSheetView } from './Value/EncounterSheetView';
+import { FormatterCollection } from './Value/FormatterCollection';
+import { HeadingView } from './Value/HeadingView';
+import { SubjectChipView } from './Value/SubjectChipView';
 import { SummaryTabView } from './Value/SummaryTabView';
 import { TranscriptTabView } from './Value/TranscriptTabView';
 import { VoiceTabView } from './Value/VoiceTabView';
@@ -27,14 +28,9 @@ import { VoiceTabView } from './Value/VoiceTabView';
 export class EncounterSheetPresenter {
     public constructor(
         private readonly localization: Localization,
-        private readonly headingFormatter: EncounterHeadingFormatter,
-        private readonly transcriptFormatter: TranscriptFormatter,
-        private readonly progressFormatter: ProgressLineFormatter,
-        private readonly summaryFormatter: SummaryFormatter,
-        private readonly patientFormatter: PatientFormatter,
+        private readonly formatters: FormatterCollection,
         private readonly voiceHistoryPresenter: VoiceHistoryPresenter,
         private readonly voiceTabPresenter: VoiceTabPresenter,
-        private readonly sampleContent: SampleContent,
     ) {}
 
     public getFailureMessage(): string {
@@ -43,11 +39,11 @@ export class EncounterSheetPresenter {
 
     public getView(loaded: LoadedEncounter, standing: AnalysisStanding, focusStartMs: number): EncounterSheetView {
         const encounter = loaded.encounter;
-        const subject = loaded.subject;
-        const patientName = this.patientFormatter.getSubjectName(subject);
-        const lines = this.transcriptFormatter.getLines(loaded.speechTurns, patientName);
+        const subject = loaded.attributedSubject.subject;
+        const patientName = this.formatters.patient.getSubjectName(subject);
+        const lines = this.formatters.transcript.getLines(loaded.speechTurns, patientName);
         const voice = this.getVoiceView(loaded, standing);
-        const summary = this.summaryFormatter.getSummaryView(loaded.summary, standing);
+        const summary = this.formatters.summary.getSummaryView(loaded.summary, standing);
         const nbVoiceChanges =
             voice.comparison.verdict === VoiceComparisonVerdict.Compared ? voice.comparison.changes.length : 0;
         const notReadyLabel = this.localization.getLL().encounterScreen.tabNotReady();
@@ -56,24 +52,28 @@ export class EncounterSheetPresenter {
 
         return new EncounterSheetView(
             new HeadingView(
-                patientName,
-                subject === null ? patientName : subject.patientId,
-                this.patientFormatter.getInitial(patientName),
-                patientActionLabel,
-                this.headingFormatter.getTitle(encounter.getCreatedAt()),
-                this.headingFormatter.getDuration(encounter.getTotalDuration()),
-                loaded.encounterRank === null ? null : this.headingFormatter.getRank(loaded.encounterRank),
-                this.headingFormatter.getDeviceTag(standing),
-                this.headingFormatter.getRecoveryNotice(encounter.getRecoveryStatus()),
+                new SubjectChipView(
+                    patientName,
+                    subject === null ? patientName : subject.patientId,
+                    this.formatters.patient.getInitial(patientName),
+                    patientActionLabel,
+                ),
+                this.formatters.heading.getTitle(encounter.getCreatedAt()),
+                this.formatters.heading.getDuration(encounter.getTotalDuration()),
+                loaded.attributedSubject.rank === null
+                    ? null
+                    : this.formatters.heading.getRank(loaded.attributedSubject.rank),
+                this.formatters.heading.getDeviceTag(standing),
+                this.formatters.heading.getRecoveryNotice(encounter.getRecoveryStatus()),
             ),
-            this.progressFormatter.getProgressLine(standing),
+            this.formatters.progress.getProgressLine(standing),
             this.getVoiceChangesBanner(nbVoiceChanges),
             standing.isReadable,
             new TranscriptTabView(
                 lines,
                 SpeakerTalkTimeline.of(loaded.speechTurns, encounter.getTotalDuration()),
-                this.transcriptFormatter.getTimingNote(lines),
-                this.transcriptFormatter.getFocusLineId(lines, focusStartMs),
+                this.formatters.transcript.getTimingNote(lines),
+                this.formatters.transcript.getFocusLineId(lines, focusStartMs),
             ),
             new VoiceTabView(
                 voice.comparison,
@@ -82,8 +82,7 @@ export class EncounterSheetPresenter {
                 nbVoiceChanges > 0 ? String(nbVoiceChanges) : null,
                 standing.isVoiceMeasured ? null : notReadyLabel,
             ),
-            // TODO(data): the notes row opens to every build once DraftStore is persisted (DESIGN.md 2.9).
-            new SummaryTabView(summary, summary.isReady() ? null : notReadyLabel, this.sampleContent.isShown()),
+            new SummaryTabView(summary, summary.isReady() ? null : notReadyLabel),
         );
     }
 
@@ -104,7 +103,7 @@ export class EncounterSheetPresenter {
         if (voice.verdict === VoiceVerdict.Measured) {
             return {
                 comparison: this.voiceTabPresenter.getView(voice.prosody, voice.history),
-                history: this.voiceHistoryPresenter.getView(loaded.subject, voice.history),
+                history: this.voiceHistoryPresenter.getView(loaded.attributedSubject.subject, voice.history),
             };
         }
         const isProcessing =
@@ -119,13 +118,14 @@ Container.register(
     () =>
         new EncounterSheetPresenter(
             Container.get(Localization),
-            Container.get(EncounterHeadingFormatter),
-            Container.get(TranscriptFormatter),
-            Container.get(ProgressLineFormatter),
-            Container.get(SummaryFormatter),
-            Container.get(PatientFormatter),
+            new FormatterCollection(
+                Container.get(EncounterHeadingFormatter),
+                Container.get(TranscriptFormatter),
+                Container.get(ProgressLineFormatter),
+                Container.get(SummaryFormatter),
+                Container.get(PatientFormatter),
+            ),
             Container.get(VoiceHistoryPresenter),
             Container.get(VoiceTabPresenter),
-            Container.get(SampleContent),
         ),
 );

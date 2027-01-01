@@ -5,11 +5,15 @@ import { RatioAdjuster } from '@/Pipeline/Throttle/Cooldown/RatioAdjuster';
 import { PassAccumulator } from '@/Pipeline/Throttle/Cooldown/PassAccumulator';
 import { StepJobThrottler } from '@/Pipeline/Throttle/StepJobThrottler';
 import { Telemetry } from '@/Pipeline/Throttle/Telemetry';
+import { CooldownLearning } from '@/Pipeline/Throttle/Value/CooldownLearning';
+import { JobAdmission } from '@/Pipeline/Throttle/Value/JobAdmission';
 import type { Policy } from '@/Pipeline/Throttle/Pace/Policy';
 import { Scheduler } from '@/Pipeline/Throttle/Postponement/Scheduler';
 import type { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { PipelineActivity } from '@/Pipeline/Orchestration/PipelineActivity';
 import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
 import { SystemDeviceStateReader } from '@/Pipeline/DeviceState/SystemDeviceStateReader';
 import type { Clock } from '@/Pipeline/Clock';
@@ -195,13 +199,9 @@ export class FakeDeviceStateReader extends SystemDeviceStateReader {
     public emitThermalDrop(toStatus: ThermalStatus): void {
         this.setState(
             new DeviceState(
-                toStatus,
-                this.state.thermalHeadroom,
-                this.state.isThermalHeadroomMeasured,
+                new ThermalReading(toStatus, this.state.thermalHeadroom, this.state.isThermalHeadroomMeasured),
+                new PowerReading(this.state.isCharging, this.state.isPowerSaverActive, this.state.batteryLevel),
                 this.state.isRecordingInProgress,
-                this.state.isCharging,
-                this.state.isPowerSaverActive,
-                this.state.batteryLevel,
                 this.state.memory,
             ),
         );
@@ -217,13 +217,9 @@ export class FakeDeviceStateReader extends SystemDeviceStateReader {
     /** Test helper: plugs the phone and resolves the registered waits. */
     public plug(): void {
         this.state = new DeviceState(
-            this.state.thermalStatus,
-            this.state.thermalHeadroom,
-            this.state.isThermalHeadroomMeasured,
+            new ThermalReading(this.state.thermalStatus, this.state.thermalHeadroom, this.state.isThermalHeadroomMeasured),
+            new PowerReading(true, this.state.isPowerSaverActive, this.state.batteryLevel),
             this.state.isRecordingInProgress,
-            true,
-            this.state.isPowerSaverActive,
-            this.state.batteryLevel,
             this.state.memory,
         );
         this.resolveListeners(this.chargingListeners);
@@ -240,13 +236,23 @@ export class FakeDeviceStateReader extends SystemDeviceStateReader {
 /** Nominal, on a full battery, no power saver, no recording, roomy memory:
  * the dosed baseline. */
 export const nominalState = (): DeviceState => {
-    return new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, roomyMemory());
+    return new DeviceState(
+        new ThermalReading(ThermalStatus.Nominal, null, false),
+        new PowerReading(false, false, 1.0),
+        false,
+        roomyMemory(),
+    );
 };
 
 /** Nominal with a measured headroom sitting in the hysteresis band (between
  * the release 0.7 and the downgrade 0.8): neither cold nor strained. */
 export const warmState = (): DeviceState => {
-    return new DeviceState(ThermalStatus.Nominal, 0.75, true, false, false, false, 1.0, roomyMemory());
+    return new DeviceState(
+        new ThermalReading(ThermalStatus.Nominal, 0.75, true),
+        new PowerReading(false, false, 1.0),
+        false,
+        roomyMemory(),
+    );
 };
 
 export const roomyMemory = (): DeviceMemory => new DeviceMemory(8_000_000_000, 16_000_000_000, false, false);
@@ -290,18 +296,17 @@ export const makeStepJobThrottlerParts = (
     stepDurationRepository: StepDurationCalibrationRepository = makeSilentStepDurationCalibrationRepository(),
 ): ThrottleParts => {
     const stepJobThrottler = new StepJobThrottler(
-        signals,
-        pacePolicy,
-        new Scheduler(signals, clock),
-        reserver,
-        new Calculator(),
-        new RatioAdjuster(new BrakeDetector()),
-        repository,
-        stepDurationRepository,
+        new JobAdmission(signals, pacePolicy, new Scheduler(signals, clock), reserver),
+        new CooldownLearning(
+            new Calculator(),
+            new RatioAdjuster(new BrakeDetector()),
+            repository,
+            stepDurationRepository,
+            () => new PassAccumulator(),
+        ),
         new Telemetry(logger),
         clock,
         activity ?? new PipelineActivity(),
-        () => new PassAccumulator(),
     );
 
     return { stepJobThrottler };

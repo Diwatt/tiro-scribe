@@ -7,6 +7,8 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationSample,
@@ -17,7 +19,7 @@ import {
 } from '@/Pipeline';
 
 const turnOf = (id: string, startTime: number, endTime: number): SpeechTurn =>
-    new SpeechTurn(id, startTime, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0);
+    new SpeechTurn(id, startTime, endTime, 'texte', 0.9, new SpeakerAttribution('patient', 1), new AsrOrigin('fr', 0));
 
 const rowOf = (turnId: string, overrides: Partial<TurnProsodyRecord> = {}): TurnProsodyRecord =>
     new TurnProsodyRecord({

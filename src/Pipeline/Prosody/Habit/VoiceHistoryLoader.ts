@@ -35,10 +35,10 @@ export class VoiceHistoryLoader {
         const status = new HabitStatus(
             previous.length,
             currentReading.getSpokenMinutes(),
-            currentReading.hasSufficientVoicedCoverage,
+            currentReading.turnCoverage.hasSufficientVoicedCoverage,
         );
         const habitDeviceModel =
-            previous.length > 0 ? currentReading.deviceModel : await this.habitHistoryLoader.loadHabitDeviceModel(encounter);
+            previous.length > 0 ? currentReading.provenance.deviceModel : await this.habitHistoryLoader.loadHabitDeviceModel(encounter);
         const entries = await this.getEntries(encounter, currentReading, habitDeviceModel);
         const series = new Map<ProsodyMeasureKind, VoiceHistorySeries>();
         for (const kind of kinds) {
@@ -103,11 +103,11 @@ export class VoiceHistoryLoader {
         if (isCurrent) {
             return this.comparability.getIssues(reading, habitDeviceModel)[0] ?? null;
         }
-        if (reading.modelVersion !== currentReading.modelVersion) {
+        if (reading.provenance.modelVersion !== currentReading.provenance.modelVersion) {
             return EncounterComparabilityIssue.OutdatedMeasures;
         }
 
-        return this.comparability.getIssues(reading, currentReading.deviceModel)[0] ?? null;
+        return this.comparability.getIssues(reading, currentReading.provenance.deviceModel)[0] ?? null;
     }
 
     private getPoints(kind: ProsodyMeasureKind, entries: readonly VoiceHistoryEntry[]): VoiceHistoryPoint[] {

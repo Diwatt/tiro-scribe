@@ -2,31 +2,29 @@ import { Lock } from 'lucide-react-native';
 import type React from 'react';
 import { LargeTitle, ScreenFrame, Tag } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { HomePatientCard } from '@/ViewModel/Home/Value/HomePatientCard';
 import { Tone } from '@/theme/Tone';
 import type { EncounterPreviewView } from '@/ViewModel/Encounter/List/Value/EncounterPreviewView';
 import type { DownloadPanelView } from '@/ViewModel/Home/Value/DownloadPanelView';
+import type { HomePatientCard } from '@/ViewModel/Home/Value/HomePatientCard';
+import type { QueuePanelView } from '@/ViewModel/Home/Value/QueuePanelView';
 import type { RecordHeroView } from '@/ViewModel/Home/Value/RecordHeroView';
 import { QueuePanel } from '../Queue/QueuePanel';
 import { DownloadPanel } from './DownloadPanel';
+import { PatientCardPanel } from './PatientCardPanel';
 import { RecentEncounterPanel } from './RecentEncounterPanel';
 import { RecordHero } from './RecordHero';
-import { PatientCardPanel } from './PatientCardPanel';
 
 interface Props {
     dateLabel: string;
     recent: readonly EncounterPreviewView[];
     patientCard: HomePatientCard | null;
-    runningPercent: number | null;
-    runningTitle: string | null;
-    runningDetail: string | null;
-    nbWaitingEncounters: number;
-    isCharging: boolean;
+    queue: QueuePanelView;
     installPanel: DownloadPanelView | null;
     recordHero: RecordHeroView;
     onRecord: () => void;
     onInstall?: () => void;
     onRetry?: () => void;
+    onOpenRunning: () => void;
     onOpenQueue: () => void;
     onOpenEncounter: (id: string) => void;
     onOpenIdentify: (encounterId: string) => void;
@@ -37,8 +35,8 @@ interface Props {
 /** Encounters tab: start an encounter, see what waits for transcription, reopen recent encounters. */
 export function HomeLayout(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const nbWaiting = props.nbWaitingEncounters;
-    const hasQueue = props.runningPercent !== null || nbWaiting > 0;
+    const nbWaiting = props.queue.nbWaiting;
+    const hasQueue = props.queue.runningPercent !== null || nbWaiting > 0;
 
     return (
         <ScreenFrame hasTabBar>
@@ -56,10 +54,11 @@ export function HomeLayout(props: Props): React.JSX.Element {
             <RecordHero view={props.recordHero} onRecord={props.onRecord} />
             <QueuePanel
                 nbWaiting={nbWaiting}
-                isCharging={props.isCharging}
-                runningPercent={props.runningPercent}
-                runningTitle={props.runningTitle}
-                runningDetail={props.runningDetail}
+                isCharging={props.queue.isCharging}
+                runningPercent={props.queue.runningPercent}
+                runningTitle={props.queue.runningTitle}
+                runningDetail={props.queue.runningDetail}
+                onOpenRunning={props.onOpenRunning}
                 onOpenQueue={props.onOpenQueue}
             />
             {props.patientCard === null ? null : (

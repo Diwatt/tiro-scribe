@@ -43,7 +43,7 @@ export class ProsodyTurnSelector {
         if (turn.speakerLabel !== VoiceLabel.PATIENT && turn.speakerLabel !== VoiceLabel.THERAPIST) {
             return false;
         }
-        if (turn.speakerConfidence === null || turn.speakerConfidence < this.policy.minSpeakerConfidence) {
+        if (turn.speakerConfidence === null || turn.speakerConfidence < this.policy.coverageFloor.minSpeakerConfidence) {
             return false;
         }
 

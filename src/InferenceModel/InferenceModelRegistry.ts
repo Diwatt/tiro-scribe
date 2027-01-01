@@ -9,11 +9,10 @@ import { Downloader } from './Installation/Downloader';
 import { ModelConfigResolver } from './Installation/ModelConfigResolver';
 
 /**
- * InferenceModelRegistry – Single entry point of the inference stack. Every capability is a
- * self-managed ExecuTorch pipeline: the model owns its engine end to end — it
- * downloads its own bundle and drives the ExecuTorch runtime itself (the
- * InferenceModelRegistry never attaches an ONNX session) — so this class only resolves,
- * initializes and caches model instances per capability.
+ * InferenceModelRegistry – single entry point of the inference stack: it
+ * resolves, initializes and caches one self-managed ExecuTorch model per
+ * capability. The model owns its own bundle and drives the runtime itself;
+ * this class never attaches an ONNX session.
  */
 export class InferenceModelRegistry {
     private models = new Map<string, AbstractInferenceModel>();

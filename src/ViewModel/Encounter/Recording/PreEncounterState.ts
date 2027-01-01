@@ -9,12 +9,11 @@ import { RoutePath } from '@/Navigation';
 import { SystemDeviceStateReader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
-import type { DiskSpaceAvailability } from '@/ViewModel/Device/DiskSpaceAvailability';
 import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
-import type { RecordingReadiness } from '@/ViewModel/Model/RecordingReadiness';
 import { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
 import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PreEncounterPresenter } from './PreEncounterPresenter';
+import { DeviceCheckCollection } from './Value/DeviceCheckCollection';
 import type { PreEncounterView } from './Value/PreEncounterView';
 
 /** PreEncounterState - the sheet shown before a capture: mode, chosen
@@ -33,9 +32,7 @@ export class PreEncounterState {
         private readonly appRouter: AppRouter,
         private readonly patientList: PatientListState,
         private readonly encounterRepository: EncounterRepository,
-        private readonly recordingReadiness: RecordingReadiness,
-        private readonly diskSpace: DiskSpaceAvailability,
-        private readonly deviceStateReader: SystemDeviceStateReader,
+        private readonly deviceChecks: DeviceCheckCollection,
         private readonly presenter: PreEncounterPresenter,
         private readonly logger: AppLogger,
     ) {
@@ -104,7 +101,7 @@ export class PreEncounterState {
     }
 
     public start(): void {
-        if (this.recordingReadiness.isRecordingBlocked()) {
+        if (this.deviceChecks.readiness.isRecordingBlocked()) {
             return;
         }
         const selectedPatient = this.view$.get().patient;
@@ -130,7 +127,7 @@ export class PreEncounterState {
 
     private async getBatteryCheck(): Promise<string | null> {
         try {
-            const deviceState = await this.deviceStateReader.read();
+            const deviceState = await this.deviceChecks.deviceStateReader.read();
 
             return this.presenter.getBatteryCheck(deviceState.batteryLevel);
         } catch (error: unknown) {
@@ -142,7 +139,7 @@ export class PreEncounterState {
     }
 
     private getFreeSpaceCheck(): string | null {
-        return this.presenter.getFreeSpaceCheck(this.diskSpace.getAvailableDiskBytes());
+        return this.presenter.getFreeSpaceCheck(this.deviceChecks.diskSpace.getAvailableDiskBytes());
     }
 
     private hasPatients(): boolean {
@@ -199,9 +196,11 @@ Container.register(
             Container.get(AppRouter),
             Container.get(PatientListState),
             Container.get(EncounterRepository),
-            Container.get(ModelInstallState),
-            Container.get(DeviceMonitor),
-            Container.get(SystemDeviceStateReader),
+            new DeviceCheckCollection(
+                Container.get(ModelInstallState),
+                Container.get(DeviceMonitor),
+                Container.get(SystemDeviceStateReader),
+            ),
             Container.get(PreEncounterPresenter),
             Container.get(AppLogger),
         ),

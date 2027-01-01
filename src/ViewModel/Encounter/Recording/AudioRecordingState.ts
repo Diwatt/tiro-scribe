@@ -13,14 +13,9 @@ import { VoiceLevelTracker } from './VoiceLevelTracker';
 dayjs.extend(duration);
 
 /**
- * AudioRecordingState: State class (ViewModel) for audio recording.
- *
- * Follows MVVM pattern:
- * - Delegates business logic to EncounterRecorder service
- * - Exposes observable state for UI components
- * - Methods are thin wrappers: call service → update observables
- * - No business logic, validation, or error handling (handled by service)
- * - Duration ticker managed here for UI reactivity only
+ * AudioRecordingState - the recording screen's state: thin wrappers over
+ * EncounterRecorder, the observables they publish and the duration ticker that keeps
+ * the screen reactive. No business logic, validation or error handling here.
  */
 
 export class AudioRecordingState {
@@ -291,18 +286,7 @@ Container.register(
 );
 
 /**
- * React hook for accessing the AudioRecordingState singleton.
- * Components should use this hook to access the audio recording state and methods.
- *
- * @returns The shared AudioRecordingState instance
- *
- * @example
- * ```tsx
- * const audioRecording = useAudioRecording();
- * const isRecording = audioRecording.isRecording;
- *
- * const handleStart = () => audioRecording.start();
- * ```
+ * React hook returning the shared AudioRecordingState singleton.
  */
 export function useAudioRecording(): AudioRecordingState {
     return Container.get(AudioRecordingState);

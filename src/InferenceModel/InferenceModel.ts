@@ -1,16 +1,8 @@
 /**
- * InferenceModel – Base interface for model-specific inference wrappers.
- *
- * Each model type (speaker_id, VAD, ASR, pitch) has unique preprocessing,
- * postprocessing, and session management needs. This interface ensures
- * consistent initialization and runtime behavior across all model types.
- *
- * Responsibilities:
- *   * Load model configuration and ONNX files
- *   * Initialize one or more InferenceSession instances
- *   * Handle preprocessing (audio → spectrogram)
- *   * Execute inference via InferenceModelRegistry
- *   * Handle postprocessing (raw output → domain object)
+ * InferenceModel – base interface of a model-specific inference wrapper:
+ * initialize, run and dispose behind the signature InferenceModelRegistry
+ * drives. Each model type (speaker_id, VAD, ASR, pitch) brings its own
+ * preprocessing and postprocessing inside that run.
  */
 export interface InferenceModel<TArgs extends unknown[] = unknown[], TResult = unknown> {
     /**
@@ -30,11 +22,8 @@ export interface InferenceModel<TArgs extends unknown[] = unknown[], TResult = u
     isReady(): Promise<boolean>;
 
     /**
-     * Execute a model-specific inference run.
-     *
-     * Different models may accept different arguments (e.g. multiple sessions,
-     * custom shapes, or additional metadata), so the signature is intentionally
-     * loose.
+     * Execute a model-specific inference run; the signature stays loose on
+     * purpose, since each model type takes its own arguments.
      */
     run(...args: TArgs): Promise<TResult>;
 }

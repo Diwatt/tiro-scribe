@@ -4,11 +4,10 @@ import { SpokenPhrase } from '@/Entity/SpokenPhrase';
 import { AbstractRepository } from './AbstractRepository';
 
 /**
- * SpokenPhraseRepository - owns the vad step's phrase map. Writes by time-slice
- * replacement: the phrases starting inside a slice are deleted, the new ones
- * inserted, in one Unit of Work — a re-detection that shifts bounds never
- * leaves stale or duplicated lines. The background pass writes phrase by phrase;
- * the slice write is the live vad rewrite (lot e).
+ * SpokenPhraseRepository - owns the vad step's phrase map, written by time-slice
+ * replacement: the phrases starting inside a slice are deleted and the new ones
+ * inserted in one Unit of Work, so a re-detection that shifts bounds never leaves
+ * stale or duplicated lines.
  */
 export class SpokenPhraseRepository extends AbstractRepository<SpokenPhrase> {
     /** Replaces every phrase starting inside [startMs, endMs) with the given

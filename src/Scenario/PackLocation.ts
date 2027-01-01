@@ -3,22 +3,22 @@ import { Container } from '@/Core/Container';
 import { ScenarioException } from './Exception/ScenarioException';
 
 /**
- * PackLocation - where the Mac pushes a pack on Android: the app's
- * external files directory (`/sdcard/Android/data/<applicationId>/files`),
- * writable by the app without permission and reachable through `adb push`
- * without root. Null when the device exposes no external app storage (iOS,
- * or a test run without the native module).
+ * PackLocation - where the Mac pushes a pack: the app's external files directory
+ * on Android (`/sdcard/Android/data/<applicationId>/files`, writable without
+ * permission, reachable through `adb push`) or the documents directory on iOS
+ * (`devicectl device copy`). Null when neither storage directory exists.
  */
 export class PackLocation {
     public static readonly DIRECTORY_NAME = 'scenario';
 
     public getDirectoryPath(): string | null {
         const externalFilesDirectory = ReactNativeBlobUtil.fs.dirs.SDCardDir;
-        if (!externalFilesDirectory) {
+        const baseDirectory = externalFilesDirectory || ReactNativeBlobUtil.fs.dirs.DocumentDir;
+        if (!baseDirectory) {
             return null;
         }
 
-        return `${externalFilesDirectory}/${PackLocation.DIRECTORY_NAME}`;
+        return `${baseDirectory}/${PackLocation.DIRECTORY_NAME}`;
     }
 
     public getFilePath(relativePath: string): string {

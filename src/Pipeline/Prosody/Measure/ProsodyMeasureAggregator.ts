@@ -24,13 +24,13 @@ export class ProsodyMeasureAggregator {
 
     public aggregate(input: ProsodyMeasureInput): ProsodyAggregate {
         const values = new Map<ProsodyMeasureKind, number>();
-        this.fillPitchValues(values, input.pitchSelection.retainedTurns);
-        this.fillPitchRangeValue(values, input.pitchSelection.retainedTurns);
-        this.fillHighFrequencyEnergyRatioValue(values, input.patientTurns);
-        this.fillVoicePeriodicityValue(values, input.patientTurns);
-        this.fillIntensityValue(values, input.patientTurns);
-        this.fillRelativeIntensityValue(values, input.patientTurns, input.therapistTurns);
-        this.fillArticulationRateValue(values, input.articulationSelection.samples);
+        this.fillPitchValues(values, input.sampleSelection.pitchSelection.retainedTurns);
+        this.fillPitchRangeValue(values, input.sampleSelection.pitchSelection.retainedTurns);
+        this.fillHighFrequencyEnergyRatioValue(values, input.speakerTurnMatch.patientTurns);
+        this.fillVoicePeriodicityValue(values, input.speakerTurnMatch.patientTurns);
+        this.fillIntensityValue(values, input.speakerTurnMatch.patientTurns);
+        this.fillRelativeIntensityValue(values, input.speakerTurnMatch.patientTurns, input.speakerTurnMatch.therapistTurns);
+        this.fillArticulationRateValue(values, input.sampleSelection.articulationSelection.samples);
         this.fillPauseMetricsValues(values, input);
         this.fillResponseDelayValue(values, input.responseDelay);
         this.fillTalkTimeValue(values, input.attributedTurns);
@@ -121,11 +121,11 @@ export class ProsodyMeasureAggregator {
         input: ProsodyMeasureInput,
         phonationMs: number,
     ): void {
-        if (input.spokenMs <= 0 || phonationMs <= 0) {
+        if (input.pauseReading.spokenMs <= 0 || phonationMs <= 0) {
             return;
         }
-        const nbLongPauses = input.pauses.filter((pause) => this.policy.isLongPause(pause.getDurationMs())).length;
-        const spokenMinutes = input.spokenMs / SpeechRateSummary.MILLISECONDS_PER_MINUTE;
+        const nbLongPauses = input.pauseReading.pauses.filter((pause) => this.policy.isLongPause(pause.getDurationMs())).length;
+        const spokenMinutes = input.pauseReading.spokenMs / SpeechRateSummary.MILLISECONDS_PER_MINUTE;
         values.set(ProsodyMeasureKind.LongPauses, nbLongPauses / spokenMinutes);
     }
 
@@ -138,7 +138,7 @@ export class ProsodyMeasureAggregator {
         const phonationMs = Statistics.getSum(
             patientMergedTurns.map((mergedTurn) => trace.getVoicedMsIn(mergedTurn.startTime, mergedTurn.endTime)),
         );
-        const realPauses = input.pauses.filter((pause) => this.policy.isRealPause(pause.getDurationMs()));
+        const realPauses = input.pauseReading.pauses.filter((pause) => this.policy.isRealPause(pause.getDurationMs()));
         const pauseTotalMs = Statistics.getSum(realPauses.map((pause) => pause.getDurationMs()));
         if (realPauses.length > 0) {
             values.set(

@@ -1,4 +1,14 @@
-import { SpeechTurn, TurnProsodyMeasure } from '@/Entity';
+import {
+    AsrOrigin,
+    IntensityMeasure,
+    PitchMeasure,
+    SpeakerAttribution,
+    SpeechRateMeasure,
+    SpeechTurn,
+    TurnProsodyMeasure,
+    VoiceQuality,
+    VoicedCoverage,
+} from '@/Entity';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 
 describe('TurnProsodyRecord (entity)', () => {
@@ -68,8 +78,14 @@ describe('TurnProsodyRecord (entity)', () => {
     });
 
     it('builds a full turn row from a turn and its measure', () => {
-        const turn = new SpeechTurn('turn-1', 1_000, 2_000, 'texte', 'patient', 0.9, 'fr', 1, 2);
-        const measure = new TurnProsodyMeasure(15, 0.6, 185, 1.8, -26.3, 2.2, 144, 17, [1, 2, 3], -12.5, 8.2);
+        const turn = new SpeechTurn('turn-1', 1_000, 2_000, 'texte', 0.9, new SpeakerAttribution('patient', 1), new AsrOrigin('fr', 2));
+        const measure = new TurnProsodyMeasure(
+            new VoicedCoverage(15, 0.6),
+            new PitchMeasure(185, 1.8, [1, 2, 3]),
+            new IntensityMeasure(-26.3, 2.2),
+            new SpeechRateMeasure(144, 17),
+            new VoiceQuality(-12.5, 8.2),
+        );
 
         const metrics = TurnProsodyRecord.createForTurn(
             'e-1',
@@ -95,7 +111,7 @@ describe('TurnProsodyRecord (entity)', () => {
         expect(metrics.getSpeakingRateWordsPerMinute()).toBe(144);
         expect(metrics.getNbSyllables()).toBe(17);
         expect(metrics.getPitchHistogram()).toEqual([1, 2, 3]);
-        expect(metrics.getPitchHistogram()).not.toBe(measure.pitchHistogram);
+        expect(metrics.getPitchHistogram()).not.toBe(measure.pitch.histogram);
         expect(metrics.getHighFrequencyEnergyRatioDb()).toBe(-12.5);
         expect(metrics.getVoicePeriodicityDb()).toBe(8.2);
         expect(metrics.getModelName()).toBe('crepe-tiny');
@@ -104,7 +120,7 @@ describe('TurnProsodyRecord (entity)', () => {
     });
 
     it('builds an intensity-only turn row with the unfilled measures neutral', () => {
-        const turn = new SpeechTurn('turn-1', 1_000, 2_000, 'texte', 'therapist', 0.9, 'fr', 1, 2);
+        const turn = new SpeechTurn('turn-1', 1_000, 2_000, 'texte', 0.9, new SpeakerAttribution('therapist', 1), new AsrOrigin('fr', 2));
 
         const metrics = TurnProsodyRecord.createIntensityOnlyForTurn(
             'e-1',

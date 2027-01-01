@@ -14,9 +14,7 @@ import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { Clock, PipelineActivityReading } from '@/Pipeline';
 import {
-    AsrDecodeJournal,
     BackgroundLeaseCoordinator,
-    BackgroundLeaseJournal,
     EncounterProcessingStatus,
     EncounterRecorder,
     PipelineActivity,
@@ -42,6 +40,7 @@ import { GoldenReference } from './GoldenReference';
 import { GoldenText } from './GoldenText';
 import { HumanTruth } from './HumanTruth';
 import { RecordedFixture } from './RecordedFixture';
+import { ScenarioMetricsWriter } from './ScenarioMetricsWriter';
 import { ScenarioResult } from './ScenarioResult';
 import { ScenarioRunDirectory } from './ScenarioRunDirectory';
 import { SegmentBoundsAssertion } from './SegmentBoundsAssertion';
@@ -91,8 +90,7 @@ export class ScenarioRunner {
         private readonly encounterRepository: EncounterRepository,
         private readonly queueItemRepository: QueueItemRepository,
         private readonly purge: E2eEncounterPurger,
-        private readonly decodeJournal: AsrDecodeJournal,
-        private readonly backgroundLeaseJournal: BackgroundLeaseJournal,
+        private readonly metricsWriter: ScenarioMetricsWriter,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
     ) {}
@@ -309,10 +307,8 @@ export class ScenarioRunner {
         });
     }
 
-    /** The session ended and the flow backgrounded the app itself (home key:
-     * never a private Apple API): the grant holds the process, the
-     * processing empties the queue with no visible activity, then the flow
-     * re-fronts the app and this scenario writes the verdict. */
+    /** The flow backgrounded the app itself (home key, never a private Apple API): the grant holds
+     * the process, the queue empties with no visible activity, then the flow re-fronts the app. */
     public async runBackgroundDaemon(): Promise<ScenarioResult> {
         return this.runScenario(E2eScenario.BackgroundDaemon, async (runDirectory) => {
             const golden = await this.readGolden();
@@ -418,8 +414,7 @@ export class ScenarioRunner {
                 runDirectoryPath,
             );
             runDirectory.recordMetric('scenario_wall_ms', Date.now() - startedAtMs, 'ms');
-            this.writeDecodeMetrics(runDirectory);
-            this.writeBackgroundLeaseMetrics(runDirectory);
+            this.metricsWriter.write(runDirectory);
             await runDirectory.close(result);
             this.logger.info('[ScenarioRunner] scenario done', {
                 scenario,
@@ -449,48 +444,6 @@ export class ScenarioRunner {
                     message: ErrorMessage.describe(error),
                 });
             }
-        }
-    }
-
-    /** Persists the ASR decoding counters the pipeline produced for this run:
-     * the cap/loop/truncation evidence a transcript diagnosis needs. */
-    private writeDecodeMetrics(runDirectory: ScenarioRunDirectory): void {
-        const platform = Platform.OS;
-        for (const report of this.decodeJournal.clearReports()) {
-            const labels = { segment: report.segmentIndex, platform, model: report.modelName };
-            runDirectory.recordMetric('segment_nb_steps', report.nbDecodeSteps, 'count', labels);
-            runDirectory.recordMetric('segment_nb_tokens', report.nbGeneratedTokens, 'count', labels);
-            runDirectory.recordMetric('segment_is_truncated', report.isTruncated ? 1 : 0, 'count', labels);
-            runDirectory.recordMetric('segment_nb_loop_breaks', report.nbLoopBreaks, 'count', labels);
-            if (report.runtimeThreadCount != null) {
-                runDirectory.recordMetric('runtime_nb_threads', report.runtimeThreadCount, 'count', {
-                    platform,
-                    model: report.modelName,
-                });
-            }
-        }
-    }
-
-    /** Persists the granted background-processing periods the lifecycle
-     * closed during this run: the open and close events (timestamps, source,
-     * exact release cause) plus the duration and the jobs finished inside
-     * each. */
-    private writeBackgroundLeaseMetrics(runDirectory: ScenarioRunDirectory): void {
-        const platform = Platform.OS;
-        for (const report of this.backgroundLeaseJournal.clearReports()) {
-            runDirectory.recordMetric('background_grant_opened', report.openedAtMs, 'ms', {
-                platform,
-                source: report.source,
-            });
-            runDirectory.recordMetric('background_grant_closed', report.closedAtMs, 'ms', {
-                platform,
-                source: report.source,
-                cause: report.release.cause,
-                reason: report.release.reason,
-            });
-            const labels = { platform, source: report.source };
-            runDirectory.recordMetric('background_grant_ms', report.durationMs, 'ms', labels);
-            runDirectory.recordMetric('background_grant_units', report.nbJobs, 'count', labels);
         }
     }
 
@@ -731,8 +684,7 @@ Container.register(
             Container.get(EncounterRepository),
             Container.get(QueueItemRepository),
             Container.get(E2eEncounterPurger),
-            Container.get(AsrDecodeJournal),
-            Container.get(BackgroundLeaseJournal),
+            Container.get(ScenarioMetricsWriter),
             Container.get(SystemClock),
             Container.get(AppLogger),
         ),

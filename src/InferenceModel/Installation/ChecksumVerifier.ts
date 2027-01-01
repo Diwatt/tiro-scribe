@@ -11,14 +11,8 @@ import { InferenceModelDownloaderException } from '@/Exception';
 export class ChecksumVerifier {
     /** 64KB chunks to avoid OOM on Android/Hermes. */
     public static readonly CHUNK_SIZE = 64 * 1024;
-    /**
-     * Verify SHA256 checksum of a file using chunked FileHandle reads.
-     * Reads in strict 64KB chunks to prevent Hermes from running out of memory
-     * on large files (where `readableStream()` would buffer the entire file).
-     * @param file The file to verify
-     * @param expectedHash Expected SHA256 hash in hex format
-     * @throws InferenceModelDownloaderException if checksum is invalid or read fails
-     */
+    /** Verifies the SHA256 of a file in 64KB FileHandle chunks (no whole-file
+     * buffer); throws InferenceModelDownloaderException on mismatch or read failure. */
     public async verify(file: File, expectedHash: string): Promise<void> {
         const hash = createHash('sha256');
         const expectedHex = expectedHash.toLowerCase();

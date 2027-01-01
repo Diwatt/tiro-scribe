@@ -10,10 +10,9 @@ export enum PipelinePhase {
 
 /**
  * PipelineStopwatch - cumulative wall-clock cost of the pull-pipeline phases
- * across one run: native chunk decryption, PCM conversion, per-segment VAD,
- * speech cutting and ASR. It owns the timing math: a caller measures with
- * Date.now() and hands the duration over, and the decrypt remainder (pull
- * wall time minus the measured JS phases) is attributed by the class.
+ * across one run. A caller measures with Date.now() and hands the duration over;
+ * the decrypt remainder (pull wall time minus the measured JS phases) is
+ * attributed by the class.
  */
 export class PipelineStopwatch {
     private readonly durationMsByPhase: Map<PipelinePhase, number> = new Map();

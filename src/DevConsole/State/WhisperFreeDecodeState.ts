@@ -11,6 +11,7 @@ import { EncryptionRoundTripTimer } from '../Benchmark/EncryptionRoundTripTimer'
 import { FixtureException } from '../Exception/FixtureException';
 import { AudioFileDecoder } from '../Ingest/AudioFileDecoder';
 import type { EncryptionRoundTripTiming } from '../Value/EncryptionRoundTripTiming';
+import { WhisperFreeDecodeLoad } from '../Value/WhisperFreeDecodeLoad';
 import { WhisperFreeDecodeResult } from '../Value/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSegmentResult } from '../Value/WhisperFreeDecodeSegmentResult';
 import { WhisperFreeDecodeReading } from '../Value/WhisperFreeDecodeReading';
@@ -79,22 +80,21 @@ export class WhisperFreeDecodeState {
             );
 
             const segmentResults: WhisperFreeDecodeSegmentResult[] = [];
+            const load = new WhisperFreeDecodeLoad(
+                identity.name,
+                identity.version,
+                WhisperFreeDecodeState.getFileName(encoderPath),
+                WhisperFreeDecodeState.getFileName(statePath),
+                WhisperFreeDecodeState.LANGUAGE_TAG,
+                loadMs,
+            );
             for (const [index, segmentNumber] of segmentNumbers.entries()) {
                 this.state$.status.set(`transcribing segment ${index + 1}/${segmentNumbers.length}`);
                 const segmentResult = await this.transcribeSegment(engine, segmentNumber, waveforms[index]);
                 segmentResults.push(segmentResult);
                 WhisperFreeDecodeState.recordSegmentMetrics(metricsWriter, segmentResult);
                 this.state$.result.set(
-                    WhisperFreeDecodeResult.create(
-                        identity.name,
-                        identity.version,
-                        WhisperFreeDecodeState.getFileName(encoderPath),
-                        WhisperFreeDecodeState.getFileName(statePath),
-                        WhisperFreeDecodeState.LANGUAGE_TAG,
-                        loadMs,
-                        segmentResults,
-                        encryptionRoundTrip,
-                    ),
+                    WhisperFreeDecodeResult.create(load, segmentResults, encryptionRoundTrip),
                 );
             }
 

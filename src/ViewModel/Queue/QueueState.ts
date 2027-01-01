@@ -1,9 +1,9 @@
 import { observable } from '@legendapp/state';
 import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
+import type { Encounter, Transcription } from '@/Entity';
 import type { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
-import type { Encounter, Transcription } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
 import {
     ActivityPhase,
@@ -19,6 +19,7 @@ import {
     PipelineLifecycle,
     StepDurationEstimator,
     SystemClock,
+    TranscriptionCoverage,
     WaitReason,
 } from '@/Pipeline';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
@@ -26,6 +27,7 @@ import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { QueueContent } from './Value/QueueContent';
 import { QueuedEncounterProgress } from './Value/QueuedEncounterProgress';
+import { RepositoryCollection } from './Value/RepositoryCollection';
 
 /**
  * QueueState - reads the queued encounters and their progress, and follows the
@@ -47,9 +49,7 @@ export class QueueState {
 
     public constructor(
         private readonly logger: AppLogger,
-        private readonly queueItemRepository: QueueItemRepository,
-        private readonly encounterRepository: EncounterRepository,
-        private readonly asrSegmentRepository: AsrSegmentRepository,
+        private readonly repositories: RepositoryCollection,
         private readonly clock: Clock,
         private readonly summaryPlanner: EncounterSummaryPlanner,
         private readonly durationEstimator: StepDurationEstimator,
@@ -120,7 +120,7 @@ export class QueueState {
 
     private async readQueue(): Promise<void> {
         try {
-            const encounterIds = await this.queueItemRepository.findEncounterIdsWithUnfinishedWork();
+            const encounterIds = await this.repositories.queueItem.findEncounterIdsWithUnfinishedWork();
             const queued: QueuedEncounterProgress[] = [];
             for (const encounterId of encounterIds) {
                 const queuedEncounter = await this.readQueuedEncounter(encounterId);
@@ -138,12 +138,12 @@ export class QueueState {
     }
 
     private async readQueuedEncounter(encounterId: string): Promise<QueuedEncounterProgress | null> {
-        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+        const encounter = await this.repositories.encounter.findOne({ uuid: encounterId });
         if (encounter === null) {
             return null;
         }
-        const queueItems = await this.queueItemRepository.findByEncounter(encounterId);
-        const nbPlannedSegments = await this.asrSegmentRepository.countForEncounter(encounterId);
+        const queueItems = await this.repositories.queueItem.findByEncounter(encounterId);
+        const nbPlannedSegments = await this.repositories.asrSegment.countForEncounter(encounterId);
         const runningJob = this.runningJob?.encounterId === encounterId ? this.runningJob : null;
         const progress = await this.readProgress(encounter, queueItems, nbPlannedSegments, runningJob);
 
@@ -164,7 +164,7 @@ export class QueueState {
         nbPlannedSegments: number,
         runningJob: ActivityStepJob | null,
     ): Promise<EncounterProgress> {
-        const transcription = await this.encounterRepository.findTranscription(encounter);
+        const transcription = await this.repositories.encounter.findTranscription(encounter);
         const nbSpeechTurns = this.countSpeechTurns(transcription);
         const nbSummaryBlocks = this.countSummaryBlocks(transcription);
         const estimate = await this.durationEstimator.estimate(
@@ -176,7 +176,7 @@ export class QueueState {
             this.percentHighWaterByEncounter.get(encounterId) ?? 0,
         );
         const input = new EncounterProgressInput(encounter.getTotalDuration(), nbPlannedSegments)
-            .withCounts(nbSpeechTurns ?? 0, nbSummaryBlocks ?? 0)
+            .withTranscriptionCoverage(new TranscriptionCoverage(nbSpeechTurns ?? 0, nbSummaryBlocks ?? 0))
             .withExpectedMsByStep(estimate.expectedMsByStep)
             .withRunningJob(runningJob, this.clock.now())
             .withMinimumPercent(minimumPercent);
@@ -212,7 +212,9 @@ export class QueueState {
     private static getMinimumPercent(queueItems: readonly QueueItem[], previousPercent: number): number {
         const isRelaunched =
             queueItems.length > 0 &&
-            queueItems.every((item) => item.getStatus() === QueueItemStatus.Pending && item.getProcessingOffset() === 0);
+            queueItems.every(
+                (item) => item.getStatus() === QueueItemStatus.Pending && item.getProcessingOffset() === 0,
+            );
 
         return isRelaunched ? 0 : previousPercent;
     }
@@ -241,9 +243,11 @@ Container.register(
     () =>
         new QueueState(
             Container.get(AppLogger),
-            Container.get(QueueItemRepository),
-            Container.get(EncounterRepository),
-            Container.get(AsrSegmentRepository),
+            new RepositoryCollection(
+                Container.get(QueueItemRepository),
+                Container.get(EncounterRepository),
+                Container.get(AsrSegmentRepository),
+            ),
             Container.get(SystemClock),
             Container.get(EncounterSummaryPlanner),
             Container.get(StepDurationEstimator),

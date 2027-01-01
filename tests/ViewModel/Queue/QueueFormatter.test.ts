@@ -7,19 +7,15 @@ import { StepKey } from '@/Entity/Value/StepKey';
 import { Localization } from '@/Localization';
 import { EncounterProgress, EncounterProgressInput, EncounterReadiness, WaitReason } from '@/Pipeline';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
-import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { QueueStatusKind } from '@/ViewModel/Queue/Value/QueueBannerView';
-import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
 import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
 
 const localization = new Localization();
 const display = new QueueFormatter(
     localization,
-    new EncounterHeadingFormatter(localization),
-    new AnalysisStageBuilder(localization),
-);
+    new EncounterHeadingFormatter(localization));
 
 const createdAt = dayjs.utc('2026-11-04T10:30:00.000Z');
 const createdAtLabel = createdAt.local().format('dddd D MMM · HH:mm');
@@ -52,51 +48,6 @@ const queueWithText = (textOffset: number, status = QueueItemStatus.Pending): Qu
 describe('QueueFormatter', () => {
     it('names the running encounter by its date and its duration', () => {
         expect(display.getRunningDetail(makeQueued(fullQueue(), StepKey.Asr))).toBe(`${createdAtLabel} · 52 min`);
-    });
-
-    it('builds the running encounter with done, running and todo stages', () => {
-        const running = display.getRunningEncounter(makeQueued(fullQueue(), StepKey.Asr), false);
-
-        expect(running.label).toBe(createdAtLabel);
-        expect(running.duration).toBe('52 min');
-        expect(running.stages.map((stage) => stage.state)).toEqual([AnalysisStageStatus.Done, AnalysisStageStatus.Running, AnalysisStageStatus.Todo]);
-        expect(running.runningProgress).toBe(0.25);
-    });
-
-    it('details the running encounter with its running stage and percent', () => {
-        const running = display.getRunningEncounter(makeQueued(fullQueue(), StepKey.Asr), false);
-
-        expect(running.detail).toBe(
-            localization.getLL().queue.runningDetail({
-                stage: 'Text',
-                percent: Math.round(running.runningProgress * 100),
-            }),
-        );
-    });
-
-    it('details the retry wait while the pass waits inside a backoff', () => {
-        expect(display.getRunningEncounter(makeQueued(fullQueue(), StepKey.Asr), true).detail).toBe(
-            localization.getLL().queue.retryWait(),
-        );
-    });
-
-    it('details the resume wording when the worker is not on a stage', () => {
-        expect(display.getRunningEncounter(makeQueued(fullQueue(), null), false).detail).toBe(
-            localization.getLL().queue.resumes(),
-        );
-    });
-
-    it('skips the stages the encounter never queued', () => {
-        const running = display.getRunningEncounter(
-            makeQueued([makeItem(StepKey.Vad, CursorUnit.Ms, 0)], StepKey.Vad),
-            false,
-        );
-
-        expect(running.stages.map((stage) => stage.title)).toEqual(['Voice']);
-    });
-
-    it('reads no running progress for an encounter the worker is not on', () => {
-        expect(display.getRunningEncounter(makeQueued(fullQueue(), null), false).runningProgress).toBe(0);
     });
 
     it('lists the waiting encounters by date, duration and pending state', () => {
@@ -143,29 +94,6 @@ describe('QueueFormatter', () => {
         const waiting = display.getWaitingEncounters([makeQueued(items, null)]);
 
         expect(waiting[0].detail).toBe('52 min · readable');
-    });
-
-    it('reads the running encounter as readable with what remains', () => {
-        const items = [
-            ...queueWithText(4, QueueItemStatus.Completed),
-            makeItem(StepKey.SpeakerAttribution, CursorUnit.ClipIndex, 0, QueueItemStatus.Completed),
-            makeItem(StepKey.Prosody, CursorUnit.TurnIndex, 0),
-        ];
-        const running = display.getRunningEncounter(makeQueued(items, StepKey.Prosody), false);
-
-        expect(running.isReadable).toBe(true);
-        expect(running.remainingLabel).toBe('voice remains');
-    });
-
-    it('reads no remaining label once the voice is measured and nothing is queued', () => {
-        const items = [
-            ...queueWithText(4, QueueItemStatus.Completed),
-            makeItem(StepKey.SpeakerAttribution, CursorUnit.ClipIndex, 0, QueueItemStatus.Completed),
-            makeItem(StepKey.Prosody, CursorUnit.TurnIndex, 0, QueueItemStatus.Completed),
-        ];
-        const running = display.getRunningEncounter(makeQueued(items, null), false);
-
-        expect(running.remainingLabel).toBeNull();
     });
 
     it('reads a transcription stopped midway as interrupted, at the overall percent', () => {
@@ -237,6 +165,28 @@ describe('QueueFormatter', () => {
 
         it('reads queued while the worker is idle', () => {
             expect(display.getStatus(new QueueContent(null, [waiting]), false)?.kind).toBe(QueueStatusKind.Queued);
+        });
+    });
+
+    describe('getWaitingStatus', () => {
+        const running = makeQueued(fullQueue(), StepKey.Asr);
+        const waiting = makeQueued(fullQueue(), null);
+
+        it('has nothing to explain when no encounter waits', () => {
+            expect(display.getWaitingStatus(new QueueContent(running, []), true)).toBeNull();
+        });
+
+        it('says the waiting encounters come after the running one', () => {
+            const status = display.getWaitingStatus(new QueueContent(running, [waiting]), true);
+
+            expect(status?.kind).toBe(QueueStatusKind.Queued);
+            expect(status?.title).toBe(localization.getLL().queue.afterRunning());
+        });
+
+        it('keeps the reason of a held pass', () => {
+            const reading = new QueueContent(running, [waiting], WaitReason.ChargingRequired);
+
+            expect(display.getWaitingStatus(reading, false)?.kind).toBe(QueueStatusKind.WaitingForCharge);
         });
     });
 

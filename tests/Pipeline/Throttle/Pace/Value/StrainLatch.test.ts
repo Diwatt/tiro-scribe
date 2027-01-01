@@ -1,4 +1,6 @@
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { StrainLatch } from '@/Pipeline/Throttle/Pace/Value/StrainLatch';
 
@@ -6,7 +8,12 @@ const stateOf = (
     headroom: number | null,
     isThermalHeadroomMeasured: boolean,
 ): DeviceState =>
-    new DeviceState(ThermalStatus.Nominal, headroom, isThermalHeadroomMeasured, false, false, false, 1.0, null);
+    new DeviceState(
+        new ThermalReading(ThermalStatus.Nominal, headroom, isThermalHeadroomMeasured),
+        new PowerReading(false, false, 1.0),
+        false,
+        null,
+    );
 
 describe('StrainLatch', () => {
     it('starts released and never engages on an unmeasured headroom', () => {

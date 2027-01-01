@@ -1,10 +1,11 @@
 import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity';
-import { UnclaimedWordCollection } from './UnclaimedWordCollection';
 import { TurnAssembler } from './TurnAssembler';
-import type { CollationRequest } from './Value/CollationRequest';
+import { UnclaimedWordCollection } from './UnclaimedWordCollection';
 import { CollatedTranscript } from './Value/CollatedTranscript';
 import { CollatedTurn } from './Value/CollatedTurn';
+import type { CollationRequest } from './Value/CollationRequest';
+import { ReferenceTurn } from './Value/ReferenceTurn';
 import { TrackSignal } from './Value/TrackSignal';
 import { WordAligner } from './WordAligner';
 import { WordBreaker } from './WordBreaker';
@@ -49,14 +50,16 @@ export class TranscriptCollator {
         }
 
         return new CollatedTurn(
-            referenceTurn.id,
-            referenceTurn.startTime,
-            referenceTurn.endTime,
-            referenceTurn.text,
+            new ReferenceTurn(
+                referenceTurn.id,
+                referenceTurn.startTime,
+                referenceTurn.endTime,
+                referenceTurn.text,
+                referenceTurn.speakerLabel,
+                referenceTurn.speakerConfidence,
+            ),
             assembler.getWords(),
             assembler.getVariantReadings(),
-            referenceTurn.speakerLabel,
-            referenceTurn.speakerConfidence,
             signals,
         );
     }

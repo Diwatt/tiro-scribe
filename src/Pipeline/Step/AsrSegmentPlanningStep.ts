@@ -18,15 +18,10 @@ import type { Step } from './Step';
 import { PackedAsrWindow } from './Value/PackedAsrWindow';
 
 /**
- * AsrSegmentPlanningStep - the asr segment planner over the vad phrase map: one job
- * emits EVERY AsrSegment whose bounds are fixed past the cursor, without ever
- * rewriting an emitted segment (the live lot (e) prerequisite) - the planner
- * only re-arranges persisted rows, its compute is negligible. Consecutive runs
- * pack into ONE contiguous window [first start, last end] (the silence between
- * them stays inside the window, so no timestamp ever drifts): the whisper
- * encoder pays a near-fixed cost per call, so filling the 30 s window divides
- * the calls by ~2. The cursor counts phrases consumed, the segment index
- * counts emitted segments - the two diverge as soon as packing merges.
+ * AsrSegmentPlanningStep - the asr segment planner over the vad phrase map: one
+ * job emits EVERY AsrSegment whose bounds are fixed past the cursor, packing
+ * consecutive runs into one contiguous window, never rewriting an emitted
+ * segment. The cursor counts phrases consumed, the segment index emitted ones.
  */
 export class AsrSegmentPlanningStep implements Step {
     /** Widest mergeable silence between two runs: past it, a fresh window

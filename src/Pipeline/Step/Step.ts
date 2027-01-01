@@ -8,13 +8,10 @@ import type { StepDemand } from '../Throttle/Value/StepDemand';
 import type { StepJobTiming } from './Value/StepJobTiming';
 
 /**
- * Step - the contract one pipeline step implements (docs/plan-pipeline-
- * live-differe.md § 1). A step is self-describing: its key, its upstream
- * dependencies (graph keys), its cursor job, its model version and its
- * StepDemand, so the worker and the queue never hard-code a step name - adding
- * a step means adding it to the StepGraph, nothing else. The step persists its
- * own output; the worker checkpoints the cursor on the queue item, and a
- * replay is idempotent per segment/range.
+ * Step - the contract one pipeline step implements (docs/plan-pipeline-live-
+ * differe.md § 1). A step is self-describing: its key, upstream dependencies,
+ * cursor job, model version and StepDemand, so the worker and the queue never
+ * hard-code a step name - adding a step means adding it to the StepGraph.
  */
 export interface Step {
     /** The graph key of this step (the persisted QueueItem.step value). */
@@ -57,15 +54,10 @@ export interface Step {
      * persisted state (per-job dependency: asr runs as soon as its segment row
      * exists, even while the upstream step item is still pending). */
     isJobReady(encounterId: string, cursor: number): Promise<boolean>;
-    /** Runs ONE job - the per-step job size: one vad job covers one audio
-     * slice (VadStep.JOB_SLICE_MS, ~60 s, calibrated on device) and persists
-     * every run the slice closed; one segmenting job emits EVERY segment whose
-     * bounds are fixed past the cursor (row planning only, negligible
-     * compute); one asr job is ONE segment (the inference worth pacing). One
-     * job per call is what lets the worker consult the throttle between jobs.
-     * The step checks signal.aborted before touching anything: an aborted
-     * job persists nothing. The worker checkpoints the returned cursor on
-     * the queue item. */
+    /** Runs ONE job - the per-step job size: one vad job covers one audio slice,
+     * one segmenting job emits EVERY segment whose bounds are fixed past the
+     * cursor, one asr job is ONE segment. The step checks signal.aborted before
+     * touching anything: an aborted job persists nothing. */
     runJob(
         encounterId: string,
         cursor: number,

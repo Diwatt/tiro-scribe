@@ -57,15 +57,15 @@ describe('PatientSheetPresenter', () => {
     it('builds the heading, facts and last encounter of the sheet', () => {
         const view = presenter.getView(loadedOf());
 
-        expect(view.patientUuid).toBe('patient-b');
-        expect(view.name).toBe(display.getPseudonym(2));
-        expect(view.patientInitial).toBe(display.getInitial(view.name));
-        expect(view.recognisedLabel).toBe(display.getHistoryLabel([NEWEST, OLDEST], false));
+        expect(view.identity.patientUuid).toBe('patient-b');
+        expect(view.identity.name).toBe(display.getPseudonym(2));
+        expect(view.identity.patientInitial).toBe(display.getInitial(view.identity.name));
+        expect(view.identity.recognisedLabel).toBe(display.getHistoryLabel([NEWEST, OLDEST], false));
         expect(view.nbEncounters).toBe(2);
         expect(view.facts).toHaveLength(4);
-        expect(view.lastEncounterId).toBe('enc-new');
-        expect(view.lastAgo).toBe(display.getAgo(NEWEST.getCreatedAt(), dayjs(NOW_MS)));
-        expect(view.lastTitle).toBe(display.getLastTitle(NEWEST, false));
+        expect(view.last.id).toBe('enc-new');
+        expect(view.last.ago).toBe(display.getAgo(NEWEST.getCreatedAt(), dayjs(NOW_MS)));
+        expect(view.last.title).toBe(display.getLastTitle(NEWEST, false));
         expect(view.memorableLabel).toBeNull();
     });
 
@@ -90,8 +90,8 @@ describe('PatientSheetPresenter', () => {
             }),
         );
 
-        expect(view.lastTitle).toBe(display.getLastTitle(NEWEST, true));
-        expect(view.recognisedLabel).toBe(display.getHistoryLabel([NEWEST, older], true));
+        expect(view.last.title).toBe(display.getLastTitle(NEWEST, true));
+        expect(view.identity.recognisedLabel).toBe(display.getHistoryLabel([NEWEST, older], true));
     });
 
     it('puts the complete summary of the last encounter on the sheet', () => {
@@ -99,7 +99,7 @@ describe('PatientSheetPresenter', () => {
 
         const view = presenter.getView(loadedOf({ lastSummary: summary }));
 
-        expect(view.lastSummary).toBe('Le patient dort mieux.');
+        expect(view.last.summary).toBe('Le patient dort mieux.');
     });
 
     it('leaves the last summary empty while the summary is still being written', () => {
@@ -107,7 +107,7 @@ describe('PatientSheetPresenter', () => {
 
         const view = presenter.getView(loadedOf({ lastSummary: summary }));
 
-        expect(view.lastSummary).toBe('');
+        expect(view.last.summary).toBe('');
     });
 
     it('leaves the last encounter blank for a patient without encounters', () => {
@@ -116,9 +116,9 @@ describe('PatientSheetPresenter', () => {
         expect(view.hasLastEncounter()).toBe(false);
         expect(view.hasEncounters()).toBe(false);
         expect(view.canName()).toBe(false);
-        expect(view.lastAgo).toBe('');
-        expect(view.lastTitle).toBe('');
-        expect(view.lastSummary).toBe('');
+        expect(view.last.ago).toBe('');
+        expect(view.last.title).toBe('');
+        expect(view.last.summary).toBe('');
         expect(view.previous).toEqual([]);
     });
 

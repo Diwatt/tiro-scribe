@@ -165,7 +165,9 @@ tests) : chaque chunk est tokenisé à l'ingestion en une vraie table SQLite
 
 - `chunkId` (cascade delete avec le chunk), `encounterId`, `patientId` (nullable),
   `speakerLabel` (16) ;
-- `token` (minuscules, diacritiques retirés, longueur ≥ 2), `phoneticCode`
+- `token` (minuscules, diacritiques retirés, longueur ≥ 2 ; découpage par `Intl.Segmenter`,
+  les élisions que l'ICU garde dans un mot — « l'enfant », « 3,5 », « foo_bar » — sont séparées),
+  `phoneticCode`
   (`double-metaphone` 2.0.1, code primaire du token normalisé, borné à 16 caractères ;
   le code alternatif n'est pas stocké), `termCount` (occurrences du token dans le chunk) ;
 - index B-Tree sur `token`, `phoneticCode`, `chunkId`, `(patientId, token)`,

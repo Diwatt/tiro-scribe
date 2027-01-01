@@ -1,0 +1,19 @@
+id: max-parameters
+language: TSX
+severity: warning
+message: "More than 7 parameters: a value is missing a concept (extract a dataclass), an actor does too much (split it). The extracted group carries a domain name, never Details, Info, Data or Params."
+files:
+  - "src/**"
+  - "app/**"
+  - "modules/*/src/**"
+ignores:
+  - "src/Api/generated/**"
+rule:
+  kind: formal_parameters
+  has:
+    nthChild:
+      position: 8
+      ofRule:
+        any:
+          - kind: required_parameter
+          - kind: optional_parameter

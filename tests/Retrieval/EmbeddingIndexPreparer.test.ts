@@ -1,6 +1,7 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TranscriptChunk } from '@/Entity/TranscriptChunk';
 import { Transcription } from '@/Entity/Transcription';
 import { InsufficientMemoryException } from '@/Exception';
@@ -12,6 +13,8 @@ import { TranscriptTurnSplitter } from '@/Pipeline/Chunking/TranscriptTurnSplitt
 import type { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import type { SystemDeviceStateReader } from '@/Pipeline';
 import { EmbeddingIndexPreparer } from '@/Retrieval';
+import { EmbeddingModelAccess } from '@/Retrieval';
+import { EncounterTranscriptAccess } from '@/Retrieval';
 import { PatientIndexPreparation } from '@/Retrieval';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TranscriptChunkRepository } from '@/Repository/TranscriptChunkRepository';
@@ -30,7 +33,7 @@ const encounterOf = (uuid: string): Encounter =>
 const transcriptionOf = (encounterId: string): Transcription =>
     new Transcription({
         encounterId,
-        speechTurns: [new SpeechTurn('turn-1', 0, 5_000, WORDS, SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9)],
+        speechTurns: [new SpeechTurn('turn-1', 0, 5_000, WORDS, 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL))],
     });
 
 class FakeEmbeddingModel {
@@ -139,13 +142,17 @@ const makeHarness = (options: HarnessOptions = {}) => {
         findTranscription: jest.fn(async (encounter: Encounter) => transcriptions.get(encounter.getUuid()) ?? null),
     };
     const preparer = new EmbeddingIndexPreparer(
-        downloader as unknown as Downloader,
-        modelConfigResolver as unknown as ModelConfigResolver,
-        modelCache as unknown as ModelCache,
-        deviceStateReader as unknown as SystemDeviceStateReader,
-        transcriptChunkRepository as unknown as TranscriptChunkRepository,
-        encounterRepository as unknown as EncounterRepository,
-        new TranscriptChunker(new TranscriptTurnSplitter()),
+        new EmbeddingModelAccess(
+            downloader as unknown as Downloader,
+            modelConfigResolver as unknown as ModelConfigResolver,
+            modelCache as unknown as ModelCache,
+            deviceStateReader as unknown as SystemDeviceStateReader,
+        ),
+        new EncounterTranscriptAccess(
+            transcriptChunkRepository as unknown as TranscriptChunkRepository,
+            encounterRepository as unknown as EncounterRepository,
+            new TranscriptChunker(new TranscriptTurnSplitter()),
+        ),
         logger,
     );
 
@@ -218,7 +225,7 @@ describe('EmbeddingIndexPreparer', () => {
     it('counts an encounter with only blank turns as not indexed', async () => {
         const blank = new Transcription({
             encounterId: 'enc-1',
-            speechTurns: [new SpeechTurn('turn-1', 0, 1_000, '   ', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9)],
+            speechTurns: [new SpeechTurn('turn-1', 0, 1_000, '   ', 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL))],
         });
         const harness = makeHarness({
             encounters: [encounterOf('enc-1')],

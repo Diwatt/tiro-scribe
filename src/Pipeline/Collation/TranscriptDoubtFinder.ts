@@ -5,16 +5,15 @@ import type { CollatedTurn } from './Value/CollatedTurn';
 import type { Track } from './Value/Track';
 import { TrackMode } from './Value/TrackMode';
 import { TurnAgreement } from './Value/TurnAgreement';
+import { WitnessCause, WitnessReason, WitnessSignalKind } from './Value/WitnessCause';
 import { WitnessReport } from './Value/WitnessReport';
-import { WitnessReason, WitnessSignal, WitnessSignalKind } from './Value/WitnessSignal';
+import { WitnessSignal } from './Value/WitnessSignal';
 
 /**
- * TranscriptDoubtFinder - the surgical J3.2 witness: it reads the collated
- * transcript and reports two doubts without ever rewriting the reference text —
- * a native statement the reference never carried (missed speech), and a
- * reference turn a confident native engine reads very differently (uncertain
- * turn). No track means an empty report; an engine without confidence (SODA)
- * can report a hole but never flags a turn as doubtful.
+ * TranscriptDoubtFinder - the surgical J3.2 witness: reads the collated
+ * transcript and reports two doubts without ever rewriting the reference text -
+ * a native statement the reference never carried, and a reference turn a
+ * confident native engine reads very differently.
  */
 export class TranscriptDoubtFinder {
     /** A native statement worth calling a hole: enough words or enough audio. */
@@ -58,13 +57,14 @@ export class TranscriptDoubtFinder {
             if (confidence !== null && confidence < TranscriptDoubtFinder.TRUSTED_TRACK_CONFIDENCE) {
                 continue; // the engine's own words are doubtful: no hole to report
             }
-            if (TranscriptDoubtFinder.getCoverage(statement, transcript) > TranscriptDoubtFinder.UNCOVERED_OVERLAP_RATIO) {
+            if (
+                TranscriptDoubtFinder.getCoverage(statement, transcript) > TranscriptDoubtFinder.UNCOVERED_OVERLAP_RATIO
+            ) {
                 continue; // the reference carries that span
             }
             signals.push(
                 new WitnessSignal(
-                    WitnessSignalKind.MissedSpeech,
-                    WitnessReason.TrackSpeechWithoutReference,
+                    new WitnessCause(WitnessSignalKind.MissedSpeech, WitnessReason.TrackSpeechWithoutReference),
                     statement.startMs,
                     statement.endMs,
                     null,
@@ -96,11 +96,10 @@ export class TranscriptDoubtFinder {
             }
             signals.push(
                 new WitnessSignal(
-                    WitnessSignalKind.UncertainTurn,
-                    WitnessReason.StrongDivergence,
-                    turn.startMs,
-                    turn.endMs,
-                    turn.id,
+                    new WitnessCause(WitnessSignalKind.UncertainTurn, WitnessReason.StrongDivergence),
+                    turn.reference.startMs,
+                    turn.reference.endMs,
+                    turn.reference.id,
                     trackSignal.sourceId,
                     divergence,
                     trackSignal.confidenceMean,
@@ -138,7 +137,8 @@ export class TranscriptDoubtFinder {
         }
         let coveredMs = 0;
         for (const turn of transcript.turns) {
-            const overlapMs = Math.min(turn.endMs, statement.endMs) - Math.max(turn.startMs, statement.startMs);
+            const overlapMs =
+                Math.min(turn.reference.endMs, statement.endMs) - Math.max(turn.reference.startMs, statement.startMs);
             if (overlapMs > 0) {
                 coveredMs += overlapMs;
             }

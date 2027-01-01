@@ -10,7 +10,7 @@ import { LoadedHomePatientCard } from './Value/LoadedHomePatientCard';
 /**
  * HomePatientCardLoader - reads the one subject card the home shows above
  * its recent list: the latest provisional voice waiting for confirmation, or
- * else the first subject of the app once its first summary is complete.
+ * else the most recently seen confirmed subject that still has no name.
  */
 export class HomePatientCardLoader {
     public constructor(
@@ -29,7 +29,7 @@ export class HomePatientCardLoader {
                 return provisional;
             }
 
-            return await this.getFirstNameCard(patients);
+            return await this.getUnnamedSubjectCard(patients);
         } catch (error: unknown) {
             this.logger.error('[HomePatientCardLoader] load failed', {
                 message: ErrorMessage.describe(error),
@@ -78,26 +78,30 @@ export class HomePatientCardLoader {
         return encounters.find((candidate) => candidate.getSuggestedPatientId() !== null) ?? encounter;
     }
 
-    /** The first subject of the app, once its first summary is complete and it has no label yet. */
-    private async getFirstNameCard(patients: readonly Patient[]): Promise<LoadedHomePatientCard | null> {
-        const firstPatient = patients.find((patient) => patient.getIsConfirmed());
-        if (firstPatient === undefined || (firstPatient.getMemorableLabel() ?? '') !== '') {
-            return null;
+    /** The confirmed subject without a label whose newest encounter is the most
+     * recent: it stays namable until an explicit name is chosen. */
+    private async getUnnamedSubjectCard(patients: readonly Patient[]): Promise<LoadedHomePatientCard | null> {
+        let chosenEncounter: Encounter | null = null;
+        for (const patient of patients) {
+            if (!patient.getIsConfirmed() || (patient.getMemorableLabel() ?? '') !== '') {
+                continue;
+            }
+            const newest = (await this.encounterRepository.findByPatient(patient.getUuid()))[0];
+            if (newest === undefined) {
+                continue;
+            }
+            if (chosenEncounter === null || newest.getCreatedAt().valueOf() > chosenEncounter.getCreatedAt().valueOf()) {
+                chosenEncounter = newest;
+            }
         }
-        const encounters = await this.encounterRepository.findByPatient(firstPatient.getUuid());
-        const firstEncounter = encounters[encounters.length - 1];
-        if (firstEncounter === undefined) {
-            return null;
-        }
-        const summary = await this.encounterRepository.findEncounterSummary(firstEncounter.getUuid());
-        if (summary === null || !summary.isSummarized()) {
+        if (chosenEncounter === null) {
             return null;
         }
 
         return new LoadedHomePatientCard(
             HomePatientCardKind.FirstName,
-            firstEncounter,
-            this.getSummaryFirstLine(summary),
+            chosenEncounter,
+            await this.getOpeningLine(chosenEncounter),
             null,
         );
     }

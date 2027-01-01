@@ -1,5 +1,5 @@
-import { TokenGenerationResult, TailLoopGuard,
-    WhisperTranscriber, WhisperModelSetting, WhisperTokenDecoder } from '@/InferenceModel/Asr';
+import { TokenGenerationReport, TokenGenerationResult, TailLoopGuard,
+    TokenRuleSetting, WhisperTranscriber, WhisperModelSetting, WhisperTokenDecoder } from '@/InferenceModel/Asr';
 
 const EOS_TOKEN = 50257;
 
@@ -13,22 +13,33 @@ const VOCAB: Record<string, number> = {
 const ADDED_TOKENS: Record<string, number> = { '<|0.00|>': 50365 };
 
 const makeModelSettings = (): WhisperModelSetting =>
-    new WhisperModelSetting(EOS_TOKEN, 50258, 50364, 50365, [], [220, EOS_TOKEN], 50, { fr: 50265 }, 50360);
+    new WhisperModelSetting(
+        new TokenRuleSetting(EOS_TOKEN, 50364, 50365, 50, [], [220, EOS_TOKEN]),
+        50258,
+        { fr: 50265 },
+        50360,
+    );
 
 const makeTranscriber = (): WhisperTranscriber =>
     new WhisperTranscriber(WhisperTokenDecoder.fromAssets(VOCAB, ADDED_TOKENS), makeModelSettings());
 
-const generatedOf = (tokenIds: readonly number[], overrides: Partial<TokenGenerationResult> = {}): TokenGenerationResult =>
+const generatedOf = (
+    tokenIds: readonly number[],
+    overrides: Partial<TokenGenerationReport> = {},
+    isLoopBroken = false,
+): TokenGenerationResult =>
     new TokenGenerationResult(
         tokenIds,
         tokenIds.map(() => -0.1),
-        overrides.nbGeneratedTokens ?? tokenIds.length,
-        overrides.nbSpecialTokens ?? 0,
-        overrides.nbDecodeSteps ?? tokenIds.length + 2,
-        overrides.isTruncated ?? false,
-        overrides.nbLoopBreaks ?? 0,
-        overrides.loopBreakMs ?? null,
-        overrides.isLoopBroken ?? false,
+        new TokenGenerationReport(
+            overrides.nbGeneratedTokens ?? tokenIds.length,
+            overrides.nbSpecialTokens ?? 0,
+            overrides.nbDecodeSteps ?? tokenIds.length + 2,
+            overrides.isTruncated ?? false,
+            overrides.nbLoopBreaks ?? 0,
+            overrides.loopBreakMs ?? null,
+        ),
+        isLoopBroken,
         0,
         0,
     );
@@ -49,27 +60,26 @@ describe(WhisperTranscriber, () => {
         // the mean token log-probability maps to an honest confidence
         expect(run.segments[0].confidence).toBeGreaterThan(0.5);
         expect(run.segments[0].confidence).toBeLessThan(1);
-        expect(run.nbGeneratedTokens).toBe(7);
-        expect(run.nbDecodeSteps).toBe(9);
-        expect(run.isTruncated).toBe(false);
-        expect(run.nbLoopBreaks).toBe(0);
-        expect(run.loopBreakMs).toBeNull();
+        expect(run.generation.nbGeneratedTokens).toBe(7);
+        expect(run.generation.nbDecodeSteps).toBe(9);
+        expect(run.generation.isTruncated).toBe(false);
+        expect(run.generation.nbLoopBreaks).toBe(0);
+        expect(run.generation.loopBreakMs).toBeNull();
     });
 
     it('forces the low confidence on the tail segment of a broken loop', () => {
         const run = makeTranscriber().buildTranscription(
-            generatedOf([50365, 300, 301, 50415, 50415, 300], {
-                isLoopBroken: true,
-                isTruncated: true,
-                nbLoopBreaks: 1,
-                loopBreakMs: 1000,
-            }),
+            generatedOf(
+                [50365, 300, 301, 50415, 50415, 300],
+                { isTruncated: true, nbLoopBreaks: 1, loopBreakMs: 1000 },
+                true,
+            ),
         );
 
         expect(run.segments).toHaveLength(2);
         expect(run.segments[0]).toMatchObject({ startMs: 0, endMs: 1000, text: ' premiere phrase' });
         expect(run.segments[1].confidence).toBe(TailLoopGuard.LOOP_BREAK_CONFIDENCE);
-        expect(run.loopBreakMs).toBe(1000);
+        expect(run.generation.loopBreakMs).toBe(1000);
     });
 
     it('flags the fast repeated tail of a piece the token ratio missed', () => {
@@ -79,9 +89,9 @@ describe(WhisperTranscriber, () => {
             generatedOf([50365, 300, 50415, 50416, 301, 301, 301, 301, 301, 301, 301, 301, 50417, EOS_TOKEN]),
         );
 
-        expect(run.isTruncated).toBe(true);
-        expect(run.nbLoopBreaks).toBe(1);
-        expect(run.loopBreakMs).toBe(1_020);
+        expect(run.generation.isTruncated).toBe(true);
+        expect(run.generation.nbLoopBreaks).toBe(1);
+        expect(run.generation.loopBreakMs).toBe(1_020);
         expect(run.segments).toHaveLength(2);
         expect(run.segments[0]).toMatchObject({ startMs: 0, endMs: 1_000, text: ' premiere' });
         expect(run.segments[1].confidence).toBe(TailLoopGuard.LOOP_BREAK_CONFIDENCE);
@@ -93,9 +103,9 @@ describe(WhisperTranscriber, () => {
             generatedOf([50365, 300, 301, 301, 301, 301, 400, EOS_TOKEN]),
         );
 
-        expect(run.nbLoopBreaks).toBe(0);
-        expect(run.isTruncated).toBe(false);
-        expect(run.loopBreakMs).toBeNull();
+        expect(run.generation.nbLoopBreaks).toBe(0);
+        expect(run.generation.isTruncated).toBe(false);
+        expect(run.generation.loopBreakMs).toBeNull();
         expect(run.segments[0].confidence).toBeGreaterThan(0.5);
     });
 });

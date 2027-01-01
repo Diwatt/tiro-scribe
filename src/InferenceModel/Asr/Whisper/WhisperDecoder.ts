@@ -5,13 +5,10 @@ import { NextTokenScoreVector } from './Decoding/Value/NextTokenScoreVector';
 import { WhisperModelContract } from './Value/WhisperModelContract';
 
 /**
- * WhisperDecoder – The stateful decoder program of a loaded Whisper pair: it
- * memorizes one segment's encodings inside the program (`fill_cross_kv`),
- * then scores the next token over and over (`decode_step`). The memory stays
- * inside the program between calls: a segment run is strictly memorize →
- * steps. The token choice lives in NextTokenPicker; TokenGenerator drives the
- * loop. The five native step tensors are allocated once at load and rewritten
- * with setData at every step.
+ * WhisperDecoder – the stateful decoder program of a loaded Whisper pair: it
+ * memorizes one segment's encodings in-program (`fill_cross_kv`), then scores
+ * the next token over and over (`decode_step`), so a run is strictly memorize
+ * → steps. The step tensors are allocated once and rewritten at every step.
  */
 export class WhisperDecoder {
     private static readonly TOKEN_SHAPE: readonly number[] = [1, 1];
@@ -53,18 +50,14 @@ export class WhisperDecoder {
         }
     }
 
-    /** Writes the encodings into the in-program memory (`fill_cross_kv`).
-     * Returns nothing: the no-copy contract — RNE would memcpy any declared
-     * output (~196 MB per segment) into JS for nothing. The encodings tensor
-     * comes straight from the encoder, without a JS round trip. */
+    /** Writes the encodings into the in-program memory (`fill_cross_kv`). Returns
+     * nothing by design: any declared output would be copied into JS for nothing. */
     public async prepareDecoding(encodings: ExecuTorchTensor): Promise<void> {
         await this.program.executeAsync(WhisperModelContract.FILL_METHOD, [encodings], []);
     }
 
-    /** One next-token step (`decode_step`): feeds the token at the given
-     * position and returns the score of every possible next token — the token
-     * rules apply before any pick. The scores reuse one buffer: consume them
-     * before the next step. */
+    /** One next-token step (`decode_step`) scoring every possible next token; the
+     * scores reuse one buffer, so consume them before the next step. */
     public async computeNextTokenScoreVector(token: number, position: number): Promise<NextTokenScoreVector> {
         const nbMemorySlots = this.contract.nbMemorySlots;
         if (position >= nbMemorySlots) {

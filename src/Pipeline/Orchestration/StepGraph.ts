@@ -13,13 +13,10 @@ import { SpeakerAttributionStep } from '../Step/SpeakerAttributionStep';
 import { VadStep } from '../Step/VadStep';
 
 /**
- * StepGraph - the declared step graph (docs/plan-pipeline-live-differe.md
- * § 1). Owns every Step and answers the graph questions the scheduler
- * and the queue need: which step serves a key, in which order steps are
- * created, which steps a model-version change must reset. The graph is
- * validated at construction — a duplicate key, a dependency on an unregistered
- * step or a cycle fail with an explicit error before anything is scheduled,
- * and the steps list stays in dependency order.
+ * StepGraph - the declared step graph. Owns every Step and answers the graph
+ * questions the scheduler and the queue need. The graph is validated at
+ * construction: a duplicate key, an unregistered dependency or a cycle throw
+ * before anything is scheduled, and the steps list stays in dependency order.
  */
 export class StepGraph {
     private readonly stepsByKey: Map<StepKey, Step> = new Map();

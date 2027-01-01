@@ -1,4 +1,6 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { PhraseVoiceprint } from '@/Pipeline/Diarize/Value/PhraseVoiceprint';
 import { TurnSelection } from '@/Pipeline/Diarize/Value/TurnSelection';
 import { TurnVoiceprintCollection } from '@/Pipeline/Diarize/Value/TurnVoiceprintCollection';
@@ -12,7 +14,7 @@ const PATIENT_VECTOR = [0, 1, 0, 0];
 const MIN_TURN_MS = 1_200;
 
 const turnOf = (index: number, label: string, durationMs = 2_000, startMs = index * 3_000): SpeechTurn =>
-    new SpeechTurn(`t${index}`, startMs, startMs + durationMs, `texte ${index}`, label, 0.9, 'fr', 0.9, 0);
+    new SpeechTurn(`t${index}`, startMs, startMs + durationMs, `texte ${index}`, 0.9, new SpeakerAttribution(label, 0.9), new AsrOrigin('fr', 0));
 
 const phraseOf = (turn: SpeechTurn, vector: readonly number[]): PhraseVoiceprint =>
     new PhraseVoiceprint(turn.startTime, turn.endTime, turn.endTime - turn.startTime, turn.endTime - turn.startTime, vector);

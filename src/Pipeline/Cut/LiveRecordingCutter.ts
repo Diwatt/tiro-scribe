@@ -7,12 +7,10 @@ import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 import type { CutPhrase } from './Value/CutPhrase';
 
 /**
- * LiveRecordingCutter - the cutting stack of the live capture: the exact
- * production components (PcmSampleConverter + VadFramer + Silero VAD +
- * AudioCutter) fed one plaintext lot at a time while the recording runs, so
- * the live phrase card shares the encrypted recording's sample counter. A gap
- * marker advances the counter without touching the VAD: a missed range can
- * never shift the bounds the offline replay produces later.
+ * LiveRecordingCutter - the live capture cutting stack: the production
+ * components fed one plaintext lot at a time, sharing the encrypted
+ * recording's sample counter. A gap marker advances the counter without
+ * touching the VAD, so a missed range never shifts the offline replay bounds.
  */
 export class LiveRecordingCutter {
     public static open(

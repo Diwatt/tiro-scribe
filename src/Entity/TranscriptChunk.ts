@@ -7,9 +7,8 @@ import { Float32VectorCodec } from './Value/Float32VectorCodec';
 /**
  * TranscriptChunk - one speaker-bounded transcript passage with its L2-normalized
  * float32 embedding (little-endian BLOB) and model identity (docs/EMBEDDINGS.md
- * § 5). Cascade delete with the encounter; unique key (encounterId,
- * speechTurnStartIndex, startMs) makes re-indexing idempotent even when one
- * long turn splits into several chunks.
+ * § 5). Cascade delete with the encounter; the unique (encounterId,
+ * speechTurnStartIndex, startMs) key keeps re-indexing idempotent.
  */
 const Schema = defineEntity({
     name: 'TranscriptChunk',

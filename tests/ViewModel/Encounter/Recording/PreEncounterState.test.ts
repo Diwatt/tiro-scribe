@@ -24,7 +24,7 @@ import type { AppRouter } from '@/Core/AppRouter';
 import { RoutePath } from '@/Navigation';
 import { Encounter, EncounterSummary } from '@/Entity';
 import { Localization } from '@/Localization';
-import { DeviceState, ThermalStatus } from '@/Pipeline';
+import { DeviceState, PowerReading, ThermalReading, ThermalStatus } from '@/Pipeline';
 import type { SystemDeviceStateReader } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
@@ -34,6 +34,7 @@ import type { DiskSpaceAvailability } from '@/ViewModel/Device/DiskSpaceAvailabi
 import type { PatientListState } from '@/ViewModel/Patient/List/PatientListState';
 import { PreEncounterPresenter } from '@/ViewModel/Encounter/Recording/PreEncounterPresenter';
 import { PreEncounterState } from '@/ViewModel/Encounter/Recording/PreEncounterState';
+import { DeviceCheckCollection } from '@/ViewModel/Encounter/Recording/Value/DeviceCheckCollection';
 
 dayjs.extend(utc);
 
@@ -47,7 +48,12 @@ const PATIENT_A = new PatientRowView('patient-a', 'Subject 1', '1', '6 days ago'
 const PATIENT_B = new PatientRowView('patient-b', 'Subject 2', '2', '2 months ago', '1 encounter');
 
 const makeDeviceState = (batteryLevel: number | null): DeviceState =>
-    new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, batteryLevel, null);
+    new DeviceState(
+        new ThermalReading(ThermalStatus.Nominal, null, false),
+        new PowerReading(false, false, batteryLevel),
+        false,
+        null,
+    );
 
 const makeState = (options: {
     patients?: PatientRowView[];
@@ -82,9 +88,11 @@ const makeState = (options: {
         appRouter as unknown as AppRouter,
         patientList as unknown as PatientListState,
         encounterRepository as unknown as EncounterRepository,
-        recordingReadiness,
-        diskSpace,
-        deviceStateReader as unknown as SystemDeviceStateReader,
+        new DeviceCheckCollection(
+            recordingReadiness,
+            diskSpace,
+            deviceStateReader as unknown as SystemDeviceStateReader,
+        ),
         presenter,
         logger,
     );
@@ -284,7 +292,7 @@ describe('PreEncounterState search and selection', () => {
     it('returns every patient for a blank query', () => {
         const { state } = makeState();
 
-        expect(state.view$.get().patients).toEqual([PATIENT_A, PATIENT_B]);
+        expect(state.view$.get().selector.patients).toEqual([PATIENT_A, PATIENT_B]);
     });
 
     it('filters the patients on the pseudonym, case-insensitive', () => {
@@ -292,7 +300,7 @@ describe('PreEncounterState search and selection', () => {
 
         state.setQuery('subject 2');
 
-        expect(state.view$.get().patients).toEqual([PATIENT_B]);
+        expect(state.view$.get().selector.patients).toEqual([PATIENT_B]);
     });
 
     it('returns no patient when the query matches none', () => {
@@ -300,7 +308,7 @@ describe('PreEncounterState search and selection', () => {
 
         state.setQuery('unknown');
 
-        expect(state.view$.get().patients).toEqual([]);
+        expect(state.view$.get().selector.patients).toEqual([]);
     });
 
     it('returns the selected patient, or null when none is selected', async () => {
@@ -333,7 +341,7 @@ describe('PreEncounterState search and selection', () => {
         expect(view.patient).toEqual(PATIENT_A);
         expect(view.lastSummary).toBeNull();
         expect(view.checks).toEqual(state.checks$.get());
-        expect(view.isSelectorOpen).toBe(false);
+        expect(view.selector.isOpen).toBe(false);
     });
 });
 

@@ -6,14 +6,16 @@ import type { Clock } from '@/Pipeline';
 import { PipelineLifecycle, SystemClock } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { TherapistRepository } from '@/Repository/TherapistRepository';
-import { ScenarioException } from './Exception/ScenarioException';
 import { AudioEncryptor } from './AudioEncryptor';
+import { ScenarioException } from './Exception/ScenarioException';
 import { IngestJournal } from './IngestJournal';
 import { PackLocation } from './PackLocation';
 import type { Guest } from './Value/Guest';
+import { IngestPersistence } from './Value/IngestPersistence';
 import { IngestProgress } from './Value/IngestProgress';
 import { IngestResult } from './Value/IngestResult';
 import type { Pack } from './Value/Pack';
+import { PackAudioSource } from './Value/PackAudioSource';
 import type { Session } from './Value/Session';
 
 type ProgressListener = (progress: IngestProgress) => void;
@@ -27,25 +29,22 @@ export class Ingestor {
     private isPauseRequested = false;
 
     public constructor(
-        private readonly packLocation: PackLocation,
-        private readonly audioEncryptor: AudioEncryptor,
-        private readonly journal: IngestJournal,
-        private readonly encounterRepository: EncounterRepository,
-        private readonly therapistRepository: TherapistRepository,
+        private readonly packAudioSource: PackAudioSource,
+        private readonly persistence: IngestPersistence,
         private readonly pipeline: PipelineLifecycle,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
     ) {}
 
     public async ingestAll(pack: Pack, onProgress: ProgressListener): Promise<IngestResult> {
-        return this.ingestGuests(pack, pack.guests.map((_guest, guestIndex) => guestIndex), onProgress);
+        return this.ingestGuests(
+            pack,
+            pack.guests.map((_guest, guestIndex) => guestIndex),
+            onProgress,
+        );
     }
 
-    public async ingestGuest(
-        pack: Pack,
-        guestId: string,
-        onProgress: ProgressListener,
-    ): Promise<IngestResult> {
+    public async ingestGuest(pack: Pack, guestId: string, onProgress: ProgressListener): Promise<IngestResult> {
         const guestIndex = pack.guests.findIndex((guest) => guest.id === guestId);
         if (guestIndex === -1) {
             throw new ScenarioException(`The scenario pack has no guest ${guestId}`, 'GUEST_NOT_FOUND');
@@ -62,12 +61,7 @@ export class Ingestor {
         this.isPauseRequested = false;
     }
 
-    private getProgress(
-        guest: Guest,
-        session: Session,
-        sessionIndex: number,
-        startedAtMs: number,
-    ): IngestProgress {
+    private getProgress(guest: Guest, session: Session, sessionIndex: number, startedAtMs: number): IngestProgress {
         const sessionPosition = sessionIndex + 1;
         const nbSessions = guest.sessions.length;
         const elapsedMs = this.clock.now() - startedAtMs;
@@ -80,14 +74,14 @@ export class Ingestor {
         guestIndexes: readonly number[],
         onProgress: ProgressListener,
     ): Promise<IngestResult> {
-        const therapist = await this.therapistRepository.findCurrent();
+        const therapist = await this.persistence.therapistRepository.findCurrent();
         if (therapist === null) {
             throw new ScenarioException(
                 'No therapist on file: finish onboarding before loading a pack',
                 'THERAPIST_MISSING',
             );
         }
-        const ingestedSessionIds = await this.journal.read();
+        const ingestedSessionIds = await this.persistence.journal.getSessionIds();
         let nbIngestedSessions = 0;
         for (const guestIndex of guestIndexes) {
             const guest = pack.guests[guestIndex] as Guest;
@@ -119,16 +113,16 @@ export class Ingestor {
         const encounter = Encounter.create(therapistUuid);
         encounter.setCreatedAt(session.recordedAt);
         encounter.setStatus(EncounterStatus.ToProcess);
-        const encrypted = await this.audioEncryptor.encrypt(
-            this.packLocation.getFilePath(session.file),
+        const encrypted = await this.packAudioSource.audioEncryptor.encrypt(
+            this.packAudioSource.packLocation.getFilePath(session.file),
             encounter.getSessionId(),
         );
         encounter.addEncryptedAudioPathWithDuration(encrypted.encryptedPath, encrypted.durationMs);
-        await this.encounterRepository.persist(encounter);
+        await this.persistence.encounterRepository.persist(encounter);
         await this.pipeline.enqueueEncounter(encounter);
         // Recorded as soon as the encounter is queued: a relaunch never duplicates it,
         // and the pipeline backfill picks an interrupted queue item up at boot.
-        await this.journal.add(session.id);
+        await this.persistence.journal.add(session.id);
         this.logger.info('[Ingestor] session queued', {
             guestId: guest.id,
             sessionId: session.id,
@@ -142,11 +136,12 @@ Container.register(
     Ingestor,
     () =>
         new Ingestor(
-            Container.get(PackLocation),
-            Container.get(AudioEncryptor),
-            Container.get(IngestJournal),
-            Container.get(EncounterRepository),
-            Container.get(TherapistRepository),
+            new PackAudioSource(Container.get(PackLocation), Container.get(AudioEncryptor)),
+            new IngestPersistence(
+                Container.get(EncounterRepository),
+                Container.get(TherapistRepository),
+                Container.get(IngestJournal),
+            ),
             Container.get(PipelineLifecycle),
             Container.get(SystemClock),
             Container.get(AppLogger),

@@ -7,26 +7,25 @@ import type { Encounter, EncounterPatient } from '@/Entity';
 import { ErrorMessage } from '@/Exception';
 import { RoutePath } from '@/Navigation';
 import {
-    EmbeddingIndexPreparer,
-    EvolutionSearchRequest,
-    type EvolutionSearchResult,
     PatientIndexPreparation,
+    PatientSearchRequest,
+    type PatientSearchResult,
     TranscriptSearch,
-    type TranscriptSearchHit,
-    TranscriptSearchRequest,
-    type TranscriptSearchResult,
 } from '@/Retrieval';
 import type { ScreenLoad } from '../ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '../ScreenLoad/ScreenLoadState';
 import { ScreenLoadVerdict } from '../ScreenLoad/ScreenLoadVerdict';
 import { PatientSearchLoader } from './PatientSearchLoader';
+import { SearchPreparation } from './SearchPreparation';
+import { SearchQueue } from './SearchQueue';
 import { PatientSearchPresenter } from './PatientSearchPresenter';
 import { StageState } from './Synthesis/StageState';
+import type { SourceView } from './Synthesis/Value/SourceView';
 import { NoticeKind } from './Value/NoticeKind';
+import { SearchCollection } from './Value/SearchCollection';
 import type { PatientSearchScreenView } from './Value/PatientSearchScreenView';
 import type { PatientSearchView } from './Value/PatientSearchView';
 import { PatientSearchViewKind } from './Value/PatientSearchViewKind';
-import type { SourceView } from './Synthesis/Value/SourceView';
 import type { PreparationView } from './Value/PreparationView';
 import { ResultTab } from './Value/ResultTab';
 
@@ -45,25 +44,18 @@ export class PatientSearchState {
     private readonly loadState = new ScreenLoadState<PatientSearchScreenView>();
     private encounters: readonly Encounter[] = [];
     private encountersById: ReadonlyMap<string, Encounter> = new Map();
-    private evolution: EvolutionSearchResult | null = null;
+    private expandedEncounterIds: ReadonlySet<string> = new Set();
     private isFocused = false;
-    private isIndexPrepared = false;
-    private openedHitsByEncounterId: ReadonlyMap<string, readonly TranscriptSearchHit[]> = new Map();
-    private passages: TranscriptSearchResult | null = null;
     private patientId: string | null = null;
     private preparation: PreparationView | null = null;
-    private preparationNumber = 0;
-    private preparationTask: Promise<void> | null = null;
+    private result: PatientSearchResult | null = null;
     private searchedQuery = '';
-    private searchNumber = 0;
-    private searchTask: Promise<void> = Promise.resolve();
     private subject: EncounterPatient | null = null;
 
     public constructor(
         private readonly loader: PatientSearchLoader,
         private readonly presenter: PatientSearchPresenter,
-        private readonly transcriptSearch: TranscriptSearch,
-        private readonly indexPreparer: EmbeddingIndexPreparer,
+        private readonly searchRun: SearchCollection,
         private readonly appRouter: AppRouter,
         private readonly logger: AppLogger,
         public readonly synthesis: StageState,
@@ -76,7 +68,7 @@ export class PatientSearchState {
         const content = this.getContent();
         if (content !== null && !PatientSearchState.isModelUnavailable(content)) {
             this.publish(this.presenter.getStartView(this.encounters));
-            this.synthesis.offer(this.encounters);
+            void this.synthesis.offer(this.encounters);
         }
     }
 
@@ -89,7 +81,7 @@ export class PatientSearchState {
 
     public async dispose(): Promise<void> {
         this.isFocused = false;
-        this.preparationNumber += 1;
+        this.searchRun.preparation.cancel();
         await this.releaseModel();
     }
 
@@ -152,7 +144,7 @@ export class PatientSearchState {
 
             return;
         }
-        if (!this.isIndexPrepared) {
+        if (!this.searchRun.preparation.isReady()) {
             await this.startPreparation(patientId);
         }
         await this.search(this.query$.get());
@@ -165,8 +157,8 @@ export class PatientSearchState {
         }
         this.query$.set(trimmed);
         this.synthesis.clear();
-        this.searchNumber += 1;
-        await this.runInTurn((patientId, searchNumber) => this.loadResults(patientId, trimmed, searchNumber));
+        this.isSearching$.set(true);
+        await this.searchRun.queue.run((attemptNumber) => this.runSearch(attemptNumber, trimmed));
     }
 
     public selectTab(tab: ResultTab): void {
@@ -182,14 +174,13 @@ export class PatientSearchState {
         this.query$.set(value);
     }
 
-    /** Lists every passage of one encounter inside its chronological row. */
-    public async showEncounterPassages(encounterId: string): Promise<void> {
-        if (this.passages === null) {
+    /** Shows every relevant passage of one encounter inside its chronological row. */
+    public showEncounterPassages(encounterId: string): void {
+        if (this.result === null || this.expandedEncounterIds.has(encounterId)) {
             return;
         }
-        await this.runInTurn((patientId, searchNumber) =>
-            this.loadEncounterPassages(patientId, encounterId, searchNumber),
-        );
+        this.expandedEncounterIds = new Set([...this.expandedEncounterIds, encounterId]);
+        this.publishResults();
     }
 
     public togglePassages(): void {
@@ -202,11 +193,10 @@ export class PatientSearchState {
 
     private forgetSearch(): void {
         this.synthesis.clear();
-        this.searchNumber += 1;
+        this.searchRun.queue.cancel();
         this.searchedQuery = '';
-        this.evolution = null;
-        this.openedHitsByEncounterId = new Map();
-        this.passages = null;
+        this.expandedEncounterIds = new Set();
+        this.result = null;
         this.query$.set('');
         this.isPassagesExpanded$.set(false);
         this.isSearching$.set(false);
@@ -219,65 +209,46 @@ export class PatientSearchState {
         return load.verdict === ScreenLoadVerdict.Ready ? load.view.content : null;
     }
 
-    private async loadEncounterPassages(patientId: string, encounterId: string, searchNumber: number): Promise<void> {
-        const result = await this.transcriptSearch.searchTopK(
-            this.searchedQuery,
-            new TranscriptSearchRequest(TranscriptSearchRequest.DEFAULT_TOP_K, patientId, [encounterId]),
-        );
-        if (searchNumber !== this.searchNumber || result.hits.length === 0) {
-            return;
-        }
-        this.openedHitsByEncounterId = new Map([...this.openedHitsByEncounterId, [encounterId, result.hits]]);
-        this.publishResults();
-    }
-
-    private async loadResults(patientId: string, query: string, searchNumber: number): Promise<void> {
-        const passages = await this.transcriptSearch.searchTopK(
-            query,
-            new TranscriptSearchRequest(TranscriptSearchRequest.DEFAULT_TOP_K, patientId),
-        );
-        const hasEvolution = passages.hits.length > 0 && this.encounters.length > 1;
-        const evolution = hasEvolution
-            ? await this.transcriptSearch.searchEvolution(query, new EvolutionSearchRequest(patientId))
-            : null;
-        if (searchNumber !== this.searchNumber) {
+    private async loadResults(patientId: string, query: string, attemptNumber: number): Promise<void> {
+        const result = await this.searchRun.transcriptSearch.searchPatient(query, new PatientSearchRequest(patientId));
+        if (!this.searchRun.queue.isCurrent(attemptNumber)) {
             return;
         }
         this.searchedQuery = query;
-        this.passages = passages;
-        this.evolution = evolution === null ? null : evolution.withHits(passages.hits);
-        this.openedHitsByEncounterId = new Map();
+        this.result = result;
+        this.expandedEncounterIds = new Set();
         this.isPassagesExpanded$.set(false);
         this.selectedTab$.set(ResultTab.Passages);
-        if (evolution !== null) {
+        if (this.encounters.length > 1 && result.passages.hits.length > 0) {
             this.preparation = this.presenter.getPreparationNotice(
-                new PatientIndexPreparation(true, evolution.indexedEncounterCount, evolution.totalEncounterCount),
+                new PatientIndexPreparation(
+                    true,
+                    result.evolution.indexedEncounterCount,
+                    result.evolution.totalEncounterCount,
+                ),
             );
         }
         this.publishResults();
-        this.synthesis.offer(this.encounters, query, passages.hits);
+        await this.synthesis.offer(this.encounters, query, result.passages.hits);
         this.logger.debug('[PatientSearchState] results loaded', {
             patientUuid: patientId,
-            nbHits: passages.hits.length,
-            nbEncounters: new Set(passages.hits.map((hit) => hit.encounterId)).size,
+            nbHits: result.passages.hits.length,
+            nbEncounters: new Set(result.passages.hits.map((hit) => hit.provenance.encounterId)).size,
         });
     }
 
     /** Downloads, loads and reserves the embedding model, then catches up the
-     * missing chunks; the first search waits for this task. */
+     * missing chunks; the first search waits for this attempt. */
     private async prepareIndex(patientUuid: string): Promise<void> {
-        this.preparationNumber += 1;
-        const preparationNumber = this.preparationNumber;
-        this.isIndexPrepared = false;
         try {
-            const preparation = await this.indexPreparer.prepare(patientUuid);
+            const preparation = await this.searchRun.preparation.prepare(patientUuid);
             if (!this.isFocused) {
                 await this.releaseModel();
 
                 return;
             }
             const content = this.getContent();
-            if (preparationNumber !== this.preparationNumber || content === null) {
+            if (preparation === null || content === null) {
                 return;
             }
             this.preparation = this.presenter.getPreparationNotice(preparation);
@@ -287,7 +258,6 @@ export class PatientSearchState {
 
                 return;
             }
-            this.isIndexPrepared = true;
             this.publish(content);
             this.logger.debug('[PatientSearchState] loaded', {
                 patientUuid,
@@ -295,9 +265,6 @@ export class PatientSearchState {
                 nbIndexedEncounters: preparation.nbIndexedEncounters,
             });
         } catch (error: unknown) {
-            if (preparationNumber !== this.preparationNumber) {
-                return;
-            }
             this.preparation = null;
             this.publishFailure('[PatientSearchState] preparation failed', patientUuid, error);
         }
@@ -323,17 +290,19 @@ export class PatientSearchState {
     }
 
     private publishResults(): void {
-        if (this.passages === null || this.passages.hits.length === 0) {
+        const result = this.result;
+        if (result === null || result.passages.hits.length === 0) {
             this.publish(this.presenter.getEmptyView());
 
             return;
         }
         this.publish(
             this.presenter.getResultsView(
-                this.passages,
-                this.evolution,
+                result.passages,
+                this.encounters.length > 1 ? result.evolution : null,
                 this.encountersById,
-                this.openedHitsByEncounterId,
+                this.expandedEncounterIds,
+                this.searchedQuery,
             ),
         );
     }
@@ -348,7 +317,7 @@ export class PatientSearchState {
 
     private async releaseModel(): Promise<void> {
         try {
-            await this.indexPreparer.releaseModel();
+            await this.searchRun.preparation.releaseModel();
         } catch (error: unknown) {
             this.logger.warn('[PatientSearchState] release model failed', {
                 message: ErrorMessage.describe(error),
@@ -357,9 +326,7 @@ export class PatientSearchState {
     }
 
     private reset(): void {
-        this.preparationNumber += 1;
-        this.isIndexPrepared = false;
-        this.preparationTask = null;
+        this.searchRun.preparation.cancel();
         this.encounters = [];
         this.encountersById = new Map();
         this.preparation = null;
@@ -368,44 +335,30 @@ export class PatientSearchState {
         this.loadState.showLoading();
     }
 
-    /** Runs one search after the previous one, the native embedder refusing
-     * overlapping calls; a search overtaken meanwhile is dropped. */
-    private async runInTurn(run: (patientId: string, searchNumber: number) => Promise<void>): Promise<void> {
-        const searchNumber = this.searchNumber;
-        const previousTask = this.searchTask;
-        this.isSearching$.set(true);
-        this.searchTask = (async () => {
-            await previousTask;
-            await this.runSearch(searchNumber, run);
-        })();
-        await this.searchTask;
-    }
-
-    private async runSearch(
-        searchNumber: number,
-        run: (patientId: string, searchNumber: number) => Promise<void>,
-    ): Promise<void> {
+    /** Runs one search after the previous one, waiting for the prepared index;
+     * an overtaken search is dropped and its failure stays silent. */
+    private async runSearch(attemptNumber: number, query: string): Promise<void> {
         const patientId = this.patientId;
-        if (searchNumber !== this.searchNumber || patientId === null) {
+        if (patientId === null) {
             return;
         }
         try {
-            await this.preparationTask;
-            if (searchNumber !== this.searchNumber) {
+            await this.searchRun.preparation.awaitReady();
+            if (!this.searchRun.queue.isCurrent(attemptNumber)) {
                 return;
             }
-            if (!this.isIndexPrepared) {
+            if (!this.searchRun.preparation.isReady()) {
                 this.publishUnprepared();
 
                 return;
             }
-            await run(patientId, searchNumber);
+            await this.loadResults(patientId, query, attemptNumber);
         } catch (error: unknown) {
-            if (searchNumber === this.searchNumber) {
+            if (this.searchRun.queue.isCurrent(attemptNumber)) {
                 this.publishFailure('[PatientSearchState] search failed', patientId, error);
             }
         } finally {
-            if (searchNumber === this.searchNumber) {
+            if (this.searchRun.queue.isCurrent(attemptNumber)) {
                 this.isSearching$.set(false);
             }
         }
@@ -417,10 +370,9 @@ export class PatientSearchState {
         if (this.getContent()?.kind !== PatientSearchViewKind.Results) {
             this.preparation = this.presenter.getPreparingNotice();
             this.publish(this.presenter.getStartView(this.encounters));
-            this.synthesis.offer(this.encounters);
+            await this.synthesis.offer(this.encounters);
         }
-        this.preparationTask = this.prepareIndex(patientUuid);
-        await this.preparationTask;
+        await this.prepareIndex(patientUuid);
     }
 }
 
@@ -430,8 +382,11 @@ Container.register(
         new PatientSearchState(
             Container.get(PatientSearchLoader),
             Container.get(PatientSearchPresenter),
-            Container.get(TranscriptSearch),
-            Container.get(EmbeddingIndexPreparer),
+            new SearchCollection(
+                Container.get(TranscriptSearch),
+                Container.get(SearchPreparation),
+                Container.get(SearchQueue),
+            ),
             Container.get(AppRouter),
             Container.get(AppLogger),
             Container.get(StageState),

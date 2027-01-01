@@ -105,8 +105,8 @@ describe('ReactNativeExecuTorchBackend', () => {
             const program = await backend.loadProgram('/m.pte');
 
             expect(program.path).toBe('/m.pte');
-            expect(program.outputSchema.get('forward')).toEqual(expectedForwardOutputs());
-            expect(program.inputSchema.get('forward')).toEqual(expectedForwardInputs());
+            expect(program.schemas.outputSchema.get('forward')).toEqual(expectedForwardOutputs());
+            expect(program.schemas.inputSchema.get('forward')).toEqual(expectedForwardInputs());
             expect(mockLoadModel).toHaveBeenCalledWith('/m.pte');
             expect(mockWrapAsync).toHaveBeenCalledTimes(1);
         });

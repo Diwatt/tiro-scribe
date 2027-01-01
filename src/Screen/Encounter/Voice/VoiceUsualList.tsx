@@ -1,23 +1,34 @@
-import { Check } from 'lucide-react-native';
+import { Check, ChevronRight } from 'lucide-react-native';
 import type React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/Components';
+import type { ProsodyMeasureKind } from '@/Pipeline';
 import { PaperInk } from '@/theme/PaperInk';
 import type { VoiceUsualAspectView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceUsualAspectView';
 
 interface Props {
     aspects: readonly VoiceUsualAspectView[];
+    onSelect?: (kind: ProsodyMeasureKind) => void;
 }
 
-/** The aspects of the voice that stay within the patient's habit, ticked, without figures. */
-export function VoiceUsualList({ aspects }: Props): React.JSX.Element {
+/** The aspects of the voice that do not stand out, ticked, without figures; each opens when a target is given. */
+export function VoiceUsualList({ aspects, onSelect }: Props): React.JSX.Element {
     return (
         <View style={STYLES.card}>
             {aspects.map((aspect, index) => (
-                <View key={aspect.aspect} style={[STYLES.row, index > 0 && STYLES.divided]}>
+                <Pressable
+                    key={aspect.aspect}
+                    style={({ pressed }) => [STYLES.row, index > 0 && STYLES.divided, pressed && STYLES.pressed]}
+                    onPress={() => onSelect?.(aspect.kind)}
+                    disabled={onSelect === undefined}
+                    accessibilityRole={onSelect === undefined ? undefined : 'button'}
+                >
                     <Check size={18} color={PaperInk.PROGRESS_INK} strokeWidth={2.6} />
                     <Text style={STYLES.label}>{aspect.label}</Text>
-                </View>
+                    {onSelect === undefined ? null : (
+                        <ChevronRight size={18} color={PaperInk.CHEVRON_SOFT} strokeWidth={2.4} />
+                    )}
+                </Pressable>
             ))}
         </View>
     );
@@ -33,5 +44,6 @@ const STYLES = StyleSheet.create({
     },
     divided: { borderTopWidth: 1, borderTopColor: PaperInk.LINE },
     label: { flex: 1, fontSize: 15, color: PaperInk.TEXT },
+    pressed: { opacity: 0.7 },
     row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 },
 });

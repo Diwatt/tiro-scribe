@@ -1,14 +1,10 @@
 import * as Battery from 'expo-battery';
 
 /**
- * ChargerAwaiter - one wait for the phone to start charging, behind the
- * SystemDeviceStateReader.whenCharging contract: the wait resolves on the first
- * charging signal (the initial reading - a phone already plugged never
- * transitions - or a battery-state event) and dispose removes the subscription
- * whatever the outcome. Listener unavailability (Expo Go, missing native
- * module) and a failed initial reading leave the wait to the caller's guard
- * delay (docs.expo.dev/versions/latest/sdk/battery: addBatteryStateListener,
- * getBatteryStateAsync).
+ * ChargerAwaiter - one wait for the phone to start charging: resolves on the
+ * first charging signal, the initial reading or a battery-state event. Listener
+ * unavailability (Expo Go, missing native module) and a failed initial reading
+ * leave the wait to the caller's guard delay; dispose removes the subscription.
  */
 export class ChargerAwaiter {
     public readonly resolved: Promise<void>;

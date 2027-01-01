@@ -24,7 +24,7 @@ export class IngestJournal {
 
     public constructor(private readonly logger: AppLogger) {}
 
-    public async read(): Promise<ReadonlySet<string>> {
+    public async getSessionIds(): Promise<ReadonlySet<string>> {
         if (this.sessionIds === null) {
             this.sessionIds = await this.load();
         }
@@ -33,7 +33,7 @@ export class IngestJournal {
     }
 
     public async add(sessionId: string): Promise<void> {
-        const sessionIds = new Set(await this.read());
+        const sessionIds = new Set(await this.getSessionIds());
         if (sessionIds.has(sessionId)) {
             return;
         }

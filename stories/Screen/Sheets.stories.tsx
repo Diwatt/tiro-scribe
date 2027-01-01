@@ -3,7 +3,10 @@ import type React from 'react';
 import { ExportSheet } from '../../src/Screen/Encounter/Export/ExportSheet';
 import { PreEncounterSheet } from '../../src/Screen/Encounter/Recording/PreEncounterSheet';
 import { ExportFormat } from '../../src/ViewModel/Encounter/Export/Value/ExportRequest';
+import { PatientSelectorView } from '../../src/ViewModel/Encounter/Recording/Value/PatientSelectorView';
 import { StoryFixture } from '../Fixture/StoryFixture';
+
+const NO_SELECTOR = new PatientSelectorView(false, [], '');
 
 const meta: Meta<typeof ExportSheet> = {
     title: 'Screen/Sheets',
@@ -99,6 +102,7 @@ export const PreEncounterAuto: Story = {
             isManual={false}
             hasPatients
             checks={['Battery 64 %', '41 GB free']}
+            selector={NO_SELECTOR}
         />
     ),
 };
@@ -111,6 +115,7 @@ export const PreEncounterManual: Story = {
             patient={StoryFixture.PATIENTS[0]}
             lastSummary={StoryFixture.SUMMARY}
             checks={['Battery 64 %', '41 GB free']}
+            selector={NO_SELECTOR}
         />
     ),
 };
@@ -121,6 +126,7 @@ export const PreEncounterNoPatients: Story = {
             isManual={false}
             hasPatients={false}
             checks={['Battery 64 %', '41 GB free']}
+            selector={NO_SELECTOR}
         />
     ),
 };
@@ -131,9 +137,7 @@ export const PreEncounterSelector: Story = {
             isManual={false}
             hasPatients
             checks={[]}
-            isSelectorOpen
-            patients={StoryFixture.PATIENTS}
-            query=""
+            selector={new PatientSelectorView(true, StoryFixture.PATIENTS, '')}
         />
     ),
 };

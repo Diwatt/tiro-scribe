@@ -9,9 +9,12 @@
 import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationRateAnalyzer,
+    EncounterMeasure,
     EncounterProsodyReader,
     EncounterProsodyReadingLoader,
     EncounterTimelineMeasurer,
@@ -23,9 +26,11 @@ import {
     ProsodyTrackSetBuilder,
     ProsodyTurnMatcher,
     ProsodyTurnSelector,
+    MeasureSynthesis,
     RejectedMeasureFinder,
     ResponseDelayAnalyzer,
     SpeechTurnMerger,
+    TurnPreparation,
     VoiceRegisterClassifier,
     VoicedCoverageMeasurer,
 } from '@/Pipeline';
@@ -83,18 +88,24 @@ const makeLoader = (
                 const policy = ProsodyMeasurePolicy.default();
 
                 return new EncounterProsodyReader(
-                    new ProsodyTurnSelector(policy),
-                    new SpeechTurnMerger(),
-                    new ProsodyTurnMatcher(),
-                    new PitchTurnSelector(policy),
-                    new ArticulationRateAnalyzer(policy),
-                    new ResponseDelayAnalyzer(),
-                    new EncounterTimelineMeasurer(),
-                    new VoicedCoverageMeasurer(policy),
-                    new ProsodyMeasureAggregator(policy),
-                    new RejectedMeasureFinder(policy),
-                    new ProsodyTrackSetBuilder(policy),
-                    new VoiceRegisterClassifier(policy),
+                    new TurnPreparation(
+                        new ProsodyTurnSelector(policy),
+                        new SpeechTurnMerger(),
+                        new ProsodyTurnMatcher(),
+                        new PitchTurnSelector(policy),
+                    ),
+                    new EncounterMeasure(
+                        new ArticulationRateAnalyzer(policy),
+                        new ResponseDelayAnalyzer(),
+                        new EncounterTimelineMeasurer(),
+                        new VoicedCoverageMeasurer(policy),
+                    ),
+                    new MeasureSynthesis(
+                        new ProsodyMeasureAggregator(policy),
+                        new RejectedMeasureFinder(policy),
+                        new ProsodyTrackSetBuilder(policy),
+                        new VoiceRegisterClassifier(policy),
+                    ),
                 );
             })(),
         ),
@@ -106,7 +117,7 @@ const makeLoader = (
 
 describe('EncounterProsodyReadingLoader', () => {
     it('measures the encounter from its rows, current turns and voice activity trace', async () => {
-        const turns = [new SpeechTurn('patient-1', 0, 5_000, 'texte', 'patient', 0.9, 'fr', 1)];
+        const turns = [new SpeechTurn('patient-1', 0, 5_000, 'texte', 0.9, new SpeakerAttribution('patient', 1), new AsrOrigin('fr', 0))];
         const { loader, findByEncounter, findTranscription, findQuality } = makeLoader(turns);
 
         const reading = await loader.load(encounter);
@@ -117,13 +128,13 @@ describe('EncounterProsodyReadingLoader', () => {
         expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBe(200);
         expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBe(12);
         expect(reading.getValue(ProsodyMeasureKind.TurnLength)).toBe(5);
-        expect(reading.hasSufficientVoicedCoverage).toBe(true);
-        expect(reading.deviceModel).toBe('Pixel 10a');
-        expect(reading.signalToNoiseDb).toBeNull();
+        expect(reading.turnCoverage.hasSufficientVoicedCoverage).toBe(true);
+        expect(reading.provenance.deviceModel).toBe('Pixel 10a');
+        expect(reading.provenance.signalToNoiseDb).toBeNull();
     });
 
     it('reads a legacy quality row without trace as no trace', async () => {
-        const turns = [new SpeechTurn('patient-1', 0, 5_000, 'texte', 'patient', 0.9, 'fr', 1)];
+        const turns = [new SpeechTurn('patient-1', 0, 5_000, 'texte', 0.9, new SpeakerAttribution('patient', 1), new AsrOrigin('fr', 0))];
         const { loader } = makeLoader(turns, null);
 
         const reading = await loader.load(encounter);
@@ -139,8 +150,8 @@ describe('EncounterProsodyReadingLoader', () => {
 
         const reading = await loader.load(encounter);
 
-        expect(reading.nbPatientTurns).toBe(0);
-        expect(reading.values.size).toBe(0);
-        expect(reading.hasSufficientVoicedCoverage).toBe(false);
+        expect(reading.turnCoverage.nbPatientTurns).toBe(0);
+        expect(reading.aggregate.values.size).toBe(0);
+        expect(reading.turnCoverage.hasSufficientVoicedCoverage).toBe(false);
     });
 });

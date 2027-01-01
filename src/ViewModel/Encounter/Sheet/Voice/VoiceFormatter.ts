@@ -2,6 +2,7 @@ import { TiroScribeException } from '@/Exception';
 import type { TranslationFunctions } from '@/Localization';
 import { EncounterComparabilityIssue, ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
 import { DecimalLabel } from '@/Localization';
+import type { MeasureComparison } from '@/ViewModel/Voice/History/Value/MeasureComparison';
 import { VoiceAspect } from './Value/VoiceAspect';
 import type { VoiceChange } from './Value/VoiceChange';
 import { VoiceGapLevel } from './Value/VoiceGapLevel';
@@ -91,18 +92,6 @@ export class VoiceFormatter {
         [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.noteLongPauses(),
     };
 
-    private static readonly SCALE_LOWS: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.scaleArticulationRateLow(),
-        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.scaleLongPausesLow(),
-        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.scaleMedianPitchLow(),
-    };
-
-    private static readonly SCALE_HIGHS: Readonly<Partial<Record<ProsodyMeasureKind, Wording>>> = {
-        [ProsodyMeasureKind.ArticulationRate]: (Ll) => Ll.voiceTab.scaleArticulationRateHigh(),
-        [ProsodyMeasureKind.LongPauses]: (Ll) => Ll.voiceTab.scaleLongPausesHigh(),
-        [ProsodyMeasureKind.MedianPitch]: (Ll) => Ll.voiceTab.scaleMedianPitchHigh(),
-    };
-
     private static readonly ASPECTS: Readonly<Record<VoiceAspect, Wording>> = {
         [VoiceAspect.Pace]: (Ll) => Ll.voiceTab.aspectPace(),
         [VoiceAspect.Pauses]: (Ll) => Ll.voiceTab.aspectPauses(),
@@ -136,21 +125,55 @@ export class VoiceFormatter {
         return VoiceFormatter.getRequired(VoiceFormatter.DEFINITIONS, kind)(Ll);
     }
 
+    /** The smallest difference the displayed figures of a measure can show. */
+    public static getDisplayStep(kind: ProsodyMeasureKind): number {
+        return 10 ** -VoiceFormatter.getRequired(VoiceFormatter.FRACTION_DIGITS, kind);
+    }
+
+    /** The voice next to the earlier encounters, before any habit: one difference, two together, or the strongest plus the rest. */
+    public static getEarlierHeadline(
+        Ll: TranslationFunctions,
+        differences: readonly MeasureComparison[],
+        hasAlikeAspect: boolean,
+    ): VoiceHeadline {
+        const [first, second] = differences.map((difference) =>
+            VoiceFormatter.getStandaloneTitle(Ll, difference.kind, difference.direction ?? ShiftDirection.Up),
+        );
+        if (first === undefined) {
+            return new VoiceHeadline(Ll.voiceTab.earlierStableTitle(), null, true);
+        }
+        if (differences.length > 2) {
+            return new VoiceHeadline(
+                Ll.voiceTab.headlineOne({ first }),
+                Ll.voiceTab.earlierMoreMany({ count: differences.length - 1 }),
+                false,
+            );
+        }
+
+        return new VoiceHeadline(
+            second === undefined
+                ? Ll.voiceTab.headlineOne({ first })
+                : Ll.voiceTab.headlineTwo({ first, second: VoiceFormatter.lowerFirst(second) }),
+            hasAlikeAspect ? Ll.voiceTab.earlierRest() : null,
+            false,
+        );
+    }
+
     /** The opening of the Voice tab: stable with its body, one change, two named together, or the strongest plus the rest. */
     public static getHeadline(Ll: TranslationFunctions, changes: readonly VoiceChange[]): VoiceHeadline {
         const [strongest, second] = changes;
         if (strongest === undefined) {
             return new VoiceHeadline(Ll.voiceTab.stableTitle(), Ll.voiceTab.stableBody(), true);
         }
-        const title = VoiceFormatter.getTitle(Ll, strongest.kind, strongest.direction);
+        const title = VoiceFormatter.getTitle(Ll, strongest.kind, strongest.shift.direction);
         if (second === undefined) {
             return new VoiceHeadline(title, null, false);
         }
         if (changes.length > 2) {
             return new VoiceHeadline(title, Ll.voiceTab.headlineMoreMany({ count: changes.length - 1 }), false);
         }
-        const firstClause = VoiceFormatter.getStandaloneTitle(Ll, strongest.kind, strongest.direction);
-        const secondClause = VoiceFormatter.getStandaloneTitle(Ll, second.kind, second.direction);
+        const firstClause = VoiceFormatter.getStandaloneTitle(Ll, strongest.kind, strongest.shift.direction);
+        const secondClause = VoiceFormatter.getStandaloneTitle(Ll, second.kind, second.shift.direction);
 
         return new VoiceHeadline(
             Ll.voiceTab.headlineTwo({ first: firstClause, second: VoiceFormatter.lowerFirst(secondClause) }),
@@ -179,16 +202,19 @@ export class VoiceFormatter {
         return nbEncounters > 1 ? Ll.voiceTab.recentSinceMany({ count: nbEncounters }) : Ll.voiceTab.recentSinceOne();
     }
 
-    public static getScaleHigh(Ll: TranslationFunctions, kind: ProsodyMeasureKind): string {
-        return VoiceFormatter.getRequired(VoiceFormatter.SCALE_HIGHS, kind)(Ll);
-    }
-
-    public static getScaleLow(Ll: TranslationFunctions, kind: ProsodyMeasureKind): string {
-        return VoiceFormatter.getRequired(VoiceFormatter.SCALE_LOWS, kind)(Ll);
-    }
-
     public static getSince(Ll: TranslationFunctions, nbEncounters: number): string {
         return nbEncounters > 1 ? Ll.voiceTab.sinceMany({ count: nbEncounters }) : Ll.voiceTab.sinceOne();
+    }
+
+    /** The title as it reads inside a sentence. */
+    public static getStandaloneTitle(
+        Ll: TranslationFunctions,
+        kind: ProsodyMeasureKind,
+        direction: ShiftDirection,
+    ): string {
+        const headlines = direction === ShiftDirection.Up ? VoiceFormatter.HEADLINES_UP : VoiceFormatter.HEADLINES_DOWN;
+
+        return VoiceFormatter.getRequired(headlines, kind)(Ll);
     }
 
     public static getTitle(Ll: TranslationFunctions, kind: ProsodyMeasureKind, direction: ShiftDirection): string {
@@ -205,6 +231,11 @@ export class VoiceFormatter {
         return text.length === 0 ? text : text.charAt(0).toLowerCase() + text.slice(1);
     }
 
+    /** The value as its figure shows it. */
+    public static roundValue(kind: ProsodyMeasureKind, value: number): number {
+        return Number(value.toFixed(VoiceFormatter.getRequired(VoiceFormatter.FRACTION_DIGITS, kind)));
+    }
+
     private static getRequired<TEntry>(
         record: Readonly<Partial<Record<ProsodyMeasureKind, TEntry>>>,
         kind: ProsodyMeasureKind,
@@ -215,15 +246,5 @@ export class VoiceFormatter {
         }
 
         return entry;
-    }
-
-    private static getStandaloneTitle(
-        Ll: TranslationFunctions,
-        kind: ProsodyMeasureKind,
-        direction: ShiftDirection,
-    ): string {
-        const headlines = direction === ShiftDirection.Up ? VoiceFormatter.HEADLINES_UP : VoiceFormatter.HEADLINES_DOWN;
-
-        return VoiceFormatter.getRequired(headlines, kind)(Ll);
     }
 }

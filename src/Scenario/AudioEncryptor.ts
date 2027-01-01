@@ -7,11 +7,10 @@ import { EncryptedAudio } from './Value/EncryptedAudio';
 import { WavHeader } from './Value/WavHeader';
 
 /**
- * AudioEncryptor - seals a pack WAV into the same encrypted .dat the
- * recorder writes (independent AES-256-GCM chunks), starting at the PCM
- * offset so the samples never enter the JS heap. The output name carries the
- * encounter session id, so an interrupted run leaves an `encounter-*.dat`
- * the boot sweep recognises and shreds.
+ * AudioEncryptor - seals a pack WAV into the same encrypted .dat the recorder
+ * writes (independent AES-256-GCM chunks) from the PCM offset, so the samples
+ * never enter the JS heap. The output name carries the encounter session id: an
+ * interrupted run leaves an `encounter-*.dat` the boot sweep shreds.
  */
 export class AudioEncryptor {
     public constructor(private readonly wavReader: WavReader) {}

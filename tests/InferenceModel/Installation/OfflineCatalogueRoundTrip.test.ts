@@ -6,7 +6,6 @@ import { DownloadNetworkRefusal, ModelDownloadBlockedException } from '@/Excepti
 import { AsrEngineKind } from '@/InferenceModel/Asr';
 import type { AsrEngineSetting } from '@/InferenceModel/Asr';
 import { CatalogueCache } from '@/InferenceModel/Installation/CatalogueCache';
-import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
@@ -14,7 +13,6 @@ import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelAr
 import { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import type { ModelDownloadQueue } from '@/InferenceModel/Installation/ModelDownloadQueue';
-import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
 import type { IntegrityChecker } from '@/InferenceModel/Installation/IntegrityChecker';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import type { Localization } from '@/Localization';
@@ -107,6 +105,13 @@ describe('offline catalogue round-trip', () => {
                         }),
                     }) as unknown as ModelDownload,
             ),
+            createCompletedDownload: jest.fn(
+                () =>
+                    ({
+                        state$: observable(DownloadState.Completed),
+                        config,
+                    }) as unknown as ModelDownload,
+            ),
         };
         const downloader = new Downloader(
             logger,
@@ -115,8 +120,6 @@ describe('offline catalogue round-trip', () => {
             resolver,
             { isBundleCorrupted: jest.fn(async () => false) } as unknown as IntegrityChecker,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
-            { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationAnnouncer,
-            { verify: jest.fn() } as unknown as ChecksumVerifier,
         );
 
         // the Installer path: the language it resolved is part of the key

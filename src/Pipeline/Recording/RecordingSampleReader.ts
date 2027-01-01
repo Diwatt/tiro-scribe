@@ -5,9 +5,8 @@ import type { PcmSampleConverter } from '@/Math';
 
 /**
  * RecordingSampleReader - reads exactly the [startSample, endSample) float
- * samples requested out of one open decrypted recording, strictly sequentially:
- * samples read past the request stay in a carry buffer for the next read, so
- * the recording is consumed once even when segments are transcribed one by one.
+ * samples of one open decrypted recording, strictly sequentially: samples read
+ * past the request stay in a carry buffer, so the recording is consumed once.
  * Every request starts at or after the read position - never backwards.
  */
 export class RecordingSampleReader {

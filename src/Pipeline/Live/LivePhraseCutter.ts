@@ -21,14 +21,10 @@ import { StepDemand } from '../Throttle/Value/StepDemand';
 import { ErrorMessage } from '@/Exception';
 
 /**
- * LivePhraseCutter - the vad pass running during the capture: it consumes the plaintext
- * lots the live pcm pump hands over through the exact offline cutting stack and
- * persists the phrase card as it closes, so the offline pass has nothing left to do
- * on a clean recording. The cursor never passes the first gap: a missed range is the
- * offline replay's job, without any duplicated phrase. The per-frame speech
- * probabilities stay in memory (the batch vad pass owns the persisted track the
- * diarization reuses). A failure here never touches the recording - the pass falls
- * back silently and the offline pass covers the stream.
+ * LivePhraseCutter - the vad pass running during the capture: it cuts the live
+ * pcm lots through the exact offline cutting stack and persists each phrase card
+ * as it closes. The cursor never passes the first gap: a missed range is the
+ * offline replay's job, and a failure here never touches the recording.
  */
 export class LivePhraseCutter {
     /** The reservation owner of the live capture: from prepare() to the final

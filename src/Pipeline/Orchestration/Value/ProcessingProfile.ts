@@ -4,15 +4,10 @@ import type { StepKey } from '@/Entity/Value/StepKey';
 import { TranscriptionTiming } from '@/Entity/Value/TranscriptionTiming';
 
 /**
- * ProcessingProfile - which execution mode every step follows (plan § 3): the
- * user setting and the device tier choose the profile, the queue writes the
- * mode on each QueueItem at creation, the worker reads it back and the throttle
- * applies it. One source of truth per item: changing the QueueItem mode
- * changes the behavior without touching the steps.
- *
- * Today the Default profile runs every step of the background graph in
- * background; the plan's live vad and segmenting land with lot (e) and will
- * make getMode vary per step.
+ * ProcessingProfile - which execution mode every step follows: the user setting
+ * and the device tier choose the profile, the queue writes the mode on each
+ * QueueItem at creation and the throttle applies it. One source of truth per
+ * item: changing the QueueItem mode changes the behavior without touching steps.
  */
 export class ProcessingProfile {
     /** Build through the named factories - the parameterless constructor

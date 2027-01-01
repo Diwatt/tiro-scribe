@@ -1,13 +1,6 @@
 /**
- * VoiceCalibrationRecorder – low‑level capturer used during calibration.
- *
- * This class drives the native `SecureRecorder`: it requests permissions,
- * starts/stops a session and writes an encrypted recording to disk.  Decryption
- * and conversion to normalized Float32Array PCM is handled via `getPcm()`.
- * No model or biocode logic belongs here.
- *
- * This class can be instantiated directly and is the only concrete recorder
- * implementation used in production.
+ * VoiceCalibrationRecorder - low-level capturer driving the native SecureRecorder:
+ * permissions, session lifecycle, encrypted recording on disk and decrypted PCM.
  */
 
 import * as Device from 'expo-device';
@@ -15,10 +8,10 @@ import { SecureRecorder } from 'secure-recorder';
 import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
-import { RecordingPermissionException } from '@/Exception/RecordingPermissionException';
-import { RecordingTooShortException } from '@/Exception/RecordingTooShortException';
 import { Timer } from '@/Core/Timer';
 import { ErrorMessage } from '@/Exception';
+import { RecordingPermissionException } from '@/Exception/RecordingPermissionException';
+import { RecordingTooShortException } from '@/Exception/RecordingTooShortException';
 
 type SecureRecorderFactory = (sessionId: string) => SecureRecorder;
 
@@ -56,7 +49,10 @@ export class VoiceCalibrationRecorder {
             await Timer.sleep(durationMs);
 
             const recordedAudio = await recorder.stop();
-            this.logger.info('[VoiceCalibrationRecorder] recording stopped', { sessionId, filePath: recordedAudio.filePath });
+            this.logger.info('[VoiceCalibrationRecorder] recording stopped', {
+                sessionId,
+                filePath: recordedAudio.filePath,
+            });
 
             this.lastEncryptedFilePath = recordedAudio.filePath;
             this.lastDurationMs = recordedAudio.measuredDurationMs;
@@ -106,10 +102,8 @@ export class VoiceCalibrationRecorder {
         throw new RecordingPermissionException('Microphone permission is required for voice calibration capture.');
     }
 
-    /** Reads the decrypted chunks into the buffer, normalizing int16 to float;
-     * samples beyond the buffer capacity are dropped. Returns how many real
-     * samples were written — the buffer is pre-allocated at expectedSamples
-     * regardless of how many arrive. */
+    /** Fills the pre-allocated buffer with normalized int16 samples, dropping overflow;
+     * returns how many real samples were written. */
     private async fillFromDecryptedStream(
         reader: Awaited<ReturnType<typeof SecureRecorder.openDecryptedStream>>,
         buffer: Float32Array,
@@ -141,10 +135,8 @@ export class VoiceCalibrationRecorder {
         return writtenSamples;
     }
 
-    /** Some test environments (e.g. vitest module mocks) may not surface the
-     * isDevice export: assume a real device there. The quality control shares
-     * this fact: the emulator microphone feeds silence, calibration stays
-     * usable there. */
+    /** A missing isDevice export (module mocks) counts as a real device; the quality
+     * gates share this: simulator silence keeps calibration usable. */
     public static isRealDevice(): boolean {
         try {
             return Boolean(Device.isDevice);
@@ -153,10 +145,8 @@ export class VoiceCalibrationRecorder {
         }
     }
 
-    /** Decrypts the recorded stream and trims trailing zeros. Native buffers
-     * come back slightly short sometimes: within the tolerance the trimmed
-     * buffer is fine, below it the recording fails — except on simulator, where
-     * the microphone is unreliable and silence keeps calibration usable. */
+    /** Decrypts the stream and trims trailing zeros; below the tolerance it fails on a
+     * real device, while simulator silence is padded to keep calibration usable. */
     private async readTrimmedPcm(
         encryptedFilePath: string,
         expectedSamples: number,

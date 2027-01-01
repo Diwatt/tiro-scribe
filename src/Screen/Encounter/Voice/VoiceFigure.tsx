@@ -9,23 +9,24 @@ import type { VoiceFigureView } from '@/ViewModel/Encounter/Sheet/Voice/Value/Vo
 interface Props {
     figure: VoiceFigureView;
     isLarge?: boolean;
+    /** Before the habit exists: the first figure is the earlier encounters', never the usual value. */
+    isToConfirm?: boolean;
 }
 
 /** The change in figures: usual value → today's value, unit last. */
-export function VoiceFigure({ figure, isLarge = false }: Props): React.JSX.Element {
+export function VoiceFigure({ figure, isLarge = false, isToConfirm = false }: Props): React.JSX.Element {
     const { LL } = useLocalization();
+    const figures = { usual: figure.usual, value: figure.value, unit: figure.unit };
 
     return (
         <Text
             style={[STYLES.figure, isLarge && STYLES.figureLarge]}
-            accessibilityLabel={LL.voiceTab.figureLabel({
-                usual: figure.usual,
-                value: figure.value,
-                unit: figure.unit,
-            })}
+            accessibilityLabel={
+                isToConfirm ? LL.voiceTab.earlierFigureLabel(figures) : LL.voiceTab.figureLabel(figures)
+            }
         >
             {figure.usual}
-            <Text style={STYLES.arrow}>{' → '}</Text>
+            <Text style={[STYLES.arrow, isToConfirm && STYLES.arrowToConfirm]}>{' → '}</Text>
             <Text style={STYLES.value}>{figure.value}</Text>
             <Text style={[STYLES.unit, isLarge && STYLES.unitLarge]}>{` ${figure.unit}`}</Text>
         </Text>
@@ -34,6 +35,7 @@ export function VoiceFigure({ figure, isLarge = false }: Props): React.JSX.Eleme
 
 const STYLES = StyleSheet.create({
     arrow: { color: PaperInk.OCHRE, fontVariant: [Typeface.TABULAR_NUMS] },
+    arrowToConfirm: { color: PaperInk.TEXT_MUTED },
     figure: { fontSize: 14, color: PaperInk.TEXT_MUTED, fontVariant: [Typeface.TABULAR_NUMS] },
     figureLarge: { fontSize: 22 },
     unit: { fontSize: 12 },

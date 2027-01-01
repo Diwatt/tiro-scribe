@@ -49,7 +49,7 @@ Immutable data with their own small rules, no I/O, no orchestration.
 
 | Group | Classes |
 |---|---|
-| Request (`Value/`) | `Permission` (`Grant \| Postponement \| Refusal`), `JobSlot` (`JobSlotPhase`), `PassReport`, `Verdict`, `StepDemand`, `ComputeTarget` (`ExecutionBackend`), `RefusedReason` |
+| Request (`Value/`) | `Permission` (`Grant \| Postponement \| Refusal`), `JobSlot` (`JobSlotPhase`), `PassReport`, `Verdict`, `StepDemand`, `ComputeTarget` (`ExecutionBackend`), `RefusedReason`, `JobAdmission` (the collaborators of the admission: device reading, pace policy, scheduler, reserver), `CooldownLearning` (the collaborators of the cooldown: calculator, ratio adjuster, calibration and step duration repositories, pass accumulator factory) |
 | Pace (`Pace/Value/`) | `Pace`, `PaceDecision` (`GrantedPace \| WaitingPace \| RefusedPace`), `Ruling`, `StrainLatch`, `GrantedThermalPace`, `Preference` |
 | Postponement (`Postponement/Value/`) | `Postponement`, `WaitReason`, `ResumeCondition`, `WaitTrigger`, `CoolingRecheck` |
 | Resource (`Resource/Value/`) | `ReservationAttempt` (`Reservation \| Shortage`) |

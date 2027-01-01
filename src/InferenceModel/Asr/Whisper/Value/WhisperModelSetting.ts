@@ -1,15 +1,12 @@
 import { TokenRule } from 'tiro-dsp';
 import { z } from 'zod';
-import { AsrException } from '@/Exception';
-import { ErrorMessage } from '@/Exception';
+import { AsrException, ErrorMessage } from '@/Exception';
+import { TokenRuleSetting } from './TokenRuleSetting';
 
 /**
- * WhisperModelSetting - the special-token ids and decode rules an exported
- * Whisper model must honor, read from its own files (generation_config.json
- * and added_tokens.json) instead of written from memory: small and large-v3
- * models share the ids today, but a future export may not. Also carries the
- * transcribe prompt ([sot, language, transcribe task]) WhisperTranscriber
- * primes every segment with.
+ * WhisperModelSetting - the decode rules an exported Whisper model must honor,
+ * read from its own files instead of written from memory: its token rule and
+ * the transcribe prompt priming every segment.
  */
 export class WhisperModelSetting {
     private static readonly GENERATION_CONFIG_SCHEMA = z.object({
@@ -27,13 +24,8 @@ export class WhisperModelSetting {
     private static readonly TIMESTAMP_TOKEN_PATTERN = /^<\|\d+\.\d{2}\|>$/;
 
     public constructor(
-        public readonly eosId: number,
+        public readonly tokenRule: TokenRuleSetting,
         public readonly sotId: number,
-        public readonly noTimestampsId: number,
-        public readonly timestampBeginId: number,
-        public readonly suppressTokens: readonly number[],
-        public readonly beginSuppressTokens: readonly number[],
-        public readonly maxInitialTimestampIndex: number,
         public readonly languageIdByTag: Readonly<Record<string, number>>,
         public readonly transcribeTaskId: number,
     ) {}
@@ -52,13 +44,15 @@ export class WhisperModelSetting {
         const timestampBeginId = WhisperModelSetting.timestampBeginId(added);
 
         return new WhisperModelSetting(
-            config.eos_token_id,
+            new TokenRuleSetting(
+                config.eos_token_id,
+                config.no_timestamps_token_id,
+                timestampBeginId,
+                config.max_initial_timestamp_index,
+                config.suppress_tokens,
+                config.begin_suppress_tokens,
+            ),
             config.decoder_start_token_id,
-            config.no_timestamps_token_id,
-            timestampBeginId,
-            config.suppress_tokens,
-            config.begin_suppress_tokens,
-            config.max_initial_timestamp_index,
             WhisperModelSetting.normalizeLanguageTags(config.lang_to_id),
             config.task_to_id.transcribe,
         );
@@ -81,12 +75,12 @@ export class WhisperModelSetting {
     /** The token-rule contract the native picker consumes, built from these ids and suppression lists. */
     public buildTokenRule(): TokenRule {
         return new TokenRule(
-            this.eosId,
-            this.noTimestampsId,
-            this.timestampBeginId,
-            this.maxInitialTimestampIndex,
-            this.suppressTokens,
-            this.beginSuppressTokens,
+            this.tokenRule.eosId,
+            this.tokenRule.noTimestampsId,
+            this.tokenRule.timestampBeginId,
+            this.tokenRule.maxInitialTimestampIndex,
+            this.tokenRule.suppressTokens,
+            this.tokenRule.beginSuppressTokens,
         );
     }
 
@@ -94,11 +88,17 @@ export class WhisperModelSetting {
      * ids and the timestamp region as suppression-free: a model breaking that
      * layout would silently decode wrong, so it is rejected here. */
     public validateLayout(): void {
-        const textSideIds = [this.eosId, this.noTimestampsId, ...this.suppressTokens, ...this.beginSuppressTokens];
-        const offender = textSideIds.find((tokenId) => tokenId >= this.timestampBeginId);
+        const tokenRule = this.tokenRule;
+        const textSideIds = [
+            tokenRule.eosId,
+            tokenRule.noTimestampsId,
+            ...tokenRule.suppressTokens,
+            ...tokenRule.beginSuppressTokens,
+        ];
+        const offender = textSideIds.find((tokenId) => tokenId >= tokenRule.timestampBeginId);
         if (offender !== undefined) {
             throw new AsrException(
-                `Whisper settings put token ${offender} in the timestamp region (first timestamp id ${this.timestampBeginId})`,
+                `Whisper settings put token ${offender} in the timestamp region (first timestamp id ${tokenRule.timestampBeginId})`,
             );
         }
     }
@@ -108,13 +108,8 @@ export class WhisperModelSetting {
      * may have to replay. */
     public withSuppressTokens(suppressTokens: readonly number[]): WhisperModelSetting {
         return new WhisperModelSetting(
-            this.eosId,
+            this.tokenRule.withSuppressTokens(suppressTokens),
             this.sotId,
-            this.noTimestampsId,
-            this.timestampBeginId,
-            suppressTokens,
-            this.beginSuppressTokens,
-            this.maxInitialTimestampIndex,
             this.languageIdByTag,
             this.transcribeTaskId,
         );

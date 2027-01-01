@@ -44,18 +44,6 @@ describe('QueueContent', () => {
         expect(new QueueContent(null, [makeQueued(false)]).getNbQueuedEncounters()).toBe(1);
     });
 
-    it('averages the progress over every queued encounter', () => {
-        expect(new QueueContent(makeQueued(true, StepKey.Asr), [makeQueued(false)]).getOverallRatio()).toBe(0.5);
-    });
-
-    it('averages the waiting encounters when nothing runs', () => {
-        expect(new QueueContent(null, [makeQueued(true), makeQueued(true)]).getOverallRatio()).toBe(1);
-    });
-
-    it('reads no progress on an empty queue', () => {
-        expect(QueueContent.EMPTY.getOverallRatio()).toBe(0);
-    });
-
     it('waits for a retry inside a failed pass backoff', () => {
         expect(new QueueContent(null, [], WaitReason.ProcessingFailed).isWaitingForRetry()).toBe(true);
     });

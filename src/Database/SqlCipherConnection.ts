@@ -1,11 +1,7 @@
 /**
- * SqlCipherConnection – Opens an expo-sqlite connection encrypted with SQLCipher:
- * applies the RAM-held key as the very first statement on the connection. The
- * key comes from the caller — decrypted from the keyfile after user auth, or
- * generated in RAM during onboarding (cf. docs/AUTH_GATED_BOOT.md). The
- * database file stays unreadable on disk without that key. Build-time
- * invariants (cipher active, FTS5 available) are verified on dev startups
- * only; production ships the committed, verified gradle config.
+ * SqlCipherConnection - opens an expo-sqlite connection encrypted with SQLCipher,
+ * applying the RAM-held key as its first statement. Build-time invariants are
+ * verified on dev startups only; production ships the committed gradle config.
  */
 
 import { File, Paths } from 'expo-file-system';
@@ -62,10 +58,7 @@ export class SqlCipherConnection {
         FileEraser.eraseIfPresent(`${basePath}-shm`);
     }
 
-    /**
-     * Probes encrypted page 1: a wrong key fails here with SQLITE_NOTADB instead of
-     * surfacing later as an opaque error during the ORM startup.
-     */
+    /** Probes encrypted page 1: a wrong key fails here, not later during ORM startup. */
     private static async verifyKey(database: SQLiteDatabase): Promise<void> {
         try {
             await database.getFirstAsync<{ schema_version: number }>('PRAGMA schema_version');

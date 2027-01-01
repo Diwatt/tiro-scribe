@@ -22,17 +22,16 @@ export interface ExecuTorchBackend {
 }
 
 /**
- * Adapter over the react-native-executorch JSI surface: loads compiled .pte
- * programs and executes named methods with pre-allocated outputs derived from
- * the exported schema. The native loader only accepts bare filesystem paths,
- * so file:// URIs are stripped on load. Execution is synchronous, matching the
- * native contract; loading stays async.
+ * Adapter over the react-native-executorch JSI surface: loads .pte programs
+ * and runs named methods with pre-allocated outputs derived from the exported
+ * schema. Loading is async and strips the file:// prefix the native loader
+ * rejects; execution is synchronous, matching the native contract.
  */
 export class ExecuTorchRuntime {
     public constructor(private readonly backend: ExecuTorchBackend) {}
 
     public createOutputTensors(program: ExecuTorchProgram, methodName = 'forward'): ExecuTorchTensor[] {
-        const outputs = program.outputSchema.get(methodName);
+        const outputs = program.schemas.outputSchema.get(methodName);
         if (outputs == null) {
             throw new ExecuTorchException(`ExecuTorch program '${program.path}' declares no method '${methodName}'`);
         }

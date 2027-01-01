@@ -1,7 +1,6 @@
 import type React from 'react';
-import { SectionLabel, Tag } from '@/Components';
+import { SectionLabel } from '@/Components';
 import { useLocalization } from '@/Localization';
-import { Tone } from '@/theme/Tone';
 import { ObstacleKind } from '@/ViewModel/PatientSearch/Synthesis/Value/ObstacleKind';
 import type { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
 import { StageKind } from '@/ViewModel/PatientSearch/Synthesis/Value/StageKind';
@@ -20,7 +19,7 @@ interface Props {
     onOpenModels?: () => void;
 }
 
-/** The on-demand synthesis, whatever its stage. TODO(data): the sample tag goes with AnswerSample. */
+/** The on-demand synthesis, whatever its stage. */
 export function StageSection(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const view = props.view;
@@ -28,7 +27,6 @@ export function StageSection(props: Props): React.JSX.Element {
     return (
         <>
             <SectionLabel label={LL.synthesis.section()} />
-            <Tag label={LL.sampleContent.tag()} tone={Tone.Pending} />
             {view.kind === StageKind.Launch ? (
                 <LaunchCard view={view} onLaunch={props.onLaunch} onUseSummaries={props.onUseSummaries} />
             ) : null}

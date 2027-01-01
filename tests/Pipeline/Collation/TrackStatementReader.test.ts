@@ -133,7 +133,7 @@ describe('TrackStatementReader', () => {
         ]);
 
         const tracks = await reader.readTracks(encounter.getUuid());
-        const whisperTurn = new SpeechTurn('t1', 5000, 6200, 'Bonjour le monde', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9);
+        const whisperTurn = new SpeechTurn('t1', 5000, 6200, 'Bonjour le monde', 0.9);
         const collated = Container.get(TranscriptCollator).collate(
             new CollationRequest([whisperTurn], REFERENCE, tracks, 'fr-FR'),
         );

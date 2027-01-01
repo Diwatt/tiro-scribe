@@ -4,12 +4,9 @@ import { PhoneReading } from './PhoneReading';
 import type { QueueOccupancy } from './QueueOccupancy';
 
 /**
- * DevOverlayReading - one display-ready reading for the dev overlay: the
- * pipeline activity reading, the asr segment count, the phone readings and
- * the queue counters. Every value carries its own formatting, so the pill
- * and the panel only render strings. The job and wait labels read like a
- * sentence: what is running (and since when), what the pipeline waits for
- * (and how long), what the last job cost.
+ * One display-ready reading for the dev overlay: the pipeline activity reading, the asr segment
+ * count, the phone readings and the queue counters. Every value carries its own formatting, so
+ * the pill and the panel only render strings; the job and wait labels read like a sentence.
  */
 export class DevOverlayReading {
     public constructor(
@@ -87,15 +84,15 @@ export class DevOverlayReading {
     }
 
     public getBatteryLabel(): string {
-        if (this.device.batteryLevel == null) {
-            return this.device.isCharging ? 'on charge' : '? %';
+        if (this.device.live.batteryLevel == null) {
+            return this.device.live.isCharging ? 'on charge' : '? %';
         }
 
-        return `${Math.round(this.device.batteryLevel * 100)}%${this.device.isCharging ? ' ⚡' : ''}`;
+        return `${Math.round(this.device.live.batteryLevel * 100)}%${this.device.live.isCharging ? ' ⚡' : ''}`;
     }
 
     public getThermalLabel(): string {
-        return this.device.thermalStatus ?? 'unknown';
+        return this.device.live.thermalStatus ?? 'unknown';
     }
 
     public getPaceLabel(): string | null {

@@ -16,6 +16,7 @@ import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { StepRunException } from '@/DevConsole/Exception/StepRunException';
 import { StepByStepRunner } from '@/DevConsole/StepRun/StepByStepRunner';
+import { StepSummarizer } from '@/DevConsole/StepRun/StepSummarizer';
 import type { E2eScenarioState } from '@/DevConsole/State/E2eScenarioState';
 import type { PipelineLifecycle, PipelineWorker, ProsodyMeasureKind } from '@/Pipeline';
 import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
@@ -85,15 +86,11 @@ const makeHarness = (items: QueueItem[], options: { isScenarioRunning?: boolean;
     const prosodyReadingLoader = {
         load: jest.fn(async () => ({
             rejected: [{ kind: 'pitch', value: 999, durationMs: 0 }],
-            nbExcludedTurns: 4,
+            turnCoverage: { nbExcludedTurns: 4 },
             getValue: (kind: ProsodyMeasureKind) => measureValues.get(kind) ?? null,
         })),
     };
-    const runner = new StepByStepRunner(
-        lifecycle as unknown as PipelineLifecycle,
-        worker as unknown as PipelineWorker,
-        queueItemRepository as unknown as QueueItemRepository,
-        { isRunning: () => options.isScenarioRunning ?? false } as unknown as E2eScenarioState,
+    const summarizer = new StepSummarizer(
         {
             findTranscription: jest.fn(async () => ({
                 getSpeechTurns: () => [
@@ -132,6 +129,13 @@ const makeHarness = (items: QueueItem[], options: { isScenarioRunning?: boolean;
             ),
         } as unknown as EncounterAcousticQualityRepository,
         prosodyReadingLoader as unknown as EncounterProsodyReadingLoader,
+    );
+    const runner = new StepByStepRunner(
+        lifecycle as unknown as PipelineLifecycle,
+        worker as unknown as PipelineWorker,
+        queueItemRepository as unknown as QueueItemRepository,
+        { isRunning: () => options.isScenarioRunning ?? false } as unknown as E2eScenarioState,
+        summarizer,
         logger,
     );
 

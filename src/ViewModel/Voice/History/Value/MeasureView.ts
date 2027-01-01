@@ -1,50 +1,36 @@
 import type { ProsodyMeasureKind } from '@/Pipeline';
+import type { HabitBandView } from './HabitBandView';
+import { PointTone } from './PointTone';
 import type { PointView } from './PointView';
 
 /** One measure's voice history as the screens read it: the points, the habit
- * band and the encounters that stay out of it. */
+ * band and what the measure counts. */
 export class MeasureView {
     public constructor(
         public readonly kind: ProsodyMeasureKind,
         public readonly name: string,
-        public readonly unit: string,
+        public readonly definition: string,
         public readonly points: readonly PointView[],
-        public readonly habitLow: number | null,
-        public readonly habitHigh: number | null,
-        public readonly habitRangeLabel: string | null,
-        public readonly latestLabel: string,
+        public readonly habit: HabitBandView,
         public readonly firstDateLabel: string,
         public readonly lastDateLabel: string,
     ) {}
 
-    public getExcludedPoints(): readonly PointView[] {
-        return this.points.filter((point) => point.isExcluded);
-    }
-
     /** The value the chart axis runs through: the habit band middle when known, otherwise the values middle. */
     public getAxisValue(minValue: number, maxValue: number): number {
-        if (this.habitLow !== null && this.habitHigh !== null) {
-            return (this.habitLow + this.habitHigh) / 2;
-        }
-
-        return (minValue + maxValue) / 2;
+        return this.habit.getMiddle() ?? (minValue + maxValue) / 2;
     }
 
-    public getLatestComparablePoint(): PointView | null {
-        const comparable = this.points.filter((point) => !point.isExcluded && point.value !== null);
-
-        return comparable[comparable.length - 1] ?? null;
+    /** The measured points that count, oldest first. */
+    public getComparablePoints(): readonly PointView[] {
+        return this.points.filter((point) => point.tone !== PointTone.Excluded && point.value !== null);
     }
 
     public getPlottedPoints(): readonly PointView[] {
         return this.points.filter((point) => point.value !== null);
     }
 
-    public hasChange(): boolean {
-        return this.getLatestComparablePoint()?.isOutOfHabit ?? false;
-    }
-
     public hasHabit(): boolean {
-        return this.habitLow !== null && this.habitHigh !== null;
+        return this.habit.hasBand();
     }
 }

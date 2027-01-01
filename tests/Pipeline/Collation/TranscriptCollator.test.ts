@@ -15,7 +15,7 @@ const NATIVE = 'speech-transcriber';
 const SECOND_NATIVE = 'soda';
 
 function whisperTurnOf(id: string, startTime: number, endTime: number, text: string): SpeechTurn {
-    return new SpeechTurn(id, startTime, endTime, text, SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9);
+    return new SpeechTurn(id, startTime, endTime, text, 0.9);
 }
 
 function nativeWordOf(text: string, startMs: number, endMs: number, confidence: number = 0): SpeechWord {
@@ -56,7 +56,7 @@ describe('TranscriptCollator', () => {
         const turn = collated.turns[0] as CollatedTranscript['turns'][number];
 
         expect(turn.getAgreement()).toBe(TurnAgreement.Agreed);
-        expect(turn.text).toBe('Bonjour le monde');
+        expect(turn.reference.text).toBe('Bonjour le monde');
         expect(turn.words).toHaveLength(3);
         expect(turn.words[0]?.sourceId).toBe(NATIVE);
         expect(turn.words[0]?.startMs).toBe(0);
@@ -228,7 +228,7 @@ describe('TranscriptCollator', () => {
 
         const collated = Container.get(TranscriptCollator).collate(requestOf(whisper, [trackOf(NATIVE, native)]));
 
-        expect(collated.turns.map((turn) => turn.id)).toEqual(['early', 'late']);
+        expect(collated.turns.map((turn) => turn.reference.id)).toEqual(['early', 'late']);
         expect(collated.turns[0]?.words[0]?.startMs).toBe(0);
         expect(collated.getCount(TurnAgreement.Agreed)).toBe(2);
     });
@@ -290,7 +290,7 @@ describe('TranscriptCollator', () => {
         const collated = Container.get(TranscriptCollator).collate(requestOf(whisper, [trackOf(NATIVE, native)]));
 
         expect(collated.turns).toHaveLength(3);
-        expect(collated.turns.map((turn) => turn.text)).toEqual(whisper.map((turn) => turn.text));
+        expect(collated.turns.map((turn) => turn.reference.text)).toEqual(whisper.map((turn) => turn.text));
         expect(collated.getCount(TurnAgreement.Agreed)).toBe(0);
         expect(collated.getCount(TurnAgreement.Divergent)).toBe(3);
         expect(collated.turns[0]?.signals[0]?.coverage).toBeCloseTo(4 / 8, 5);

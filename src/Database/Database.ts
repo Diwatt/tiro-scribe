@@ -26,10 +26,8 @@ export class Database {
 
     private static instance: Database | null = null;
     private static databaseKey: string | null = null;
-    /** The in-flight boot, shared by every concurrent caller: two unlocks or a
-     * foreground resume racing the first one must never open a second ORM on
-     * the same database (two migrations on one connection interleave their
-     * transactions, and the loser leaks its connection). */
+    /** The in-flight boot shared by every concurrent caller: never a second ORM on
+     * the same database (interleaved migrations, leaked connection). */
     private static initialization: Promise<Database> | null = null;
     /** The root em, set before the migrations run: the write queue forks it
      * while the singleton itself is still being built. */
@@ -37,12 +35,8 @@ export class Database {
 
     private constructor(private readonly orm: InstanceType<typeof MikroORM>) {}
 
-    /**
-     * Idempotent. The caller supplies the entity list (production: ENTITY_CLASSES from
-     * @/Entity) and the RAM-held dbKey (decrypted from the keyfile or created at
-     * onboarding). A custom dialect (test injection, e.g. SqlJsDialect) bypasses the
-     * SQLCipher open path — production always goes through SqlCipherConnection.
-     */
+    /** Idempotent. Opens with the caller's entity list and RAM-held key; a custom
+     * dialect bypasses the SQLCipher path. */
     public static async initialize(options: {
         dialect?: Dialect;
         entities: Options['entities'];

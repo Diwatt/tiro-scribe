@@ -2,11 +2,9 @@ import type { ChatMessage, ChatPreprocessor } from 'react-native-executorch/llm'
 
 /**
  * LlmChatTemplate - the bundle's chat template wrapped around its preprocessor:
- * it renders one conversation into the exact prompt an instruct model expects.
- * A step that needs a system instruction (the session summary) renders the
- * system turn before the user turn; the templates that key their thinking
- * marker on the option (`<|think|>` for Gemma 4) only emit it when thinking is
- * enabled.
+ * it renders one conversation into the exact prompt an instruct model expects,
+ * with a system turn when the step needs one. Templates keying their thinking
+ * marker on the option only emit it when thinking is enabled.
  */
 export class LlmChatTemplate {
     public constructor(private readonly preprocessor: ChatPreprocessor) {}

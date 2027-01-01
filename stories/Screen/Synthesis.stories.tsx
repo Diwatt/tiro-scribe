@@ -32,7 +32,7 @@ export const Progress = storyOf(new ProgressView(synthesis.writing(), synthesis.
 
 export const Answer = storyOf(
     new AnswerView(
-        [new AnswerSentence(synthesis.sampleSentence(), 1)],
+        [new AnswerSentence('Le patient a parlé de son sommeil.', 1)],
         [new SourceView(1, '4 nov.', '02:14', 'enc-1', 134_000)],
     ),
 );

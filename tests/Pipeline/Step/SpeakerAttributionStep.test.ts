@@ -9,6 +9,8 @@
 
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Transcription } from '@/Entity/Transcription';
 import type { AppLogger } from '@/Core/AppLogger';
@@ -44,8 +46,8 @@ const makeTranscription = (): Transcription =>
         modelName: 'asr-whisper-large-v3-turbo-int8',
         modelVersion: '8da8w-v2',
         speechTurns: [
-            new SpeechTurn('turn-1', 0, 800, 'first', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9, 'fr', null, 0),
-            new SpeechTurn('turn-2', 1200, 2500, 'second', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.8, 'fr', null, 1),
+            new SpeechTurn('turn-1', 0, 800, 'first', 0.9, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 0)),
+            new SpeechTurn('turn-2', 1200, 2500, 'second', 0.8, SpeakerAttribution.UNATTRIBUTED, new AsrOrigin('fr', 1)),
         ],
     });
 

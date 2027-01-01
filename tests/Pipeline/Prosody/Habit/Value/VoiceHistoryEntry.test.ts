@@ -3,9 +3,14 @@ import utc from 'dayjs/plugin/utc';
 import {
     EncounterComparabilityIssue,
     EncounterProsodyMeasurement,
+    EncounterTimeline,
+    MeasureProvenance,
+    ProsodyAggregate,
     ProsodyMeasureKind,
     ProsodyStep,
     ProsodyTrack,
+    ProsodyTrackSet,
+    TurnCoverage,
     VoiceHistoryEntry,
 } from '@/Pipeline';
 
@@ -15,22 +20,13 @@ const TRACK = new ProsodyTrack([], 0, 1);
 
 const readingOf = (values: ReadonlyMap<ProsodyMeasureKind, number>): EncounterProsodyMeasurement =>
     new EncounterProsodyMeasurement(
-        values,
+        new ProsodyAggregate(values, null),
         [],
-        300_000,
-        20,
-        20,
-        0,
+        new EncounterTimeline(600_000, 300_000),
+        new TurnCoverage(20, 20, 0, true),
+        new MeasureProvenance(ProsodyStep.DSP_VERSION, '1.0.0', 20, 'Pixel 10a'),
+        new ProsodyTrackSet(TRACK, TRACK, TRACK),
         null,
-        true,
-        ProsodyStep.DSP_VERSION,
-        '1.0.0',
-        TRACK,
-        TRACK,
-        TRACK,
-        600_000,
-        20,
-        'Pixel 10a',
     );
 
 describe('VoiceHistoryEntry', () => {

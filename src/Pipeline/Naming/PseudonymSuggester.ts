@@ -4,6 +4,7 @@ import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
 import { type LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel';
 import { SystemDeviceStateReader } from '../DeviceState/SystemDeviceStateReader';
+import { LlmProbe, LlmProbePhase } from '../ModelLoading/LlmProbe';
 import { ModelCache } from '../ModelLoading/ModelCache';
 import { StepDemand } from '../Throttle/Value/StepDemand';
 import { PseudonymPrompt } from './PseudonymPrompt';
@@ -19,13 +20,10 @@ export class PseudonymSuggester {
     public static readonly RESERVATION_OWNER = 'pseudonym-suggester';
     public static readonly LLM_ESTIMATED_RAM_BYTES = 2_900_000_000;
     public static readonly MAX_NAMES = 3;
-    public static readonly MAX_NEW_TOKENS = 160;
+    public static readonly MAX_NEW_TOKENS = 200;
     public static readonly TEMPERATURE = 0.8;
     public static readonly TOP_P = 0.95;
     public static readonly TOP_K = 64;
-    private static readonly BULLET_MARKERS = '–—•*-';
-    private static readonly ENUMERATION_MARKERS = '.)';
-    private static readonly DIGITS = '0123456789';
 
     public constructor(
         private readonly modelConfigResolver: ModelConfigResolver,
@@ -33,6 +31,7 @@ export class PseudonymSuggester {
         private readonly deviceStateReader: SystemDeviceStateReader,
         private readonly prompt: PseudonymPrompt,
         private readonly checker: SymbolicNameChecker,
+        private readonly probe: LlmProbe,
         private readonly logger: AppLogger,
     ) {}
 
@@ -122,31 +121,6 @@ export class PseudonymSuggester {
         };
     }
 
-    private static getLeadingDigitCount(text: string): number {
-        let count = 0;
-        while (count < text.length && PseudonymSuggester.DIGITS.includes(text.charAt(count))) {
-            count += 1;
-        }
-
-        return count;
-    }
-
-    private static stripListMarker(line: string): string {
-        const text = line.trim();
-        if (text === '') {
-            return '';
-        }
-        if (PseudonymSuggester.BULLET_MARKERS.includes(text.charAt(0))) {
-            return text.slice(1).trimStart();
-        }
-        const digits = PseudonymSuggester.getLeadingDigitCount(text);
-        if (digits > 0 && PseudonymSuggester.ENUMERATION_MARKERS.includes(text.charAt(digits))) {
-            return text.slice(digits + 1).trimStart();
-        }
-
-        return text;
-    }
-
     private async generate(runner: LlmRunner, summaryText: string, languageTag: string): Promise<string> {
         const tokens: string[] = [];
         const stats = await runner.generatePrompt(
@@ -157,6 +131,7 @@ export class PseudonymSuggester {
                 tokens.push(token);
             },
         );
+        this.probe.logGeneration(LlmProbePhase.Pseudonym, stats, PseudonymSuggester.MAX_NEW_TOKENS);
         this.logger.debug('[PseudonymSuggester] llm call', {
             promptTokens: stats.prefill.numTokens,
             outputTokens: stats.numTokens,
@@ -166,8 +141,8 @@ export class PseudonymSuggester {
         return tokens.join('').trim();
     }
 
-    /** The reply's lines, stripped of list markers, filtered and deduplicated:
-     * the first three valid images stay, one or two are kept as they come. */
+    /** The reply's lines, trimmed then validated and deduplicated: the first
+     * three valid images stay, one or two are kept as they come. */
     private parseNames(reply: string, summaryText: string, languageTag: string): readonly string[] {
         if (reply === '') {
             return [];
@@ -178,7 +153,7 @@ export class PseudonymSuggester {
             if (names.length === PseudonymSuggester.MAX_NAMES) {
                 break;
             }
-            const name = PseudonymSuggester.stripListMarker(line);
+            const name = line.trim();
             if (!this.checker.isSymbolic(name, properNouns, languageTag)) {
                 continue;
             }
@@ -201,6 +176,7 @@ Container.register(
             Container.get(SystemDeviceStateReader),
             Container.get(PseudonymPrompt),
             Container.get(SymbolicNameChecker),
+            Container.get(LlmProbe),
             Container.get(AppLogger),
         ),
 );

@@ -1,13 +1,10 @@
 import { Container } from '@/Core/Container';
 
 /**
- * PcmSampleConverter – Converts 16-bit PCM sample formats.
- * Single responsibility: sample format math (int16 <-> float32, channel mixing).
- * Stateless; the class owns the 16-bit PCM constants.
- *
- * Encoder audio contract: ASR encoders (Whisper) receive
- * float32 samples in [-1, 1], produced as int16 / 32768. This class is the
- * single place that performs that conversion — never rescale samples elsewhere.
+ * PcmSampleConverter - stateless 16-bit PCM sample math (int16 <-> float32,
+ * channel mixing) and the PCM constants. Encoder audio contract: ASR encoders
+ * receive float32 samples in [-1, 1], produced as int16 / 32768, and this class
+ * is the single place that converts - never rescale samples elsewhere.
  */
 export class PcmSampleConverter {
     public static readonly BYTES_PER_SAMPLE = 2;

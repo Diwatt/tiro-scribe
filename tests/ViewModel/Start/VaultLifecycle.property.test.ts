@@ -18,6 +18,8 @@ import { EncryptedDatabaseKey } from '@/Security/EncryptedDatabaseKey';
 import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import type { DocumentExporter } from '@/ViewModel/Encounter/Export/DocumentExporter';
 import { AppStartup, StartupState } from '@/ViewModel/Start/AppStartup';
+import { ColdBootCollection } from '@/ViewModel/Start/Value/ColdBootCollection';
+import { SessionEntry } from '@/ViewModel/Start/Value/SessionEntry';
 import type { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryState';
 import { VaultFileState, VaultFileStore } from '@/ViewModel/Start/VaultFileStore';
 
@@ -278,15 +280,19 @@ class VaultWorld {
         return new AppStartup(
             StartupState.Booting,
             this.activityStatus,
-            { isCompatible: (): boolean => true } as unknown as DeviceCompatibilityVerifier,
             { download: (): never => { throw new Error('the speaker download is never reached'); } } as unknown as Downloader,
-            async (): Promise<TherapistAccessStatus> => TherapistAccessStatus.Active,
             this.localization,
             this.logger,
-            (): void => undefined,
-            orphanVaultReset as unknown as VaultRecoveryState,
-            store,
-            { sweepCache: (): void => undefined } as unknown as DocumentExporter,
+            new ColdBootCollection(
+                { isCompatible: (): boolean => true } as unknown as DeviceCompatibilityVerifier,
+                store,
+                orphanVaultReset as unknown as VaultRecoveryState,
+                { sweepCache: (): void => undefined } as unknown as DocumentExporter,
+            ),
+            new SessionEntry(
+                async (): Promise<TherapistAccessStatus> => TherapistAccessStatus.Active,
+                (): void => undefined,
+            ),
         );
     }
 

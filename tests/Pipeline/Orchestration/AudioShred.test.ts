@@ -24,6 +24,7 @@ import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { PipelineWorker } from '@/Pipeline/Orchestration/PipelineWorker';
 import { StepGraph } from '@/Pipeline/Orchestration/StepGraph';
 import { StepQueue } from '@/Pipeline/Orchestration/StepQueue';
+import { EncounterStorage } from '@/Pipeline/Orchestration/Value/EncounterStorage';
 import { ProcessingProfile } from '@/Pipeline/Orchestration/Value/ProcessingProfile';
 import { AbandonedAudioDestroyer } from '@/Pipeline/Recording/AbandonedAudioDestroyer';
 import { AudioDestroyer } from '@/Pipeline/Recording/AudioDestroyer';
@@ -106,12 +107,10 @@ describe('Audio shred at pass end', () => {
 
         return new PipelineWorker(
             graph,
-            queueItemRepository,
-            encounterRepository,
+            new EncounterStorage(queueItemRepository, encounterRepository, audioDestroyer),
             throttleParts.stepJobThrottler,
             clock,
             logger,
-            audioDestroyer,
         );
     };
 

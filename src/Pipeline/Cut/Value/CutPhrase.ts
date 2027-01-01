@@ -3,11 +3,9 @@ import type { AudioSegment } from './AudioSegment';
 
 /**
  * CutPhrase - the audio handed to a single ASR run: one contiguous slice of
- * the stream of up to 30 s (the frozen ASR segment), internal short silences
- * included. Its AudioSegments carry the stream bounds the diarization replay
- * embeds per voice job. voicedMs is the speech the VAD actually heard inside
- * the slice (frames at or above the silence threshold), padding excluded -
- * the reliability gate of the diarization split.
+ * the stream (internal short silences included). Its AudioSegments carry the
+ * stream bounds the diarization replay embeds. voicedMs is the speech the VAD
+ * heard inside the slice: the reliability gate of the diarization split.
  */
 export class CutPhrase {
     private constructor(

@@ -27,8 +27,11 @@ import { AppConfig } from '@/Core/AppConfig';
 import { AppLogger } from '@/Core/AppLogger';
 import { DeviceLogLocation } from '@/Core/DeviceLogLocation';
 import { TiroScribeException } from '@/Exception';
+import { SegmentPlace } from '@/Pipeline/Step/Value/SegmentPlace';
+import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
 import { AsrSegmentTuningEvent } from '@/Pipeline/TuningLog/Value/AsrSegmentTuningEvent';
 import { BootTuningEvent } from '@/Pipeline/TuningLog/Value/BootTuningEvent';
+import { PostJobDeviceReading } from '@/Pipeline/TuningLog/Value/PostJobDeviceReading';
 
 const APP_LOG_PATH = '/documents/logs/app.log';
 
@@ -71,7 +74,12 @@ describe('AppLogger tuning channel', () => {
 
         logger.getChannel(AppLogger.TUNING_CHANNEL).logEvent(new BootTuningEvent('iPad8,10', 'iPadOS', '27.2.1', 5976, false, null));
         logger.getChannel(AppLogger.TUNING_CHANNEL).logEvent(
-            new AsrSegmentTuningEvent('enc-1', 3, true, 20_000, 18_000, 0.9, false, 'nominal', null, false, true, 0.9, 3000, 0.1, 0),
+            new AsrSegmentTuningEvent(
+                new StepJobTiming('enc-1', new SegmentPlace(3, 4, true, false), 20_000, 18_000, 0.9),
+                new PostJobDeviceReading('nominal', null, false, true, 0.9, 3000),
+                0.1,
+                0,
+            ),
         );
         const lines = parseLines(await waitForLines(tuningLogFile, 2));
 

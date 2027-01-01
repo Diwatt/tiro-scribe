@@ -1,0 +1,22 @@
+id: max-parameters
+snapshots:
+  "class Pace { public constructor(public readonly a: number, public readonly b: number, public readonly c: number, public readonly d: number, public readonly e: number, public readonly f: number, public readonly g: number, public readonly h: number) {} }":
+    labels:
+    - source: "(public readonly a: number, public readonly b: number, public readonly c: number, public readonly d: number, public readonly e: number, public readonly f: number, public readonly g: number, public readonly h: number)"
+      style: primary
+      start: 31
+      end: 247
+    - source: "public readonly h: number"
+      style: secondary
+      start: 221
+      end: 246
+  "class Pace { public getLevel(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h?: number): number { return 0; } }":
+    labels:
+    - source: "(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h?: number)"
+      style: primary
+      start: 28
+      end: 117
+    - source: "h?: number"
+      style: secondary
+      start: 106
+      end: 116

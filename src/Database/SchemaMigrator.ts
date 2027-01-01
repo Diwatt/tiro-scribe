@@ -3,14 +3,10 @@ import type { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import type { SchemaMigration } from './SchemaMigration';
 
 /**
- * SchemaMigrator - the versioned migrations runner, ahead of the additive
- * schema.update(): applies every migration above the schema version stored in
- * PRAGMA user_version, in order, each as one exclusive write-queue unit whose
- * transaction also bumps user_version — a killed boot either keeps the
- * migration applied with its version stored, or the old rows with the old
- * version. Re-running a satisfied database applies nothing. The queue unit
- * keeps the segment exclusive: no foreign write can join the transaction and
- * be destroyed by its rollback.
+ * SchemaMigrator - runs the versioned migrations ahead of the additive
+ * schema.update(), in order, each as one exclusive write-queue unit whose
+ * transaction also bumps PRAGMA user_version: a killed boot keeps either the
+ * migrated rows with their version, or the old rows with the old version.
  */
 export class SchemaMigrator {
     public constructor(

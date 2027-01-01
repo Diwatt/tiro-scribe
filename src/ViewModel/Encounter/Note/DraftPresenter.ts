@@ -6,7 +6,7 @@ import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { DraftView } from './Value/DraftView';
 import type { LoadedDraft } from './Value/LoadedDraft';
 
-/** DraftPresenter - the wording around the notes; it never claims a text is saved when it is not. */
+/** DraftPresenter - the wording around the notes and the comparison offered with them. */
 export class DraftPresenter {
     public constructor(
         private readonly localization: Localization,
@@ -25,15 +25,8 @@ export class DraftPresenter {
         return `${patientName} · ${this.headingFormatter.getTitle(loaded.encounter.getCreatedAt())}`;
     }
 
-    public getView(loaded: LoadedDraft, isPersisted: boolean): DraftView {
-        const encounterNote = this.localization.getLL().encounterNote;
-
-        return new DraftView(
-            this.getSubtitle(loaded),
-            isPersisted ? encounterNote.saved() : encounterNote.notSaved(),
-            isPersisted ? encounterNote.footnote() : encounterNote.footnoteSample(),
-            !isPersisted && this.sampleContent.isShown(),
-        );
+    public getView(loaded: LoadedDraft): DraftView {
+        return new DraftView(this.getSubtitle(loaded), this.sampleContent.isShown());
     }
 }
 

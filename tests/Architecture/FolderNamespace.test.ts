@@ -3,16 +3,19 @@ import { posix } from 'node:path';
 
 /**
  * Folder namespace – a class does not repeat one of its enclosing folders:
- * the folder is the namespace, the class names what it does. A handful of
- * legacy names still do: they are listed as exceptions and may only shrink.
- * Fixing an exception fails the check until it is removed from the list; a
- * new folder repetition fails it right away.
+ * the folder is the namespace, the class names what it does. The folder's own
+ * family is the exception: `<Folder>State`, `Loader`, `Presenter`, `View` and
+ * `Screen` name its main classes, never a second copy of the namespace. Legacy
+ * repetitions are listed as exceptions and may only shrink: fixing one fails
+ * the check until it is removed from the list, a new one fails right away.
  */
 
 const SOURCE_ROOT = 'src';
 const IGNORED_DIRECTORIES = new Set(['src/Api/generated', 'src/DevConsole']);
 /** `Value/` collects its parent's values: it is not a namespace. */
 const TRANSPARENT_FOLDERS = new Set(['Value']);
+/** The roles a folder gives to its own main classes: `NoteState`, `NoteScreen`… */
+const FAMILY_SUFFIXES = ['State', 'Loader', 'Presenter', 'View', 'Screen'];
 const CLASS_DECLARATION = /^export\s+(?:abstract\s+)?class\s+([A-Z][A-Za-z0-9_]*)/gm;
 
 /** Current folder repetitions, as `file -> folder`. Shrink this list, never grow it. */
@@ -129,12 +132,7 @@ const NAMESPACE_EXCEPTIONS: readonly string[] = [
     'src/Search/Value/SearchTermCount.ts -> Search',
     'src/ViewModel/Activity/ActivityBarState.ts -> Activity',
     'src/ViewModel/Device/DeviceMonitor.ts -> Device',
-    'src/ViewModel/Encounter/Analysis/AnalysisLoader.ts -> Analysis',
-    'src/ViewModel/Encounter/Analysis/AnalysisPresenter.ts -> Analysis',
-    'src/ViewModel/Encounter/Analysis/AnalysisState.ts -> Analysis',
     'src/ViewModel/Encounter/Analysis/Value/AnalysisConfirmation.ts -> Analysis',
-    'src/ViewModel/Encounter/Analysis/Value/AnalysisView.ts -> Analysis',
-    'src/ViewModel/Encounter/Export/ExportState.ts -> Export',
     'src/ViewModel/Encounter/Export/Value/ExportRequest.ts -> Export',
     'src/ViewModel/Encounter/List/EncounterListState.ts -> Encounter',
     'src/ViewModel/Encounter/List/EncounterPreviewFormatter.ts -> Encounter',
@@ -160,8 +158,6 @@ const NAMESPACE_EXCEPTIONS: readonly string[] = [
     'src/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter.ts -> Voice',
     'src/ViewModel/Home/HomeFormatter.ts -> Home',
     'src/ViewModel/Home/HomePatientCardLoader.ts -> Home',
-    'src/ViewModel/Home/HomePresenter.ts -> Home',
-    'src/ViewModel/Home/HomeState.ts -> Home',
     'src/ViewModel/Home/Value/HomePatientCard.ts -> Home',
     'src/ViewModel/Home/Value/HomeScreenView.ts -> Home',
     'src/ViewModel/Model/ModelInstallState.ts -> Model',
@@ -169,43 +165,28 @@ const NAMESPACE_EXCEPTIONS: readonly string[] = [
     'src/ViewModel/Model/Value/ModelRow.ts -> Model',
     'src/ViewModel/Model/Value/ModelStorageRow.ts -> Model',
     'src/ViewModel/Onboarding/OnboardingSchema.ts -> Onboarding',
-    'src/ViewModel/Onboarding/OnboardingState.ts -> Onboarding',
     'src/ViewModel/Patient/List/PatientListState.ts -> Patient',
     'src/ViewModel/Patient/Sheet/PatientSheetLoader.ts -> Patient',
     'src/ViewModel/Patient/Sheet/PatientSheetPresenter.ts -> Patient',
     'src/ViewModel/Patient/Sheet/PatientSheetState.ts -> Patient',
     'src/ViewModel/Patient/Sheet/Value/PatientSheetView.ts -> Patient',
     'src/ViewModel/Patient/Value/PatientRowView.ts -> Patient',
-    'src/ViewModel/PatientSearch/PatientSearchLoader.ts -> PatientSearch',
-    'src/ViewModel/PatientSearch/PatientSearchPresenter.ts -> PatientSearch',
-    'src/ViewModel/PatientSearch/PatientSearchState.ts -> PatientSearch',
     'src/ViewModel/PatientSearch/Value/PatientSearchScreenView.ts -> PatientSearch',
     'src/ViewModel/Queue/QueueFormatter.ts -> Queue',
     'src/ViewModel/Queue/QueueScreenPresenter.ts -> Queue',
     'src/ViewModel/Queue/QueueScreenState.ts -> Queue',
-    'src/ViewModel/Queue/QueueState.ts -> Queue',
     'src/ViewModel/Queue/Value/QueueBannerView.ts -> Queue',
     'src/ViewModel/Queue/Value/QueueContent.ts -> Queue',
     'src/ViewModel/Queue/Value/QueueScreenView.ts -> Queue',
-    'src/ViewModel/Scenario/ScenarioPresenter.ts -> Scenario',
-    'src/ViewModel/Scenario/ScenarioState.ts -> Scenario',
     'src/ViewModel/Scenario/Value/ScenarioGuestView.ts -> Scenario',
     'src/ViewModel/Scenario/Value/ScenarioPackView.ts -> Scenario',
     'src/ViewModel/Scenario/Value/ScenarioProgressView.ts -> Scenario',
     'src/ViewModel/Scenario/Value/ScenarioTherapistView.ts -> Scenario',
-    'src/ViewModel/ScreenLoad/ScreenLoadState.ts -> ScreenLoad',
     'src/ViewModel/Settings/SettingsFormatter.ts -> Settings',
-    'src/ViewModel/Settings/SettingsPresenter.ts -> Settings',
-    'src/ViewModel/Settings/SettingsState.ts -> Settings',
     'src/ViewModel/Settings/SettingsVoicePresenter.ts -> Settings',
     'src/ViewModel/Settings/SettingsVoiceState.ts -> Settings',
-    'src/ViewModel/Start/KitRecovery/KitRecoveryPresenter.ts -> KitRecovery',
-    'src/ViewModel/Start/KitRecovery/KitRecoveryState.ts -> KitRecovery',
     'src/ViewModel/Start/Unlock/UnlockActionFormatter.ts -> Unlock',
-    'src/ViewModel/Start/Unlock/UnlockPresenter.ts -> Unlock',
-    'src/ViewModel/Start/Unlock/UnlockState.ts -> Unlock',
     'src/ViewModel/Start/Unlock/Value/UnlockActionView.ts -> Unlock',
-    'src/ViewModel/Start/Unlock/Value/UnlockView.ts -> Unlock',
     'src/ViewModel/Voice/History/Value/VoiceHistoryView.ts -> Voice',
     'src/ViewModel/Voice/History/VoiceHistoryPresenter.ts -> Voice',
     'src/ViewModel/Voice/History/VoiceHistoryScreenLoader.ts -> Voice',
@@ -250,13 +231,17 @@ const namespaceFoldersOf = (path: string): string[] =>
 const startsWithFolder = (className: string, folder: string): boolean =>
     className.startsWith(folder) && !/^[a-z]/.test(className.slice(folder.length));
 
+/** True for the folder's own main classes: `<Folder>` followed by one role suffix. */
+const isFamilyOf = (className: string, folder: string): boolean =>
+    FAMILY_SUFFIXES.some((suffix) => className === `${folder}${suffix}`);
+
 const findViolations = (files: readonly FileStat[]): string[] => {
     const violations = new Set<string>();
     for (const file of files) {
         const folders = namespaceFoldersOf(file.path);
         for (const match of file.content.matchAll(CLASS_DECLARATION)) {
             for (const folder of folders) {
-                if (startsWithFolder(match[1], folder)) {
+                if (startsWithFolder(match[1], folder) && !isFamilyOf(match[1], folder)) {
                     violations.add(`${file.path} -> ${folder}`);
                 }
             }
@@ -282,9 +267,17 @@ const VIOLATION_SAMPLES: readonly FileStat[] = [
         path: 'src/Scenario/ScenarioPack.ts',
         content: 'export abstract class ScenarioPack {}\n',
     },
+    {
+        path: 'src/ViewModel/Note/NoteStateMachine.ts',
+        content: 'export class NoteStateMachine {}\n',
+    },
 ];
 
 const CLEAN_SAMPLES: readonly FileStat[] = [
+    {
+        path: 'src/ViewModel/Note/NoteState.ts',
+        content: 'export class NoteState {}\n',
+    },
     {
         path: 'src/ViewModel/Settings/Value/SecurityView.ts',
         content: 'export class SecurityView {}\n',
@@ -308,11 +301,12 @@ describe(findViolations, () => {
         expect(findViolations(VIOLATION_SAMPLES)).toEqual([
             'src/Scenario/ScenarioPack.ts -> Scenario',
             'src/ViewModel/Encounter/Sheet/Value/EncounterHeadingView.ts -> Encounter',
+            'src/ViewModel/Note/NoteStateMachine.ts -> Note',
             'src/ViewModel/Settings/Value/SettingsSecurityView.ts -> Settings',
         ]);
     });
 
-    it('keeps classes whose folder name only appears inside the name or in a string', () => {
+    it('keeps the folder family, whose folder name only appears inside the name or in a string', () => {
         expect(findViolations(CLEAN_SAMPLES)).toEqual([]);
     });
 

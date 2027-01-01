@@ -5,7 +5,6 @@ import { AppRouter } from '@/Core/AppRouter';
 import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
 import { RoutePath } from '@/Navigation';
-import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
 import { DraftLoader } from './DraftLoader';
@@ -27,7 +26,6 @@ export class DraftState {
         private readonly store: DraftStore,
         private readonly appRouter: AppRouter,
         private readonly logger: AppLogger,
-        private readonly sampleContent: SampleContent,
     ) {
         this.view$ = this.loadState.load$;
     }
@@ -42,12 +40,14 @@ export class DraftState {
             this.loadState.showLoading();
         }
         this.encounterUuid = encounterUuid;
-        this.text$.set(this.store.getText(encounterUuid));
         try {
             const loaded = await this.loader.load(encounterUuid);
-            if (this.encounterUuid === encounterUuid) {
-                this.loadState.showReady(this.presenter.getView(loaded, this.store.isPersisted()));
+            const text = await this.store.getText(encounterUuid);
+            if (this.encounterUuid !== encounterUuid) {
+                return;
             }
+            this.text$.set(text);
+            this.loadState.showReady(this.presenter.getView(loaded));
         } catch (error: unknown) {
             this.logger.error('[DraftState] load failed', {
                 uuid: encounterUuid,
@@ -60,7 +60,7 @@ export class DraftState {
     }
 
     public openComparison(): void {
-        if (this.encounterUuid === null || this.text$.get().trim() === '' || !this.sampleContent.isShown()) {
+        if (this.encounterUuid === null || this.text$.get().trim() === '') {
             return;
         }
         this.appRouter.open(RoutePath.NOTE_COMPARISON, { encounterUuid: this.encounterUuid });
@@ -73,11 +73,23 @@ export class DraftState {
     }
 
     public setText(text: string): void {
-        if (this.encounterUuid === null) {
+        const encounterUuid = this.encounterUuid;
+        if (encounterUuid === null) {
             return;
         }
         this.text$.set(text);
-        this.store.setText(this.encounterUuid, text);
+        void this.saveText(encounterUuid, text);
+    }
+
+    private async saveText(encounterUuid: string, text: string): Promise<void> {
+        try {
+            await this.store.setText(encounterUuid, text);
+        } catch (error: unknown) {
+            this.logger.error('[DraftState] save failed', {
+                uuid: encounterUuid,
+                message: ErrorMessage.describe(error),
+            });
+        }
     }
 }
 
@@ -90,6 +102,5 @@ Container.register(
             Container.get(DraftStore),
             Container.get(AppRouter),
             Container.get(AppLogger),
-            Container.get(SampleContent),
         ),
 );

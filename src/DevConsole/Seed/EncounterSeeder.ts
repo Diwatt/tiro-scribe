@@ -13,11 +13,9 @@ import { FixtureException } from '../Exception/FixtureException';
 import { SeededEncounter } from '../Value/SeededEncounter';
 
 /**
- * Inserts an encounter for an encrypted .dat file: Encounter (ToProcess) and the VAD QueueItem that starts
- * the step queue. The pipeline then processes it like a recorded session; the diarization pass
- * creates or attaches the Patient (no placeholder row: a patient is born from a measured biocode).
- * The whole step graph is queued too: the VAD item alone completes the encounter, which would
- * destroy the audio before any transcription ran.
+ * Inserts an encounter for an encrypted .dat file: the ToProcess Encounter and the VAD QueueItem,
+ * plus the whole step graph, since the VAD item alone would complete the encounter and destroy the
+ * audio before any transcription ran. Diarization attaches the Patient, never a placeholder.
  */
 export class EncounterSeeder {
     public constructor(

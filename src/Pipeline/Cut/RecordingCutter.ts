@@ -7,14 +7,10 @@ import type { CutPhrase } from './Value/CutPhrase';
 import type { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
 
 /**
- * RecordingCutter - the shared cut path of every pass: opens the encrypted
- * recording, decrypts and converts chunks, frames them into VAD segments and
- * hands out each CutPhrase the AudioCutter closes. Two lifecycles over the
- * same stack: cutAll() is the one-shot generator of the live passes (always
- * closed, even when the consumer stops early), open() is the open cut of
- * the background pass (ResumableRecordingCutter, held across jobs, closed by its owner).
- * The caller owns the PipelineStopwatch it passes in (decrypt, convert, vad and
- * cut are tracked here; pass a throwaway instance when not tracked).
+ * RecordingCutter - the shared cut path: decrypts and frames the encrypted
+ * recording and hands out each CutPhrase. cutAll() is the always-closed
+ * one-shot generator; open() is the cut held across jobs. The caller owns the
+ * PipelineStopwatch it passes in (throwaway instance when not tracked).
  */
 export class RecordingCutter {
     public constructor(

@@ -1,10 +1,8 @@
 /**
- * Event - one kind of announced occurrence with its listener list: listeners
- * subscribe and every listener subscribed when an emission started receives
- * the payload - unsubscribing during an emission spares only the next ones.
- * The event owns no state but its listeners: the announcement model every
- * feed and the lifecycle share, instead of a listener set rewritten by hand
- * in each of them.
+ * Event - one announced occurrence kind with its listener list: every listener
+ * subscribed when an emission started receives the payload, so unsubscribing
+ * during an emission spares only the next ones. It owns no state but its
+ * listeners: the announcement model feeds and the lifecycle share.
  */
 export class Event<TPayload = void> {
     private readonly listeners = new Set<(payload: TPayload) => void>();

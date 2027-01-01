@@ -32,7 +32,7 @@ export class PatientHabitHistoryLoader {
         const candidates = await this.encounterRepository.findComparableHistory(
             patientId,
             encounter.getCreatedAt(),
-            currentReading.deviceModel,
+            currentReading.provenance.deviceModel,
             EncounterComparability.MIN_SIGNAL_TO_NOISE_DB,
         );
         const comparableReadings: EncounterProsodyMeasurement[] = [];

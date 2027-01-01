@@ -9,9 +9,7 @@ import { CollationRequest } from './Value/CollationRequest';
 /**
  * EncounterCollator - one encounter's collation read from what the pipeline
  * already persisted: the attributed reference turns and the native track
- * statements. The pass is pure and local, so it needs neither a step nor a
- * table; the delta the arbitration prompt appends stays one
- * CollationDeltaFormatter call away.
+ * statements. The pass is pure and local, so it needs neither a step nor a table.
  */
 export class EncounterCollator {
     public constructor(

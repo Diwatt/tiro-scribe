@@ -8,14 +8,9 @@ import { StepGraph } from '../Orchestration/StepGraph';
 
 /**
  * AudioDestroyer - shreds the encrypted audio once every step that reads the
- * recording completed (StepGraph.isAudioConsumed): the LLM summary and
- * any other non-audio step never hold the release. A waiting, running or failed audio
- * pass keeps the file, because a retry may still re-read it. The stored paths
- * stay untouched (the encounter sheet and the statistics never re-read them, and a later
- * replay of the graph fails explicitly on the missing file instead of silently
- * rewriting). The encounter status is not touched here: the worker moves it to
- * its terminal value once the whole pipeline completed. One failed shred is
- * logged, never re-thrown: the transcription must not pay for the disk.
+ * recording completed (StepGraph.isAudioConsumed); a waiting, running or failed
+ * audio pass keeps the file, since a retry may still re-read it. A failed shred
+ * is logged, never re-thrown.
  */
 export class AudioDestroyer {
     public constructor(

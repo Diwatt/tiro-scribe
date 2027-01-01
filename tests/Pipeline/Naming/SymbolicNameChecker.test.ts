@@ -23,6 +23,19 @@ describe(SymbolicNameChecker, () => {
         expect(checker.isSymbolic('The wolf man 2', noProperNoun, 'en')).toBe(false);
     });
 
+    it('rejects words carrying list markers, quotes or trailing punctuation', () => {
+        expect(checker.isSymbolic('- The wolf man', noProperNoun, 'en')).toBe(false);
+        expect(checker.isSymbolic('1. The wolf man', noProperNoun, 'en')).toBe(false);
+        expect(checker.isSymbolic('"The open door"', noProperNoun, 'en')).toBe(false);
+        expect(checker.isSymbolic('« La mer calme »', noProperNoun, 'fr')).toBe(false);
+        expect(checker.isSymbolic('The long winter.', noProperNoun, 'en')).toBe(false);
+    });
+
+    it('accepts apostrophes and hyphens inside a word', () => {
+        expect(checker.isSymbolic("L'homme aux loups", noProperNoun, 'fr')).toBe(true);
+        expect(checker.isSymbolic('Un arc-en-ciel pâle', noProperNoun, 'fr')).toBe(true);
+    });
+
     it('rejects a single-word image', () => {
         expect(checker.isSymbolic('Winter', noProperNoun, 'en')).toBe(false);
     });

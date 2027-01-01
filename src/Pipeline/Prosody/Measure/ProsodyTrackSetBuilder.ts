@@ -31,8 +31,8 @@ export class ProsodyTrackSetBuilder {
     }
 
     private getArticulationTrack(durationMs: number, samples: readonly ArticulationSample[]): ProsodyTrack {
-        const nbBins = this.getNbBins(durationMs, this.policy.articulationBinMs);
-        const buckets = this.getSampleBuckets(samples, this.policy.articulationBinMs, nbBins);
+        const nbBins = this.getNbBins(durationMs, this.policy.curveResolution.articulationBinMs);
+        const buckets = this.getSampleBuckets(samples, this.policy.curveResolution.articulationBinMs, nbBins);
         const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
@@ -50,8 +50,8 @@ export class ProsodyTrackSetBuilder {
         );
         const scale = MeasureScale.fromArticulationValues(
             values,
-            this.policy.articulationPadding,
-            this.policy.minArticulationScaleMax,
+            this.policy.curveResolution.articulationPadding,
+            this.policy.curveResolution.minArticulationScaleMax,
         );
 
         return new ProsodyTrack(values, scale.min, scale.max);
@@ -71,8 +71,8 @@ export class ProsodyTrackSetBuilder {
 
     private getIntensityTrack(durationMs: number, prosodyTurns: readonly ProsodyTurn[]): ProsodyTrack {
         const measuredTurns = prosodyTurns.filter((turn) => turn.isMeasured());
-        const nbBins = this.getNbBins(durationMs, this.policy.pitchBinMs);
-        const buckets = this.getBuckets(measuredTurns, this.policy.pitchBinMs, nbBins);
+        const nbBins = this.getNbBins(durationMs, this.policy.curveResolution.pitchBinMs);
+        const buckets = this.getBuckets(measuredTurns, this.policy.curveResolution.pitchBinMs, nbBins);
         const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
@@ -83,7 +83,7 @@ export class ProsodyTrackSetBuilder {
                 return Statistics.getAverage(bucket.map((turn) => turn.row.getAverageIntensityDbfs()));
             }),
         );
-        const scale = MeasureScale.fromIntensityValues(values, this.policy.trackPadding);
+        const scale = MeasureScale.fromIntensityValues(values, this.policy.curveResolution.trackPadding);
 
         return new ProsodyTrack(values, scale.min, scale.max);
     }
@@ -93,8 +93,8 @@ export class ProsodyTrackSetBuilder {
     }
 
     private getPitchTrack(durationMs: number, pitchTurns: readonly ProsodyTurn[]): ProsodyTrack {
-        const nbBins = this.getNbBins(durationMs, this.policy.pitchBinMs);
-        const buckets = this.getBuckets(pitchTurns, this.policy.pitchBinMs, nbBins);
+        const nbBins = this.getNbBins(durationMs, this.policy.curveResolution.pitchBinMs);
+        const buckets = this.getBuckets(pitchTurns, this.policy.curveResolution.pitchBinMs, nbBins);
         const values = ProsodyTrack.fillGaps(
             Array.from({ length: nbBins }, (_, index) => {
                 const bucket = buckets.get(index) ?? [];
@@ -105,7 +105,7 @@ export class ProsodyTrackSetBuilder {
                 return Statistics.getMedian(bucket.map((turn) => turn.row.getMedianPitchHz()));
             }),
         );
-        const scale = MeasureScale.fromPitchValues(values, this.policy.trackPadding);
+        const scale = MeasureScale.fromPitchValues(values, this.policy.curveResolution.trackPadding);
 
         return new ProsodyTrack(values, scale.min, scale.max);
     }

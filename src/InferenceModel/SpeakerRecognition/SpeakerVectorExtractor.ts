@@ -8,12 +8,9 @@ import { SpeakerVector } from './SpeakerVector';
 
 /**
  * SpeakerVectorExtractor - one raw PCM in, one unit-length SpeakerVector out.
- * The mean-centred mel spectrogram (fbank 80) is cut into exact frozen-input
- * windows (CAM++ contract), each window is embedded and L2-normalised, and
- * the mean of the window embeddings is re-normalised. Windows shorter than
- * the frozen input are silence-padded by FixedLengthBuffer, so the speaker model
- * never sees a partial input. Windowing policy calibrated on 09/11 (Gloria
- * fixtures, desktop harness).
+ * The mean-centred mel spectrogram is cut into the exact frozen-input windows
+ * of the CAM++ contract, each window embedded and L2-normalised, then the
+ * mean re-normalised; short windows are silence-padded, never partial.
  */
 export class SpeakerVectorExtractor {
     private isSpeakerIdModelLoaded = false;
@@ -24,8 +21,7 @@ export class SpeakerVectorExtractor {
     ) {}
 
     /**
-     * Extract a unit-length speaker vector from raw PCM (16 kHz mono,
-     * float32 in [-1, 1]).
+     * Unit-length speaker vector from raw PCM (16 kHz mono, float32 in [-1, 1]).
      */
     public async extract(pcm: Float32Array): Promise<SpeakerVector> {
         try {

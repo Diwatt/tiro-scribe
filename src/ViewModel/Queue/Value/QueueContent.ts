@@ -18,16 +18,6 @@ export class QueueContent {
         return this.waiting.length + (this.running === null ? 0 : 1);
     }
 
-    /** The mean progress over every queued encounter, 0 on an empty queue. */
-    public getOverallRatio(): number {
-        const queued = this.running === null ? this.waiting : [this.running, ...this.waiting];
-        if (queued.length === 0) {
-            return 0;
-        }
-
-        return queued.reduce((sum, entry) => sum + entry.progress.getRatio(), 0) / queued.length;
-    }
-
     /** True inside a failed-pass backoff: the screens then read the retry wording. */
     public isWaitingForRetry(): boolean {
         return this.waitReason === WaitReason.ProcessingFailed;

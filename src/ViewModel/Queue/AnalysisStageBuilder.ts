@@ -20,6 +20,7 @@ export class AnalysisStageBuilder {
         AnalysisStageBuilder.VOICE_STEPS,
         AnalysisStageBuilder.TEXT_STEPS,
         AnalysisStageBuilder.SPEAKER_STEPS,
+        AnalysisStageBuilder.PROSODY_STEPS,
     ];
 
     public constructor(private readonly localization: Localization) {}
@@ -65,19 +66,6 @@ export class AnalysisStageBuilder {
         }
 
         return AnalysisStageStatus.Todo;
-    }
-
-    /** The stages the encounter queued, in pipeline order; stages without an item are skipped. */
-    public getStages(progress: EncounterProgress, runningStep: StepKey | null): AnalysisStage[] {
-        const stages: AnalysisStage[] = [];
-        for (const steps of AnalysisStageBuilder.STAGE_STEPS) {
-            if (this.getStageRatio(progress, steps) === null) {
-                continue;
-            }
-            stages.push(this.getStage(steps, progress, runningStep, ''));
-        }
-
-        return stages;
     }
 
     public getStageTitle(step: StepKey): string {

@@ -12,6 +12,8 @@ import {
     DeviceState,
     FinishedStepJob,
     PipelineActivityReading,
+    ThermalReading,
+    PowerReading,
     ThermalStatus,
     WaitReason,
     ResumeCondition,
@@ -24,7 +26,12 @@ import { PhoneReading } from '@/DevConsole/Overlay/PhoneReading';
 import { QueueOccupancy } from '@/DevConsole/Overlay/QueueOccupancy';
 
 const deviceState = (): DeviceState =>
-    new DeviceState(ThermalStatus.Nominal, 0.2, false, false, true, false, 0.87, new DeviceMemory(3_000_000_000, 8_000_000_000, false, false));
+    new DeviceState(
+        new ThermalReading(ThermalStatus.Nominal, 0.2, false),
+        new PowerReading(true, false, 0.87),
+        false,
+        new DeviceMemory(3_000_000_000, 8_000_000_000, false, false),
+    );
 
 const readingOf = (
     activityReading: PipelineActivityReading,

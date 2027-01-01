@@ -128,8 +128,7 @@ describe('VoiceSplitter', () => {
             strictCalibration.minPhraseMs,
             strictCalibration.monoSpeakerAbove,
             1.1,
-            strictCalibration.therapistNamingFloor,
-            strictCalibration.therapistNamingMargin,
+            strictCalibration.therapistNaming,
             strictCalibration.medianWindowPhrases,
         );
         const split = VoiceSplitter.split([voiceprint(THERAPIST_VOICE), voiceprint(PATIENT_VOICE)], gate);

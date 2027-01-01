@@ -31,14 +31,14 @@ function PatientSheetRoute(): React.JSX.Element {
         >
             {(view) => (
                 <PatientSheetScreen
-                    name={view.name}
-                    patientInitial={view.patientInitial}
-                    patientKey={view.patientUuid}
-                    recognisedLabel={view.recognisedLabel}
+                    name={view.identity.name}
+                    patientInitial={view.identity.patientInitial}
+                    patientKey={view.identity.patientUuid}
+                    recognisedLabel={view.identity.recognisedLabel}
                     facts={view.facts}
-                    lastAgo={view.lastAgo}
-                    lastTitle={view.lastTitle}
-                    lastSummary={view.lastSummary}
+                    lastAgo={view.last.ago}
+                    lastTitle={view.last.title}
+                    lastSummary={view.last.summary}
                     previous={view.previous}
                     onBack={() => patientSheet.goBack()}
                     onOpenLast={view.hasLastEncounter() ? () => patientSheet.openLastEncounter() : undefined}

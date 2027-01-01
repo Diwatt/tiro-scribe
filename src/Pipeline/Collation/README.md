@@ -54,9 +54,9 @@ data, not the stage that produced it.
 | Input | `CollationRequest`, `Track` (a declared engine and what it can publish) |
 | Comparison | `ComparedWord` (the normalized word the alignment compares) |
 | Alignment | `WordAlignment` (one alignment's result), `TrackWordInsertion` (a track word with no counterpart) |
-| Signal | `TrackMode` (complete, partial, absent), `TrackSignal` (agreement, coverage and confidence of one track on one turn), `TurnAgreement` (agreed, divergent, reference-only) |
+| Signal | `TrackMode` (complete, partial, absent), `TrackSignal` (agreement, coverage and confidence of one track on one turn), `TurnAgreement` (agreed, divergent, reference-only), `WitnessCause` (the kind of doubt and its structured reason) |
 | Variants | `VariantReading` (the reference word and its variants), `WordVariant` (one track's spelling of a word) |
-| Output | `CollatedWord`, `CollatedTurn`, `CollatedTranscript` |
+| Output | `ReferenceTurn` (the reference turn the collation never rewrites), `CollatedWord`, `CollatedTurn`, `CollatedTranscript` |
 
 ## Not here
 

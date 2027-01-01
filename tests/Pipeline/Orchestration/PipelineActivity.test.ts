@@ -41,6 +41,9 @@ import {
     AsrSegmentPlanningStep,
     Preference,
     AudioDestroyer,
+    EncounterStorage,
+    ProcessingPublication,
+    StepCompletionAnnouncer,
 } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Step } from '@/Pipeline/Step';
@@ -169,13 +172,15 @@ describe('PipelineActivity', () => {
     ): PipelineWorker =>
         new PipelineWorker(
             new StepGraph([...buildRealSteps(), ...extraSteps]),
-            queueItemRepository,
-            encounterRepository,
+            new EncounterStorage(
+                queueItemRepository,
+                encounterRepository,
+                new AudioDestroyerSpy(queueItemRepository, encounterRepository),
+            ),
             throttleParts.stepJobThrottler,
             clock,
             makeLogger(),
-            new AudioDestroyerSpy(queueItemRepository, encounterRepository),
-            activity,
+            new ProcessingPublication(activity, new StepCompletionAnnouncer()),
         );
 
     beforeEach(async () => {

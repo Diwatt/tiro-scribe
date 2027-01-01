@@ -1,9 +1,7 @@
 /**
- * InvalidKeyfileException - Exception for an unreadable database keyfile.
- *
- * Thrown when the keyfile on disk is not valid JSON, fails schema validation,
- * or carries an unsupported version: the auth-gated boot cannot proceed
- * without a usable keyfile.
+ * InvalidKeyfileException - Exception for an unreadable database keyfile: not
+ * valid JSON, failing schema validation or an unsupported version. The
+ * auth-gated boot cannot proceed without a usable keyfile.
  */
 
 import { TiroScribeException } from './TiroScribeException';

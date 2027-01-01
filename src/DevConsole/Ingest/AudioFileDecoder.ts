@@ -21,10 +21,8 @@ export class AudioFileDecoder {
         return this.pcmDecoder.decode(await this.fileReader.readBytes(audioPath), audioPath);
     }
 
-    /**
-     * Returns the samples of the range, truncated at the end of the file.
-     * @throws {AudioIngestException} When the range starts after the end of the file.
-     */
+    /** Returns the samples of the range, truncated at the end of the file.
+     * @throws {AudioIngestException} When the range starts after the end of the file. */
     public async decodeRange(audioPath: string, timeRange: TimeRange): Promise<Float32Array> {
         const samples = await this.decodeFile(audioPath);
         const startSample = Math.floor(AudioFormat.getNbSamples(timeRange.startMs));

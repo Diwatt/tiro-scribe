@@ -54,18 +54,8 @@ export class ModelDownload {
         return this.modelConfig;
     }
 
-    /**
-     * Create a download already in the `Completed` state.
-     *
-     * This is used when the model files are already present locally and we
-     * want to hand back an observable object without performing any download
-     * work or touching the queue database. The returned download will report
-     * `state$ === DownloadState.Completed` and `progress$ === 100`.
-     *
-     * Note: the underlying `queueEntity` is a throwaway object that is **not**
-     * persisted anywhere; its only purpose is to satisfy the download's
-     * constructor requirements.
-     */
+    /** Builds a download already Completed, over a throwaway queue entity that
+     * is never persisted: state$ reads Completed and progress$ reads 100. */
     public static createCompleted(
         capability: string,
         config: ModelConfig,
@@ -109,10 +99,7 @@ export class ModelDownload {
         return currentState === DownloadState.Downloading;
     }
 
-    /**
-     * Start the download process.
-     * Updates observables and the queue entity as the download proceeds.
-     */
+    /** Starts the download and drives the observables and queue entity to its end. */
     public async start(): Promise<void> {
         // Ensure directories exist and wait for completion
         await this.artifactStorage.ensureDirectories(this.modelConfig);

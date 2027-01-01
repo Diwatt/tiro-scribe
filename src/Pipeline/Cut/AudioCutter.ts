@@ -14,14 +14,10 @@ export enum AudioCutterState {
 }
 
 /**
- * AudioCutter - V3 spoken phrase state machine (13/11/2026). The VAD never drops
- * audio: it only anchors segment boundaries inside real pauses. The cutter only
- * decides: voice starts, each segment is appended to the open AudioPhrase, and a
- * policy boundary closes the phrase (real pause, energy minimum, stream end).
- * AudioPhrase owns the stored segments, the voice log and the stream
- * geometry; PreRoll owns the padding exchange between runs. Every threshold
- * comes from the injected AudioCutterPolicy. createForVadConfig assembles the full
- * cutting stack from the VAD config.
+ * AudioCutter - V3 spoken phrase state machine. The VAD never drops audio: it
+ * only anchors segment boundaries in real pauses. The cutter decides when voice
+ * starts, appends each segment to the open AudioPhrase and closes the phrase
+ * on a policy boundary. Every threshold comes from the AudioCutterPolicy.
  */
 export class AudioCutter {
     private receivedSamples = 0;
@@ -40,10 +36,8 @@ export class AudioCutter {
         }
     }
 
-    /**
-     * Listen to one VAD segment with its speech probability; returns the phrase
-     * input that closes on this segment, null otherwise.
-     */
+    /** Listens to one VAD segment with its speech probability; returns the
+     * phrase input closing on this segment, null otherwise. */
     public cut(segment: Float32Array, speechProbability: number): CutPhrase | null {
         if (segment.length !== this.windowSamples) {
             throw new PipelineException(
@@ -70,7 +64,7 @@ export class AudioCutter {
     /** The cutting stack assembled for the VAD segment size of the active config. */
     public static createForVadConfig(config: VadConfig, policy: AudioCutterPolicy): AudioCutter {
         const frameMs = (config.windowSamples / config.sampleRateHz) * 1000;
-        const tailPaddingFrames = Math.floor(policy.tailPaddingMs / frameMs);
+        const tailPaddingFrames = Math.floor(policy.tuning.tailPaddingMs / frameMs);
 
         return new AudioCutter(
             config.windowSamples,
@@ -95,7 +89,7 @@ export class AudioCutter {
     }
 
     private waitForVoice(segment: Float32Array, speechProbability: number): CutPhrase | null {
-        if (speechProbability < this.policy.voicedThreshold) {
+        if (speechProbability < this.policy.voicing.voicedThreshold) {
             this.preRoll.addFrame(segment);
 
             return null;

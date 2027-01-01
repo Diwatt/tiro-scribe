@@ -10,9 +10,9 @@ import { DeviceSettingsOpener } from '@/Service/DeviceSettingsOpener';
 import type { VoiceLevelView } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelView';
 import { VoiceLevelFormatter } from '@/ViewModel/Encounter/Recording/VoiceLevelFormatter';
 import { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
-import type { RecordingReadiness } from '@/ViewModel/Model/RecordingReadiness';
 import { AudioRecordingState } from './AudioRecordingState';
 import { AutoStartDecision } from './AutoStartDecision';
+import { ReadinessCollection } from './Value/ReadinessCollection';
 
 /** RecordingScreenState - ViewModel of the recording screen: the auto-start
  * decision, pause/stop actions, the time range shown after the capture and the
@@ -31,9 +31,8 @@ export class RecordingScreenState {
         private readonly logger: AppLogger,
         private readonly appRouter: AppRouter,
         private readonly audioRecording: AudioRecordingState,
-        private readonly recordingReadiness: RecordingReadiness,
+        private readonly capture: ReadinessCollection,
         private readonly voiceLevelFormatter: VoiceLevelFormatter,
-        private readonly deviceSettingsOpener: DeviceSettingsOpener,
         private readonly localization: Localization,
         private readonly clock: Clock,
     ) {
@@ -54,13 +53,13 @@ export class RecordingScreenState {
     }
 
     public async openDeviceSettings(): Promise<void> {
-        await this.deviceSettingsOpener.open();
+        await this.capture.settingsOpener.open();
     }
 
     /** Screen entry: stamps the start time, enforces the recording gate and consumes the auto-start once. */
     public async prepare(autoStartParam: string | undefined, patientIdParam: string | undefined): Promise<void> {
         this.startedAt$.set(this.formatTimeOfDay(this.clock.now()));
-        if (this.recordingReadiness.isRecordingBlocked()) {
+        if (this.capture.readiness.isRecordingBlocked()) {
             this.logger.warn('[RecordingScreenState] recording blocked: models are not installed');
             this.appRouter.replace(RoutePath.MODELS);
 
@@ -127,9 +126,8 @@ Container.register(
             Container.get(AppLogger),
             Container.get(AppRouter),
             Container.get(AudioRecordingState),
-            Container.get(ModelInstallState),
+            new ReadinessCollection(Container.get(ModelInstallState), Container.get(DeviceSettingsOpener)),
             Container.get(VoiceLevelFormatter),
-            Container.get(DeviceSettingsOpener),
             Container.get(Localization),
             Container.get(SystemClock),
         ),

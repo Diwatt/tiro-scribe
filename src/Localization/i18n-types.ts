@@ -772,12 +772,10 @@ type RootTranslation = {
         retrying: string;
         /** Automatic retry. */
         retryingDetail: string;
-        /** To transcribe */
+        /** Waiting */
         title: string;
         /** Charging · transcription active */
         charging: string;
-        /** About {minutes} min for {count} encounters */
-        remaining: RequiredParams<'count' | 'minutes'>;
         /** Decrypt */
         decrypt: string;
         /** Voice */
@@ -788,28 +786,22 @@ type RootTranslation = {
         speakers: string;
         /** Voice measurement */
         voiceMeasurement: string;
-        /** Resumes where it stopped if the app closes */
-        resumes: string;
-        /** {stage} · {percent}% · resumes where it stopped if the app closes */
-        runningDetail: RequiredParams<'percent' | 'stage'>;
-        /** Next */
-        next: string;
+        /** {stage} · {percent}% */
+        runningDetail: RequiredParams<'stage' | 'percent'>;
         /** pending */
         pending: string;
-        /** Failed pass · retrying automatically */
-        retryWait: string;
         /** Interrupted at {percent}% */
         interrupted: RequiredParams<'percent'>;
         /** Resume */
         resume: string;
-        /** Readable */
-        readable: string;
         /** readable */
         readableInline: string;
-        /** Read the transcript */
-        readTranscript: string;
         /** Encrypted audio is destroyed as soon as the analysis no longer needs it. No copy remains. */
         destroyed: string;
+        /** No encounter waiting. */
+        empty: string;
+        /** After the running encounter */
+        afterRunning: string;
     };
     encounter: {
         /** Encounter {rank} */
@@ -1380,7 +1372,7 @@ type RootTranslation = {
         aspectVoiceQuality: string;
         /** Speech rate */
         aspectPace: string;
-        /** Pauses */
+        /** Long pauses */
         aspectPauses: string;
         /** The voice analysis is not available yet. */
         unavailableTitle: string;
@@ -1396,8 +1388,6 @@ type RootTranslation = {
         stableBody: string;
         /** Their usual voice is still being learned. */
         buildingTitle: string;
-        /** {progress}. {missing} to go before telling what changes. */
-        buildingBody: RequiredParams<'progress' | 'missing'>;
         /** {current} of {total} encounters */
         buildingProgress: RequiredParams<'current' | 'total'>;
         /** This encounter is not compared. */
@@ -1554,34 +1544,6 @@ type RootTranslation = {
         noteArticulationRate: string;
         /** more than 2 seconds */
         noteLongPauses: string;
-        /** 1 encounter does not count */
-        setAsideOne: string;
-        /** {count} encounters do not count */
-        setAsideMany: RequiredParams<'count'>;
-        /** dddd, MMM D */
-        setAsideDateFormat: string;
-        /** Next to their earlier encounters */
-        scalesSection: string;
-        /** {name}: this encounter among the previous ones, between {low} and {high} */
-        scaleLabel: RequiredParams<'name' | 'low' | 'high'>;
-        /** this encounter */
-        scaleCurrent: string;
-        /** their earlier encounter */
-        scalePreviousOne: string;
-        /** their {count} earlier encounters */
-        scalePreviousMany: RequiredParams<'count'>;
-        /** low */
-        scaleMedianPitchLow: string;
-        /** high */
-        scaleMedianPitchHigh: string;
-        /** slow */
-        scaleArticulationRateLow: string;
-        /** fast */
-        scaleArticulationRateHigh: string;
-        /** rare */
-        scaleLongPausesLow: string;
-        /** frequent */
-        scaleLongPausesHigh: string;
         /** When in the encounter */
         momentsTitle: string;
         /** start */
@@ -1594,6 +1556,36 @@ type RootTranslation = {
         momentsAction: string;
         /** Sample positions: the moments of the encounter are not recorded yet. */
         momentsSample: string;
+        /** {first}. */
+        headlineOne: RequiredParams<'first'>;
+        /** Compared with their {count} earlier encounters */
+        earlierContext: RequiredParams<'count'>;
+        /** Their voice matches their earlier encounters. */
+        earlierStableTitle: string;
+        /** Everything else looks like their earlier encounters. */
+        earlierRest: string;
+        /** and {count} other differences */
+        earlierMoreMany: RequiredParams<'count'>;
+        /** Before {usual} {unit}, this encounter {value} {unit} */
+        earlierFigureLabel: RequiredParams<'usual' | 'unit' | 'value'>;
+        /** What differs */
+        differencesSection: string;
+        /** As before */
+        alikeSection: string;
+        /** to confirm */
+        toConfirm: string;
+        /** 1 more encounter to know their habit */
+        habitMissingOne: string;
+        /** {count} more encounters to know their habit */
+        habitMissingMany: RequiredParams<'count'>;
+        /** Figures: their earlier encounters → this one. */
+        footnoteEarlierFigures: string;
+        /** After {total} well-recorded encounters, Tiro will tell whether the gap is slight, clear or strong. */
+        footnoteEarlierLevels: RequiredParams<'total'>;
+        /** The {date} encounter does not count: {reason}. */
+        setAsideOne: RequiredParams<'date' | 'reason'>;
+        /** {count} encounters do not count. The latest, {date}: {reason}. */
+        setAsideMany: RequiredParams<'count' | 'date' | 'reason'>;
     };
     voiceHistory: {
         /** Their voice over time */
@@ -1608,19 +1600,12 @@ type RootTranslation = {
         sessionsSinceMany: RequiredParams<'count' | 'date'>;
         /** Encounter by encounter */
         sessionsSection: string;
-        /** Choose a measure */
-        measureSelectorLabel: string;
         /** {name} over their encounters */
         chartLabel: RequiredParams<'name'>;
+        /** The grey band shows their habit. Poorly recorded encounters do not count. */
         bandNote: string;
         /** Their habit: {low} – {high} {unit} */
         habitRange: RequiredParams<'low' | 'high' | 'unit'>;
-        /** 1 more comparable encounter before their habit can be drawn. */
-        missingHabitOne: string;
-        /** {count} more comparable encounters before their habit can be drawn. */
-        missingHabitMany: RequiredParams<'count'>;
-        /** Set-aside encounters */
-        excludedSection: string;
         /** as usual */
         legendUsual: string;
         /** something changes */
@@ -1629,22 +1614,48 @@ type RootTranslation = {
         legendExcluded: string;
         /** this encounter */
         legendCurrent: string;
-        /** In recent weeks */
-        headlineContext: string;
         /** Their voice stays within their habit. */
         headlineStable: string;
-        /** One aspect of their voice is outside their habit. */
-        headlineChangeOne: string;
-        /** {count} aspects of their voice are outside their habit. */
-        headlineChangeMany: RequiredParams<'count'>;
-        /** Their habit is taking shape encounter after encounter. */
-        headlineBuilding: string;
-        /** Each dot is an encounter. */
-        headlineDetail: string;
         /** What stays the same, what changes */
         openHint: string;
-        /** Measure */
-        measureTitle: string;
+        /** In their latest encounter */
+        contextLatest: string;
+        /** In the {date} encounter */
+        contextDate: RequiredParams<'date'>;
+        /** {first} than in their {count} earlier encounters. */
+        headlineEarlierOne: RequiredParams<'first' | 'count'>;
+        /** {first} and {second} than in their {count} earlier encounters. */
+        headlineEarlierTwo: RequiredParams<'first' | 'second' | 'count'>;
+        /** {change} for {count} encounters */
+        clauseSinceMany: RequiredParams<'change' | 'count'>;
+        /** By aspect of the voice */
+        aspectsSection: string;
+        /** As before */
+        statusAlike: string;
+        /** None, as before */
+        statusAlikeNone: string;
+        /** As usual */
+        statusUsual: string;
+        /** {change} · to confirm */
+        statusDifferent: RequiredParams<'change'>;
+        /** {change} · {since} */
+        statusChanged: RequiredParams<'change' | 'since'>;
+        /** Not compared yet */
+        statusNotCompared: string;
+        /** Not compared */
+        statusSetAside: string;
+        /** Not measured */
+        statusNotMeasured: string;
+        /** close to one another */
+        legendEarlier: string;
+        /** differs, to confirm */
+        legendDifferent: string;
+        /** one encounter */
+        legendEncounter: string;
+        /** {count} encounters: {changed} to notice, {excluded} poorly recorded */
+        timelineLabel: RequiredParams<'count' | 'changed' | 'excluded'>;
+        /** One dot per encounter, the latest one darker. The band of their habit will show after {total} well-recorded encounters. */
+        bandPending: RequiredParams<'total'>;
     };
     sampleContent: {
         /** Sample */
@@ -1653,20 +1664,16 @@ type RootTranslation = {
     encounterNote: {
         /** Your notes */
         title: string;
-        /** Write them, then compare them with the session */
+        /** Write them and keep them with the session */
         hint: string;
         /** Write here */
         placeholder: string;
         /** Saved */
         saved: string;
-        /** Not saved */
-        notSaved: string;
         /** Compare with the session */
         compare: string;
         /** Saved as you type, encrypted on this phone. Tiro never changes them. */
         footnote: string;
-        /** Trial screen: these notes are erased when the app closes. */
-        footnoteSample: string;
     };
     noteComparison: {
         /** Your notes and the session */
@@ -1689,7 +1696,7 @@ type RootTranslation = {
         footnote: string;
         /** The comparison is waiting for the transcript */
         waitingTitle: string;
-        /** Plug the phone in to start the transcription. */
+        /** Your notes are saved. Plug the phone in to start the transcription. */
         waitingBody: string;
         /** Comparing… */
         runningTitle: string;
@@ -1760,7 +1767,6 @@ type RootTranslation = {
         /** No answer supported by their sessions. */
         unsupported: string;
         /** Sample sentence, in place of the summary. */
-        sampleSentence: string;
         /** summary */
         summarySource: string;
         /** Recurring themes */
@@ -2688,12 +2694,10 @@ export type TranslationFunctions = {
         retrying: () => LocalizedString;
         /** Automatic retry. */
         retryingDetail: () => LocalizedString;
-        /** To transcribe */
+        /** Waiting */
         title: () => LocalizedString;
         /** Charging · transcription active */
         charging: () => LocalizedString;
-        /** About {minutes} min for {count} encounters */
-        remaining: (arg: { count: unknown; minutes: unknown }) => LocalizedString;
         /** Decrypt */
         decrypt: () => LocalizedString;
         /** Voice */
@@ -2704,28 +2708,22 @@ export type TranslationFunctions = {
         speakers: () => LocalizedString;
         /** Voice measurement */
         voiceMeasurement: () => LocalizedString;
-        /** Resumes where it stopped if the app closes */
-        resumes: () => LocalizedString;
-        /** {stage} · {percent}% · resumes where it stopped if the app closes */
-        runningDetail: (arg: { percent: unknown; stage: unknown }) => LocalizedString;
-        /** Next */
-        next: () => LocalizedString;
+        /** {stage} · {percent}% */
+        runningDetail: (arg: { stage: unknown; percent: unknown }) => LocalizedString;
         /** pending */
         pending: () => LocalizedString;
-        /** Failed pass · retrying automatically */
-        retryWait: () => LocalizedString;
         /** Interrupted at {percent}% */
         interrupted: (arg: { percent: unknown }) => LocalizedString;
         /** Resume */
         resume: () => LocalizedString;
-        /** Readable */
-        readable: () => LocalizedString;
         /** readable */
         readableInline: () => LocalizedString;
-        /** Read the transcript */
-        readTranscript: () => LocalizedString;
         /** Encrypted audio is destroyed as soon as the analysis no longer needs it. No copy remains. */
         destroyed: () => LocalizedString;
+        /** No encounter waiting. */
+        empty: () => LocalizedString;
+        /** After the running encounter */
+        afterRunning: () => LocalizedString;
     };
     encounter: {
         /** Encounter {rank} */
@@ -3284,7 +3282,7 @@ export type TranslationFunctions = {
         aspectVoiceQuality: () => LocalizedString;
         /** Speech rate */
         aspectPace: () => LocalizedString;
-        /** Pauses */
+        /** Long pauses */
         aspectPauses: () => LocalizedString;
         /** The voice analysis is not available yet. */
         unavailableTitle: () => LocalizedString;
@@ -3300,8 +3298,6 @@ export type TranslationFunctions = {
         stableBody: () => LocalizedString;
         /** Their usual voice is still being learned. */
         buildingTitle: () => LocalizedString;
-        /** {progress}. {missing} to go before telling what changes. */
-        buildingBody: (arg: { progress: unknown; missing: unknown }) => LocalizedString;
         /** {current} of {total} encounters */
         buildingProgress: (arg: { current: unknown; total: unknown }) => LocalizedString;
         /** This encounter is not compared. */
@@ -3458,34 +3454,6 @@ export type TranslationFunctions = {
         noteArticulationRate: () => LocalizedString;
         /** more than 2 seconds */
         noteLongPauses: () => LocalizedString;
-        /** 1 encounter does not count */
-        setAsideOne: () => LocalizedString;
-        /** {count} encounters do not count */
-        setAsideMany: (arg: { count: unknown }) => LocalizedString;
-        /** dddd, MMM D */
-        setAsideDateFormat: () => LocalizedString;
-        /** Next to their earlier encounters */
-        scalesSection: () => LocalizedString;
-        /** {name}: this encounter among the previous ones, between {low} and {high} */
-        scaleLabel: (arg: { name: unknown; low: unknown; high: unknown }) => LocalizedString;
-        /** this encounter */
-        scaleCurrent: () => LocalizedString;
-        /** their earlier encounter */
-        scalePreviousOne: () => LocalizedString;
-        /** their {count} earlier encounters */
-        scalePreviousMany: (arg: { count: unknown }) => LocalizedString;
-        /** low */
-        scaleMedianPitchLow: () => LocalizedString;
-        /** high */
-        scaleMedianPitchHigh: () => LocalizedString;
-        /** slow */
-        scaleArticulationRateLow: () => LocalizedString;
-        /** fast */
-        scaleArticulationRateHigh: () => LocalizedString;
-        /** rare */
-        scaleLongPausesLow: () => LocalizedString;
-        /** frequent */
-        scaleLongPausesHigh: () => LocalizedString;
         /** When in the encounter */
         momentsTitle: () => LocalizedString;
         /** start */
@@ -3498,6 +3466,36 @@ export type TranslationFunctions = {
         momentsAction: () => LocalizedString;
         /** Sample positions: the moments of the encounter are not recorded yet. */
         momentsSample: () => LocalizedString;
+        /** {first}. */
+        headlineOne: (arg: { first: unknown }) => LocalizedString;
+        /** Compared with their {count} earlier encounters */
+        earlierContext: (arg: { count: unknown }) => LocalizedString;
+        /** Their voice matches their earlier encounters. */
+        earlierStableTitle: () => LocalizedString;
+        /** Everything else looks like their earlier encounters. */
+        earlierRest: () => LocalizedString;
+        /** and {count} other differences */
+        earlierMoreMany: (arg: { count: unknown }) => LocalizedString;
+        /** Before {usual} {unit}, this encounter {value} {unit} */
+        earlierFigureLabel: (arg: { usual: unknown; unit: unknown; value: unknown }) => LocalizedString;
+        /** What differs */
+        differencesSection: () => LocalizedString;
+        /** As before */
+        alikeSection: () => LocalizedString;
+        /** to confirm */
+        toConfirm: () => LocalizedString;
+        /** 1 more encounter to know their habit */
+        habitMissingOne: () => LocalizedString;
+        /** {count} more encounters to know their habit */
+        habitMissingMany: (arg: { count: unknown }) => LocalizedString;
+        /** Figures: their earlier encounters → this one. */
+        footnoteEarlierFigures: () => LocalizedString;
+        /** After {total} well-recorded encounters, Tiro will tell whether the gap is slight, clear or strong. */
+        footnoteEarlierLevels: (arg: { total: unknown }) => LocalizedString;
+        /** The {date} encounter does not count: {reason}. */
+        setAsideOne: (arg: { date: unknown; reason: unknown }) => LocalizedString;
+        /** {count} encounters do not count. The latest, {date}: {reason}. */
+        setAsideMany: (arg: { count: unknown; date: unknown; reason: unknown }) => LocalizedString;
     };
     voiceHistory: {
         /** Their voice over time */
@@ -3512,19 +3510,12 @@ export type TranslationFunctions = {
         sessionsSinceMany: (arg: { count: unknown; date: unknown }) => LocalizedString;
         /** Encounter by encounter */
         sessionsSection: () => LocalizedString;
-        /** Choose a measure */
-        measureSelectorLabel: () => LocalizedString;
         /** {name} over their encounters */
         chartLabel: (arg: { name: unknown }) => LocalizedString;
+        /** The grey band shows their habit. Poorly recorded encounters do not count. */
         bandNote: () => LocalizedString;
         /** Their habit: {low} – {high} {unit} */
         habitRange: (arg: { low: unknown; high: unknown; unit: unknown }) => LocalizedString;
-        /** 1 more comparable encounter before their habit can be drawn. */
-        missingHabitOne: () => LocalizedString;
-        /** {count} more comparable encounters before their habit can be drawn. */
-        missingHabitMany: (arg: { count: unknown }) => LocalizedString;
-        /** Set-aside encounters */
-        excludedSection: () => LocalizedString;
         /** as usual */
         legendUsual: () => LocalizedString;
         /** something changes */
@@ -3533,22 +3524,48 @@ export type TranslationFunctions = {
         legendExcluded: () => LocalizedString;
         /** this encounter */
         legendCurrent: () => LocalizedString;
-        /** In recent weeks */
-        headlineContext: () => LocalizedString;
         /** Their voice stays within their habit. */
         headlineStable: () => LocalizedString;
-        /** One aspect of their voice is outside their habit. */
-        headlineChangeOne: () => LocalizedString;
-        /** {count} aspects of their voice are outside their habit. */
-        headlineChangeMany: (arg: { count: unknown }) => LocalizedString;
-        /** Their habit is taking shape encounter after encounter. */
-        headlineBuilding: () => LocalizedString;
-        /** Each dot is an encounter. */
-        headlineDetail: () => LocalizedString;
         /** What stays the same, what changes */
         openHint: () => LocalizedString;
-        /** Measure */
-        measureTitle: () => LocalizedString;
+        /** In their latest encounter */
+        contextLatest: () => LocalizedString;
+        /** In the {date} encounter */
+        contextDate: (arg: { date: unknown }) => LocalizedString;
+        /** {first} than in their {count} earlier encounters. */
+        headlineEarlierOne: (arg: { first: unknown; count: unknown }) => LocalizedString;
+        /** {first} and {second} than in their {count} earlier encounters. */
+        headlineEarlierTwo: (arg: { first: unknown; second: unknown; count: unknown }) => LocalizedString;
+        /** {change} for {count} encounters */
+        clauseSinceMany: (arg: { change: unknown; count: unknown }) => LocalizedString;
+        /** By aspect of the voice */
+        aspectsSection: () => LocalizedString;
+        /** As before */
+        statusAlike: () => LocalizedString;
+        /** None, as before */
+        statusAlikeNone: () => LocalizedString;
+        /** As usual */
+        statusUsual: () => LocalizedString;
+        /** {change} · to confirm */
+        statusDifferent: (arg: { change: unknown }) => LocalizedString;
+        /** {change} · {since} */
+        statusChanged: (arg: { change: unknown; since: unknown }) => LocalizedString;
+        /** Not compared yet */
+        statusNotCompared: () => LocalizedString;
+        /** Not compared */
+        statusSetAside: () => LocalizedString;
+        /** Not measured */
+        statusNotMeasured: () => LocalizedString;
+        /** close to one another */
+        legendEarlier: () => LocalizedString;
+        /** differs, to confirm */
+        legendDifferent: () => LocalizedString;
+        /** one encounter */
+        legendEncounter: () => LocalizedString;
+        /** {count} encounters: {changed} to notice, {excluded} poorly recorded */
+        timelineLabel: (arg: { count: unknown; changed: unknown; excluded: unknown }) => LocalizedString;
+        /** One dot per encounter, the latest one darker. The band of their habit will show after {total} well-recorded encounters. */
+        bandPending: (arg: { total: unknown }) => LocalizedString;
     };
     sampleContent: {
         /** Sample */
@@ -3557,20 +3574,16 @@ export type TranslationFunctions = {
     encounterNote: {
         /** Your notes */
         title: () => LocalizedString;
-        /** Write them, then compare them with the session */
+        /** Write them and keep them with the session */
         hint: () => LocalizedString;
         /** Write here */
         placeholder: () => LocalizedString;
         /** Saved */
         saved: () => LocalizedString;
-        /** Not saved */
-        notSaved: () => LocalizedString;
         /** Compare with the session */
         compare: () => LocalizedString;
         /** Saved as you type, encrypted on this phone. Tiro never changes them. */
         footnote: () => LocalizedString;
-        /** Trial screen: these notes are erased when the app closes. */
-        footnoteSample: () => LocalizedString;
     };
     noteComparison: {
         /** Your notes and the session */
@@ -3593,7 +3606,7 @@ export type TranslationFunctions = {
         footnote: () => LocalizedString;
         /** The comparison is waiting for the transcript */
         waitingTitle: () => LocalizedString;
-        /** Plug the phone in to start the transcription. */
+        /** Your notes are saved. Plug the phone in to start the transcription. */
         waitingBody: () => LocalizedString;
         /** Comparing… */
         runningTitle: () => LocalizedString;
@@ -3664,7 +3677,6 @@ export type TranslationFunctions = {
         /** No answer supported by their sessions. */
         unsupported: () => LocalizedString;
         /** Sample sentence, in place of the summary. */
-        sampleSentence: () => LocalizedString;
         /** summary */
         summarySource: () => LocalizedString;
         /** Recurring themes */

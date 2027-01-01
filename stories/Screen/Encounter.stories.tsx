@@ -17,11 +17,13 @@ import { EncounterSummaryAction, EncounterSummaryKind, SummaryContentView } from
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import { type VoiceComparisonView } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonView';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
+import { QueuePanelView } from '@/ViewModel/Home/Value/QueuePanelView';
 import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
 import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { QueueBannerView, QueueStatusKind } from '@/ViewModel/Queue/Value/QueueBannerView';
 import { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
 import { HeadingView } from '../../src/ViewModel/Encounter/Sheet/Value/HeadingView';
+import { SubjectChipView } from '../../src/ViewModel/Encounter/Sheet/Value/SubjectChipView';
 import { EncounterSheetView } from '../../src/ViewModel/Encounter/Sheet/Value/EncounterSheetView';
 import { SummaryTabView } from '../../src/ViewModel/Encounter/Sheet/Value/SummaryTabView';
 import { TranscriptTabView } from '../../src/ViewModel/Encounter/Sheet/Value/TranscriptTabView';
@@ -54,13 +56,10 @@ export const Home: Story = {
             patientCard={null}
             onOpenIdentify={() => undefined}
             recent={StoryFixture.RECENT}
-            runningPercent={38}
-            runningTitle="Running · 38%"
-            runningDetail={null}
-            nbWaitingEncounters={2}
-            isCharging
+            queue={new QueuePanelView(2, true, 38, "Running · 38%", null)}
             {...installProps(readySummary)}
             onRecord={() => undefined}
+            onOpenRunning={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />
@@ -74,13 +73,10 @@ export const HomeEmpty: Story = {
             patientCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
-            runningPercent={null}
-            runningTitle={null}
-            runningDetail={null}
-            nbWaitingEncounters={0}
-            isCharging={false}
+            queue={new QueuePanelView(0, false, null, null, null)}
             {...installProps(readySummary)}
             onRecord={() => undefined}
+            onOpenRunning={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />
@@ -94,14 +90,11 @@ export const HomeInstalling: Story = {
             patientCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
-            runningPercent={null}
-            runningTitle={null}
-            runningDetail={null}
-            nbWaitingEncounters={0}
-            isCharging={false}
+            queue={new QueuePanelView(0, false, null, null, null)}
             {...installProps(new ModelInstallSummary(ModelInstallStatus.Installing, 673_000_000, 4_400_000_000))}
             onRecord={() => undefined}
             onOpenModels={() => undefined}
+            onOpenRunning={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />
@@ -115,15 +108,12 @@ export const HomeNotInstalled: Story = {
             patientCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
-            runningPercent={null}
-            runningTitle={null}
-            runningDetail={null}
-            nbWaitingEncounters={0}
-            isCharging={false}
+            queue={new QueuePanelView(0, false, null, null, null)}
             {...installProps(new ModelInstallSummary(ModelInstallStatus.NotInstalled, 0, 4_400_000_000))}
             onRecord={() => undefined}
             onOpenModels={() => undefined}
             onInstall={() => undefined}
+            onOpenRunning={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />
@@ -137,14 +127,11 @@ export const HomePaused: Story = {
             patientCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
-            runningPercent={null}
-            runningTitle={null}
-            runningDetail={null}
-            nbWaitingEncounters={0}
-            isCharging={false}
+            queue={new QueuePanelView(0, false, null, null, null)}
             {...installProps(new ModelInstallSummary(ModelInstallStatus.Paused, 673_000_000, 4_400_000_000))}
             onRecord={() => undefined}
             onOpenModels={() => undefined}
+            onOpenRunning={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />
@@ -158,15 +145,12 @@ export const HomeFailed: Story = {
             patientCard={null}
             onOpenIdentify={() => undefined}
             recent={[]}
-            runningPercent={null}
-            runningTitle={null}
-            runningDetail={null}
-            nbWaitingEncounters={0}
-            isCharging={false}
+            queue={new QueuePanelView(0, false, null, null, null)}
             {...installProps(new ModelInstallSummary(ModelInstallStatus.Failed, 673_000_000, 4_400_000_000))}
             onRecord={() => undefined}
             onOpenModels={() => undefined}
             onRetry={() => undefined}
+            onOpenRunning={() => undefined}
             onOpenQueue={() => undefined}
             onOpenEncounter={() => undefined}
         />
@@ -284,10 +268,12 @@ function ScreenStory({
 
     const view = new EncounterSheetView(
         new HeadingView(
-            EncounterSample.PATIENT_NAME,
-            'patient-demo',
-            'L',
-            'Open the subject profile',
+            new SubjectChipView(
+                EncounterSample.PATIENT_NAME,
+                'patient-demo',
+                'L',
+                'Open the subject profile',
+            ),
             EncounterSample.TITLE,
             `${EncounterSample.DURATION_MINUTES} min`,
             null,
@@ -495,9 +481,7 @@ export const QueueWaitingForCharge: Story = {
                     'Plug the phone in to run the transcription.',
                 )
             }
-            nbQueuedEncounters={2}
-            overallProgress={0.3}
-            next={[
+            waiting={[
                 new QueuedEncounterView('1', 'Yesterday 16:00', '55 min · pending'),
                 new QueuedEncounterView('2', 'Tue. 14:00', '41 min · pending', 63),
             ]}

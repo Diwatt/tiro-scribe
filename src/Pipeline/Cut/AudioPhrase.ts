@@ -6,14 +6,10 @@ import type { AudioPhraseVoicing } from './AudioPhraseVoicing';
 import type { CutPhrase } from './Value/CutPhrase';
 
 /**
- * AudioPhrase - the spoken phrase being assembled: the segments stored through
- * the builder, their voicing and the stream geometry (anchors, durations,
- * segment/sample conversions). A phrase is the speech span between two cut
- * boundaries — bounded by real pauses, or split at its quietest frame when a
- * long phrase outgrows the ASR's frozen input. It opens on the voice onset
- * with its pre-roll padding, grows one VAD segment at a time, and flushing it
- * produces one CutPhrase; closing hands the trailing padding back for the
- * next phrase.
+ * AudioPhrase - the spoken phrase being assembled: the stored segments, their
+ * voicing and the stream geometry. It opens on the voice onset with its
+ * pre-roll padding, grows one VAD segment at a time, and flushes into one
+ * CutPhrase; closing hands the trailing padding back for the next phrase.
  */
 export class AudioPhrase {
     private endSample = 0;

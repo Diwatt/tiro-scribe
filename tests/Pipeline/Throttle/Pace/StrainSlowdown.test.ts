@@ -6,7 +6,7 @@
  * power-saver slow-down with its own reason.
  */
 
-import { DeviceState, ThermalStatus, StrainSlowdown } from '@/Pipeline';
+import { DeviceState, PowerReading, ThermalReading, ThermalStatus, StrainSlowdown } from '@/Pipeline';
 import { GrantedPace } from '@/Pipeline/Throttle/Pace/Value/GrantedPace';
 import { Pace } from '@/Pipeline/Throttle/Pace/Value/Pace';
 import { Ruling } from '@/Pipeline/Throttle/Pace/Value/Ruling';
@@ -20,7 +20,12 @@ const stateOf = (
     isPowerSaverActive: boolean,
     isThermalHeadroomMeasured: boolean,
 ): DeviceState =>
-    new DeviceState(ThermalStatus.Nominal, headroom, isThermalHeadroomMeasured, false, false, isPowerSaverActive, null, null);
+    new DeviceState(
+        new ThermalReading(ThermalStatus.Nominal, headroom, isThermalHeadroomMeasured),
+        new PowerReading(false, isPowerSaverActive, null),
+        false,
+        null,
+    );
 
 describe('StrainSlowdown', () => {
     let slowdown: StrainSlowdown;

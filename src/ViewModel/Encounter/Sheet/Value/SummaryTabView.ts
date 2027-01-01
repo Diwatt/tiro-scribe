@@ -5,6 +5,5 @@ export class SummaryTabView {
     public constructor(
         public readonly summary: SummaryContentView,
         public readonly notReady: string | null,
-        public readonly hasNoteRow = false,
     ) {}
 }

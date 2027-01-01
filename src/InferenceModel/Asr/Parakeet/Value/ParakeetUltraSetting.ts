@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { AsrException } from '@/Exception';
+import { TdtDecodingSetting } from './TdtDecodingSetting';
+import { TensorGeometry } from './TensorGeometry';
 
 /**
  * ParakeetUltraSetting - the TDT constants a Parakeet-ultra bundle carries in
- * its generation_config.json: vocabulary and special ids, LSTM geometry,
- * durations, subsampling and mel geometry. Read from the bundle, never guessed.
+ * its generation_config.json: token ids and step rules, and tensor geometry.
+ * Read from the bundle, never guessed.
  */
 export class ParakeetUltraSetting {
     private static readonly SCHEMA = z.object({
@@ -24,30 +26,10 @@ export class ParakeetUltraSetting {
         sample_rate_hz: z.number().int().positive(),
     });
 
-    public readonly nbDurationClasses: number;
-    public readonly nbEncoderFrames: number;
-    public readonly melEnvelopeMs: number;
-
     public constructor(
-        public readonly vocabSize: number,
-        public readonly blankTokenId: number,
-        public readonly decoderStartTokenId: number,
-        public readonly padTokenId: number,
-        public readonly eosTokenId: number,
-        public readonly durations: readonly number[],
-        public readonly maxSymbolsPerStep: number,
-        public readonly numDecoderLayers: number,
-        public readonly decoderHiddenSize: number,
-        public readonly subsamplingFactor: number,
-        public readonly frameMs: number,
-        public readonly melWindowFrames: number,
-        public readonly numMelBins: number,
-        public readonly sampleRateHz: number,
-    ) {
-        this.nbDurationClasses = durations.length;
-        this.nbEncoderFrames = Math.floor(melWindowFrames / subsamplingFactor);
-        this.melEnvelopeMs = Math.floor((melWindowFrames * frameMs) / subsamplingFactor);
-    }
+        public readonly decoding: TdtDecodingSetting,
+        public readonly geometry: TensorGeometry,
+    ) {}
 
     public static fromAssets(generationConfig: unknown): ParakeetUltraSetting {
         const parsed = ParakeetUltraSetting.SCHEMA.safeParse(generationConfig);
@@ -72,20 +54,24 @@ export class ParakeetUltraSetting {
         }
 
         return new ParakeetUltraSetting(
-            config.vocab_size,
-            config.blank_token_id,
-            config.decoder_start_token_id,
-            config.pad_token_id,
-            config.eos_token_id,
-            config.durations,
-            config.max_symbols_per_step,
-            config.num_decoder_layers,
-            config.decoder_hidden_size,
-            config.subsampling_factor,
-            config.frame_ms,
-            config.mel_window_frames,
-            config.num_mel_bins,
-            config.sample_rate_hz,
+            new TdtDecodingSetting(
+                config.vocab_size,
+                config.blank_token_id,
+                config.decoder_start_token_id,
+                config.pad_token_id,
+                config.eos_token_id,
+                config.durations,
+                config.max_symbols_per_step,
+            ),
+            new TensorGeometry(
+                config.num_decoder_layers,
+                config.decoder_hidden_size,
+                config.subsampling_factor,
+                config.frame_ms,
+                config.mel_window_frames,
+                config.num_mel_bins,
+                config.sample_rate_hz,
+            ),
         );
     }
 }

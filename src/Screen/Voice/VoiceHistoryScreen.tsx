@@ -1,76 +1,71 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { NavigationBar, Panel, ScreenFrame, SectionLabel, Text } from '@/Components';
+import { GroupedList, NavigationBar, ScreenFrame, SectionLabel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { ProsodyMeasureKind } from '@/Pipeline';
-import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
-import { VoiceHistoryMeasureCard } from './VoiceHistoryMeasureCard';
-import { VoiceHistoryMeasureSelector } from './VoiceHistoryMeasureSelector';
+import type { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import type { VoiceHistoryView } from '@/ViewModel/Voice/History/Value/VoiceHistoryView';
+import { VoiceAspectRow } from './VoiceAspectRow';
+import { VoiceAspectScreen } from './VoiceAspectScreen';
+import { VoiceHistoryHeadlineCard } from './VoiceHistoryHeadlineCard';
+import { VoiceHistoryTimeline } from './VoiceHistoryTimeline';
 
 interface Props {
     view: VoiceHistoryView;
-    selectedKind: ProsodyMeasureKind;
-    onSelectKind?: (kind: ProsodyMeasureKind) => void;
+    selectedAspect: VoiceAspect | null;
+    onOpenAspect?: (aspect: VoiceAspect) => void;
     onOpenEncounter?: (encounterId: string) => void;
     onBack?: () => void;
 }
 
-/** "Their voice over time": the patient's history per measure, the habit band
- * and the encounters set aside with their plain reason. */
-export function VoiceHistoryScreen({ view, selectedKind, onSelectKind, onOpenEncounter, onBack }: Props): React.JSX.Element {
+/** "Their voice over time": one sentence, one dot per encounter, then one row per aspect; an opened aspect takes the screen. */
+export function VoiceHistoryScreen({
+    view,
+    selectedAspect,
+    onOpenAspect,
+    onOpenEncounter,
+    onBack,
+}: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const activeMeasure = view.getActiveMeasure(selectedKind);
-    const hasSessions = view.hasSessions();
+    const openedAspect = selectedAspect === null ? null : view.findAspect(selectedAspect);
+    if (openedAspect !== null) {
+        return <VoiceAspectScreen aspect={openedAspect} onOpenEncounter={onOpenEncounter} onBack={onBack} />;
+    }
 
     return (
         <ScreenFrame>
-            <NavigationBar backLabel={view.title} onBack={onBack} />
+            <NavigationBar backLabel={view.heading.title} onBack={onBack} />
             <View style={STYLES.heading}>
                 <Text style={[TypeScale.TITLE, STYLES.title]} accessibilityRole="header">
                     {LL.voiceHistory.open()}
                 </Text>
-                <Text style={TypeScale.CAPTION}>{view.subtitle}</Text>
+                <Text style={TypeScale.CAPTION}>{view.heading.subtitle}</Text>
             </View>
-            <Panel style={STYLES.hero}>
-                <Text style={STYLES.context}>{view.headlineContext}</Text>
-                <Text style={STYLES.headline}>{view.headline}</Text>
-                <Text style={STYLES.detail}>{view.headlineDetail}</Text>
-            </Panel>
-            {view.missingHabitLabel !== null ? (
-                <Text style={STYLES.missing}>{view.missingHabitLabel}</Text>
-            ) : null}
-            {hasSessions ? (
+            {view.hasSessions() ? (
                 <>
+                    <VoiceHistoryHeadlineCard view={view} />
                     <SectionLabel label={LL.voiceHistory.sessionsSection()} />
-                    <VoiceHistoryMeasureSelector
-                        measures={view.measures}
-                        selectedKind={activeMeasure?.kind ?? null}
-                        onSelectKind={onSelectKind}
-                    />
-                    {activeMeasure === null ? (
-                        <Text style={STYLES.empty}>{LL.voiceHistory.noSessions()}</Text>
-                    ) : (
-                        <VoiceHistoryMeasureCard measure={activeMeasure} onOpenEncounter={onOpenEncounter} />
-                    )}
+                    <VoiceHistoryTimeline timeline={view.timeline} />
+                    <SectionLabel label={LL.voiceHistory.aspectsSection()} />
+                    <GroupedList>
+                        {view.aspects.map((aspect) => (
+                            <VoiceAspectRow
+                                key={aspect.aspect}
+                                aspect={aspect}
+                                onPress={() => onOpenAspect?.(aspect.aspect)}
+                            />
+                        ))}
+                    </GroupedList>
                 </>
-            ) : (
-                <Text style={STYLES.empty}>{LL.voiceHistory.noSessions()}</Text>
-            )}
-            <Text style={STYLES.bandNote}>{view.bandNote}</Text>
+            ) : null}
+            {view.footnote === null ? null : <Text style={STYLES.footnote}>{view.footnote}</Text>}
         </ScreenFrame>
     );
 }
 
 const STYLES = StyleSheet.create({
-    bandNote: { fontSize: 13, lineHeight: 19, color: PaperInk.TEXT_SOFT, paddingHorizontal: 4 },
-    context: { fontSize: 13, color: PaperInk.TEXT_MUTED },
-    detail: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED },
-    empty: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED, paddingHorizontal: 4 },
+    footnote: { fontSize: 12, lineHeight: 18, color: PaperInk.TEXT_SOFT, paddingHorizontal: 6 },
     heading: { gap: 4, paddingHorizontal: 4 },
-    hero: { borderRadius: 22, gap: 6 },
-    headline: { fontSize: 19, lineHeight: 26, fontWeight: '600', color: PaperInk.TEXT },
-    missing: { fontSize: 13, lineHeight: 19, color: PaperInk.TEXT_SOFT, paddingHorizontal: 4 },
     title: { fontWeight: '800' },
 });

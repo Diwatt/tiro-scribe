@@ -32,7 +32,7 @@ export class ProgressLineFormatter {
 
     /** The two running phases: transcription until readable, then the summary. */
     private getPhaseLine(standing: AnalysisStanding): ProgressLine | null {
-        const progress = standing.progress;
+        const progress = standing.pass.progress;
         if (progress === null) {
             return null;
         }
@@ -76,7 +76,7 @@ export class ProgressLineFormatter {
 
     private getWaitingLine(standing: AnalysisStanding): ProgressLine | null {
         const screen = this.getEncounterScreen();
-        const category = WaitReasonClassifier.getCategory(standing.waitReason, standing.isCharging);
+        const category = WaitReasonClassifier.getCategory(standing.pass.waitReason, standing.pass.isCharging);
         if (category === WaitReasonCategory.CoolingDown || category === WaitReasonCategory.Retrying) {
             return ProgressLine.paused(screen.progressPaused(), screen.progressPausedDetail());
         }

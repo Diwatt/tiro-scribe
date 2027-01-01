@@ -1,6 +1,6 @@
 import { TiroDsp } from 'tiro-dsp';
 import type { AppLogger } from '@/Core/AppLogger';
-import { AsrException, ModelUnavailableException } from '@/Exception';
+import { AsrException, ErrorMessage, ModelUnavailableException } from '@/Exception';
 import { AbstractInferenceModel } from '../../AbstractInferenceModel';
 import type { ExecuTorchRuntime } from '../../ExecuTorch';
 import type { Downloader } from '../../Installation/Downloader';
@@ -13,19 +13,17 @@ import type { AsrTranscription } from '../Contract/AsrTranscription';
 import type { AsrTranscriptionRequest } from '../Contract/AsrTranscriptionRequest';
 import { AsrInputNormalizer } from './AsrInputNormalizer';
 import { AsrWaveformPreparer } from './AsrWaveformPreparer';
+import { EncoderStateLocation } from './Value/EncoderStateLocation';
 import { WhisperModelSetting } from './Value/WhisperModelSetting';
 import { WhisperEngine } from './WhisperEngine';
 import { WhisperModel } from './WhisperModel';
 import { WhisperTokenDecoder } from './WhisperTokenDecoder';
-import { ErrorMessage } from '@/Exception';
 
 /**
- * InstalledWhisperEngine - the catalogue-installed AsrEngine: the installer's artifacts read
- * by role (encoder, decoder, tokenizer, added_tokens, generation_config)
- * build the production WhisperEngine over the app's real ExecuTorch backend.
- * The pipeline never downloads the 1.1 GB bundle: an absent install raises
- * ModelUnavailableException so the throttle waits, and the installer owns the
- * download (the ModelInstallationAnnouncer wakes the pipeline when it lands).
+ * InstalledWhisperEngine - the catalogue-installed AsrEngine: the installer's
+ * role-tagged artifacts build the production WhisperEngine over the real
+ * ExecuTorch backend. An absent install raises ModelUnavailableException, so
+ * the pipeline never downloads; the installer owns it and announces the end.
  */
 export class InstalledWhisperEngine extends AbstractInferenceModel implements AsrEngine {
     public static readonly CAPABILITY = 'asr';
@@ -76,7 +74,10 @@ export class InstalledWhisperEngine extends AbstractInferenceModel implements As
     protected async loadBundle(): Promise<void> {
         const encoderPath = await this.getProgramPath(InstalledWhisperEngine.ENCODER_ROLE);
         const statePath = await this.getProgramPath(InstalledWhisperEngine.DECODER_ROLE);
-        const vocab = InstalledWhisperEngine.parseAsset(await this.bundle.readText(InstalledWhisperEngine.TOKENIZER_ROLE, 'vocab'), 'vocab.json');
+        const vocab = InstalledWhisperEngine.parseAsset(
+            await this.bundle.readText(InstalledWhisperEngine.TOKENIZER_ROLE, 'vocab'),
+            'vocab.json',
+        );
         const addedTokens = InstalledWhisperEngine.parseAsset(
             await this.bundle.readText(InstalledWhisperEngine.ADDED_TOKENS_ROLE, 'added tokens'),
             'added_tokens.json',
@@ -94,8 +95,7 @@ export class InstalledWhisperEngine extends AbstractInferenceModel implements As
             WhisperTokenDecoder.fromAssets(vocab, addedTokens),
             WhisperModelSetting.fromAssets(generationConfig, addedTokens),
             identity,
-            encoderPath,
-            statePath,
+            new EncoderStateLocation(encoderPath, statePath),
             new AsrWaveformPreparer(new AsrInputNormalizer(), new TiroDsp(), this.logger),
             this.logger,
         );
@@ -118,9 +118,7 @@ export class InstalledWhisperEngine extends AbstractInferenceModel implements As
         try {
             return JSON.parse(text);
         } catch (error: unknown) {
-            throw new AsrException(
-                `The installed ${fileName} is not valid JSON: ${ErrorMessage.describe(error)}`,
-            );
+            throw new AsrException(`The installed ${fileName} is not valid JSON: ${ErrorMessage.describe(error)}`);
         }
     }
 

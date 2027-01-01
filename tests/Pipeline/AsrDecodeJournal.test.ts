@@ -1,8 +1,19 @@
 import { AsrDecodeJournal } from '@/Pipeline/AsrDecodeJournal';
 import { AsrSegmentDecodeReport } from '@/Pipeline/Value/AsrSegmentDecodeReport';
+import { DecodeEmission } from '@/Pipeline/Value/DecodeEmission';
+import { DecodeTiming } from '@/Pipeline/Value/DecodeTiming';
+import { DecodeTruncation } from '@/Pipeline/Value/DecodeTruncation';
 
 function makeReport(segmentIndex: number, encounterUuid = 'encounter-1'): AsrSegmentDecodeReport {
-    return new AsrSegmentDecodeReport(encounterUuid, segmentIndex, 12, 30, 4, false, 0, null, 120, 900, 1020, 4, 'whisper');
+    return new AsrSegmentDecodeReport(
+        encounterUuid,
+        segmentIndex,
+        new DecodeEmission(12, 30, 4),
+        new DecodeTruncation(false, 0, null),
+        new DecodeTiming(120, 900, 1020),
+        4,
+        'whisper',
+    );
 }
 
 describe(AsrDecodeJournal, () => {

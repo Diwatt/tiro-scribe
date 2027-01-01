@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SectionLabel, Text } from '@/Components';
+import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import type { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
 import { PaperInk } from '@/theme/PaperInk';
@@ -19,46 +19,43 @@ export function QueueWaitingEncounters(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (
-        <>
-            <SectionLabel label={LL.queue.next()} />
-            <View style={STYLES.list}>
-                {props.encounters.map((encounter, index) => (
-                    <Fragment key={encounter.id}>
-                        {index > 0 ? <View style={STYLES.separator} /> : null}
-                        <Pressable
-                            onPress={props.onOpen === undefined ? undefined : () => props.onOpen?.(encounter.id)}
-                            accessibilityRole={props.onOpen === undefined ? undefined : 'button'}
-                            style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
-                        >
-                            <View
-                                style={[
-                                    STYLES.dot,
-                                    encounter.isReadable && STYLES.dotReadable,
-                                    encounter.isInterrupted() && STYLES.dotInterrupted,
-                                ]}
-                            />
-                            <View style={STYLES.flex}>
-                                <Text style={STYLES.label}>{encounter.label}</Text>
-                                <Text style={[STYLES.muted, encounter.isInterrupted() && STYLES.interrupted]}>
-                                    {encounter.isInterrupted()
-                                        ? LL.queue.interrupted({ percent: encounter.interruptedPercent })
-                                        : encounter.detail}
-                                </Text>
-                            </View>
-                            {props.onResume !== undefined && encounter.isInterrupted() ? (
-                                <Pressable
-                                    onPress={() => props.onResume?.(encounter.id)}
-                                    accessibilityRole="button"
-                                    style={({ pressed }) => [STYLES.resume, pressed && STYLES.pressed]}
-                                >
-                                    <Text style={STYLES.resumeText}>{LL.queue.resume()}</Text>
-                                </Pressable>
-                            ) : null}
-                        </Pressable>
-                    </Fragment>
-                ))}
-            </View>
-        </>
+        <View style={STYLES.list}>
+            {props.encounters.map((encounter, index) => (
+                <Fragment key={encounter.id}>
+                    {index > 0 ? <View style={STYLES.separator} /> : null}
+                    <Pressable
+                        onPress={props.onOpen === undefined ? undefined : () => props.onOpen?.(encounter.id)}
+                        accessibilityRole={props.onOpen === undefined ? undefined : 'button'}
+                        style={({ pressed }) => [STYLES.row, pressed && STYLES.pressed]}
+                    >
+                        <View
+                            style={[
+                                STYLES.dot,
+                                encounter.isReadable && STYLES.dotReadable,
+                                encounter.isInterrupted() && STYLES.dotInterrupted,
+                            ]}
+                        />
+                        <View style={STYLES.flex}>
+                            <Text style={STYLES.label}>{encounter.label}</Text>
+                            <Text style={[STYLES.muted, encounter.isInterrupted() && STYLES.interrupted]}>
+                                {encounter.isInterrupted()
+                                    ? LL.queue.interrupted({ percent: encounter.interruptedPercent })
+                                    : encounter.detail}
+                            </Text>
+                        </View>
+                        {props.onResume !== undefined && encounter.isInterrupted() ? (
+                            <Pressable
+                                onPress={() => props.onResume?.(encounter.id)}
+                                accessibilityRole="button"
+                                style={({ pressed }) => [STYLES.resume, pressed && STYLES.pressed]}
+                            >
+                                <Text style={STYLES.resumeText}>{LL.queue.resume()}</Text>
+                            </Pressable>
+                        ) : null}
+                    </Pressable>
+                </Fragment>
+            ))}
+        </View>
     );
 }
 

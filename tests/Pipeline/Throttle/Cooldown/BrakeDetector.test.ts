@@ -1,4 +1,6 @@
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
@@ -16,13 +18,9 @@ interface StateOverrides {
 
 const stateOf = (overrides: StateOverrides = {}): DeviceState =>
     new DeviceState(
-        overrides.thermalStatus ?? ThermalStatus.Nominal,
-        overrides.thermalHeadroom ?? null,
-        overrides.isThermalHeadroomMeasured ?? false,
+        new ThermalReading(overrides.thermalStatus ?? ThermalStatus.Nominal, overrides.thermalHeadroom ?? null, overrides.isThermalHeadroomMeasured ?? false),
+        new PowerReading(true, overrides.isPowerSaverActive ?? false, 0.8),
         false,
-        true,
-        overrides.isPowerSaverActive ?? false,
-        0.8,
         null,
     );
 

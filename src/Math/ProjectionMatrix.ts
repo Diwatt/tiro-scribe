@@ -2,11 +2,9 @@ import { InvalidDimensionException } from '../Exception';
 
 /**
  * ProjectionMatrix - the therapist's secret-derived orthogonal rotation of the
- * CAM++ space, built from a Walsh-Hadamard transform with projection-key signs.
- * The rotation is exact by construction (sign flips folded into the transform
- * scaled by 1/sqrt(dimension)): dot products and cosines are preserved up to
- * float32 rounding, so a patient biocode keeps the raw embedding's matching
- * margins across sessions while the raw session vectors are never persisted.
+ * CAM++ space: sign flips folded into a Walsh-Hadamard transform scaled by
+ * 1/sqrt(dimension), so dot products and cosines survive up to float32
+ * rounding. The raw session vectors are never persisted.
  */
 export class ProjectionMatrix {
     public readonly dimension: number;
@@ -25,12 +23,8 @@ export class ProjectionMatrix {
         return Number.isInteger(dimension) && dimension > 0 && (dimension & (dimension - 1)) === 0;
     }
 
-    /**
-     * Rotates a unit-length vector of the embedding space into the biocode
-     * space: per-dimension sign flip, Walsh-Hadamard transform, 1/sqrt
-     * scaling, then an L2 renormalisation absorbing the float32 rounding of
-     * the transform. The answer is always unit-length.
-     */
+    /** Rotates a unit-length embedding vector into the biocode space: sign flip,
+     * Walsh-Hadamard, 1/sqrt scaling, L2 renormalisation; always unit-length. */
     public rotate(vector: readonly number[]): number[] {
         if (vector.length !== this.dimension) {
             throw new InvalidDimensionException(

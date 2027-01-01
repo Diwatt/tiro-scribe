@@ -5,13 +5,16 @@ jest.mock('@/Core/Container', () => ({
     },
 }));
 
-const mockDirs = { SDCardDir: '' };
+const mockDirs = { DocumentDir: '', SDCardDir: '' };
 
 jest.mock('react-native-blob-util', () => ({
     __esModule: true,
     default: {
         fs: {
             dirs: {
+                get DocumentDir() {
+                    return mockDirs.DocumentDir;
+                },
                 get SDCardDir() {
                     return mockDirs.SDCardDir;
                 },
@@ -33,6 +36,7 @@ import { PackReader } from '@/Scenario/PackReader';
 import { Pack } from '@/Scenario/Value/Pack';
 
 const EXTERNAL_DIRECTORY = '/storage/emulated/0/Android/data/com.tiroscribe.app/files';
+const DOCUMENTS_DIRECTORY = '/var/mobile/Containers/Data/Application/TEST/Documents';
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
@@ -60,6 +64,7 @@ const journalFile = (): File => new File(Paths.document, IngestJournal.FILE_NAME
 
 beforeEach(() => {
     mockDirs.SDCardDir = EXTERNAL_DIRECTORY;
+    mockDirs.DocumentDir = DOCUMENTS_DIRECTORY;
     const file = journalFile();
     if (file.exists) {
         file.delete();
@@ -71,8 +76,15 @@ describe('PackLocation', () => {
         expect(new PackLocation().getDirectoryPath()).toBe(`${EXTERNAL_DIRECTORY}/scenario`);
     });
 
-    it('returns null when the device exposes no external app storage', () => {
+    it('falls back to the documents directory when the device exposes no external app storage', () => {
         mockDirs.SDCardDir = '';
+
+        expect(new PackLocation().getDirectoryPath()).toBe(`${DOCUMENTS_DIRECTORY}/scenario`);
+    });
+
+    it('returns null when the device exposes neither storage directory', () => {
+        mockDirs.SDCardDir = '';
+        mockDirs.DocumentDir = '';
 
         expect(new PackLocation().getDirectoryPath()).toBeNull();
     });
@@ -83,8 +95,17 @@ describe('PackLocation', () => {
         );
     });
 
-    it('throws a ScenarioException when no external storage is available', () => {
+    it('resolves a pack file in the documents directory on iOS', () => {
         mockDirs.SDCardDir = '';
+
+        expect(new PackLocation().getFilePath('guest-1/s1.wav')).toBe(
+            `${DOCUMENTS_DIRECTORY}/scenario/guest-1/s1.wav`,
+        );
+    });
+
+    it('throws a ScenarioException when no storage is available', () => {
+        mockDirs.SDCardDir = '';
+        mockDirs.DocumentDir = '';
 
         expect(() => new PackLocation().getFilePath('manifest.json')).toThrow(ScenarioException);
     });
@@ -97,8 +118,9 @@ describe('PackReader', () => {
         await expect(reader().read()).resolves.toBeNull();
     });
 
-    it('returns null when the external storage is unavailable', async () => {
+    it('returns null when no storage is available', async () => {
         mockDirs.SDCardDir = '';
+        mockDirs.DocumentDir = '';
 
         await expect(reader().read()).resolves.toBeNull();
     });
@@ -123,7 +145,7 @@ describe('IngestJournal', () => {
     it('reads an empty journal when the file does not exist yet', async () => {
         const journal = new IngestJournal(makeLogger());
 
-        await expect(journal.read()).resolves.toEqual(new Set());
+        await expect(journal.getSessionIds()).resolves.toEqual(new Set());
     });
 
     it('persists the ingested session ids across instances', async () => {
@@ -132,7 +154,7 @@ describe('IngestJournal', () => {
         await first.add('g1-s2');
 
         const second = new IngestJournal(makeLogger());
-        const ids = await second.read();
+        const ids = await second.getSessionIds();
 
         expect([...ids].sort()).toEqual(['g1-s1', 'g1-s2']);
     });
@@ -142,7 +164,7 @@ describe('IngestJournal', () => {
         await journal.add('g1-s1');
         await journal.add('g1-s1');
 
-        await expect(journal.read()).resolves.toEqual(new Set(['g1-s1']));
+        await expect(journal.getSessionIds()).resolves.toEqual(new Set(['g1-s1']));
     });
 
     it('erases the journal file and forgets the ids on clear', async () => {
@@ -151,10 +173,10 @@ describe('IngestJournal', () => {
 
         await journal.clear();
 
-        await expect(journal.read()).resolves.toEqual(new Set());
+        await expect(journal.getSessionIds()).resolves.toEqual(new Set());
         expect(journalFile().exists).toBe(false);
         const reloaded = new IngestJournal(makeLogger());
-        await expect(reloaded.read()).resolves.toEqual(new Set());
+        await expect(reloaded.getSessionIds()).resolves.toEqual(new Set());
     });
 
     it('starts empty when the journal file is corrupted', async () => {
@@ -162,6 +184,6 @@ describe('IngestJournal', () => {
 
         const journal = new IngestJournal(makeLogger());
 
-        await expect(journal.read()).resolves.toEqual(new Set());
+        await expect(journal.getSessionIds()).resolves.toEqual(new Set());
     });
 });

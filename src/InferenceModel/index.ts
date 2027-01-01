@@ -15,3 +15,4 @@ export { LlmModel } from './Llm/LlmModel';
 export { LlmRunner } from './Llm/LlmRunner';
 export { LlmRunnerLoader } from './Llm/LlmRunnerLoader';
 export { LlmBundle } from './Llm/Value/LlmBundle';
+export { TextGenerationSettings } from './Llm/Value/TextGenerationSettings';

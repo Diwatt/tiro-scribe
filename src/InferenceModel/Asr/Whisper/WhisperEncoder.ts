@@ -3,12 +3,10 @@ import type { ExecuTorchBackend, ExecuTorchProgram, ExecuTorchTensor } from '@/I
 import { WhisperModelContract } from './Value/WhisperModelContract';
 
 /**
- * WhisperEncoder – The encoder program of a loaded Whisper pair: it turns one
- * frozen 30 s waveform into the encodings the state program memorizes. It
- * holds no state between calls: the seek is always 0, every segment encodes
- * from scratch. Its three native tensors are allocated once at load and
- * reused across segments; the encodings tensor is handed straight to the
- * state program without a JS round trip.
+ * WhisperEncoder – the encoder program of a loaded Whisper pair: one frozen
+ * 30 s waveform in, the encodings the state program memorizes out. It holds no
+ * state between calls (the seek stays 0) and its tensors are reused across
+ * segments; the encodings tensor goes straight to the state program.
  */
 export class WhisperEncoder {
     /** The frozen model input: 30 s of float samples at 16 kHz. */
@@ -41,10 +39,8 @@ export class WhisperEncoder {
         }
     }
 
-    /** Encodes the full segment (float samples within [-1, 1]) and returns the
-     * encodings tensor, owned by the encoder until dispose() and consumed by
-     * the state program. The encode runs on the native worker thread
-     * (executeAsync): the JS thread stays responsive meanwhile. */
+    /** Encodes the full segment (float samples within [-1, 1]) on the native worker
+     * thread and returns the encodings tensor, owned until dispose(). */
     public async encode(waveform: Float32Array): Promise<ExecuTorchTensor> {
         if (this.isDisposed) {
             throw new ExecuTorchException('Whisper encoder is disposed: reload the model');

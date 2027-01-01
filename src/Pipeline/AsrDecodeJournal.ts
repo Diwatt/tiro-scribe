@@ -3,10 +3,9 @@ import type { AsrSegmentDecodeReport } from './Value/AsrSegmentDecodeReport';
 
 /**
  * AsrDecodeJournal - the decoding reports of the ASR segments transcribed since
- * the last removal. The pipeline step logs one report per segment; a run
- * harness (the e2e ScenarioRunner, a bench harness) removes the added
- * reports after the wait and turns them into its own metrics, so the decoding
- * counters survive neither the session nor anything outside it.
+ * the last removal. A run harness (the e2e ScenarioRunner, a bench harness)
+ * removes the added reports after the wait and turns them into its own metrics:
+ * the counters survive neither the session nor anything outside it.
  */
 export class AsrDecodeJournal {
     private readonly reports: AsrSegmentDecodeReport[] = [];

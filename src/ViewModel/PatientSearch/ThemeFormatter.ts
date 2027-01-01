@@ -5,18 +5,12 @@ import { SampleContent } from '../Preview/SampleContent';
 import { ThemeSectionView } from './Value/ThemeSectionView';
 import { ThemeView } from './Value/ThemeView';
 
-/*
- * ==========================================================================
- * TODO(data) - THE RECURRING THEMES ARE SAMPLES (DESIGN.md 2.8, frame G7)
- * --------------------------------------------------------------------------
- * Missing: the themes of a subject and their weight in each encounter,
- * computed once the index is ready, and the medical-device opinion.
- * What is real here: the number of encounters and the months they span.
- * What is invented: the names (the three suggestions) and every bar.
- * To plug: hand the themes to getSection() from the search loader, then drop
- * SampleContent and the sample tag of PatientThemeList.
- * ==========================================================================
- */
+// TODO(data) - the recurring themes are samples (DESIGN.md 2.8, frame G7):
+// the themes of a subject and their weight in each encounter are missing,
+// computed once the index is ready, and so is the medical-device opinion.
+// Real here: the number of encounters and the months they span. Invented: the
+// names and every bar. To plug: hand the themes to getSection() from the search
+// loader, then drop SampleContent and the sample tag of PatientThemeList.
 
 /** ThemeFormatter - the themes that come back over a subject's encounters; none under two encounters. */
 export class ThemeFormatter {

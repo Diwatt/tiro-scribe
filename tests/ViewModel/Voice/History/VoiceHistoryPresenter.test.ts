@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { NamedPatient } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
     EncounterComparabilityIssue,
@@ -10,292 +11,317 @@ import {
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
-import { DecimalLabel } from '@/Localization';
-import { NamedPatient } from '@/Entity';
+import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
+import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
+import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
+import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
-import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 
 dayjs.extend(utc);
 
 const localization = new Localization();
-const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
-const display = new VoiceHistoryPresenter(localization, patientFormatter);
-const SUBJECT = new NamedPatient('patient-2', 'Subject 2');
 const LL = localization.getLL();
-const locale = localization.getLocale();
+const earlierFormatter = new EarlierEncounterFormatter(localization);
+const presenter = new VoiceHistoryPresenter(
+    localization,
+    new PatientFormatter(localization, new EncounterHeadingFormatter(localization)),
+    earlierFormatter,
+    new EarlierValueComparator(),
+);
+const SUBJECT = new NamedPatient('patient-2', 'Subject 2');
+const PITCH = ProsodyMeasureKind.MedianPitch;
+const VARIABILITY = ProsodyMeasureKind.PitchVariability;
+const RATE = ProsodyMeasureKind.ArticulationRate;
+const PAUSES = ProsodyMeasureKind.LongPauses;
+const LEARNING = new HabitStatus(4, 30, true);
+const KNOWN = new HabitStatus(5, 30, true);
+const BAND = new VoiceHistoryBand(100, 120);
 
-const dateOf = (iso: string): dayjs.Dayjs => dayjs.utc(iso);
-const dateLabelOf = (iso: string): string =>
-    dateOf(iso).local().format(LL.patientList.dateFormat());
+/** One point a week from 2 September, the last one being the read encounter. */
+const seriesOf = (
+    kind: ProsodyMeasureKind,
+    values: readonly (number | null)[],
+    band: VoiceHistoryBand | null = null,
+    excludedIndexes: readonly number[] = [],
+): VoiceHistorySeries =>
+    new VoiceHistorySeries(
+        kind,
+        values.map((value, index) => {
+            const isExcluded = excludedIndexes.includes(index);
 
-const pointOf = (
-    encounterId: string,
-    iso: string,
-    value: number | null,
-    options: {
-        isExcluded?: boolean;
-        exclusionReason?: EncounterComparabilityIssue | null;
-        isCurrentEncounter?: boolean;
-    } = {},
-): VoiceHistoryPoint =>
-    new VoiceHistoryPoint(
-        encounterId,
-        dateOf(iso),
-        value,
-        options.isExcluded ?? false,
-        options.exclusionReason ?? null,
-        options.isCurrentEncounter ?? false,
+            return new VoiceHistoryPoint(
+                `enc-${index + 1}`,
+                dayjs.utc('2026-09-02T10:00:00Z').add(index * 7, 'day'),
+                value,
+                isExcluded,
+                isExcluded ? EncounterComparabilityIssue.NoisyRoom : null,
+                index === values.length - 1,
+            );
+        }),
+        band,
     );
 
-const historyOf = (
-    series: readonly VoiceHistorySeries[],
-    status = new HabitStatus(5, 30, true),
-): VoiceHistory =>
+const historyOf = (series: readonly VoiceHistorySeries[], status: HabitStatus): VoiceHistory =>
     new VoiceHistory(new Map(series.map((entry) => [entry.kind, entry])), status, 'enc-current');
 
+const viewOf = (series: readonly VoiceHistorySeries[], status: HabitStatus, isFromEncounter = true) =>
+    presenter.getView(SUBJECT, historyOf(series, status), isFromEncounter);
+
 describe('VoiceHistoryPresenter', () => {
-    it('builds the heading, subtitle and headline from the history', () => {
-        const points = [
-            pointOf('enc-1', '2026-09-02T10:00:00Z', 154),
-            pointOf('enc-2', '2026-09-09T10:00:00Z', 186, { isCurrentEncounter: true }),
-        ];
-        const history = historyOf([
-            new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, points, new VoiceHistoryBand(150, 170)),
-        ]);
+    describe('heading', () => {
+        it('names the subject and counts the encounters since the first', () => {
+            const many = viewOf([seriesOf(PITCH, [104, 106])], LEARNING);
+            const one = viewOf([seriesOf(PITCH, [104])], LEARNING);
+            const date = many.timeline.firstDateLabel;
 
-        const view = display.getView(SUBJECT, history);
+            expect(many.heading.title).toBe('Subject 2');
+            expect(many.heading.subtitle).toBe(LL.voiceHistory.sessionsSinceMany({ count: 2, date }));
+            expect(one.heading.subtitle).toBe(LL.voiceHistory.sessionsSinceOne({ date }));
+        });
 
-        expect(view.title).toBe('Subject 2');
-        expect(view.subtitle).toBe(
-            LL.voiceHistory.sessionsSinceMany({ count: 2, date: dateLabelOf('2026-09-02T10:00:00Z') }),
-        );
-        expect(view.headlineContext).toBe(LL.voiceHistory.headlineContext());
-        expect(view.headline).toBe(LL.voiceHistory.headlineChangeOne());
-        expect(view.headlineDetail).toBe(LL.voiceHistory.headlineDetail());
-        expect(view.hasHabit).toBe(true);
-        expect(view.missingHabitLabel).toBeNull();
-        expect(view.bandNote).toBe(LL.voiceHistory.bandNote());
+        it('dates the read encounter, or calls it the latest from the subject sheet', () => {
+            const series = [seriesOf(PITCH, [104, 106])];
+            const view = viewOf(series, LEARNING);
+
+            expect(view.heading.context).toBe(LL.voiceHistory.contextDate({ date: view.timeline.lastDateLabel }));
+            expect(viewOf(series, LEARNING, false).heading.context).toBe(LL.voiceHistory.contextLatest());
+        });
+
+        it('has nothing to show without any encounter', () => {
+            const view = viewOf([], new HabitStatus(0, 0, false));
+
+            expect(view.heading.subtitle).toBe(LL.voiceHistory.noSessions());
+            expect(view.hasSessions()).toBe(false);
+            expect(view.aspects).toEqual([]);
+            expect(view.timeline.firstDateLabel).toBe('');
+            expect(view.timeline.lastDateLabel).toBe('');
+            expect(view.footnote).toBeNull();
+        });
     });
 
-    it('formats values, units, habit range and dates of each point', () => {
-        const points = [
-            pointOf('enc-1', '2026-09-02T10:00:00Z', 154),
-            pointOf('enc-2', '2026-09-09T10:00:00Z', 186, { isCurrentEncounter: true }),
-        ];
-        const history = historyOf([
-            new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, points, new VoiceHistoryBand(150, 170)),
-        ]);
+    describe('before the habit', () => {
+        it('names one difference with the earlier encounters, to confirm', () => {
+            const view = viewOf(
+                [
+                    seriesOf(PITCH, [104, 106, 108, 110, 119]),
+                    seriesOf(RATE, [4, 4.2, 4.4, 4.6, 4.3]),
+                    seriesOf(PAUSES, [0, 0, 0, 0, 0]),
+                ],
+                LEARNING,
+            );
 
-        const measure = display.getView(SUBJECT, history).getMeasure(ProsodyMeasureKind.MedianPitch);
+            expect(view.headline.title).toBe(
+                LL.voiceHistory.headlineEarlierOne({ first: LL.voiceTab.headlineMedianPitchUp(), count: 4 }),
+            );
+            expect(view.headline.detail).toBe(LL.voiceTab.earlierRest());
+            expect(view.progress).toEqual(earlierFormatter.getHabitProgress(LEARNING));
+            expect(view.aspects.map((aspect) => aspect.status)).toEqual([
+                LL.voiceHistory.statusDifferent({ change: LL.voiceTab.titleMedianPitchUp() }),
+                LL.voiceHistory.statusAlike(),
+                LL.voiceHistory.statusAlikeNone(),
+            ]);
+            expect(view.aspects.map((aspect) => aspect.tone)).toEqual([
+                PointTone.Different,
+                PointTone.Usual,
+                PointTone.Usual,
+            ]);
+            expect(view.aspects[0].figureLabel).toBe(`107 → 119 ${LL.voiceTab.unitHertz()}`);
+            expect(view.aspects[1].figureLabel).toBeNull();
+            expect(view.timeline.dots.map((dot) => dot.tone)).toEqual([
+                PointTone.Usual,
+                PointTone.Usual,
+                PointTone.Usual,
+                PointTone.Usual,
+                PointTone.Different,
+            ]);
+            expect(view.timeline.usualLabel).toBe(LL.voiceHistory.legendEarlier());
+            expect(view.footnote).toBe(LL.voiceHistory.bandPending({ total: 5 }));
+        });
 
-        expect(measure?.name).toBe(LL.voiceTab.nameMedianPitch());
-        expect(measure?.unit).toBe(LL.voiceTab.unitHertz());
-        expect(measure?.points[0]?.valueLabel).toBe(
-            `${DecimalLabel.format(154, locale, 0)} ${LL.voiceTab.unitHertz()}`,
-        );
-        expect(measure?.points[0]?.dateLabel).toBe(dateLabelOf('2026-09-02T10:00:00Z'));
-        expect(measure?.points[1]?.isCurrentEncounter).toBe(true);
-        expect(measure?.points[1]?.isOutOfHabit).toBe(true);
-        expect(measure?.habitRangeLabel).toBe(
-            LL.voiceHistory.habitRange({
-                low: DecimalLabel.format(150, locale, 0),
-                high: DecimalLabel.format(170, locale, 0),
-                unit: LL.voiceTab.unitHertz(),
-            }),
-        );
-        expect(measure?.latestLabel).toBe(`${DecimalLabel.format(186, locale, 0)} ${LL.voiceTab.unitHertz()}`);
-        expect(measure?.hasChange()).toBe(true);
-        expect(measure?.getLatestComparablePoint()?.encounterId).toBe('enc-2');
-        expect(measure?.getPlottedPoints()).toHaveLength(2);
+        it('names two differences together, and counts the rest beyond', () => {
+            const pitch = seriesOf(PITCH, [104, 106, 108, 110, 119]);
+            const pauses = seriesOf(PAUSES, [1, 1.1, 1.2, 1.3, 0.2]);
+            const rate = seriesOf(RATE, [4, 4.2, 4.4, 4.6, 6]);
+            const two = viewOf([pitch, pauses], LEARNING);
+            const three = viewOf([pitch, pauses, rate], LEARNING);
+
+            expect(two.headline.title.toLowerCase()).toContain(LL.voiceTab.headlineMedianPitchUp().toLowerCase());
+            expect(two.headline.title.toLowerCase()).toContain(LL.voiceTab.headlineLongPausesDown().toLowerCase());
+            expect(two.headline.detail).toBeNull();
+            expect(three.headline.detail).toBe(LL.voiceTab.earlierMoreMany({ count: 2 }));
+        });
+
+        it('says the voice matches the earlier encounters when nothing differs', () => {
+            const view = viewOf([seriesOf(PITCH, [104, 106, 108, 110, 107])], LEARNING);
+
+            expect(view.headline.title).toBe(LL.voiceTab.earlierStableTitle());
+            expect(view.headline.isStable).toBe(true);
+        });
+
+        it('does not call an aspect that was not compared close to the earlier ones', () => {
+            const view = viewOf(
+                [seriesOf(PITCH, [104, 106, 108, 110, 119]), seriesOf(RATE, [null, null, null, 4, 4.3])],
+                LEARNING,
+            );
+
+            expect(view.headline.detail).toBeNull();
+            expect(view.findAspect(VoiceAspect.Pace)?.status).toBe(LL.voiceHistory.statusNotCompared());
+        });
+
+        it('compares nothing under three earlier encounters', () => {
+            const view = viewOf([seriesOf(PITCH, [104, 106, 119])], new HabitStatus(2, 30, true));
+
+            expect(view.headline.title).toBe(LL.voiceTab.buildingTitle());
+            expect(view.headline.detail).toBe(LL.voiceTab.buildingFirstBody({ total: 5 }));
+            expect(view.aspects[0].status).toBe(LL.voiceHistory.statusNotCompared());
+            expect(view.timeline.usualLabel).toBe(LL.voiceHistory.legendEncounter());
+        });
+
+        it('names the set-aside encounter and draws it apart', () => {
+            const series = seriesOf(PITCH, [104, 300, 106, 108, 110, 119], null, [1]);
+            const view = viewOf([series], LEARNING);
+
+            expect(view.timeline.dots[1].tone).toBe(PointTone.Excluded);
+            expect(view.timeline.accessibilityLabel).toBe(
+                LL.voiceHistory.timelineLabel({ count: 6, changed: 1, excluded: 1 }),
+            );
+            expect(view.footnote).toContain(
+                earlierFormatter.getSetAsideSentence(historyOf([series], LEARNING)) as string,
+            );
+        });
     });
 
-    it('gives the chart axis the habit middle when the habit exists, otherwise the values middle', () => {
-        const withHabit = historyOf([
-            new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], new VoiceHistoryBand(150, 170)),
-        ]);
-        const withoutHabit = historyOf([new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], null)]);
+    describe('set-aside read encounter', () => {
+        it('says why it is not compared, without progress nor comparison', () => {
+            const series = seriesOf(PITCH, [104, 106, 108, 110, 190], null, [4]);
+            const view = viewOf([series], new HabitStatus(0, 30, true));
 
-        expect(
-            display.getView(SUBJECT, withHabit).getMeasure(ProsodyMeasureKind.MedianPitch)?.getAxisValue(140, 180),
-        ).toBe(160);
-        expect(
-            display
-                .getView(SUBJECT, withoutHabit)
-                .getMeasure(ProsodyMeasureKind.MedianPitch)?.getAxisValue(100, 140),
-        ).toBe(120);
+            expect(view.headline.title).toBe(LL.voiceTab.notComparableTitle());
+            expect(view.headline.detail).toContain(LL.voiceTab.issueNoisyRoom());
+            expect(view.progress).toBeNull();
+            expect(view.aspects[0].status).toBe(LL.voiceHistory.statusSetAside());
+            expect(view.footnote).toBe(
+                earlierFormatter.getSetAsideSentence(historyOf([series], new HabitStatus(0, 30, true))),
+            );
+        });
     });
 
-    it('keeps an excluded point out of the habit verdict and explains why', () => {
-        const points = [
-            pointOf('enc-1', '2026-09-02T10:00:00Z', 154),
-            pointOf('enc-2', '2026-09-09T10:00:00Z', 186, {
-                isExcluded: true,
-                exclusionReason: EncounterComparabilityIssue.NoisyRoom,
-                isCurrentEncounter: true,
-            }),
-        ];
-        const history = historyOf([
-            new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, points, new VoiceHistoryBand(150, 170)),
-        ]);
+    describe('with a habit', () => {
+        it('names each change and how long it lasts', () => {
+            const view = viewOf(
+                [
+                    seriesOf(PITCH, [104, 106, 108, 125, 126, 130], BAND),
+                    seriesOf(RATE, [4, 4.2, 4.4, 4.6, 4.3, 4.4], new VoiceHistoryBand(3, 6)),
+                ],
+                KNOWN,
+            );
+            const change = LL.voiceHistory.clauseSinceMany({ change: LL.voiceTab.titleMedianPitchUp(), count: 3 });
 
-        const measure = display.getView(SUBJECT, history).getMeasure(ProsodyMeasureKind.MedianPitch);
+            expect(view.headline.title).toBe(LL.voiceTab.headlineOne({ first: change }));
+            expect(view.headline.detail).toBe(LL.voiceTab.restUsual());
+            expect(view.progress).toBeNull();
+            expect(view.aspects[0].tone).toBe(PointTone.Changed);
+            expect(view.aspects[0].status).toBe(
+                LL.voiceHistory.statusChanged({
+                    change: LL.voiceTab.titleMedianPitchUp(),
+                    since: LL.voiceTab.sinceMany({ count: 3 }),
+                }),
+            );
+            expect(view.aspects[1].status).toBe(LL.voiceHistory.statusUsual());
+            expect(view.timeline.dots.filter((dot) => dot.tone === PointTone.Changed)).toHaveLength(3);
+            expect(view.timeline.usualLabel).toBe(LL.voiceHistory.legendUsual());
+            expect(view.footnote).toBe(LL.voiceHistory.bandNote());
+        });
 
-        expect(measure?.points[1]?.isOutOfHabit).toBe(false);
-        expect(measure?.points[1]?.isExcluded).toBe(true);
-        expect(measure?.points[1]?.exclusionReasonLabel).toBe(LL.voiceTab.issueNoisyRoom());
-        expect(measure?.getExcludedPoints().map((point) => point.encounterId)).toEqual(['enc-2']);
-        expect(measure?.getLatestComparablePoint()?.encounterId).toBe('enc-1');
-        expect(measure?.hasChange()).toBe(false);
+        it('leaves the duration out for a single encounter, names two changes, counts more', () => {
+            const pitch = seriesOf(PITCH, [104, 106, 108, 109, 110, 130], BAND);
+            const pauses = seriesOf(PAUSES, [1, 1, 1.1, 1.2, 1, 3], new VoiceHistoryBand(0.5, 1.5));
+            const rate = seriesOf(RATE, [4, 4.2, 4.4, 4.6, 4.3, 9], new VoiceHistoryBand(3, 6));
+
+            expect(viewOf([pitch], KNOWN).headline.title).toBe(
+                LL.voiceTab.headlineOne({ first: LL.voiceTab.titleMedianPitchUp() }),
+            );
+            expect(viewOf([pitch, pauses], KNOWN).headline.title.toLowerCase()).toContain(
+                LL.voiceTab.titleMedianPitchUp().toLowerCase(),
+            );
+            expect(viewOf([pitch, pauses], KNOWN).headline.detail).toBeNull();
+            expect(viewOf([pitch, pauses, rate], KNOWN).headline.detail).toBe(
+                LL.voiceTab.headlineMoreMany({ count: 2 }),
+            );
+        });
+
+        it('reports the stable voice without any change', () => {
+            const view = viewOf([seriesOf(PITCH, [104, 106, 108, 109, 110, 112], BAND)], KNOWN);
+
+            expect(view.headline.title).toBe(LL.voiceHistory.headlineStable());
+        });
     });
 
-    it('rings the encounter the screen was opened from, and none from the subject sheet', () => {
-        const point = pointOf('enc-1', '2026-09-02T10:00:00Z', 154, { isCurrentEncounter: true });
-        const history = historyOf([new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [point], null)]);
+    describe('measures', () => {
+        it('gives each point its value, date and tone, and the measure its band', () => {
+            const measure = viewOf(
+                [seriesOf(PITCH, [104, null, 108, 109, 110, 130], BAND)],
+                KNOWN,
+            ).getMeasure(PITCH);
 
-        expect(display.getView(SUBJECT, history).measures[0].points[0].isCurrentEncounter).toBe(true);
-        expect(display.getView(SUBJECT, history, false).measures[0].points[0].isCurrentEncounter).toBe(false);
+            expect(measure?.name).toBe(LL.voiceTab.nameMedianPitch());
+            expect(measure?.definition).toBe(LL.voiceTab.definitionMedianPitch());
+            expect(measure?.points[0].valueLabel).toBe(`104 ${LL.voiceTab.unitHertz()}`);
+            expect(measure?.points[1].valueLabel).toBe('—');
+            expect(measure?.points[5].tone).toBe(PointTone.Changed);
+            expect(measure?.habit.rangeLabel).toBe(
+                LL.voiceHistory.habitRange({ low: '100', high: '120', unit: LL.voiceTab.unitHertz() }),
+            );
+            expect(measure?.hasHabit()).toBe(true);
+            expect(measure?.getAxisValue(0, 10)).toBe(110);
+            expect(measure?.getPlottedPoints()).toHaveLength(5);
+        });
+
+        it('keeps a set-aside point out of the comparable ones, with its reason', () => {
+            const measure = viewOf([seriesOf(PITCH, [104, 190, 108], null, [1])], LEARNING).getMeasure(PITCH);
+
+            expect(measure?.points[1].exclusionReasonLabel).toBe(LL.voiceTab.issueNoisyRoom());
+            expect(measure?.getComparablePoints()).toHaveLength(2);
+            expect(measure?.hasHabit()).toBe(false);
+            expect(measure?.getAxisValue(100, 140)).toBe(120);
+        });
+
+        it('rings the encounter the screen was opened from, and none from the subject sheet', () => {
+            const series = [seriesOf(PITCH, [104])];
+
+            expect(viewOf(series, LEARNING).getMeasure(PITCH)?.points[0].isCurrentEncounter).toBe(true);
+            expect(viewOf(series, LEARNING, false).getMeasure(PITCH)?.points[0].isCurrentEncounter).toBe(false);
+        });
+
+        it('groups the measures by aspect and draws the one that differs', () => {
+            const view = viewOf(
+                [
+                    seriesOf(PAUSES, [1, 1, 1, 1, 1]),
+                    seriesOf(VARIABILITY, [2, 2.1, 2.2, 2.3, 4]),
+                    seriesOf(PITCH, [104, 106, 108, 110, 107]),
+                ],
+                LEARNING,
+            );
+
+            expect(view.aspects.map((aspect) => aspect.aspect)).toEqual([VoiceAspect.Pitch, VoiceAspect.Pauses]);
+            expect(view.aspects[0].measures.map((measure) => measure.kind)).toEqual([PITCH, VARIABILITY]);
+            expect(view.aspects[0].shownMeasure.kind).toBe(VARIABILITY);
+            expect(view.aspects[0].hasMeasure(PAUSES)).toBe(false);
+            expect(view.findAspectByMeasure(VARIABILITY)).toBe(view.aspects[0]);
+            expect(view.findAspect(VoiceAspect.VoiceQuality)).toBeNull();
+            expect(view.getMeasure(RATE)).toBeNull();
+        });
+
+        it('says when an aspect was never measured', () => {
+            const view = viewOf([seriesOf(PITCH, [null, null])], LEARNING);
+
+            expect(view.aspects[0].status).toBe(LL.voiceHistory.statusNotMeasured());
+        });
     });
 
-    it('orders the measures in the display order regardless of the series order', () => {
-        const history = historyOf([
-            new VoiceHistorySeries(ProsodyMeasureKind.LongPauses, [], null),
-            new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], null),
-            new VoiceHistorySeries(ProsodyMeasureKind.ArticulationRate, [], null),
-        ]);
-
-        const view = display.getView(SUBJECT, history);
-
-        expect(view.measures.map((measure) => measure.kind)).toEqual([
-            ProsodyMeasureKind.MedianPitch,
-            ProsodyMeasureKind.LongPauses,
-            ProsodyMeasureKind.ArticulationRate,
-        ]);
-        expect(view.getNbMeasures()).toBe(3);
-        expect(view.getMeasure(ProsodyMeasureKind.VoicePeriodicity)).toBeNull();
-    });
-
-    it('reports the stable voice once the habit is armed without any change', () => {
-        const history = historyOf(
-            [
-                new VoiceHistorySeries(
-                    ProsodyMeasureKind.MedianPitch,
-                    [pointOf('enc-1', '2026-09-02T10:00:00Z', 160, { isCurrentEncounter: true })],
-                    new VoiceHistoryBand(150, 170),
-                ),
-            ],
-            new HabitStatus(5, 30, true),
-        );
-
-        const view = display.getView(SUBJECT, history);
-
-        expect(view.headline).toBe(LL.voiceHistory.headlineStable());
-        expect(view.getMeasure(ProsodyMeasureKind.MedianPitch)?.hasChange()).toBe(false);
-    });
-
-    it('reports the building habit and the missing count before the habit arms', () => {
-        const history = historyOf(
-            [
-                new VoiceHistorySeries(
-                    ProsodyMeasureKind.MedianPitch,
-                    [pointOf('enc-1', '2026-09-02T10:00:00Z', 160, { isCurrentEncounter: true })],
-                    null,
-                ),
-            ],
-            new HabitStatus(2, 30, true),
-        );
-
-        const view = display.getView(SUBJECT, history);
-
-        expect(view.hasHabit).toBe(false);
-        expect(view.headline).toBe(LL.voiceHistory.headlineBuilding());
-        expect(view.missingHabitLabel).toBe(LL.voiceHistory.missingHabitMany({ count: 3 }));
-        expect(view.getMeasure(ProsodyMeasureKind.MedianPitch)?.hasHabit()).toBe(false);
-    });
-
-    it('uses the habit bounds themselves when the habit sits off the value range', () => {
-        const history = historyOf([
-            new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], new VoiceHistoryBand(150, 170)),
-        ]);
-
-        expect(
-            display.getView(SUBJECT, history).getMeasure(ProsodyMeasureKind.MedianPitch)?.getAxisValue(0, 10),
-        ).toBe(160);
-    });
-
-    it('uses the singular missing wording when one comparable encounter lacks', () => {
-        const history = historyOf([], new HabitStatus(4, 30, true));
-
-        const view = display.getView(SUBJECT, history);
-
-        expect(view.missingHabitLabel).toBe(LL.voiceHistory.missingHabitOne());
-    });
-
-    it('shows the empty state without any session', () => {
-        const history = historyOf(
-            [new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], null)],
-            new HabitStatus(0, 0, false),
-        );
-
-        const view = display.getView(SUBJECT, history);
-
-        expect(view.measures).toHaveLength(1);
-        expect(view.measures[0]?.points).toEqual([]);
-        expect(view.measures[0]?.latestLabel).toBe('—');
-        expect(view.measures[0]?.firstDateLabel).toBe('');
-        expect(view.measures[0]?.lastDateLabel).toBe('');
-        expect(view.missingHabitLabel).toBe(LL.voiceHistory.missingHabitMany({ count: 5 }));
-    });
-
-    it('uses the no-session subtitle and detail without any encounter', () => {
-        const history = historyOf([], new HabitStatus(0, 0, false));
-
-        const view = display.getView(SUBJECT, history);
-
-        expect(view.subtitle).toBe(LL.voiceHistory.noSessions());
-        expect(view.headlineDetail).toBe(LL.voiceHistory.noSessions());
-        expect(view.headline).toBe(LL.voiceHistory.headlineBuilding());
-    });
-
-    it('reads the selected measure when it exists, the first one otherwise, and none without measures', () => {
-        const history = historyOf([
-            new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], null),
-            new VoiceHistorySeries(ProsodyMeasureKind.LongPauses, [], null),
-        ]);
-        const view = display.getView(SUBJECT, history);
-
-        expect(view.getActiveMeasure(ProsodyMeasureKind.LongPauses)?.kind).toBe(ProsodyMeasureKind.LongPauses);
-        expect(view.getActiveMeasure(ProsodyMeasureKind.ArticulationRate)?.kind).toBe(ProsodyMeasureKind.MedianPitch);
-        expect(display.getView(SUBJECT, historyOf([])).getActiveMeasure(ProsodyMeasureKind.MedianPitch)).toBeNull();
-    });
-
-    it('reports sessions only once a measure carries a point', () => {
-        const withPoint = historyOf([
-            new VoiceHistorySeries(
-                ProsodyMeasureKind.MedianPitch,
-                [pointOf('enc-1', '2026-09-02T10:00:00Z', 160)],
-                null,
-            ),
-        ]);
-        const empty = historyOf([new VoiceHistorySeries(ProsodyMeasureKind.MedianPitch, [], null)]);
-
-        expect(display.getView(SUBJECT, withPoint).hasSessions()).toBe(true);
-        expect(display.getView(SUBJECT, empty).hasSessions()).toBe(false);
-    });
-
-    it('uses the singular subtitle for a single encounter', () => {
-        const history = historyOf([
-            new VoiceHistorySeries(
-                ProsodyMeasureKind.MedianPitch,
-                [pointOf('enc-1', '2026-09-02T10:00:00Z', 160, { isCurrentEncounter: true })],
-                null,
-            ),
-        ]);
-
-        const view = display.getView(SUBJECT, history);
-
-        expect(view.subtitle).toBe(
-            LL.voiceHistory.sessionsSinceOne({ date: dateLabelOf('2026-09-02T10:00:00Z') }),
-        );
+    it('words the load failure', () => {
+        expect(presenter.getFailureMessage()).toBe(LL.voiceHistory.loadFailed());
     });
 });

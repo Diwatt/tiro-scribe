@@ -16,6 +16,7 @@ import {
     Patient,
     QueueItem,
     QueueItemStatus,
+    SpeakerAttribution,
     SpeechTurn,
     StepKey,
     Transcription,
@@ -40,6 +41,7 @@ import type { FailureNotifier } from '@/Service/FailureNotifier';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { EncounterSheetLoader } from '@/ViewModel/Encounter/Sheet/EncounterSheetLoader';
+import { RepositoryCollection } from '@/ViewModel/Encounter/Sheet/Value/RepositoryCollection';
 import { SummaryRequester } from '@/ViewModel/Encounter/Sheet/SummaryRequester';
 import type { QueueState } from '@/ViewModel/Queue/QueueState';
 import { QueueContent } from '@/ViewModel/Queue/Value/QueueContent';
@@ -55,10 +57,13 @@ import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptForma
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
 import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolver';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
+import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
 import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
-import { EarlierEncounterFormatter } from '@/ViewModel/Encounter/Sheet/Voice/EarlierEncounterFormatter';
 import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { EncounterSheetPresenter } from '@/ViewModel/Encounter/Sheet/EncounterSheetPresenter';
+import { FormatterCollection } from '@/ViewModel/Encounter/Sheet/Value/FormatterCollection';
+import { PipelineWatchCollection } from '@/ViewModel/Encounter/Sheet/Value/PipelineWatchCollection';
 import { EncounterSheetState } from '@/ViewModel/Encounter/Sheet/EncounterSheetState';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
@@ -77,18 +82,25 @@ const headingFormatter = new EncounterHeadingFormatter(localization);
 const patientFormatter = new PatientFormatter(localization, headingFormatter);
 const presenter = new EncounterSheetPresenter(
     localization,
-    headingFormatter,
-    new TranscriptFormatter(localization, new TurnTimingResolver()),
-    new ProgressLineFormatter(localization),
-    new SummaryFormatter(localization),
+    new FormatterCollection(
+        headingFormatter,
+        new TranscriptFormatter(localization, new TurnTimingResolver()),
+        new ProgressLineFormatter(localization),
+        new SummaryFormatter(localization),
+        patientFormatter,
+    ),
+    new VoiceHistoryPresenter(
+    localization,
     patientFormatter,
-    new VoiceHistoryPresenter(localization, patientFormatter),
+    new EarlierEncounterFormatter(localization),
+    new EarlierValueComparator(),
+),
     new VoiceTabPresenter(
         localization,
         new EarlierEncounterFormatter(localization),
-        new SampleContent({ isDev: false } as unknown as AppConfig),
-    ),
+        new EarlierValueComparator(),
     new SampleContent({ isDev: false } as unknown as AppConfig),
+    ),
 );
 
 const encounterRepositoryMock = {
@@ -168,7 +180,7 @@ const makeEncounter = (patientId: string | null = null): Encounter =>
     });
 
 const makeSpeechTurn = (speakerLabel: string, startTimeMs: number, text: string): SpeechTurn =>
-    new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, speakerLabel, 0.9);
+    new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, 0.9, new SpeakerAttribution(speakerLabel));
 
 const appRouterMock = {
     back: jest.fn(),
@@ -182,7 +194,6 @@ const buildState = (
         queueState?: unknown;
         encryptedAudioPresence?: unknown;
         pipelineActivity?: unknown;
-        isDev?: boolean;
     } = {},
 ): EncounterSheetState => {
     const pipelineLifecycle = pipelineLifecycleMock();
@@ -194,9 +205,11 @@ const buildState = (
     );
     const loader = new EncounterSheetLoader(
         mockLogger,
-        encounterRepositoryMock as unknown as EncounterRepository,
-        patientRepositoryMock as unknown as PatientRepository,
-        queueItemRepositoryMock as unknown as QueueItemRepository,
+        new RepositoryCollection(
+            encounterRepositoryMock as unknown as EncounterRepository,
+            patientRepositoryMock as unknown as PatientRepository,
+            queueItemRepositoryMock as unknown as QueueItemRepository,
+        ),
         prosodyComparatorMock as unknown as EncounterProsodyComparator,
         voiceHistoryLoaderMock as unknown as VoiceHistoryLoader,
         (options.encryptedAudioPresence ?? encryptedAudioPresenceMock()) as unknown as EncryptedAudioPresence,
@@ -215,11 +228,12 @@ const buildState = (
         failureNoticeMock as unknown as FailureNotifier,
         loader,
         summaryRequest,
-        (options.queueState ?? queueStateMock()) as QueueState,
-        (options.pipelineActivity ?? pipelineActivityMock()) as unknown as PipelineActivity,
-        pipelineLifecycle,
+        new PipelineWatchCollection(
+            (options.queueState ?? queueStateMock()) as QueueState,
+            (options.pipelineActivity ?? pipelineActivityMock()) as unknown as PipelineActivity,
+            pipelineLifecycle,
+        ),
         presenter,
-        new SampleContent({ isDev: options.isDev ?? true } as unknown as AppConfig),
     );
 };
 
@@ -271,7 +285,7 @@ describe('EncounterSheetState', () => {
 
             const view = viewOf(state);
             expect(encounterRepositoryMock.findOne).toHaveBeenCalledWith({ uuid: ENCOUNTER_UUID });
-            expect(view.heading.patientName).toBe(localization.getLL().encounterScreen.defaultPatientName());
+            expect(view.heading.subject.patientName).toBe(localization.getLL().encounterScreen.defaultPatientName());
             expect(view.heading.title).toBe(headingFormatter.getTitle(makeEncounter().getCreatedAt()));
             expect(view.heading.duration).toBe(headingFormatter.getDuration(3_120_000));
             expect(view.transcriptTab.lines).toHaveLength(1);
@@ -561,22 +575,13 @@ describe('EncounterSheetState', () => {
             expect(appRouterMock.open).not.toHaveBeenCalled();
         });
 
-        it('opens the notes in development builds', async () => {
-            const state = buildState({ isDev: true });
+        it('opens the notes of the encounter', async () => {
+            const state = buildState();
             await loadDefault(state);
 
             state.openNotes();
 
             expect(appRouterMock.open).toHaveBeenCalledWith(RoutePath.ENCOUNTER_NOTE, { encounterUuid: ENCOUNTER_UUID });
-        });
-
-        it('never opens the sample notes in a release build', async () => {
-            const state = buildState({ isDev: false });
-            await loadDefault(state);
-
-            state.openNotes();
-
-            expect(appRouterMock.open).not.toHaveBeenCalled();
         });
     });
 

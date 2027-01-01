@@ -26,11 +26,8 @@ import { AbstractRepository } from './AbstractRepository';
 dayjs.extend(utc);
 
 export class EncounterRepository extends AbstractRepository<Encounter> {
-    /**
-     * Transition an encounter to a new status, optionally updating duration.
-     *
-     * @throws {EncounterNotFoundException} If the encounter does not exist in storage.
-     */
+    /** Transitions the encounter to a new status, optionally updating duration;
+     * throws EncounterNotFoundException when absent. */
     public async updateStatus(encounter: Encounter, status: EncounterStatus, durationMs?: number): Promise<void> {
         await this.ensureExists(encounter);
         const updatedAt = dayjs.utc();
@@ -60,11 +57,8 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
-    /** Moves the encounter to its terminal Completed status once the whole
-     * pipeline finished. The write runs on the unit's fork and the managed
-     * instance is updated in place: unsetting the identity would drop the FK of
-     * the queue items already managed in the same entity manager (mapToPk
-     * reference), so the caller's identity map stays coherent instead. */
+    /** Moves the encounter to its terminal Completed status once the pipeline finished;
+     * the managed instance is updated in place so its identity map stays coherent. */
     public async markAsCompleted(encounterUuid: string): Promise<void> {
         const encounter = await this.getEntityManager().findOne(Encounter, { uuid: encounterUuid });
         if (encounter == null) {
@@ -83,10 +77,8 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         this.logger.debug('[EncounterRepository] encounter completed', { encounterUuid });
     }
 
-    /** Completes the boot recovery of a crash-cut session: the real duration,
-        the interruption signal and straight to ToProcess for the backfill.
-
-        @throws {EncounterNotFoundException} If the encounter does not exist in storage. */
+    /** Completes crash recovery: real duration, interruption signal and ToProcess;
+     * throws EncounterNotFoundException when absent. */
     public async markRecovered(
         encounter: Encounter,
         recordedDurationMs: number,
@@ -120,12 +112,8 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         });
     }
 
-    /**
-     * Finalize an encounter after a recording segment:
-     * attach the encrypted audio path, accumulate duration, and mark as ToProcess.
-     *
-     * @throws {EncounterNotFoundException} If the encounter does not exist in storage.
-     */
+    /** Finalizes an encounter segment: attaches the encrypted audio path, accumulates
+     * duration and marks it ToProcess; throws EncounterNotFoundException when absent. */
     public async addRecording(encounter: Encounter, filePath: string, durationMs: number): Promise<void> {
         await this.ensureExists(encounter);
         encounter.setStatus(EncounterStatus.ToProcess);
@@ -312,10 +300,8 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         await this.runWrite((entityManager) => entityManager.nativeDelete(Transcription, { encounterId }));
     }
 
-    /** Finds or creates the transcription ON THE UNIT'S FORK and replaces the
-     * turns of one segment: the asr step's segment checkpoint. A replay replaces
-     * the turns of a segment by range, never duplicating. Loading on the fork
-     * keeps consecutive segments from writing over a stale cached entity. */
+    /** Finds or creates the transcription on the unit's fork and replaces one segment's
+     * turns: a replay replaces by range and never duplicates or writes a stale entity. */
     public async replaceSegmentTurns(
         encounter: Encounter,
         modelName: string,
@@ -441,10 +427,8 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         this.logger.debug('[EncounterRepository] encounters reassigned to the seeded therapist', { therapistUuid });
     }
 
-    /** Points the encounter at its attached patient on the unit's fork: the
-     * link never overwrites a patient the encounter already carries. The
-     * suggested subject travels with the link (null unless the voice stays in
-     * the confirmation grey zone). */
+    /** Points the encounter at its patient on the unit's fork, never overwriting an
+     * existing link; the suggested patient travels with the link. */
     public async attachPatient(
         encounter: Encounter,
         patientUuid: string,
@@ -504,10 +488,8 @@ export class EncounterRepository extends AbstractRepository<Encounter> {
         }
     }
 
-    /** « C'est [Sujet] » or « Autre sujet… »: moves the encounter to the target
-     * patient, folds the provisional biocode into the target's weighted unit
-     * biocode when the models are compatible, and removes the provisional
-     * patient once it carries no other encounter. One serialized write unit. */
+    /** Moves the encounter to the target patient, folds the provisional biocode into
+     * the target's when models match, and prunes the emptied provisional. One write unit. */
     public async reassignPatientAndPruneProvisional(encounterId: string, targetPatientId: string): Promise<void> {
         const touched = await this.runWrite(async (entityManager) => {
             const encounter = await this.findEncounterOrThrow(entityManager, encounterId);

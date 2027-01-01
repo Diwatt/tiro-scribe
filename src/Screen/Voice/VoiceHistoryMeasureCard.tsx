@@ -1,64 +1,61 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GroupedList, Panel, SectionLabel, Text } from '@/Components';
+import { GroupedList, Panel, Text } from '@/Components';
 import { useLocalization } from '@/Localization';
-import type { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
+import type { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
 import { VoiceHistoryChart } from './VoiceHistoryChart';
-import { VoiceHistoryExcludedRow } from './VoiceHistoryExcludedRow';
 import { VoiceHistoryLegend } from './VoiceHistoryLegend';
+import { VoiceHistoryPointRow } from './VoiceHistoryPointRow';
 
 interface Props {
     measure: MeasureView;
     onOpenEncounter?: (encounterId: string) => void;
 }
 
-/** The selected measure: chart, dates and legend, then its set-aside encounters. */
+/** One measure opened: what it counts, its chart, then its value encounter by encounter, latest first. */
 export function VoiceHistoryMeasureCard({ measure, onOpenEncounter }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const excluded = measure.getExcludedPoints();
-    const plottedCount = measure.getPlottedPoints().length;
 
     return (
         <View style={STYLES.card}>
             <Panel>
                 <View style={STYLES.head}>
                     <Text style={STYLES.name}>{measure.name}</Text>
-                    {measure.habitRangeLabel !== null ? (
-                        <Text style={STYLES.meta}>{measure.habitRangeLabel}</Text>
-                    ) : null}
+                    <Text style={STYLES.definition}>{measure.definition}</Text>
+                    {measure.habit.rangeLabel === null ? null : (
+                        <Text style={STYLES.meta}>{measure.habit.rangeLabel}</Text>
+                    )}
                 </View>
-                {plottedCount > 0 ? (
+                {measure.getPlottedPoints().length === 0 ? (
+                    <Text style={STYLES.meta}>{LL.voiceHistory.statusNotMeasured()}</Text>
+                ) : (
                     <>
                         <VoiceHistoryChart
                             measure={measure}
                             label={LL.voiceHistory.chartLabel({ name: measure.name })}
+                            height={120}
                         />
                         <View style={STYLES.dates}>
                             <Text style={TypeScale.FOOTNOTE}>{measure.firstDateLabel}</Text>
                             <Text style={TypeScale.FOOTNOTE}>{measure.lastDateLabel}</Text>
                         </View>
-                        <VoiceHistoryLegend hasCurrentEncounter={measure.points.some((point) => point.isCurrentEncounter)} />
+                        <VoiceHistoryLegend
+                            usualLabel={measure.habit.usualLabel}
+                            tones={measure.points.map((point) => point.tone)}
+                            hasCurrentEncounter={measure.points.some((point) => point.isCurrentEncounter)}
+                        />
                     </>
-                ) : (
-                    <Text style={STYLES.empty}>{LL.voiceHistory.noSessions()}</Text>
                 )}
             </Panel>
-            {excluded.length > 0 ? (
-                <>
-                    <SectionLabel label={LL.voiceHistory.excludedSection()} detail={String(excluded.length)} />
-                    <GroupedList>
-                        {excluded.map((point) => (
-                            <VoiceHistoryExcludedRow
-                                key={point.encounterId}
-                                point={point}
-                                onPress={onOpenEncounter}
-                            />
-                        ))}
-                    </GroupedList>
-                </>
-            ) : null}
+            {measure.points.length === 0 ? null : (
+                <GroupedList>
+                    {[...measure.points].reverse().map((point) => (
+                        <VoiceHistoryPointRow key={point.encounterId} point={point} onPress={onOpenEncounter} />
+                    ))}
+                </GroupedList>
+            )}
         </View>
     );
 }
@@ -66,8 +63,8 @@ export function VoiceHistoryMeasureCard({ measure, onOpenEncounter }: Props): Re
 const STYLES = StyleSheet.create({
     card: { gap: 12 },
     dates: { flexDirection: 'row', justifyContent: 'space-between' },
-    empty: { fontSize: 14, lineHeight: 20, color: PaperInk.TEXT_MUTED, paddingHorizontal: 4 },
-    head: { gap: 2 },
+    definition: { fontSize: 14, lineHeight: 20, color: PaperInk.INK_PRESSED },
+    head: { gap: 4 },
     meta: { fontSize: 13, color: PaperInk.TEXT_MUTED },
     name: { fontSize: 16, fontWeight: '600', color: PaperInk.TEXT },
 });

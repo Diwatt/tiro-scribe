@@ -21,12 +21,10 @@ export interface LauncherPosition {
 }
 
 /**
- * DevOverlayState - adapts the pipeline activity's subscribe/getReading to a
- * Legend-State observable for the overlay, and completes it with the phone's
- * existing push signals (battery state and level events, thermal level
- * events) plus the queue counters read from the repository. The memory has no
- * push signal: it stays the reading the throttle made at its last per-job read,
- * labeled as such. The overlay polls nothing native.
+ * Adapts the pipeline activity's subscribe/getReading to a Legend-State observable for the
+ * overlay, and completes it with the phone's push signals (battery and thermal events) plus the
+ * queue counters read from the repository. Memory has no push signal: it stays the reading the
+ * throttle made at its last per-job read, labeled as such. The overlay polls nothing native.
  */
 export class DevOverlayState {
     private static readonly QUEUE_READ_MIN_INTERVAL_MS = 1000;

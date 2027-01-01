@@ -4,10 +4,12 @@ import type { Encounter, EncounterSummary } from '@/Entity';
 import { Localization } from '@/Localization';
 import { type Clock, SystemClock } from '@/Pipeline';
 import type { EncounterRow } from '@/ViewModel/Patient/Sheet/Value/EncounterRow';
-import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { PatientSheetView } from '@/ViewModel/Patient/Sheet/Value/PatientSheetView';
+import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { LastEncounterView } from './Value/LastEncounterView';
 import type { LoadedPatientEncounter } from './Value/LoadedPatientEncounter';
 import type { LoadedPatientSheet } from './Value/LoadedPatientSheet';
+import { SubjectIdentityView } from './Value/SubjectIdentityView';
 
 /** PatientSheetPresenter - the wording of one patient's sheet: the subject
  * heading, its facts, the last encounter with its summary and the earlier rows. */
@@ -29,16 +31,20 @@ export class PatientSheetPresenter {
         const name = this.patientFormatter.getSubjectName(loaded.subject);
 
         return new PatientSheetView(
-            loaded.patientUuid,
-            name,
-            this.patientFormatter.getInitial(name),
-            this.patientFormatter.getHistoryLabel(encounters, isYearShown),
+            new SubjectIdentityView(
+                loaded.patientUuid,
+                name,
+                this.patientFormatter.getInitial(name),
+                this.patientFormatter.getHistoryLabel(encounters, isYearShown),
+            ),
             loaded.encounters.length,
             this.patientFormatter.getFacts(encounters),
-            lastEncounter?.encounter.getUuid() ?? null,
-            this.getLastAgo(lastEncounter),
-            lastEncounter === null ? '' : this.patientFormatter.getLastTitle(lastEncounter.encounter, isYearShown),
-            this.getLastSummary(loaded.lastSummary),
+            new LastEncounterView(
+                lastEncounter?.encounter.getUuid() ?? null,
+                this.getLastAgo(lastEncounter),
+                lastEncounter === null ? '' : this.patientFormatter.getLastTitle(lastEncounter.encounter, isYearShown),
+                this.getLastSummary(loaded.lastSummary),
+            ),
             this.getRows(loaded.encounters, isYearShown),
             loaded.memorableLabel,
         );

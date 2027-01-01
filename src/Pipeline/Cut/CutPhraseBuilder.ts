@@ -3,14 +3,10 @@ import { AudioSegment } from './Value/AudioSegment';
 import { CutPhrase } from './Value/CutPhrase';
 
 /**
- * CutPhraseBuilder - holds the continuous run of VAD segments handed over by
- * the AudioCutter and packs them into an CutPhrase when the cutter closes a
- * boundary. The stored audio is one contiguous slice of the stream (internal
- * silences included), so it always maps to a single AudioSegment at input
- * offset 0 and ASR tokens shift back to stream time by a constant offset.
- * Pure mechanics: the cutter decides when a boundary closes; the builder only
- * commits the segments it is told to flush and keeps the tail for the next
- * input.
+ * CutPhraseBuilder - holds the continuous run of VAD segments and packs them
+ * into a CutPhrase on a cutter boundary. The stored audio is one contiguous
+ * slice (internal silences included), so ASR tokens shift back to stream time
+ * by a constant offset. The builder only commits the flushed segments.
  */
 export class CutPhraseBuilder {
     /** Stream position of the first stored segment; after a flush it becomes the next expected sample. */

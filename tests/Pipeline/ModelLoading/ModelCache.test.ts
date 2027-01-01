@@ -9,7 +9,9 @@
  */
 
 import { InsufficientMemoryException } from '@/Exception';
+import type { AppLogger } from '@/Core/AppLogger';
 import { DeviceMemory } from '@/Pipeline/DeviceState/Value/DeviceMemory';
+import { LlmProbe } from '@/Pipeline/ModelLoading/LlmProbe';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import type { ModelLoader } from '@/Pipeline/ModelLoading/ModelLoader';
 import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
@@ -35,6 +37,14 @@ const requirementsOf = (capabilities: readonly string[], estimatedRamBytes: numb
 const quietMemory = (): DeviceMemory => new DeviceMemory(3_000_000_000, 8_000_000_000, false, false);
 
 const pressuredMemory = (): DeviceMemory => new DeviceMemory(3_000_000_000, 8_000_000_000, false, true);
+
+const makeLogger = (): AppLogger =>
+    ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
+
+const probePayloadsOf = (logger: AppLogger): Array<Record<string, unknown>> =>
+    (logger.info as jest.Mock).mock.calls.map((call) =>
+        JSON.parse(String(call[0]).slice(LlmProbe.PREFIX.length + 1)) as Record<string, unknown>,
+    );
 
 describe('ModelCache', () => {
     it('loads every capability of the declared list once', async () => {
@@ -215,6 +225,106 @@ describe('ModelCache', () => {
         await expect(cache.unloadCapabilities(['asr'])).resolves.toBeUndefined();
 
         expect(loader.nbUnloadsPerCapability.get('asr')).toBeUndefined();
+    });
+
+    it('probes the embedding to llm switch with timings, catalogue ids and memory', async () => {
+        const loader = new FakeLoader();
+        const logger = makeLogger();
+        const cache = new ModelCache(loader, new LlmProbe(logger));
+
+        await cache.load(requirementsOf(['embedding'], 160_000_000), quietMemory());
+        await cache.freeExcept(['llm']);
+        await cache.load(requirementsOf(['llm'], 2_900_000_000), quietMemory());
+
+        const payloads = probePayloadsOf(logger);
+        expect(payloads).toHaveLength(3);
+        expect(payloads[0]).toEqual({
+            event: 'model_load',
+            capability: 'embedding',
+            modelId: 'paraphrase-multilingual-minilm-l12-v2',
+            wasWarm: false,
+            unloadMs: null,
+            loadMs: expect.any(Number),
+            availableRamBeforeMb: 3000,
+            availableRamAfterMb: null,
+        });
+        expect(payloads[1]).toEqual({
+            event: 'model_unload',
+            capability: 'embedding',
+            modelId: 'paraphrase-multilingual-minilm-l12-v2',
+            unloadMs: expect.any(Number),
+        });
+        expect(payloads[2]).toEqual({
+            event: 'model_load',
+            capability: 'llm',
+            modelId: 'gemma-4-e2b',
+            wasWarm: false,
+            unloadMs: expect.any(Number),
+            loadMs: expect.any(Number),
+            availableRamBeforeMb: 3000,
+            availableRamAfterMb: null,
+        });
+    });
+
+    it('marks an already loaded probed capability as warm without any load time', async () => {
+        const loader = new FakeLoader();
+        const logger = makeLogger();
+        const cache = new ModelCache(loader, new LlmProbe(logger));
+
+        await cache.load(requirementsOf(['llm'], 2_900_000_000), quietMemory());
+        await cache.load(requirementsOf(['llm'], 2_900_000_000), quietMemory());
+
+        expect(probePayloadsOf(logger)[1]).toEqual({
+            event: 'model_load',
+            capability: 'llm',
+            modelId: 'gemma-4-e2b',
+            wasWarm: true,
+            unloadMs: null,
+            loadMs: 0,
+            availableRamBeforeMb: 3000,
+            availableRamAfterMb: null,
+        });
+    });
+
+    it('never probes capabilities outside llm and embedding', async () => {
+        const loader = new FakeLoader();
+        const logger = makeLogger();
+        const cache = new ModelCache(loader, new LlmProbe(logger));
+
+        await cache.load(requirementsOf(['vad', 'asr'], 1_700_000_000), quietMemory());
+        await cache.freeExcept([]);
+        await cache.unloadCapabilities(['asr']);
+
+        expect(logger.info).not.toHaveBeenCalled();
+    });
+
+    it('reports a null memory reading on the probe line', async () => {
+        const loader = new FakeLoader();
+        const logger = makeLogger();
+        const cache = new ModelCache(loader, new LlmProbe(logger));
+
+        await cache.load(requirementsOf(['embedding'], 160_000_000), null);
+
+        expect(probePayloadsOf(logger)[0]).toMatchObject({
+            availableRamBeforeMb: null,
+            availableRamAfterMb: null,
+        });
+    });
+
+    it('probes a forced unload of a probed capability', async () => {
+        const loader = new FakeLoader();
+        const logger = makeLogger();
+        const cache = new ModelCache(loader, new LlmProbe(logger));
+
+        await cache.load(requirementsOf(['llm'], 2_900_000_000), quietMemory());
+        await cache.unloadCapabilities(['llm']);
+
+        expect(probePayloadsOf(logger)[1]).toEqual({
+            event: 'model_unload',
+            capability: 'llm',
+            modelId: 'gemma-4-e2b',
+            unloadMs: expect.any(Number),
+        });
     });
 
     it('recognizes stale-session rejections and leaves business errors alone', () => {

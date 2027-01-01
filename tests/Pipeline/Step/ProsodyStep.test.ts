@@ -14,6 +14,8 @@ import { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import { EncounterVadTrack } from '@/Entity/EncounterVadTrack';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { VadProbabilityTrack } from '@/Entity/Value/VadProbabilityTrack';
 import { Therapist } from '@/Entity/Therapist';
@@ -38,6 +40,8 @@ import { SignalLevelMeasurer } from '@/Pipeline/Prosody/SpeechTurn/SignalLevelMe
 import { SyllableCounter } from '@/Pipeline/Prosody/SpeechTurn/SyllableCounter';
 import { SyllableFrameSequenceBuilder } from '@/Pipeline/Prosody/SpeechTurn/SyllableFrameSequenceBuilder';
 import { ProsodyStep } from '@/Pipeline/Step/ProsodyStep';
+import { ProsodyInstrumentation } from '@/Pipeline/Step/Value/ProsodyInstrumentation';
+import { ProsodyRecordStore } from '@/Pipeline/Step/Value/ProsodyRecordStore';
 import { VadStep } from '@/Pipeline/Step/VadStep';
 import { SpeechTurnProsodyAnalyzer } from '@/Pipeline/Prosody/SpeechTurn/SpeechTurnProsodyAnalyzer';
 import { SpeechTurnProsodyMode } from '@/Pipeline/Prosody/SpeechTurn/Value/SpeechTurnProsodyMode';
@@ -182,7 +186,7 @@ const makeTurn = (
     speakerLabel: string,
     segmentIndex = 0,
     speakerConfidence = 1,
-): SpeechTurn => new SpeechTurn(id, startTime, endTime, text, speakerLabel, 0.9, 'fr', speakerConfidence, segmentIndex);
+): SpeechTurn => new SpeechTurn(id, startTime, endTime, text, 0.9, new SpeakerAttribution(speakerLabel, speakerConfidence), new AsrOrigin('fr', segmentIndex));
 
 const makeModelConfigResolver = (
     config: { id: string; version: string } | null = { id: 'crepe-tiny', version: '1.0.0' },
@@ -205,26 +209,30 @@ describe('ProsodyStep', () => {
         const dsp = new TiroDsp();
 
         return new ProsodyStep(
-            new RecordingReaderCache(new PcmSampleConverter()),
-            metricsRepository,
-            acousticQualityRepository,
-            vadTrackRepository,
-            encounterRepository,
-            resolver,
-            new SpeechTurnProsodyAnalyzer(
-                new WordBreaker(),
-                new SyllableFrameSequenceBuilder(signalLevelMeasurer),
-                new SyllableCounter(),
-                signalLevelMeasurer,
-                new HighFrequencyEnergyMeasurer(dsp),
-                new VoicePeriodicityMeasurer(dsp),
+            new ProsodyRecordStore(
+                encounterRepository,
+                metricsRepository,
+                acousticQualityRepository,
+                vadTrackRepository,
             ),
-            new ProsodyTurnSelector(ProsodyMeasurePolicy.default()),
-            new EncounterAcousticQualityMeasurer(
-                new VoiceActivityTraceBuilder(),
-                new EncounterSignalToNoiseAnalyzer(signalLevelMeasurer),
+            new ProsodyInstrumentation(
+                new RecordingReaderCache(new PcmSampleConverter()),
+                resolver,
+                new SpeechTurnProsodyAnalyzer(
+                    new WordBreaker(),
+                    new SyllableFrameSequenceBuilder(signalLevelMeasurer),
+                    new SyllableCounter(),
+                    signalLevelMeasurer,
+                    new HighFrequencyEnergyMeasurer(dsp),
+                    new VoicePeriodicityMeasurer(dsp),
+                ),
+                new ProsodyTurnSelector(ProsodyMeasurePolicy.default()),
+                new EncounterAcousticQualityMeasurer(
+                    new VoiceActivityTraceBuilder(),
+                    new EncounterSignalToNoiseAnalyzer(signalLevelMeasurer),
+                ),
+                new DeviceModelReader(),
             ),
-            new DeviceModelReader(),
             logger,
         );
     };

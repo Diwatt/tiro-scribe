@@ -9,13 +9,10 @@ export enum EncounterProcessingStatusKind {
 }
 
 /**
- * EncounterProcessingStatus - the processing state derived from an encounter's queue items,
- * never from the presence of a Transcription row: the asr step writes the
- * transcript segment by segment, so a row exists from the first segment on. An
- * empty queue waits (the items are not created yet); every item Completed is
- * transcribed; a running reservation or a partially processed chain is
- * processing;
- * anything else waits.
+ * EncounterProcessingStatus - the processing state derived from an encounter's
+ * queue items, never from the presence of a Transcription row: the asr step
+ * writes the transcript segment by segment, so a row exists from the first
+ * segment on.
  */
 export class EncounterProcessingStatus {
     private constructor(public readonly kind: EncounterProcessingStatusKind) {}

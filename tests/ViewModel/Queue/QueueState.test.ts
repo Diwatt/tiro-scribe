@@ -20,6 +20,7 @@ import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { QueueState } from '@/ViewModel/Queue/QueueState';
+import { RepositoryCollection } from '@/ViewModel/Queue/Value/RepositoryCollection';
 
 const ENCOUNTER_A = 'enc-a';
 const ENCOUNTER_B = 'enc-b';
@@ -53,9 +54,11 @@ describe('QueueState', () => {
     const buildState = (): QueueState =>
         new QueueState(
             logger,
-            queueItemRepository as unknown as QueueItemRepository,
-            encounterRepository as unknown as EncounterRepository,
-            asrSegmentRepository as unknown as AsrSegmentRepository,
+            new RepositoryCollection(
+                queueItemRepository as unknown as QueueItemRepository,
+                encounterRepository as unknown as EncounterRepository,
+                asrSegmentRepository as unknown as AsrSegmentRepository,
+            ),
             { now: () => 0, sleep: () => new Promise<void>(() => {}) } as unknown as Clock,
             new EncounterSummaryPlanner(),
             { estimate: jest.fn(async () => new EncounterDurationEstimate(new Map())) } as unknown as StepDurationEstimator,

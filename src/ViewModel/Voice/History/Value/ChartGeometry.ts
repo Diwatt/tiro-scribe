@@ -15,11 +15,11 @@ export class ChartGeometry {
         const candidates = measure.points
             .map((point) => point.value)
             .filter((value): value is number => value !== null);
-        if (measure.habitLow !== null) {
-            candidates.push(measure.habitLow);
+        if (measure.habit.low !== null) {
+            candidates.push(measure.habit.low);
         }
-        if (measure.habitHigh !== null) {
-            candidates.push(measure.habitHigh);
+        if (measure.habit.high !== null) {
+            candidates.push(measure.habit.high);
         }
         if (candidates.length === 0) {
             return new ChartGeometry(0, 1, 0.5);
@@ -33,19 +33,19 @@ export class ChartGeometry {
         return new ChartGeometry(minValue - padding, maxValue + padding, axisValue);
     }
 
-    public getX(index: number, nbPoints: number, width: number): number {
+    public getX(index: number, nbPoints: number, width: number, padding = ChartGeometry.PADDING): number {
         if (nbPoints <= 1) {
             return width / 2;
         }
-        const usable = width - ChartGeometry.PADDING * 2;
+        const usable = width - padding * 2;
 
-        return ChartGeometry.PADDING + (index * usable) / (nbPoints - 1);
+        return padding + (index * usable) / (nbPoints - 1);
     }
 
-    public getY(value: number, height: number): number {
+    public getY(value: number, height: number, padding = ChartGeometry.PADDING): number {
         const span = this.max - this.min;
-        const usable = height - ChartGeometry.PADDING * 2;
+        const usable = height - padding * 2;
 
-        return height - ChartGeometry.PADDING - ((value - this.min) / span) * usable;
+        return height - padding - ((value - this.min) / span) * usable;
     }
 }

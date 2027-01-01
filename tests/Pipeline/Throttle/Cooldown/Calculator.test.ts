@@ -1,4 +1,6 @@
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { Calculator } from '@/Pipeline/Throttle/Cooldown/Calculator';
 import { Pace } from '@/Pipeline/Throttle/Pace/Value/Pace';
@@ -9,7 +11,12 @@ const stateOf = (
     isThermalHeadroomMeasured: boolean,
     isPowerSaverActive = false,
 ): DeviceState =>
-    new DeviceState(thermalStatus, headroom, isThermalHeadroomMeasured, false, false, isPowerSaverActive, 1.0, null);
+    new DeviceState(
+        new ThermalReading(thermalStatus, headroom, isThermalHeadroomMeasured),
+        new PowerReading(false, isPowerSaverActive, 1.0),
+        false,
+        null,
+    );
 
 describe('Calculator', () => {
     const calculator = new Calculator();

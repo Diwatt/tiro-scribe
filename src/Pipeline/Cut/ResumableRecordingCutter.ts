@@ -11,15 +11,10 @@ import type { CutPhrase } from './Value/CutPhrase';
 import type { VadProbabilityTrack } from '../../Entity/Value/VadProbabilityTrack';
 
 /**
- * ResumableRecordingCutter - the recording cut of one background pass, held open
- * across jobs: each call consumes one decrypted chunk through the exact
- * production stack (VadFramer + Silero VAD + AudioCutter) and returns
- * the run inputs that chunk closed. The VAD state, the framer leftover and
- * the open phrase survive between calls, so the card is identical to an
- * uninterrupted run; the covered audio is tracked in samples, so the caller
- * paces its jobs by audio time. The cut belongs to one recording: any
- * internal error closes it, and the consumer replays from the beginning once
- * per interruption (a fresh cut is deterministic from a fresh VAD state).
+ * ResumableRecordingCutter - the cut of one background pass, held open across
+ * jobs: each call consumes one decrypted chunk and returns the run inputs it
+ * closed. VAD state, framer leftover and open phrase survive between calls;
+ * any internal error closes the cut.
  */
 export class ResumableRecordingCutter {
     public static async open(

@@ -52,7 +52,7 @@ const voicedFrameIndices = (blocks: readonly ProbabilityBlock[]): number[] => {
     const indices: number[] = [];
     let streamIndex = 0;
     for (const block of blocks) {
-        if (block[0] >= CUTTER_POLICY.voicedThreshold) {
+        if (block[0] >= CUTTER_POLICY.voicing.voicedThreshold) {
             for (let index = streamIndex; index < streamIndex + block[1]; index += 1) {
                 indices.push(index);
             }

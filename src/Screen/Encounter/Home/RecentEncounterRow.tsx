@@ -34,18 +34,18 @@ export function RecentEncounterRow({ encounter, onPress }: Props): React.JSX.Ele
                 <Text style={STYLES.excerpt} numberOfLines={1}>
                     {encounter.excerpt}
                 </Text>
-                {encounter.isAnalysisInProgress ? (
+                {encounter.badge.isAnalysisInProgress ? (
                     <View style={[STYLES.badge, STYLES.badgeProgress]}>
                         <View style={[STYLES.badgeDot, STYLES.badgeDotProgress]} />
                         <Text style={[STYLES.badgeText, STYLES.badgeTextProgress]}>
                             {LL.homeScreen.analysisInProgress()}
                         </Text>
                     </View>
-                ) : encounter.nbOutOfHabit > 0 ? (
+                ) : encounter.badge.nbOutOfHabit > 0 ? (
                     <View style={STYLES.badge}>
                         <View style={STYLES.badgeDot} />
                         <Text style={STYLES.badgeText}>
-                            {LL.homeScreen.outOfHabit({ count: encounter.nbOutOfHabit })}
+                            {LL.homeScreen.outOfHabit({ count: encounter.badge.nbOutOfHabit })}
                         </Text>
                     </View>
                 ) : null}

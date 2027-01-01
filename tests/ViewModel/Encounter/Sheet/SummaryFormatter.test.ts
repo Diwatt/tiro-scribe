@@ -1,6 +1,7 @@
 import { WaitReason } from '@/Pipeline';
 import { EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
 import { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
+import { PassStanding } from '@/ViewModel/Encounter/Sheet/Value/PassStanding';
 import { MissingSummary } from '@/ViewModel/Encounter/Sheet/Value/MissingSummary';
 import { WrittenSummary } from '@/ViewModel/Encounter/Sheet/Value/WrittenSummary';
 import { EncounterSummaryAction, EncounterSummaryKind } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
@@ -24,10 +25,12 @@ const makeStanding = (options: Partial<Record<string, unknown>> = {}): AnalysisS
         (options.isAudioDestroyed as boolean) ?? false,
         (options.needsVoiceConfirmation as boolean) ?? false,
         (options.hasSpeech as boolean) ?? true,
-        (options.summaryJob as EncounterSummaryJobState) ?? EncounterSummaryJobState.Missing,
-        (options.waitReason as WaitReason | null) ?? null,
-        (options.isCharging as boolean) ?? false,
-        (options.progress as AnalysisStanding['progress']) ?? null,
+        new PassStanding(
+            (options.summaryJob as EncounterSummaryJobState) ?? EncounterSummaryJobState.Missing,
+            (options.waitReason as WaitReason | null) ?? null,
+            (options.isCharging as boolean) ?? false,
+            (options.progress as PassStanding['progress']) ?? null,
+        ),
     );
 
 describe('SummaryFormatter', () => {

@@ -22,8 +22,8 @@ export function VoiceChangeRow({ change, onPress }: Props): React.JSX.Element {
         >
             <View style={STYLES.body}>
                 <View style={STYLES.line}>
-                    <Text style={STYLES.title}>{change.title}</Text>
-                    <Text style={STYLES.since}>{change.since}</Text>
+                    <Text style={STYLES.title}>{change.heading.title}</Text>
+                    <Text style={STYLES.since}>{change.heading.since}</Text>
                 </View>
                 <View style={STYLES.line}>
                     <VoiceFigure figure={change.figure} />

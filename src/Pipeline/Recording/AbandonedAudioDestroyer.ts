@@ -11,14 +11,10 @@ import { ActiveRecordingTracker } from '../DeviceState/ActiveRecordingTracker';
 import { StepGraph } from '../Orchestration/StepGraph';
 
 /**
- * AbandonedAudioDestroyer - the boot pass over the encrypted recordings: a
- * crash before the encounter persist leaves a file no row references, and a
- * failed shred leaves the file of an encounter whose audio was already
- * released behind. Both are destroyed here; a live capture or an encounter
- * still holding audio work (StepGraph.isAudioConsumed) keeps its
- * audio. Counters only in the logs. The sweep never runs against a database
- * that is not unlocked (no therapist row): an uninitialized vault reads as
- * an empty database and would orphan every recording on disk.
+ * AbandonedAudioDestroyer - the boot pass over the encrypted recordings: a file
+ * no row references (a crash before the encounter persist) and the leftover of
+ * an already released audio are destroyed; a live capture or an encounter still
+ * holding audio work keeps its audio. The sweep needs an unlocked database.
  */
 export class AbandonedAudioDestroyer {
     public constructor(
@@ -60,11 +56,8 @@ export class AbandonedAudioDestroyer {
         }
     }
 
-    /** Splits the basenames the encounter rows carry: `referenced` are the live
-     * or archived recordings, `shredded` the ones whose audio was released
-     * (every audio step completed — their file should already be gone, a
-     * surviving one is a failed shred). Basenames, because a container UUID
-     * change between runs must never orphan a referenced recording. */
+    /** Splits the basenames the encounter rows carry: `referenced` are the live or
+     * archived recordings, `shredded` the ones whose audio was already released. */
     private async classifyEncounterRecordings(): Promise<{
         referencedBaseNames: Set<string>;
         shreddedBaseNames: Set<string>;
@@ -98,9 +91,7 @@ export class AbandonedAudioDestroyer {
     }
 
     /** Abandoned is a file with no encounter row at all, or the leftover of an
-     * encounter whose audio was released. Anything else may still be re-read:
-     * an encounter with any audio step not completed (pending, running or
-     * failed) is never audio-consumed, so its file is neither. */
+     * encounter whose audio was released. Anything else may still be re-read. */
     private isAbandoned(
         file: RecordedFile,
         encounterRecordings: {

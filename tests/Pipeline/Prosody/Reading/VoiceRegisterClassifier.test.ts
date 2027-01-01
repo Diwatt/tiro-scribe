@@ -31,8 +31,8 @@ describe('VoiceRegisterClassifier', () => {
         const distribution = classifier().classify([unitOf()]);
 
         expect(distribution?.fluentPercent).toBe(100);
-        expect(distribution?.nbClassifiedTurns).toBe(1);
-        expect(distribution?.nbExcludedTurns).toBe(0);
+        expect(distribution?.classification.nbClassifiedTurns).toBe(1);
+        expect(distribution?.classification.nbExcludedTurns).toBe(0);
     });
 
     it('files a fast and varied turn as activated', () => {
@@ -76,8 +76,8 @@ describe('VoiceRegisterClassifier', () => {
         const distribution = classifier().classify([unitOf({ pitchVariabilitySt: null })]);
 
         expect(distribution?.mixedPercent).toBe(100);
-        expect(distribution?.nbMixedTurns).toBe(1);
-        expect(distribution?.nbClassifiedTurns).toBe(0);
+        expect(distribution?.classification.nbMixedTurns).toBe(1);
+        expect(distribution?.classification.nbClassifiedTurns).toBe(0);
     });
 
     it('excludes turns under 500 ms of phonation and turns without a syllable count', () => {
@@ -87,7 +87,7 @@ describe('VoiceRegisterClassifier', () => {
             unitOf(),
         ]);
 
-        expect(distribution?.nbExcludedTurns).toBe(2);
+        expect(distribution?.classification.nbExcludedTurns).toBe(2);
         expect(distribution?.fluentPercent).toBe(100);
     });
 
@@ -104,7 +104,7 @@ describe('VoiceRegisterClassifier', () => {
 
         expect(distribution?.fluentPercent).toBeCloseTo(25, 6);
         expect(distribution?.activatedPercent).toBeCloseTo(75, 6);
-        expect(distribution?.nbClassifiedTurns).toBe(2);
+        expect(distribution?.classification.nbClassifiedTurns).toBe(2);
     });
 
     it('badges a weighted-median periodicity below the threshold, without making it a register', () => {

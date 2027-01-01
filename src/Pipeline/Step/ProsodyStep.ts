@@ -2,12 +2,12 @@ import type { ModelConfig } from '@/Api';
 import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
-import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
 import { EncounterAcousticQuality } from '@/Entity/EncounterAcousticQuality';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import { StepKey } from '@/Entity/Value/StepKey';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
+import { StepKey } from '@/Entity/Value/StepKey';
 import { PipelineException } from '@/Exception';
 import { ModelConfigResolver } from '@/InferenceModel';
 import { Pitch } from '@/InferenceModel/Pitch';
@@ -31,6 +31,8 @@ import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepDemand } from '../Throttle/Value/StepDemand';
 import type { Step } from './Step';
 import { VadStep } from './VadStep';
+import { ProsodyInstrumentation } from './Value/ProsodyInstrumentation';
+import { ProsodyRecordStore } from './Value/ProsodyRecordStore';
 
 /**
  * ProsodyStep - ONE attributed turn per job over the raw decrypted PCM: patient
@@ -65,23 +67,15 @@ export class ProsodyStep implements Step {
     private isPitchModelConfigResolved = false;
 
     public constructor(
-        private readonly heldReader: RecordingReaderCache,
-        private readonly metricsRepository: TurnProsodyRecordRepository,
-        private readonly acousticQualityRepository: EncounterAcousticQualityRepository,
-        private readonly vadTrackRepository: EncounterVadTrackRepository,
-        private readonly encounterRepository: EncounterRepository,
-        private readonly modelConfigResolver: ModelConfigResolver,
-        private readonly prosodyAnalyzer: SpeechTurnProsodyAnalyzer,
-        private readonly turnSelector: ProsodyTurnSelector,
-        private readonly acousticQualityMeasurer: EncounterAcousticQualityMeasurer,
-        private readonly deviceModelReader: DeviceModelReader,
+        private readonly store: ProsodyRecordStore,
+        private readonly instrumentation: ProsodyInstrumentation,
         private readonly logger: AppLogger,
     ) {}
 
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
-        await this.metricsRepository.deleteByEncounter(encounterId);
-        await this.acousticQualityRepository.deleteByEncounter(encounterId);
+        await this.store.turnProsodyRepository.deleteByEncounter(encounterId);
+        await this.store.acousticQualityRepository.deleteByEncounter(encounterId);
     }
 
     public async getPersistedCursor(_encounter: Encounter): Promise<number> {
@@ -89,11 +83,11 @@ export class ProsodyStep implements Step {
     }
 
     public async hasPersistedOutput(encounterId: string): Promise<boolean> {
-        if ((await this.metricsRepository.countForEncounter(encounterId)) > 0) {
+        if ((await this.store.turnProsodyRepository.countForEncounter(encounterId)) > 0) {
             return true;
         }
 
-        return (await this.acousticQualityRepository.findByEncounter(encounterId)) !== null;
+        return (await this.store.acousticQualityRepository.findByEncounter(encounterId)) !== null;
     }
 
     public isEnabledFor(): boolean {
@@ -114,14 +108,14 @@ export class ProsodyStep implements Step {
             return false;
         }
 
-        return (await this.acousticQualityRepository.findByEncounter(encounterId)) === null;
+        return (await this.store.acousticQualityRepository.findByEncounter(encounterId)) === null;
     }
 
     /** The recording reader held open across jobs: the worker releases it when
      * the pass stops or finishes, and the pass cache goes with it. */
     public async releaseResources(): Promise<void> {
         this.invalidatePassCache();
-        await this.heldReader.release();
+        await this.instrumentation.heldReader.release();
     }
 
     public async runJob(
@@ -160,7 +154,7 @@ export class ProsodyStep implements Step {
         if (this.cachedOrderedTurns !== null) {
             return this.cachedOrderedTurns;
         }
-        const transcription = await this.encounterRepository.findTranscription(encounter);
+        const transcription = await this.store.encounterRepository.findTranscription(encounter);
         const orderedTurns = ProsodyStep.sortTurns(transcription?.getSpeechTurns() ?? []);
         this.cachedOrderedTurns = orderedTurns;
 
@@ -172,7 +166,7 @@ export class ProsodyStep implements Step {
             return this.cachedPitchModelConfig;
         }
         try {
-            const modelConfig = await this.modelConfigResolver.findInstalled(Pitch.CAPABILITY);
+            const modelConfig = await this.instrumentation.modelConfigResolver.findInstalled(Pitch.CAPABILITY);
             if (modelConfig === null) {
                 throw new PipelineException('The prosody step holds no installed pitch model for the reserved job');
             }
@@ -227,14 +221,14 @@ export class ProsodyStep implements Step {
         const encounterId = encounter.getUuid();
         const reading = await this.readAcousticQuality(encounter, models);
         const signalToNoise = reading.signalToNoise;
-        await this.acousticQualityRepository.save(
+        await this.store.acousticQualityRepository.save(
             new EncounterAcousticQuality({
                 encounterId,
                 signalToNoiseDb: signalToNoise?.signalToNoiseDb ?? null,
                 speechLevelDbfs: signalToNoise?.speechLevelDbfs ?? null,
                 noiseFloorDbfs: signalToNoise?.noiseFloorDbfs ?? null,
                 voiceActivityIntervals: reading.trace.toJson(),
-                deviceModel: this.deviceModelReader.read(),
+                deviceModel: this.instrumentation.deviceModelReader.read(),
                 dspVersion: ProsodyStep.DSP_VERSION,
             }),
         );
@@ -258,8 +252,12 @@ export class ProsodyStep implements Step {
     ): Promise<number> {
         const modelConfig = await this.getPitchModelConfig();
         const samples = await this.readTurnSamples(encounter, turn);
-        const analysis = await this.prosodyAnalyzer.analyze(samples, turn, models.get<Pitch>(Pitch.CAPABILITY));
-        await this.metricsRepository.saveTurn(
+        const analysis = await this.instrumentation.prosodyAnalyzer.analyze(
+            samples,
+            turn,
+            models.get<Pitch>(Pitch.CAPABILITY),
+        );
+        await this.store.turnProsodyRepository.saveTurn(
             TurnProsodyRecord.createForTurn(
                 encounter.getUuid(),
                 turn,
@@ -284,8 +282,8 @@ export class ProsodyStep implements Step {
 
     private async measureTherapistTurn(encounter: Encounter, turn: SpeechTurn, cursor: number): Promise<number> {
         const samples = await this.readTurnSamples(encounter, turn);
-        const analysis = this.prosodyAnalyzer.measureIntensity(samples);
-        await this.metricsRepository.saveTurn(
+        const analysis = this.instrumentation.prosodyAnalyzer.measureIntensity(samples);
+        await this.store.turnProsodyRepository.saveTurn(
             TurnProsodyRecord.createIntensityOnlyForTurn(
                 encounter.getUuid(),
                 turn,
@@ -313,7 +311,7 @@ export class ProsodyStep implements Step {
         cursor: number,
         models: ReservedModelCollection,
     ): Promise<number> {
-        const route = this.turnSelector.getRoute(turn);
+        const route = this.instrumentation.turnSelector.getRoute(turn);
         if (route === ProsodyTurnRoute.Excluded) {
             this.logger.debug('[ProsodyStep] turn skipped', {
                 encounterUuid: encounter.getUuid(),
@@ -337,10 +335,17 @@ export class ProsodyStep implements Step {
         if (encounter.getTotalDuration() <= 0) {
             return new EncounterAcousticQualityReading(new VoiceActivityTrace([]), null);
         }
-        const probabilityTrack = await this.vadTrackRepository.findTrack(encounter.getUuid(), VadStep.MODEL_VERSION);
-        const reader = await this.heldReader.getReaderFor(encounter.getUuid(), this.getEncryptedPath(encounter), 0);
+        const probabilityTrack = await this.store.vadTrackRepository.findTrack(
+            encounter.getUuid(),
+            VadStep.MODEL_VERSION,
+        );
+        const reader = await this.instrumentation.heldReader.getReaderFor(
+            encounter.getUuid(),
+            this.getEncryptedPath(encounter),
+            0,
+        );
 
-        return this.acousticQualityMeasurer.measure(
+        return this.instrumentation.acousticQualityMeasurer.measure(
             encounter,
             reader,
             models.get<Vad>(Vad.CAPABILITY),
@@ -352,11 +357,11 @@ export class ProsodyStep implements Step {
         if (this.cachedEncounterId === encounterId && this.cachedOrderedTurns !== null) {
             return this.cachedOrderedTurns.length;
         }
-        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+        const encounter = await this.store.encounterRepository.findOne({ uuid: encounterId });
         if (encounter == null) {
             return null;
         }
-        const transcription = await this.encounterRepository.findTranscription(encounter);
+        const transcription = await this.store.encounterRepository.findTranscription(encounter);
         if (transcription === null) {
             return null;
         }
@@ -372,7 +377,7 @@ export class ProsodyStep implements Step {
         if (endSample <= startSample) {
             return new Float32Array(0); // a zero-duration turn carries no audio to measure
         }
-        const reader = await this.heldReader.getReaderFor(
+        const reader = await this.instrumentation.heldReader.getReaderFor(
             encounter.getUuid(),
             this.getEncryptedPath(encounter),
             startSample,
@@ -382,7 +387,7 @@ export class ProsodyStep implements Step {
     }
 
     private async requireEncounter(encounterId: string): Promise<Encounter> {
-        const encounter = await this.encounterRepository.findOne({ uuid: encounterId });
+        const encounter = await this.store.encounterRepository.findOne({ uuid: encounterId });
         if (encounter == null) {
             throw new PipelineException(`The prosody step found no encounter ${encounterId}`);
         }
@@ -399,9 +404,7 @@ export class ProsodyStep implements Step {
     }
 
     private static sortTurns(turns: readonly SpeechTurn[]): SpeechTurn[] {
-        return [...turns].sort(
-            (first, second) => first.startTime - second.startTime || first.endTime - second.endTime,
-        );
+        return [...turns].sort((first, second) => first.startTime - second.startTime || first.endTime - second.endTime);
     }
 }
 
@@ -409,16 +412,20 @@ Container.register(
     ProsodyStep,
     () =>
         new ProsodyStep(
-            Container.get(RecordingReaderCache),
-            Container.get(TurnProsodyRecordRepository),
-            Container.get(EncounterAcousticQualityRepository),
-            Container.get(EncounterVadTrackRepository),
-            Container.get(EncounterRepository),
-            Container.get(ModelConfigResolver),
-            Container.get(SpeechTurnProsodyAnalyzer),
-            Container.get(ProsodyTurnSelector),
-            Container.get(EncounterAcousticQualityMeasurer),
-            Container.get(DeviceModelReader),
+            new ProsodyRecordStore(
+                Container.get(EncounterRepository),
+                Container.get(TurnProsodyRecordRepository),
+                Container.get(EncounterAcousticQualityRepository),
+                Container.get(EncounterVadTrackRepository),
+            ),
+            new ProsodyInstrumentation(
+                Container.get(RecordingReaderCache),
+                Container.get(ModelConfigResolver),
+                Container.get(SpeechTurnProsodyAnalyzer),
+                Container.get(ProsodyTurnSelector),
+                Container.get(EncounterAcousticQualityMeasurer),
+                Container.get(DeviceModelReader),
+            ),
             Container.get(AppLogger),
         ),
 );

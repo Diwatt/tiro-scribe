@@ -7,6 +7,8 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationRateAnalyzer,
@@ -18,7 +20,7 @@ import {
 } from '@/Pipeline';
 
 const turnOf = (id: string, startTime = 0, endTime = 1_000): SpeechTurn =>
-    new SpeechTurn(id, startTime, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0);
+    new SpeechTurn(id, startTime, endTime, 'texte', 0.9, new SpeakerAttribution('patient', 1), new AsrOrigin('fr', 0));
 
 const rowOf = (turnId: string, nbSyllables: number | null): TurnProsodyRecord =>
     new TurnProsodyRecord({ encounterId: 'encounter-1', turnId, nbSyllables });

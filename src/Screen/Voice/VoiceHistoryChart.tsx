@@ -30,14 +30,14 @@ export function VoiceHistoryChart({ measure, label, height = 150 }: Props): Reac
         >
             {width > 0 ? (
                 <Svg width={width} height={height}>
-                    {measure.habitLow !== null && measure.habitHigh !== null ? (
+                    {measure.habit.low !== null && measure.habit.high !== null ? (
                         <Rect
                             x={0}
-                            y={geometry.getY(measure.habitHigh, height)}
+                            y={geometry.getY(measure.habit.high, height)}
                             width={width}
                             height={Math.max(
                                 2,
-                                geometry.getY(measure.habitLow, height) - geometry.getY(measure.habitHigh, height),
+                                geometry.getY(measure.habit.low, height) - geometry.getY(measure.habit.high, height),
                             )}
                             fill={PaperInk.ACCENT_SOFT}
                         />

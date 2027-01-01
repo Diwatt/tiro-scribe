@@ -38,8 +38,10 @@ const pressText = (element: unknown, text: string): void => {
 };
 
 describe('StageSection', () => {
-    it('always carries the sample tag', () => {
-        expect(collectText(render(new LaunchView('Title', 'Basis', false)).element)).toContain(LL.sampleContent.tag());
+    it('carries no sample tag: the answer is written on the phone', () => {
+        expect(collectText(render(new LaunchView('Title', 'Basis', false)).element)).not.toContain(
+            LL.sampleContent.tag(),
+        );
     });
 
     it('launches on demand and offers the summaries after a search', () => {

@@ -5,8 +5,10 @@ import utc from 'dayjs/plugin/utc';
 import { Encounter } from '../../src/Entity';
 import { Localization } from '../../src/Localization';
 import {
+    ChunkProvenance,
     EncounterThemePresence,
     EvolutionSearchResult,
+    PassageScore,
     TranscriptSearchHit,
     TranscriptSearchResult,
 } from '../../src/Retrieval';
@@ -15,6 +17,7 @@ import { DateFormatter } from '../../src/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '../../src/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '../../src/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '../../src/ViewModel/PatientSearch/PassageFormatter';
+import { PassageQuoteFormatter } from '../../src/ViewModel/PatientSearch/PassageQuoteFormatter';
 import type { SampleContent } from '../../src/ViewModel/Preview/SampleContent';
 import { ThemeFormatter } from '../../src/ViewModel/PatientSearch/ThemeFormatter';
 import { StartFormatter } from '../../src/ViewModel/PatientSearch/StartFormatter';
@@ -31,7 +34,7 @@ const dateFormatter = new DateFormatter(localization);
 const startFormatter = new StartFormatter(localization, dateFormatter,
     new ThemeFormatter(localization, { isShown: () => true } as SampleContent),
 );
-const passageFormatter = new PassageFormatter(localization, dateFormatter);
+const passageFormatter = new PassageFormatter(localization, dateFormatter, new PassageQuoteFormatter());
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
 
@@ -83,16 +86,11 @@ const hitOf = (
     options: { isExactMatch?: boolean; speakerLabel?: string } = {},
 ): TranscriptSearchHit =>
     new TranscriptSearchHit(
-        chunkId,
-        encounterId,
+        new ChunkProvenance(chunkId, encounterId, startMs, startMs + 8_000),
         'patient-lotus',
-        startMs,
-        startMs + 8_000,
         text,
         options.speakerLabel ?? 'patient',
-        options.isExactMatch ?? true,
-        0.8,
-        0.03,
+        new PassageScore(options.isExactMatch ?? true, 0.8, 0.03),
     );
 
 const HITS = [
@@ -104,22 +102,23 @@ const HITS = [
 ];
 
 const START_VIEW = startFormatter.getStartView(ENCOUNTERS);
-const PASSAGES_VIEW = passageFormatter.getPassagesView(new TranscriptSearchResult(HITS, 40, 5), ENCOUNTER_MAP);
+const PASSAGES_VIEW = passageFormatter.getPassagesView(new TranscriptSearchResult(HITS, 40, 5), ENCOUNTER_MAP, 'sister');
 const EVOLUTION_VIEW = evolutionFormatter.getEvolutionView(
     new EvolutionSearchResult(
         [
-            new EncounterThemePresence('enc-1', true, 0.1, false, null, 0),
-            new EncounterThemePresence('enc-2', true, 0.8, true, HITS[0] as TranscriptSearchHit, 2),
-            new EncounterThemePresence('enc-3', true, 0.1, false, null, 0),
-            new EncounterThemePresence('enc-4', true, 0.2, false, null, 0),
-            new EncounterThemePresence('enc-5', true, 0.7, true, HITS[3] as TranscriptSearchHit, 1),
-            new EncounterThemePresence('enc-6', false, 0, false, null, 0),
+            new EncounterThemePresence('enc-1', true, []),
+            new EncounterThemePresence('enc-2', true, HITS.slice(0, 1)),
+            new EncounterThemePresence('enc-3', true, []),
+            new EncounterThemePresence('enc-4', true, []),
+            new EncounterThemePresence('enc-5', true, HITS.slice(3, 4)),
+            new EncounterThemePresence('enc-6', false, []),
         ],
         5,
         6,
     ),
     ENCOUNTER_MAP,
-    new Map(),
+    new Set(),
+    'sister',
 );
 const RESULTS_VIEW = new ResultsView(PASSAGES_VIEW, EVOLUTION_VIEW);
 

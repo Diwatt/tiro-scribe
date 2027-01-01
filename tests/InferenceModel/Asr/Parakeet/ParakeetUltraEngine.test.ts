@@ -7,6 +7,7 @@ import {
     AsrTranscriptionRequest,
     ParakeetModel,
     ParakeetUltraEngine,
+    ProgramLocation,
 } from '@/InferenceModel/Asr';
 import { PcmSampleConverter } from '@/Math';
 import { ParakeetTestAssets } from '../../../helpers/ParakeetTestAssets';
@@ -53,9 +54,7 @@ class EngineFixture {
             this.dsp.asDsp(),
             new PcmSampleConverter(),
             IDENTITY,
-            '/bundle/encoder.pte',
-            '/bundle/decoder.pte',
-            '/bundle/joint.pte',
+            new ProgramLocation('/bundle/encoder.pte', '/bundle/decoder.pte', '/bundle/joint.pte'),
         );
     }
 }
@@ -70,12 +69,12 @@ describe(ParakeetUltraEngine, () => {
         const profile = engine.getProfile();
 
         expect(profile.identity).toBe(IDENTITY);
-        expect(profile.maxAudioMs).toBe(AsrEngineProfile.PARAKEET_ULTRA.maxAudioMs);
-        expect(profile.maxWindowMs).toBe(27_500);
-        expect(profile.tailMarginMs).toBe(500);
-        expect(profile.estimatedRamBytes).toBe(1_300_000_000);
-        expect(profile.modelVersion).toBe('parakeet-ultra-int8@8da8w');
-        expect(profile.segmentPlanVersion).toBe('segment-plan@v4-parakeet-ultra');
+        expect(profile.profile.maxAudioMs).toBe(AsrEngineProfile.PARAKEET_ULTRA.maxAudioMs);
+        expect(profile.profile.maxWindowMs).toBe(27_500);
+        expect(profile.profile.tailMarginMs).toBe(500);
+        expect(profile.profile.estimatedRamBytes).toBe(1_300_000_000);
+        expect(profile.profile.modelVersion).toBe('parakeet-ultra-int8@8da8w');
+        expect(profile.profile.segmentPlanVersion).toBe('segment-plan@v4-parakeet-ultra');
         expect(profile.hasTimestamps).toBe(true);
         expect(profile.runtimeThreadCount).toBe(6);
     });
@@ -127,12 +126,12 @@ describe(ParakeetUltraEngine, () => {
             ParakeetTestAssets.PIECE_LE,
         ]);
         expect(transcription.report.nbEncodes).toBe(1);
-        expect(transcription.report.nbDecodeSteps).toBe(fixture.backend.nbJointCalls);
-        expect(transcription.report.nbGeneratedTokens).toBe(2);
-        expect(transcription.report.nbSpecialTokens).toBe(0);
-        expect(transcription.report.isTruncated).toBe(false);
-        expect(transcription.report.nbLoopBreaks).toBe(0);
-        expect(transcription.report.loopBreakMs).toBeNull();
+        expect(transcription.report.generation.nbDecodeSteps).toBe(fixture.backend.nbJointCalls);
+        expect(transcription.report.generation.nbGeneratedTokens).toBe(2);
+        expect(transcription.report.generation.nbSpecialTokens).toBe(0);
+        expect(transcription.report.generation.isTruncated).toBe(false);
+        expect(transcription.report.generation.nbLoopBreaks).toBe(0);
+        expect(transcription.report.generation.loopBreakMs).toBeNull();
         expect(transcription.report.encodeMs).toBeGreaterThanOrEqual(0);
         expect(transcription.report.decodeMs).toBeGreaterThanOrEqual(0);
         expect(transcription.report.wallMs).toBeGreaterThanOrEqual(0);
@@ -153,7 +152,7 @@ describe(ParakeetUltraEngine, () => {
             ParakeetTestAssets.PIECE_SPECIAL_UNK,
             ParakeetTestAssets.PIECE_BONJOUR,
         ]);
-        expect(transcription.report.nbSpecialTokens).toBe(1);
+        expect(transcription.report.generation.nbSpecialTokens).toBe(1);
     });
 
     it('answers an empty transcription on empty audio without touching the dsp', async () => {

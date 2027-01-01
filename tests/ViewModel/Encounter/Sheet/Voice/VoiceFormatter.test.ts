@@ -2,6 +2,7 @@ import { Localization } from '@/Localization';
 import { EncounterComparabilityIssue, ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
+import { MeasureComparison } from '@/ViewModel/Voice/History/Value/MeasureComparison';
 import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
 
 const LL = new Localization().getTranslationFunctions('fr');
@@ -39,13 +40,55 @@ describe('VoiceFormatter', () => {
         expect(VoiceFormatter.getMeasureNote(LL, ProsodyMeasureKind.MedianPitch)).toBeNull();
     });
 
-    it('words the low and high ends of each fixed scale', () => {
-        expect(VoiceFormatter.getScaleLow(LL, ProsodyMeasureKind.MedianPitch)).toBe('grave');
-        expect(VoiceFormatter.getScaleHigh(LL, ProsodyMeasureKind.MedianPitch)).toBe('aiguë');
-        expect(VoiceFormatter.getScaleLow(LL, ProsodyMeasureKind.ArticulationRate)).toBe('lent');
-        expect(VoiceFormatter.getScaleHigh(LL, ProsodyMeasureKind.ArticulationRate)).toBe('rapide');
-        expect(VoiceFormatter.getScaleLow(LL, ProsodyMeasureKind.LongPauses)).toBe('rares');
-        expect(VoiceFormatter.getScaleHigh(LL, ProsodyMeasureKind.LongPauses)).toBe('fréquentes');
+    it('rounds a value as its figure shows it, with the matching step', () => {
+        expect(VoiceFormatter.roundValue(ProsodyMeasureKind.MedianPitch, 118.6)).toBe(119);
+        expect(VoiceFormatter.roundValue(ProsodyMeasureKind.LongPauses, 0.04)).toBe(0);
+        expect(VoiceFormatter.getDisplayStep(ProsodyMeasureKind.MedianPitch)).toBe(1);
+        expect(VoiceFormatter.getDisplayStep(ProsodyMeasureKind.LongPauses)).toBeCloseTo(0.1);
+    });
+
+    it('titles a change as it reads inside a sentence', () => {
+        expect(VoiceFormatter.getStandaloneTitle(LL, ProsodyMeasureKind.MedianPitch, ShiftDirection.Up)).toBe(
+            LL.voiceTab.headlineMedianPitchUp(),
+        );
+        expect(VoiceFormatter.getStandaloneTitle(LL, ProsodyMeasureKind.MedianPitch, ShiftDirection.Down)).toBe(
+            LL.voiceTab.headlineMedianPitchDown(),
+        );
+    });
+
+    describe('getEarlierHeadline', () => {
+        const differenceOf = (kind: ProsodyMeasureKind): MeasureComparison =>
+            new MeasureComparison(kind, 1, 1, ShiftDirection.Up, 1, 1);
+        const pitch = differenceOf(ProsodyMeasureKind.MedianPitch);
+        const pauses = differenceOf(ProsodyMeasureKind.LongPauses);
+        const rate = differenceOf(ProsodyMeasureKind.ArticulationRate);
+
+        it('says the voice matches the earlier encounters without any difference', () => {
+            const headline = VoiceFormatter.getEarlierHeadline(LL, [], true);
+
+            expect(headline.title).toBe(LL.voiceTab.earlierStableTitle());
+            expect(headline.isStable).toBe(true);
+        });
+
+        it('names one difference, and the rest only when something else was compared', () => {
+            expect(VoiceFormatter.getEarlierHeadline(LL, [pitch], true).detail).toBe(LL.voiceTab.earlierRest());
+            expect(VoiceFormatter.getEarlierHeadline(LL, [pitch], false).detail).toBeNull();
+            expect(VoiceFormatter.getEarlierHeadline(LL, [pitch], false).title).toBe(
+                LL.voiceTab.headlineOne({ first: LL.voiceTab.headlineMedianPitchUp() }),
+            );
+        });
+
+        it('names two differences together and counts the others beyond', () => {
+            expect(VoiceFormatter.getEarlierHeadline(LL, [pitch, pauses], false).title).toBe(
+                LL.voiceTab.headlineTwo({
+                    first: LL.voiceTab.headlineMedianPitchUp(),
+                    second: VoiceFormatter.lowerFirst(LL.voiceTab.headlineLongPausesUp()),
+                }),
+            );
+            expect(VoiceFormatter.getEarlierHeadline(LL, [pitch, pauses, rate], true).detail).toBe(
+                LL.voiceTab.earlierMoreMany({ count: 2 }),
+            );
+        });
     });
 
     it('names aspects, levels and comparability issues', () => {

@@ -2,12 +2,9 @@ import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 
 /**
  * PreRoll - the silence padding the v3 policy keeps at the head of every
- * spoken phrase (rule 2: margin around each phrase). While waiting for voice it
- * holds the last heard segments; when a phrase opens they are stored first, so
- * the input starts before the detected onset and no attack sample is lost.
- * When a phrase closes, the builder's tail segments refill it — the closing
- * padding of one phrase becomes the lead-in padding of the next. Capacity is
- * floor(policy.paddingMs / frameMs).
+ * spoken phrase. While waiting for voice it holds the last heard segments; a
+ * phrase opening stores them first, so the input starts before the detected
+ * onset. Closing padding refills it as the lead-in of the next phrase.
  */
 export class PreRoll {
     public readonly capacity: number;

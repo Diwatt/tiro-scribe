@@ -3,6 +3,9 @@ jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 import { Localization } from '@/Localization';
 import { ScenarioLoaderScreen } from '@/Scenario/Screen/ScenarioLoaderScreen';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
+import { MissingPackView } from '@/ViewModel/Scenario/Value/MissingPackView';
+import { PackControlView } from '@/ViewModel/Scenario/Value/PackControlView';
+import { PackHeadingView } from '@/ViewModel/Scenario/Value/PackHeadingView';
 import { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
 import { ScenarioGuestView } from '@/ViewModel/Scenario/Value/ScenarioGuestView';
 import { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
@@ -14,25 +17,24 @@ const formatter = new ScenarioPresenter(localization);
 
 const makePackView = (options: { isRunning?: boolean; pauseLabel?: string | null } = {}): ScenarioPackView =>
     new ScenarioPackView(
-        'Pack loader',
-        'Loads a local pack.',
-        'Sessions go through the real pipeline.',
-        null,
-        null,
+        new PackHeadingView('Pack loader', 'Loads a local pack.', 'Sessions go through the real pipeline.'),
+        MissingPackView.ABSENT,
         'adb push <packDir> /sdcard/Android/data/com.tiroscribe.app/files/scenario/',
         [
             new ScenarioGuestView('guest-1', 'Invité 1', '6 séances', 'Ingérer cet invité · 6 séances', false),
             new ScenarioGuestView('guest-2', 'Invité 2', '3 séances', 'Terminé', true),
         ],
-        'Tout ingérer',
         new ScenarioTherapistView('Voix de la praticienne non enrôlée', 'Enrôler depuis l’extrait'),
         new ScenarioProgressView('Invité 1 · séance 2 sur 6', 'Durée écoulée : 01:01'),
-        options.pauseLabel === undefined ? 'Mettre en pause' : options.pauseLabel,
-        null,
-        null,
-        'Réessayer',
-        options.isRunning ?? false,
-        'Réinitialiser les données du scénario',
+        new PackControlView(
+            options.isRunning ?? false,
+            'Tout ingérer',
+            options.pauseLabel === undefined ? 'Mettre en pause' : options.pauseLabel,
+            null,
+            null,
+            'Réessayer',
+            'Réinitialiser les données du scénario',
+        ),
     );
 
 const EXPANDABLE = new Set(['ScenarioGuestRow', 'ScenarioProgressCard', 'ScenarioTherapistRow', 'PillButton']);
@@ -117,10 +119,10 @@ describe('ScenarioLoaderScreen', () => {
         const element = ScenarioLoaderScreen({ view, onReload: jest.fn(), onBack: jest.fn() });
 
         const texts = collectText(element);
-        expect(texts).toContain(view.missingPackTitle);
-        expect(texts).toContain(view.missingPackBody);
+        expect(texts).toContain(view.missingPack.title);
+        expect(texts).toContain(view.missingPack.body);
         expect(texts).toContain(view.installCommand);
-        expect(collectProps(element, 'label')).toContain(view.reloadLabel);
+        expect(collectProps(element, 'label')).toContain(view.control.reloadLabel);
     });
 
     it('shows the guests, the enrollment line, the progress card and the actions', () => {
@@ -151,7 +153,7 @@ describe('ScenarioLoaderScreen', () => {
         const onResetData = jest.fn();
         const element = ScenarioLoaderScreen({ view, onResetData, onBack: jest.fn() });
 
-        const button = findButton(element, view.resetLabel);
+        const button = findButton(element, view.control.resetLabel);
         button?.onPress?.();
 
         expect(button?.isDisabled).toBe(false);
@@ -162,7 +164,7 @@ describe('ScenarioLoaderScreen', () => {
         const view = makePackView({ isRunning: true });
         const element = ScenarioLoaderScreen({ view, onBack: jest.fn() });
 
-        expect(findButton(element, view.resetLabel)?.isDisabled).toBe(true);
+        expect(findButton(element, view.control.resetLabel)?.isDisabled).toBe(true);
     });
 
     it('passes the back label from the locale', () => {

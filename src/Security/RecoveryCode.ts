@@ -53,8 +53,7 @@ export class RecoveryCode {
     }
 
     /**
-     * Generates a recovery code in one pass using expo-crypto.
-     * Uniform character selection (alphabet length is a power of two, no modulo bias).
+     * Generates a code with expo-crypto; alphabet length is a power of two, so no modulo bias.
      */
     public create(): string {
         const bytes = new Uint8Array(RecoveryCode.CODE_LENGTH);

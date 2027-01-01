@@ -3,6 +3,7 @@ import type { Encounter } from '@/Entity/Encounter';
 import { ProsodyMeasure } from '../Measure/Value/ProsodyMeasure';
 import { ProsodyMeasureKind } from '../Measure/Value/ProsodyMeasureKind';
 import type { ProsodyTrack } from '../Measure/Value/ProsodyTrack';
+import { ProsodyTrackSet } from '../Measure/Value/ProsodyTrackSet';
 import { EncounterProsodyReadingLoader } from '../Reading/EncounterProsodyReadingLoader';
 import { EncounterProsodyMeasurement } from '../Reading/Value/EncounterProsodyMeasurement';
 import { EncounterComparability } from './EncounterComparability';
@@ -10,6 +11,8 @@ import { MeasureHabitComparator } from './MeasureHabitComparator';
 import { PatientHabitHistoryLoader } from './PatientHabitHistoryLoader';
 import { EncounterProsodyComparison } from './Value/EncounterProsodyComparison';
 import { HabitStatus } from './Value/HabitStatus';
+import { RecordingContext } from './Value/RecordingContext';
+import { SessionContext } from './Value/SessionContext';
 
 /**
  * EncounterProsodyComparator - places one encounter's measures against the
@@ -30,27 +33,31 @@ export class EncounterProsodyComparator {
         const status = new HabitStatus(
             previous.length,
             current.getSpokenMinutes(),
-            current.hasSufficientVoicedCoverage,
+            current.turnCoverage.hasSufficientVoicedCoverage,
         );
         const measures = this.buildMeasures(current, previous, status);
         // The comparable history is same-device by construction; only an empty one may hide
         // a usual device — look it up so a device change can be told from a missing history.
         const habitDeviceModel =
-            previous.length > 0 ? current.deviceModel : await this.habitHistoryLoader.loadHabitDeviceModel(encounter);
+            previous.length > 0
+                ? current.provenance.deviceModel
+                : await this.habitHistoryLoader.loadHabitDeviceModel(encounter);
 
         return new EncounterProsodyComparison(
             status,
             measures,
-            this.getBandedPitchTrack(current, measures),
-            current.articulation,
-            current.intensity,
-            Math.round(current.durationMs / EncounterProsodyMeasurement.MILLISECONDS_PER_MINUTE),
-            current.nbExcludedTurns,
-            current.signalToNoiseDb,
-            current.deviceModel,
-            habitDeviceModel,
-            this.getTalkTimePercent(current),
-            current.voiceRegistries,
+            new ProsodyTrackSet(
+                this.getBandedPitchTrack(current, measures),
+                current.tracks.articulation,
+                current.tracks.intensity,
+            ),
+            new RecordingContext(current.provenance.signalToNoiseDb, current.provenance.deviceModel, habitDeviceModel),
+            current.turnCoverage.nbExcludedTurns,
+            new SessionContext(
+                Math.round(current.timeline.durationMs / EncounterProsodyMeasurement.MILLISECONDS_PER_MINUTE),
+                this.getTalkTimePercent(current),
+                current.voiceRegistries,
+            ),
             this.comparability.getIssues(current, habitDeviceModel),
         );
     }
@@ -88,10 +95,10 @@ export class EncounterProsodyComparator {
         const pitchMeasure = measures.find((measure) => measure.kind === ProsodyMeasureKind.MedianPitch);
         const habit = pitchMeasure?.habit ?? null;
         if (habit === null) {
-            return current.pitch;
+            return current.tracks.pitch;
         }
 
-        return current.pitch.withBand(habit.low, habit.high);
+        return current.tracks.pitch.withBand(habit.low, habit.high);
     }
 }
 

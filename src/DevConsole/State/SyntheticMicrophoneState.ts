@@ -8,11 +8,10 @@ import { SyntheticPlaybackSpeed } from '../Value/SyntheticPlaybackSpeed';
 import { ErrorMessage } from '@/Exception';
 
 /**
- * SyntheticMicrophoneState - arms the dev-only synthetic microphone so a
- * recording started from the home screen consumes a device fixture as if it
- * were the mic: the J1 bench of the live pipeline (docs/LIVE_PIPELINE.md).
- * x1 replays in real time, x10 accelerates E2E-style runs. Disarming
- * restores the real microphone; the native gate refuses release builds.
+ * Arms the dev-only synthetic microphone so a recording started from the home screen consumes a
+ * device fixture as if it were the mic: the J1 bench of the live pipeline. x1 replays in real
+ * time, x10 accelerates E2E-style runs. Disarming restores the real microphone; the native gate
+ * refuses release builds.
  */
 export class SyntheticMicrophoneState {
     public static readonly DEFAULT_WAV_FILE_NAME = 'podcast_16k.wav';

@@ -9,10 +9,9 @@ import type { WordAlignment } from './Value/WordAlignment';
 
 /**
  * TurnAssembler - assembles one reference turn from the track alignments: the
- * first track that dates a word keeps it, an unmatched reference word is
- * flagged once, and the words a track has in excess join the variants of the
- * reference word they replace, or of the trailing slot when they follow them
- * all. The reference text is never rewritten.
+ * first track that dates a word keeps it, the words a track has in excess join
+ * the variants of the reference word they replace. The reference text is never
+ * rewritten.
  */
 export class TurnAssembler {
     private readonly referenceWords: readonly ComparedWord[];

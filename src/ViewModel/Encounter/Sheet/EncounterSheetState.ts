@@ -15,11 +15,11 @@ import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEn
 import { type ProgressLine, ProgressLineAction } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
 import { SummaryVerdict } from '@/ViewModel/Encounter/Sheet/Value/SummaryVerdict';
 import { VoiceVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceVerdict';
-import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { QueueState } from '@/ViewModel/Queue/QueueState';
 import type { ScreenLoad } from '@/ViewModel/ScreenLoad/ScreenLoad';
 import { ScreenLoadState } from '@/ViewModel/ScreenLoad/ScreenLoadState';
 import { EncounterSheetPresenter } from './EncounterSheetPresenter';
+import { PipelineWatchCollection } from './Value/PipelineWatchCollection';
 import type { EncounterSheetView } from './Value/EncounterSheetView';
 
 /**
@@ -46,11 +46,8 @@ export class EncounterSheetState {
         private readonly failureNotice: FailureNotifier,
         private readonly loader: EncounterSheetLoader,
         private readonly summaryRequest: SummaryRequester,
-        private readonly queueState: QueueState,
-        private readonly pipelineActivity: PipelineActivity,
-        private readonly pipelineLifecycle: PipelineLifecycle,
+        private readonly pipeline: PipelineWatchCollection,
         private readonly presenter: EncounterSheetPresenter,
-        private readonly sampleContent: SampleContent,
     ) {
         this.view$ = this.loadState.load$;
     }
@@ -95,7 +92,7 @@ export class EncounterSheetState {
 
     public openNotes(): void {
         const encounterUuid = this.encounterUuid;
-        if (encounterUuid === null || !this.sampleContent.isShown()) {
+        if (encounterUuid === null) {
             return;
         }
         this.appRouter.open(RoutePath.ENCOUNTER_NOTE, { encounterUuid });
@@ -103,7 +100,7 @@ export class EncounterSheetState {
 
     /** The patient pill of the heading opens the subject's sheet when the encounter has one. */
     public openPatient(): void {
-        const subject = this.loaded?.subject ?? null;
+        const subject = this.loaded?.attributedSubject.subject ?? null;
         if (subject === null) {
             return;
         }
@@ -125,7 +122,7 @@ export class EncounterSheetState {
     }
 
     public openVoiceHistory(): void {
-        const subject = this.loaded?.subject ?? null;
+        const subject = this.loaded?.attributedSubject.subject ?? null;
         const encounterUuid = this.encounterUuid;
         if (subject === null || encounterUuid === null) {
             return;
@@ -168,7 +165,7 @@ export class EncounterSheetState {
     }
 
     private getStanding(loaded: LoadedEncounter): AnalysisStanding {
-        return AnalysisStanding.fromLoaded(loaded, this.queueState.queue$.get(), this.pipelineActivity.getReading());
+        return AnalysisStanding.fromLoaded(loaded, this.pipeline.queue.queue$.get(), this.pipeline.activity.getReading());
     }
 
     /** An encounter that no longer exists sends the therapist back with a notice;
@@ -195,11 +192,11 @@ export class EncounterSheetState {
      * and every device or queue change republishes the progress line. */
     private listenForUpdates(uuid: string): void {
         this.stopRefreshing?.();
-        const stopQueue = this.queueState.queue$.onChange(() => {
+        const stopQueue = this.pipeline.queue.queue$.onChange(() => {
             void this.refresh(uuid, false);
         });
-        const stopActivity = this.pipelineActivity.subscribe(() => this.publishStanding());
-        const stopProcessing = this.pipelineLifecycle.onProcessingFinished(() => {
+        const stopActivity = this.pipeline.activity.subscribe(() => this.publishStanding());
+        const stopProcessing = this.pipeline.lifecycle.onProcessingFinished(() => {
             void this.refresh(uuid, false);
         });
         this.stopRefreshing = () => {
@@ -264,10 +261,11 @@ Container.register(
             Container.get(FailureNotifier),
             Container.get(EncounterSheetLoader),
             Container.get(SummaryRequester),
-            Container.get(QueueState),
-            Container.get(PipelineActivity),
-            Container.get(PipelineLifecycle),
+            new PipelineWatchCollection(
+                Container.get(QueueState),
+                Container.get(PipelineActivity),
+                Container.get(PipelineLifecycle),
+            ),
             Container.get(EncounterSheetPresenter),
-            Container.get(SampleContent),
         ),
 );

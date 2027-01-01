@@ -14,7 +14,7 @@ import type { CollatedTranscript } from '@/Pipeline';
 const REFERENCE = 'asr-whisper-large-v3-turbo-int8';
 
 const whisperTurnOf = (text: string, startMs = 0, endMs = 2_000): SpeechTurn =>
-    new SpeechTurn('t1', startMs, endMs, text, SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9);
+    new SpeechTurn('t1', startMs, endMs, text, 0.9);
 
 const wordsOf = (texts: readonly string[], startMs = 0, confidence = 0.95): SpeechWord[] =>
     texts.map((text, index) => new SpeechWord(text, startMs + index * 300, startMs + index * 300 + 300, confidence));
@@ -42,7 +42,7 @@ describe(TranscriptDoubtFinder, () => {
 
         const missed = report.getMissedSpeech();
         expect(missed).toHaveLength(1);
-        expect(missed[0]?.kind).toBe(WitnessSignalKind.MissedSpeech);
+        expect(missed[0]?.cause.kind).toBe(WitnessSignalKind.MissedSpeech);
         expect(missed[0]?.turnId).toBeNull();
         expect(missed[0]?.startMs).toBe(5_000);
         expect(missed[0]?.endMs).toBe(6_600);

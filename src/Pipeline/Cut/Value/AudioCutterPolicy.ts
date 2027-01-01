@@ -1,14 +1,11 @@
 import { PipelineException } from '@/Exception';
 import { AudioCutterTuning } from './AudioCutterTuning';
+import { VoicingThreshold } from './VoicingThreshold';
 
 /**
- * AudioCutterPolicy - thresholds of the v3 spoken phrase policy, all durations in
- * milliseconds so the policy stays independent from the VAD segment size.
- * maxRunMs is a property of the active ASR (its frozen encoder input:
- * 30000 for Whisper turbo); the other values are the
- * cutting defaults validated on the podcast fixture. speechGapMs is the
- * minimum silent gap that closes a spoken phrase. Build it through createForAsr() with
- * the capability constant of the active model.
+ * AudioCutterPolicy - thresholds of the v3 spoken phrase policy, all durations
+ * in milliseconds so the policy stays independent from the VAD segment size.
+ * maxRunMs is a property of the active ASR (its frozen encoder input).
  */
 export class AudioCutterPolicy {
     public static readonly DEFAULT_VOICED_THRESHOLD = 0.5;
@@ -21,10 +18,7 @@ export class AudioCutterPolicy {
     public static readonly DEFAULT_VOICED_ENERGY_PENALTY = 1;
     public static readonly DEFAULT_MICRO_PAUSE_MIN_FRAMES = 0;
     /** Diarization pass: phrases stay short so CAM++ voiceprints never mix
-     * voices. Offline bench 01/12/2026 (podcast_16k.wav against pyannote 3.1,
-     * fixtures-local/gate_check.py): at 5000 ms the long phrases mix the two
-     * voices and the patient voice drops out of the split - 2500 ms keeps both
-     * centroids apart. */
+     * voices; 2500 ms keeps both centroids apart. */
     public static readonly DIARIZATION_MAX_RUN_MS = 2500;
     public static readonly DIARIZATION_MIN_RUN_MS = 1500;
 
@@ -33,13 +27,9 @@ export class AudioCutterPolicy {
         public readonly minRunMs: number,
         public readonly paddingMs: number,
         public readonly speechGapMs: number,
-        public readonly energySearchMs: number,
         public readonly minCutTailMs: number,
-        public readonly voicedThreshold: number,
-        public readonly silenceThreshold: number,
-        public readonly voicedEnergyPenalty: number,
-        public readonly tailPaddingMs: number = paddingMs,
-        public readonly microPauseMinFrames: number = AudioCutterPolicy.DEFAULT_MICRO_PAUSE_MIN_FRAMES,
+        public readonly tuning: AudioCutterTuning,
+        public readonly voicing: VoicingThreshold,
     ) {
         if (minRunMs <= 0) {
             throw new PipelineException(`AudioCutterPolicy requires a positive minRunMs, got ${minRunMs}`);
@@ -52,17 +42,19 @@ export class AudioCutterPolicy {
         if (speechGapMs <= 0) {
             throw new PipelineException(`AudioCutterPolicy requires a positive speechGapMs, got ${speechGapMs}`);
         }
-        if (silenceThreshold > voicedThreshold) {
+        if (voicing.silenceThreshold > voicing.voicedThreshold) {
             throw new PipelineException(
-                `AudioCutterPolicy requires silenceThreshold <= voicedThreshold, got ${silenceThreshold} / ${voicedThreshold}`,
+                `AudioCutterPolicy requires silenceThreshold <= voicedThreshold, got ${voicing.silenceThreshold} / ${voicing.voicedThreshold}`,
             );
         }
-        if (tailPaddingMs < 0) {
-            throw new PipelineException(`AudioCutterPolicy requires a non-negative tailPaddingMs, got ${tailPaddingMs}`);
-        }
-        if (microPauseMinFrames < 0) {
+        if (tuning.tailPaddingMs < 0) {
             throw new PipelineException(
-                `AudioCutterPolicy requires a non-negative microPauseMinFrames, got ${microPauseMinFrames}`,
+                `AudioCutterPolicy requires a non-negative tailPaddingMs, got ${tuning.tailPaddingMs}`,
+            );
+        }
+        if (tuning.microPauseMinFrames < 0) {
+            throw new PipelineException(
+                `AudioCutterPolicy requires a non-negative microPauseMinFrames, got ${tuning.microPauseMinFrames}`,
             );
         }
     }
@@ -82,13 +74,9 @@ export class AudioCutterPolicy {
             AudioCutterPolicy.DEFAULT_MIN_RUN_MS,
             AudioCutterPolicy.DEFAULT_PADDING_MS,
             AudioCutterPolicy.DEFAULT_SPEECH_GAP_MS,
-            effectiveTuning.energySearchMs,
             AudioCutterPolicy.DEFAULT_MIN_CUT_TAIL_MS,
-            AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD,
-            AudioCutterPolicy.DEFAULT_SILENCE_THRESHOLD,
-            AudioCutterPolicy.DEFAULT_VOICED_ENERGY_PENALTY,
-            effectiveTuning.tailPaddingMs,
-            effectiveTuning.microPauseMinFrames,
+            effectiveTuning,
+            AudioCutterPolicy.defaultVoicing(),
         );
     }
 
@@ -100,17 +88,27 @@ export class AudioCutterPolicy {
             AudioCutterPolicy.DIARIZATION_MIN_RUN_MS,
             AudioCutterPolicy.DEFAULT_PADDING_MS,
             AudioCutterPolicy.DEFAULT_SPEECH_GAP_MS,
-            AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS,
             AudioCutterPolicy.DEFAULT_MIN_CUT_TAIL_MS,
-            AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD,
-            AudioCutterPolicy.DEFAULT_SILENCE_THRESHOLD,
-            AudioCutterPolicy.DEFAULT_VOICED_ENERGY_PENALTY,
+            new AudioCutterTuning(
+                AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS,
+                AudioCutterPolicy.DEFAULT_MICRO_PAUSE_MIN_FRAMES,
+                AudioCutterPolicy.DEFAULT_PADDING_MS,
+            ),
+            AudioCutterPolicy.defaultVoicing(),
         );
     }
 
     /** Ranks candidate cut frames for the energy split: a non-voiced frame
      * beats any voiced frame at equal loudness. */
     public getFrameScore(rootMeanSquare: number, isVoiced: boolean): number {
-        return rootMeanSquare + (isVoiced ? this.voicedEnergyPenalty : 0);
+        return rootMeanSquare + (isVoiced ? this.voicing.voicedEnergyPenalty : 0);
+    }
+
+    private static defaultVoicing(): VoicingThreshold {
+        return new VoicingThreshold(
+            AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD,
+            AudioCutterPolicy.DEFAULT_SILENCE_THRESHOLD,
+            AudioCutterPolicy.DEFAULT_VOICED_ENERGY_PENALTY,
+        );
     }
 }

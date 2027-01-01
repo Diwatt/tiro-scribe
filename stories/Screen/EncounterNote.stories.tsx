@@ -21,7 +21,7 @@ export default meta;
 export const Draft: StoryObj = {
     render: (): React.JSX.Element => (
         <DraftScreen
-            view={new DraftView(SUBTITLE, LL.encounterNote.notSaved(), LL.encounterNote.footnoteSample(), true)}
+            view={new DraftView(SUBTITLE, true)}
             text={'Sommeil en progrès.\nReparler du travail.'}
             onChangeText={noop}
         />

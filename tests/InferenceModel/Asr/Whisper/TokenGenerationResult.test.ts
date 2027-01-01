@@ -1,7 +1,7 @@
-import { TokenGenerationProgress, TokenGenerationResult, WhisperModelSetting } from '@/InferenceModel/Asr';
+import { TokenGenerationProgress, TokenGenerationResult, TokenRuleSetting, WhisperModelSetting } from '@/InferenceModel/Asr';
 
 const makeSettings = (): WhisperModelSetting =>
-    new WhisperModelSetting(50257, 50258, 50364, 50365, [], [], 50, { fr: 50265 }, 50360);
+    new WhisperModelSetting(new TokenRuleSetting(50257, 50364, 50365, 50, [], []), 50258, { fr: 50265 }, 50360);
 
 const makeProgress = (): TokenGenerationProgress => {
     const progress = new TokenGenerationProgress(makeSettings());
@@ -21,12 +21,12 @@ describe(TokenGenerationResult, () => {
 
         const result = TokenGenerationResult.fromLoopBreak(progress, 12, 34);
 
-        expect(result.nbGeneratedTokens).toBe(2);
+        expect(result.generation.nbGeneratedTokens).toBe(2);
         expect(result.tokenIds).toEqual([300]);
         expect(result.isLoopBroken).toBe(true);
-        expect(result.isTruncated).toBe(true);
-        expect(result.nbLoopBreaks).toBe(1);
-        expect(result.loopBreakMs).toBe(1000);
+        expect(result.generation.isTruncated).toBe(true);
+        expect(result.generation.nbLoopBreaks).toBe(1);
+        expect(result.generation.loopBreakMs).toBe(1000);
         expect(result.encodeMs).toBe(12);
         expect(result.decodeMs).toBe(34);
     });
@@ -36,8 +36,8 @@ describe(TokenGenerationResult, () => {
 
         const result = TokenGenerationResult.fromLoopBreak(progress, 0, 0);
 
-        expect(result.nbGeneratedTokens).toBe(2);
-        expect(result.loopBreakMs).toBeNull();
+        expect(result.generation.nbGeneratedTokens).toBe(2);
+        expect(result.generation.loopBreakMs).toBeNull();
     });
 
     it('reports a completed generation under the token cap as not truncated', () => {
@@ -45,13 +45,13 @@ describe(TokenGenerationResult, () => {
 
         const result = TokenGenerationResult.fromCompletedGeneration(progress, 10, 12, 34);
 
-        expect(result.nbGeneratedTokens).toBe(2);
+        expect(result.generation.nbGeneratedTokens).toBe(2);
         expect(result.tokenIds).toEqual([300, 301]);
         expect(result.tokenLogProbs).toEqual([-0.5, -0.25]);
-        expect(result.nbDecodeSteps).toBe(1);
-        expect(result.isTruncated).toBe(false);
-        expect(result.nbLoopBreaks).toBe(0);
-        expect(result.loopBreakMs).toBeNull();
+        expect(result.generation.nbDecodeSteps).toBe(1);
+        expect(result.generation.isTruncated).toBe(false);
+        expect(result.generation.nbLoopBreaks).toBe(0);
+        expect(result.generation.loopBreakMs).toBeNull();
         expect(result.isLoopBroken).toBe(false);
         expect(result.encodeMs).toBe(12);
         expect(result.decodeMs).toBe(34);
@@ -62,6 +62,6 @@ describe(TokenGenerationResult, () => {
 
         const result = TokenGenerationResult.fromCompletedGeneration(progress, 2, 0, 0);
 
-        expect(result.isTruncated).toBe(true);
+        expect(result.generation.isTruncated).toBe(true);
     });
 });

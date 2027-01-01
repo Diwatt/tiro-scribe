@@ -6,11 +6,9 @@ import { WhisperDecoder } from './WhisperDecoder';
 import { WhisperEncoder } from './WhisperEncoder';
 
 /**
- * WhisperModel – The loaded Whisper pair: one encoder program (audio to
- * numbers) and one stateful decoder program (memorize the encoded audio,
- * then score the next token over and over), held behind their contract. It
- * owns the load/dispose lifecycle and composes the two machine operations
- * (WhisperEncoder, WhisperDecoder); it runs none itself.
+ * WhisperModel – the loaded Whisper pair, one encoder program and one stateful
+ * decoder program held behind their contract. It owns the load/dispose
+ * lifecycle and composes WhisperEncoder and WhisperDecoder; it runs none itself.
  */
 export class WhisperModel {
     private loaded: WhisperLoadedModel | null = null;

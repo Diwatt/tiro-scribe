@@ -1,10 +1,6 @@
 /**
- * Memory status value read by the module: what the process could still
- * allocate, what the device carries in total, the platform low-RAM
- * classification (reported by Android, estimated from physical memory on
- * iOS), and the OS memory-pressure flag - whether the device sits close to
- * its low-memory killer line (Android) or jetsam margin (iOS). The pressure
- * flag is the runtime gate the compute budget waits on.
+ * Memory status read by the module: allocatable bytes, device total, the platform low-RAM
+ * classification, and the OS memory-pressure flag the compute budget waits on as its runtime gate.
  */
 export class DeviceMemoryStatus {
     public constructor(

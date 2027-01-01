@@ -4,6 +4,7 @@ import {
     ExecuTorchDimension,
     ExecuTorchDimensionKind,
     ExecuTorchProgram,
+    ExecuTorchProgramSchemaCollection,
     ExecuTorchParameter,
 } from '@/InferenceModel/ExecuTorch';
 import type {
@@ -92,8 +93,7 @@ const doubleInto = (inputs: readonly ExecuTorchTensor[], outputTensors: readonly
 const makeDoublingModel = (schema: ReadonlyMap<string, readonly ExecuTorchParameter[]>): ExecuTorchProgram =>
     new ExecuTorchProgram(
         '/m.pte',
-        new Map(),
-        schema,
+        new ExecuTorchProgramSchemaCollection(new Map(), schema),
         new Map(),
         null,
         () => {
@@ -119,8 +119,7 @@ describe('ExecuTorchRuntime', () => {
     it('runs a loaded model through executeAsync and writes the outputs', async () => {
         const model = new ExecuTorchProgram(
             '/m.pte',
-            new Map(),
-            SIMPLE_SCHEMA,
+            new ExecuTorchProgramSchemaCollection(new Map(), SIMPLE_SCHEMA),
             new Map(),
             null,
             () => undefined,
@@ -143,7 +142,14 @@ describe('ExecuTorchRuntime', () => {
     });
 
     it('refuses executeAsync when the program carries no async executor', async () => {
-        const model = new ExecuTorchProgram('/m.pte', new Map(), SIMPLE_SCHEMA, new Map(), null, jest.fn(), () => undefined);
+        const model = new ExecuTorchProgram(
+            '/m.pte',
+            new ExecuTorchProgramSchemaCollection(new Map(), SIMPLE_SCHEMA),
+            new Map(),
+            null,
+            jest.fn(),
+            () => undefined,
+        );
 
         await expect(model.executeAsync('forward', [], [])).rejects.toThrow(ExecuTorchException);
     });

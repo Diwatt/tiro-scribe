@@ -44,10 +44,7 @@ export class VoiceCalibrationState extends AbstractStepState {
         super(logger);
     }
 
-    /**
-     * Called by the parent state to provide access to the pending therapist.
-     * The state does **not** own the value, merely holds a reference to the provider.
-     */
+    /** Registers the handler run once calibration succeeds; the state only holds the reference. */
     public setOnCalibrationSuccess(handler: () => void): void {
         this.onCalibrationSuccess = handler;
     }
@@ -188,10 +185,7 @@ export class VoiceCalibrationState extends AbstractStepState {
             : CalibrationStatus.RecordingClose;
     }
 
-    /** Whether the microphone flow owns the interaction right now: the
-     * permission ask, a capture or its embedding compute - the moments a
-     * system dialog or the capture must not be overlaid (the onboarding
-     * notification card steps aside). */
+    /** True while the microphone flow owns the interaction: permission ask, a capture or its compute. */
     public isMicrophoneFlowActive(): boolean {
         const status = this.getCalibrationStatus();
 

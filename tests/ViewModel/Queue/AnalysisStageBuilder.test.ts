@@ -32,31 +32,25 @@ describe('AnalysisStageBuilder', () => {
             AnalysisStageBuilder.VOICE_STEPS,
             AnalysisStageBuilder.TEXT_STEPS,
             AnalysisStageBuilder.SPEAKER_STEPS,
+            AnalysisStageBuilder.PROSODY_STEPS,
         ]);
         expect(builder.getStageTitle(StepKey.Vad)).toBe(ll.queue.voice());
         expect(builder.getStageTitle(StepKey.Asr)).toBe(ll.queue.text());
         expect(builder.getStageTitle(StepKey.SpeakerAttribution)).toBe(ll.queue.speakers());
     });
 
-    it('builds the done, running and todo stages of a queued encounter', () => {
-        const stages = builder.getStages(makeProgress(fullQueue()), StepKey.Asr);
+    it('reads one step group as done, running or todo', () => {
+        const progress = makeProgress(fullQueue());
 
-        expect(stages.map((stage) => stage.title)).toEqual([
-            ll.queue.voice(),
-            ll.queue.text(),
-            ll.queue.speakers(),
-        ]);
-        expect(stages.map((stage) => stage.state)).toEqual([
+        expect(builder.getStage(AnalysisStageBuilder.VOICE_STEPS, progress, StepKey.Asr, '').state).toBe(
             AnalysisStageStatus.Done,
+        );
+        expect(builder.getStage(AnalysisStageBuilder.TEXT_STEPS, progress, StepKey.Asr, '').state).toBe(
             AnalysisStageStatus.Running,
+        );
+        expect(builder.getStage(AnalysisStageBuilder.SPEAKER_STEPS, progress, StepKey.Asr, '').state).toBe(
             AnalysisStageStatus.Todo,
-        ]);
-    });
-
-    it('skips the stages the encounter never queued', () => {
-        const stages = builder.getStages(makeProgress([makeItem(StepKey.Vad, 500)]), StepKey.Vad);
-
-        expect(stages.map((stage) => stage.title)).toEqual([ll.queue.voice()]);
+        );
     });
 
     it('gives an unqueued stage the Todo state and keeps the caller detail', () => {

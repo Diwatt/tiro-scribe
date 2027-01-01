@@ -1,4 +1,9 @@
-import { ExecuTorchProgram, ExecuTorchRunInput, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
+import {
+    ExecuTorchProgram,
+    ExecuTorchProgramSchemaCollection,
+    ExecuTorchRunInput,
+    ExecuTorchRuntime,
+} from '@/InferenceModel/ExecuTorch';
 import { SpeakerId } from '@/InferenceModel/SpeakerRecognition/SpeakerId';
 import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
@@ -42,8 +47,7 @@ const createHarness = (overrides: {
     const disposeProgram = jest.fn();
     const program = new ExecuTorchProgram(
         '/bundle/cam++.pte',
-        new Map(),
-        new Map(),
+        new ExecuTorchProgramSchemaCollection(new Map(), new Map()),
         new Map(),
         null,
         jest.fn(),

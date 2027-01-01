@@ -12,7 +12,6 @@ import { AsrEngineKind } from '@/InferenceModel/Asr';
 import type { AsrEngineSetting } from '@/InferenceModel/Asr';
 import type { ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
 import { CatalogueCache } from '@/InferenceModel/Installation/CatalogueCache';
-import type { ChecksumVerifier } from '@/InferenceModel/Installation/ChecksumVerifier';
 import type { ConfigProvider } from '@/InferenceModel/Installation/ConfigProvider';
 import type { DownloadNetworkAuthorizer } from '@/InferenceModel/Installation/DownloadNetworkAuthorizer';
 import { Downloader } from '@/InferenceModel/Installation/Downloader';
@@ -20,7 +19,6 @@ import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelAr
 import { ModelConfigResolver } from '@/InferenceModel/Installation/ModelConfigResolver';
 import type { ModelDownload } from '@/InferenceModel/Installation/ModelDownload';
 import type { ModelDownloadQueue } from '@/InferenceModel/Installation/ModelDownloadQueue';
-import type { ModelInstallationAnnouncer } from '@/InferenceModel/Installation/ModelInstallationAnnouncer';
 import type { IntegrityChecker } from '@/InferenceModel/Installation/IntegrityChecker';
 import { DownloadState } from '@/InferenceModel/Installation/Value/DownloadState';
 import { Vad } from '@/InferenceModel/Vad/Vad';
@@ -139,6 +137,13 @@ describe('stale catalogue entry guarding', () => {
                         }),
                     }) as unknown as ModelDownload,
             ),
+            createCompletedDownload: jest.fn(
+                (config: ModelConfig) =>
+                    ({
+                        state$: observable(DownloadState.Completed),
+                        config,
+                    }) as unknown as ModelDownload,
+            ),
         };
 
         return new Downloader(
@@ -148,8 +153,6 @@ describe('stale catalogue entry guarding', () => {
             resolver,
             { isBundleCorrupted: jest.fn(async () => false) } as unknown as IntegrityChecker,
             networkAuthorizer as unknown as DownloadNetworkAuthorizer,
-            { notifyModelInstalled: jest.fn() } as unknown as ModelInstallationAnnouncer,
-            { verify: jest.fn() } as unknown as ChecksumVerifier,
         );
     };
 

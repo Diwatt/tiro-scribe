@@ -6,11 +6,9 @@ import { WordAlignment } from './Value/WordAlignment';
 
 /**
  * WordAligner - the word alignment of one track against one reference turn
- * (Needleman-Wunsch over gaps). A gap is a word skipped on one side and costs
- * one; a matching pair costs nothing; two different words may never pair, which
- * is why replacing a word always reads as one gap on each side. On equal cost a
- * reference gap is taken before a track gap, so the word of a substitution lands
- * on the reference position it replaces instead of trailing the turn.
+ * (Needleman-Wunsch over gaps). On equal cost a reference gap is taken before a
+ * track gap, so the word of a substitution lands on the reference position it
+ * replaces instead of trailing the turn.
  */
 export class WordAligner {
     private static readonly GAP_COST = 1;

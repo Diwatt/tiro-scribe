@@ -6,12 +6,8 @@ import { PipelineWorker } from './PipelineWorker';
 /**
  * ProcessingLoop - the single processing guarantee: at most one loop runs, a
  * request issued while it processes is honoured by the running loop on exit,
- * and whoever needs the processed queue awaits waitUntilIdle(). The loop owns
- * the worker: a request resumes it first, a pause stops it. The loop does not
- * decide anything: a failed pass is only a signal (onFailed) the lifecycle
- * routes to the retry, a completed one clears it the same way (onSucceeded),
- * and the processing-finished listeners always receive the job count, after
- * a success and after a failure alike.
+ * and whoever needs the processed queue awaits waitUntilIdle(). A failed pass
+ * is only a signal the lifecycle routes to the retry.
  */
 export class ProcessingLoop {
     private loopRunning = false;

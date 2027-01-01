@@ -17,15 +17,21 @@ export class EncounterComparability {
         if (!this.hasSupportedMeasures(reading)) {
             issues.push(EncounterComparabilityIssue.OutdatedMeasures);
         }
-        if (reading.spokenMs < EncounterComparability.MIN_SPOKEN_MS || !reading.hasSufficientVoicedCoverage) {
+        if (
+            reading.timeline.spokenMs < EncounterComparability.MIN_SPOKEN_MS ||
+            !reading.turnCoverage.hasSufficientVoicedCoverage
+        ) {
             issues.push(EncounterComparabilityIssue.NotEnoughSpeech);
         }
-        if (reading.signalToNoiseDb === null) {
+        if (reading.provenance.signalToNoiseDb === null) {
             issues.push(EncounterComparabilityIssue.UnmeasurableNoiseFloor);
-        } else if (reading.signalToNoiseDb < EncounterComparability.MIN_SIGNAL_TO_NOISE_DB) {
+        } else if (reading.provenance.signalToNoiseDb < EncounterComparability.MIN_SIGNAL_TO_NOISE_DB) {
             issues.push(EncounterComparabilityIssue.NoisyRoom);
         }
-        if (reading.deviceModel === '' || (habitDeviceModel !== '' && reading.deviceModel !== habitDeviceModel)) {
+        if (
+            reading.provenance.deviceModel === '' ||
+            (habitDeviceModel !== '' && reading.provenance.deviceModel !== habitDeviceModel)
+        ) {
             issues.push(EncounterComparabilityIssue.OtherDevice);
         }
 
@@ -33,18 +39,18 @@ export class EncounterComparability {
     }
 
     public isComparable(candidate: EncounterProsodyMeasurement, current: EncounterProsodyMeasurement): boolean {
-        if (candidate.modelVersion !== current.modelVersion) {
+        if (candidate.provenance.modelVersion !== current.provenance.modelVersion) {
             return false;
         }
 
         return (
-            this.getIssues(candidate, current.deviceModel).length === 0 &&
-            this.getIssues(current, current.deviceModel).length === 0
+            this.getIssues(candidate, current.provenance.deviceModel).length === 0 &&
+            this.getIssues(current, current.provenance.deviceModel).length === 0
         );
     }
 
     private hasSupportedMeasures(reading: EncounterProsodyMeasurement): boolean {
-        return reading.dspVersion === ProsodyStep.DSP_VERSION && reading.modelVersion !== '';
+        return reading.provenance.dspVersion === ProsodyStep.DSP_VERSION && reading.provenance.modelVersion !== '';
     }
 }
 

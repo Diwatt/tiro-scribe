@@ -4,6 +4,8 @@ import { StepKey } from '@/Entity/Value/StepKey';
 import { PassSummaryTuningEvent } from '@/Pipeline/TuningLog/Value/PassSummaryTuningEvent';
 import { AsrPassSummaryBuilder } from '@/Pipeline';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { ModelCache } from '@/Pipeline/ModelLoading/ModelCache';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
@@ -12,6 +14,7 @@ import { StrainSlowdown } from '@/Pipeline/Throttle/Pace/StrainSlowdown';
 import { Preference } from '@/Pipeline/Throttle/Pace/Value/Preference';
 import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
+import { SegmentPlace } from '@/Pipeline/Step/Value/SegmentPlace';
 import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
 import type { AdaptiveDutyCycleCalibration } from '@/Entity/AdaptiveDutyCycleCalibration';
 import type { AdaptiveDutyCycleCalibrationRepository } from '@/Repository/AdaptiveDutyCycleCalibrationRepository';
@@ -21,7 +24,12 @@ const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn(), getChannel: jest.fn(() => ({ logEvent: jest.fn(), getFile: jest.fn() })) }) as unknown as AppLogger;
 
 const chargingState = (): DeviceState =>
-    new DeviceState(ThermalStatus.Nominal, null, false, false, true, false, 1.0, roomyMemory());
+    new DeviceState(
+        new ThermalReading(ThermalStatus.Nominal, null, false),
+        new PowerReading(true, false, 1.0),
+        false,
+        roomyMemory(),
+    );
 
 const makeCapturingRepository = (): {
     repository: AdaptiveDutyCycleCalibrationRepository;
@@ -53,7 +61,7 @@ describe('PassSummaryProfile', () => {
             repository,
         ).stepJobThrottler;
         const passSummaryBuilder = new AsrPassSummaryBuilder();
-        passSummaryBuilder.add(new StepJobTiming('enc-1', 0, 1, true, false, 20_000, 16_000, 0.8));
+        passSummaryBuilder.add(new StepJobTiming('enc-1', new SegmentPlace(0, 1, true, false), 20_000, 16_000, 0.8));
         passSummaryBuilder.markEncounterCompleted('enc-1');
         const requirements = new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
 

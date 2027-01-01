@@ -6,11 +6,14 @@
  */
 
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationSample,
     ArticulationSelection,
     PauseInterval,
+    PauseReading,
     PitchSelection,
     ProsodyMeasureAggregator,
     ProsodyMeasureInput,
@@ -19,6 +22,8 @@ import {
     ProsodyTurn,
     ResponseDelaySummary,
     MergedTurn,
+    SampleSelection,
+    SpeakerTurnMatch,
     VoiceActivityTrace,
     VoicedInterval,
 } from '@/Pipeline';
@@ -29,7 +34,7 @@ const traceOf = (...intervals: readonly [number, number][]): VoiceActivityTrace 
 const speakingTurnOf = (): MergedTurn => new MergedTurn('patient', 0, 40_000, [], true);
 
 const turnOf = (id: string, startTime: number, endTime: number): SpeechTurn =>
-    new SpeechTurn(id, startTime, endTime, 'texte', 'patient', 0.9, 'fr', 1, 0);
+    new SpeechTurn(id, startTime, endTime, 'texte', 0.9, new SpeakerAttribution('patient', 1), new AsrOrigin('fr', 0));
 
 const pitchTurnOf = (turnId: string, histogram: readonly number[] | null): ProsodyTurn =>
     new ProsodyTurn(
@@ -57,14 +62,14 @@ const inputOf = (
     } = {},
 ): ProsodyMeasureInput =>
     new ProsodyMeasureInput(
-        overrides.patientTurns ?? [],
-        [],
-        new PitchSelection(overrides.pitchTurns ?? [], []),
+        new SpeakerTurnMatch(overrides.patientTurns ?? [], []),
+        new SampleSelection(
+            new PitchSelection(overrides.pitchTurns ?? [], []),
+            new ArticulationSelection(overrides.samples ?? [], []),
+        ),
         [],
         overrides.mergedTurns ?? [],
-        overrides.pauses ?? [],
-        overrides.spokenMs ?? 0,
-        new ArticulationSelection(overrides.samples ?? [], []),
+        new PauseReading(overrides.pauses ?? [], overrides.spokenMs ?? 0),
         overrides.trace ?? traceOf(),
         overrides.responseDelay ?? null,
     );

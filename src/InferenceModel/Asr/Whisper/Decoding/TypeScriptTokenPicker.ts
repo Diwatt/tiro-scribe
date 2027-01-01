@@ -77,7 +77,8 @@ export class TypeScriptTokenPicker {
         mode: TimestampsMode,
     ): BestTextToken {
         const suppressedTokens = this.suppressedTokenLookup.get(values.length, isFirstGeneratedStep);
-        const excludedMarkerId = mode === TimestampsMode.WithTimestamps ? this.modelSettings.noTimestampsId : -1;
+        const excludedMarkerId =
+            mode === TimestampsMode.WithTimestamps ? this.modelSettings.tokenRule.noTimestampsId : -1;
         const reader = new TextRangeReader(values, excludedMarkerId, suppressedTokens, this.shortlist);
 
         return reader.read(allowedRanges);

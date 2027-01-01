@@ -46,10 +46,8 @@ export class ExpoNetworkStateReader implements NetworkStateReader {
         };
     }
 
-    /** SAFETY: the one dynamic import of the codebase's downloader chain -
-     * expo-network is a native ESM-only module that jest cannot require at
-     * module load; resolving it here keeps every suite importing the
-     * downloader free of the native module (Metro resolves it at build time). */
+    /** SAFETY: expo-network is a native ESM-only module jest cannot require at
+     * module load, so this stays the only dynamic import of the downloader chain. */
     private async nativeModule(): Promise<ExpoNetworkModule> {
         return import('expo-network');
     }

@@ -1,11 +1,8 @@
 import { WordErrorRateMeasure } from './WordErrorRateMeasure';
 
 /**
- * Word error rate between a transcript and its reference, with the text
- * normalization the bench WER applies (tools/bench/text_normalization.py):
- * lowercase, French quotes dropped, apostrophes and dashes unified, punctuation
- * stripped, arabic numbers spelled out in French, whitespace collapsed. The
- * reference unit is the word after normalization.
+ * Word error rate between a transcript and its reference, normalized as the bench WER does
+ * (tools/bench/text_normalization.py): the reference unit is the word after normalization.
  */
 export class WordErrorRate {
     private static readonly CURLY_QUOTES = ['«', '»', '“', '”', '"'];

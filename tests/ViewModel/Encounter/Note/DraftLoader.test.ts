@@ -1,4 +1,4 @@
-import { Encounter, NamedPatient, Patient, SpeechTurn } from '@/Entity';
+import { Encounter, NamedPatient, Patient, SpeakerAttribution, SpeechTurn } from '@/Entity';
 import { EncounterNotFoundException } from '@/Exception';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { PatientRepository } from '@/Repository/PatientRepository';
@@ -6,7 +6,7 @@ import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { DraftLoader } from '@/ViewModel/Encounter/Note/DraftLoader';
 
-const TURNS = [new SpeechTurn('turn-1', 0, 1_000, 'Hello', 'patient', 1)];
+const TURNS = [new SpeechTurn('turn-1', 0, 1_000, 'Hello', 1, new SpeakerAttribution('patient'))];
 
 const makeLoader = (
     options: { encounter?: Encounter | null; patient?: Patient | null; hasTranscription?: boolean } = {},

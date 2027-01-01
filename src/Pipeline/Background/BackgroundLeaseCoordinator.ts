@@ -15,15 +15,10 @@ import type { PipelineActivityReading } from '../Orchestration/Value/PipelineAct
 import { BackgroundLeaseReport } from './Value/BackgroundLeaseReport';
 
 /**
- * BackgroundLeaseCoordinator - the grant side of the background lease, whose
- * announcements the lifecycle subscribes to: the session end, the app resuming
- * and the app leaving the screen request the grant when unfinished work
- * exists (the title carries the localized remaining encounters, the bar the
- * items), a recording start hands it over at once - the stop that follows
- * requests a fresh one - the activity publication drives the progress one
- * finished job at a time (the system reclaims first the tasks that barely
- * progress), and an empty queue hands the grant back. It drives nothing of
- * the processing itself and reads the queue, never writes it.
+ * BackgroundLeaseCoordinator - the grant side of the background lease: the
+ * session end, the app resuming or backgrounding and a new activity job request
+ * the grant when unfinished work exists, a recording start hands it over at
+ * once, and an empty queue hands it back. It reads the queue, never writes it.
  */
 export class BackgroundLeaseCoordinator {
     /** The JS-side key of the Headless task the native keep-alive starts at
@@ -53,10 +48,8 @@ export class BackgroundLeaseCoordinator {
         private readonly logger: AppLogger,
     ) {}
 
-    /** Fire-and-forget: registers the Headless task the native keep-alive
-     * starts at the grant, subscribes the recording turns and the per-job
-     * progress. The native module surfaces a missing-module error right here,
-     * at startup - never at the first session end. */
+    /** Fire-and-forget: registers the Headless task and the listeners. The native
+     * module surfaces a missing-module error here, at startup, never at session end. */
     public start(): void {
         if (this.isStarted) {
             return;
@@ -82,10 +75,8 @@ export class BackgroundLeaseCoordinator {
         );
     }
 
-    /** Hands the grant over to the recording: the processing pauses anyway,
-     * so the grant is released at once and the stop that follows requests a
-     * fresh one. The release resolves the Headless task through the grant's
-     * own onReleased listener - the resolver is never touched here. */
+    /** Hands the grant over to the recording: the processing pauses anyway. The
+     * grant's own onReleased listener resolves the Headless task, never here. */
     public stop(): void {
         this.handGrantOverToRecording();
         for (const unsubscribe of this.unsubscribers.splice(0)) {
@@ -198,10 +189,8 @@ export class BackgroundLeaseCoordinator {
         this.closingEvent.emit(release);
     }
 
-    /** The activity publication: a fresh job means the previous one finished.
-     * While the grant is open, every finished job reports the progress - the
-     * system reclaims first the tasks that barely progress - and an empty
-     * queue hands the grant back. */
+    /** The activity publication: a fresh job requests the grant, every finished
+     * job reports the progress, and an empty queue hands the grant back. */
     private handleActivity(reading: PipelineActivityReading): void {
         const job = reading.currentStepJob;
         if (job !== null && job !== this.lastJob) {

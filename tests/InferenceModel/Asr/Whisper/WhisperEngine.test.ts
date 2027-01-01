@@ -6,6 +6,8 @@ import {
     AsrInputNormalizer,
     AsrTranscriptionRequest,
     AsrWaveformPreparer,
+    EncoderStateLocation,
+    TokenRuleSetting,
     WhisperEngine,
     WhisperModel,
     WhisperModelSetting,
@@ -33,7 +35,17 @@ const VOCAB: Record<string, number> = {
 const ADDED_TOKENS: Record<string, number> = { '<|0.00|>': 50365 };
 
 const makeModelSettings = (): WhisperModelSetting =>
-    new WhisperModelSetting(EOS_TOKEN, 50258, 50364, 50365, [], [220, EOS_TOKEN], 50, { fr: 50265 }, 50360);
+    new WhisperModelSetting(
+        new TokenRuleSetting(EOS_TOKEN, 50364, 50365, 50, [], [220, EOS_TOKEN]),
+        50258,
+        { fr: 50265 },
+        50360,
+    );
+
+const ENCODER_STATE_LOCATION = new EncoderStateLocation(
+    '/tmp/whisper-turbo-encode.pte',
+    '/tmp/whisper-turbo-state.pte',
+);
 
 const IDENTITY = new AsrEngineIdentity('whisper-large-v3-turbo-int8', '3.4');
 
@@ -50,8 +62,7 @@ const makeEngine = async (backend: WhisperTestBackend): Promise<WhisperEngine> =
         WhisperTokenDecoder.fromAssets(VOCAB, ADDED_TOKENS),
         makeModelSettings(),
         IDENTITY,
-        '/tmp/whisper-turbo-encode.pte',
-        '/tmp/whisper-turbo-state.pte',
+        ENCODER_STATE_LOCATION,
         makeWaveformPreparer(logger),
         logger,
     );
@@ -67,7 +78,7 @@ describe(WhisperEngine, () => {
         const profile = engine.getProfile();
 
         expect(profile.identity).toBe(IDENTITY);
-        expect(profile.maxAudioMs).toBe(30_000);
+        expect(profile.profile.maxAudioMs).toBe(30_000);
         expect(profile.hasTimestamps).toBe(true);
     });
 
@@ -88,11 +99,11 @@ describe(WhisperEngine, () => {
         expect(transcription.segments[0].confidence).toBeLessThan(1);
         expect(transcription.languageTag).toBe('fr');
         expect(transcription.report.nbEncodes).toBe(1);
-        expect(transcription.report.nbDecodeSteps).toBe(9);
-        expect(transcription.report.nbGeneratedTokens).toBe(7);
-        expect(transcription.report.isTruncated).toBe(false);
-        expect(transcription.report.nbLoopBreaks).toBe(0);
-        expect(transcription.report.loopBreakMs).toBeNull();
+        expect(transcription.report.generation.nbDecodeSteps).toBe(9);
+        expect(transcription.report.generation.nbGeneratedTokens).toBe(7);
+        expect(transcription.report.generation.isTruncated).toBe(false);
+        expect(transcription.report.generation.nbLoopBreaks).toBe(0);
+        expect(transcription.report.generation.loopBreakMs).toBeNull();
         expect(transcription.report.encodeMs).toBeGreaterThanOrEqual(0);
         expect(transcription.report.decodeMs).toBeGreaterThanOrEqual(0);
         expect(transcription.report.wallMs).toBeGreaterThanOrEqual(0);
@@ -107,10 +118,10 @@ describe(WhisperEngine, () => {
 
         const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscriptionRequest('fr'));
 
-        expect(transcription.report.isTruncated).toBe(true);
-        expect(transcription.report.nbLoopBreaks).toBe(0);
-        expect(transcription.report.loopBreakMs).toBeNull();
-        expect(transcription.report.nbGeneratedTokens).toBe(253);
+        expect(transcription.report.generation.isTruncated).toBe(true);
+        expect(transcription.report.generation.nbLoopBreaks).toBe(0);
+        expect(transcription.report.generation.loopBreakMs).toBeNull();
+        expect(transcription.report.generation.nbGeneratedTokens).toBe(253);
         expect(transcription.tokenIds).toHaveLength(253);
     });
 
@@ -121,9 +132,9 @@ describe(WhisperEngine, () => {
 
         const transcription = await engine.transcribe(new Float32Array(0), new AsrTranscriptionRequest('fr'));
 
-        expect(transcription.report.nbLoopBreaks).toBe(1);
-        expect(transcription.report.loopBreakMs).toBe(1000);
-        expect(transcription.report.isTruncated).toBe(true);
+        expect(transcription.report.generation.nbLoopBreaks).toBe(1);
+        expect(transcription.report.generation.loopBreakMs).toBe(1000);
+        expect(transcription.report.generation.isTruncated).toBe(true);
         // the loop copies leave the token stream: one occurrence of the
         // pattern stays, the kept stream is what the segments decode from
         // (the lone timestamp repeated once is HF's own monotonicity rule)
@@ -160,8 +171,7 @@ describe(WhisperEngine, () => {
             WhisperTokenDecoder.fromAssets(VOCAB, ADDED_TOKENS),
             makeModelSettings(),
             IDENTITY,
-            '/tmp/whisper-turbo-encode.pte',
-            '/tmp/whisper-turbo-state.pte',
+            ENCODER_STATE_LOCATION,
             makeWaveformPreparer(logger),
             logger,
         );

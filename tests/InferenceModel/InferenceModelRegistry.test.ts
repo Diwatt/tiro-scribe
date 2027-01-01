@@ -47,7 +47,7 @@ import {
     WhisperModelSetting,
     WhisperTokenDecoder,
 } from '@/InferenceModel/Asr';
-import { ExecuTorchProgram, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
+import { ExecuTorchProgram, ExecuTorchProgramSchemaCollection, ExecuTorchRuntime } from '@/InferenceModel/ExecuTorch';
 import { ModelArtifact } from '@/InferenceModel/Installation/Value/ModelArtifact';
 import { UnsupportedCapabilityException } from '@/Exception';
 import type { File } from 'expo-file-system';
@@ -76,7 +76,14 @@ describe('InferenceModelRegistry', () => {
     };
 
     const mockProgram = (): ExecuTorchProgram =>
-        new ExecuTorchProgram('/bundle/program.pte', new Map(), new Map(), new Map(), null, jest.fn(), jest.fn());
+        new ExecuTorchProgram(
+            '/bundle/program.pte',
+            new ExecuTorchProgramSchemaCollection(new Map(), new Map()),
+            new Map(),
+            null,
+            jest.fn(),
+            jest.fn(),
+        );
 
     beforeEach(() => {
         jest.clearAllMocks();

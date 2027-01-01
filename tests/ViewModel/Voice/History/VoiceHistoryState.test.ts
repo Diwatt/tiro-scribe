@@ -18,15 +18,23 @@ import {
 } from '@/Pipeline';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
+import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
 import { VoiceHistoryScreenLoader } from '@/ViewModel/Voice/History/VoiceHistoryScreenLoader';
 import { VoiceHistoryState } from '@/ViewModel/Voice/History/VoiceHistoryState';
+import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
 import { LoadedVoiceHistory } from '@/ViewModel/Voice/History/Value/LoadedVoiceHistory';
 
 const localization = new Localization();
 const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
-const presenter = new VoiceHistoryPresenter(localization, patientFormatter);
+const presenter = new VoiceHistoryPresenter(
+    localization,
+    patientFormatter,
+    new EarlierEncounterFormatter(localization),
+    new EarlierValueComparator(),
+);
 
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
@@ -55,11 +63,11 @@ const makeState = (options: { loaded?: LoadedVoiceHistory } = {}) => {
 };
 
 describe('VoiceHistoryState', () => {
-    it('starts on the loading state with the median pitch selected', () => {
+    it('starts on the loading state without any aspect open', () => {
         const { state } = makeState();
 
         expect(state.view$.get().verdict).toBe(ScreenLoadVerdict.Loading);
-        expect(state.selectedKind$.get()).toBe(ProsodyMeasureKind.MedianPitch);
+        expect(state.selectedAspect$.get()).toBeNull();
     });
 
     it('publishes the ready view built from the loaded facts', async () => {
@@ -70,8 +78,8 @@ describe('VoiceHistoryState', () => {
         const load = state.view$.get();
         expect(load.verdict).toBe(ScreenLoadVerdict.Ready);
         if (load.verdict === ScreenLoadVerdict.Ready) {
-            expect(load.view.title).toBe('Marc');
-            expect(load.view.measures.map((measure) => measure.kind)).toEqual([ProsodyMeasureKind.MedianPitch]);
+            expect(load.view.heading.title).toBe('Marc');
+            expect(load.view.aspects.map((aspect) => aspect.aspect)).toEqual([VoiceAspect.Pitch]);
         }
         expect(loader.load).toHaveBeenCalledWith('patient-b', undefined);
     });
@@ -119,12 +127,30 @@ describe('VoiceHistoryState', () => {
         expect(loader.load).not.toHaveBeenCalled();
     });
 
-    it('changes the selected measure', () => {
+    it('opens an aspect, then goes back to the overview before leaving the screen', () => {
+        const { state, appRouter } = makeState();
+        state.openAspect(VoiceAspect.Pauses);
+
+        expect(state.selectedAspect$.get()).toBe(VoiceAspect.Pauses);
+
+        state.goBack();
+
+        expect(state.selectedAspect$.get()).toBeNull();
+        expect(appRouter.back).not.toHaveBeenCalled();
+    });
+
+    it('tells whether an aspect is open', () => {
         const { state } = makeState();
 
-        state.select(ProsodyMeasureKind.LongPauses);
+        expect(state.hasOpenAspect()).toBe(false);
 
-        expect(state.selectedKind$.get()).toBe(ProsodyMeasureKind.LongPauses);
+        state.openAspect(VoiceAspect.Pitch);
+
+        expect(state.hasOpenAspect()).toBe(true);
+
+        state.closeAspect();
+
+        expect(state.hasOpenAspect()).toBe(false);
     });
 
     it('opens the tapped encounter through the encounter route', () => {

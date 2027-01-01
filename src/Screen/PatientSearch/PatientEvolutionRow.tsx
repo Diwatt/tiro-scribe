@@ -34,7 +34,7 @@ export function PatientEvolutionRow({ entry, onOpenPassage, onSeePassages }: Pro
                 <Text style={STYLES.date}>{entry.dateLabel}</Text>
                 {entry.passages.map((passage) => (
                     <PatientPassageCard
-                        key={passage.chunkId}
+                        key={passage.target.chunkId}
                         passage={passage}
                         isDateShown={false}
                         onOpen={onOpenPassage}

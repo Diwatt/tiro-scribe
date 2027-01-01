@@ -1,5 +1,5 @@
 import { ExecuTorchException } from '@/Exception';
-import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch';
+import { ExecuTorchProgram, ExecuTorchProgramSchemaCollection } from '@/InferenceModel/ExecuTorch';
 import { ParakeetModel } from '@/InferenceModel/Asr';
 import { ParakeetTestAssets } from '../../../helpers/ParakeetTestAssets';
 import { ParakeetTestBackend } from '../../../helpers/ParakeetTestBackend';
@@ -97,8 +97,7 @@ describe(ParakeetModel, () => {
         const model = new ParakeetModel(backend);
         const invalidProgram = new ExecuTorchProgram(
             '/invalid.pte',
-            new Map(),
-            new Map(),
+            new ExecuTorchProgramSchemaCollection(new Map(), new Map()),
             new Map(),
             null,
             () => undefined,
@@ -119,9 +118,30 @@ describe(ParakeetModel, () => {
 
         expect(() =>
             model.loadPrograms(
-                new ExecuTorchProgram('/a.pte', new Map(), new Map(), new Map(), null, () => undefined, () => undefined),
-                new ExecuTorchProgram('/b.pte', new Map(), new Map(), new Map(), null, () => undefined, () => undefined),
-                new ExecuTorchProgram('/c.pte', new Map(), new Map(), new Map(), null, () => undefined, () => undefined),
+                new ExecuTorchProgram(
+                    '/a.pte',
+                    new ExecuTorchProgramSchemaCollection(new Map(), new Map()),
+                    new Map(),
+                    null,
+                    () => undefined,
+                    () => undefined,
+                ),
+                new ExecuTorchProgram(
+                    '/b.pte',
+                    new ExecuTorchProgramSchemaCollection(new Map(), new Map()),
+                    new Map(),
+                    null,
+                    () => undefined,
+                    () => undefined,
+                ),
+                new ExecuTorchProgram(
+                    '/c.pte',
+                    new ExecuTorchProgramSchemaCollection(new Map(), new Map()),
+                    new Map(),
+                    null,
+                    () => undefined,
+                    () => undefined,
+                ),
                 ParakeetTestAssets.setting(),
             ),
         ).toThrow(ExecuTorchException);

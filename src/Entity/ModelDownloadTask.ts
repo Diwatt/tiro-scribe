@@ -81,11 +81,8 @@ export class ModelDownloadTask extends Schema.class {
         Object.assign(this, data);
     }
 
-    /**
-     * Helper for tests and in-memory helpers: return a queue entity in the
-     * completed state for the given capability. The returned object is not
-     * intended to be persisted.
-     */
+    /** Builds a completed task for the given capability (tests and in-memory helpers);
+     * the returned entity is not meant to be persisted. */
     public static createCompleted(capability: string): ModelDownloadTask {
         return new ModelDownloadTask({
             capability,

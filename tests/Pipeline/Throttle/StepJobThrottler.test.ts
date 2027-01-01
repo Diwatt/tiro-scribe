@@ -33,6 +33,8 @@ import { Preference } from '@/Pipeline/Throttle/Pace/Value/Preference';
 import { StrainSlowdown } from '@/Pipeline/Throttle/Pace/StrainSlowdown';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ResumeCondition } from '@/Pipeline/Throttle/Postponement/Value/ResumeCondition';
 import { WaitTrigger } from '@/Pipeline/Throttle/Postponement/Value/WaitTrigger';
 import { Pace } from '@/Pipeline/Throttle/Pace/Value/Pace';
@@ -111,21 +113,41 @@ const pacePolicyOf = (isGentleDuringRecordingEnabled: boolean): Policy =>
 
 const gentleState = (): DeviceState => {
     // Moderate on battery: the row that still grants Gentle after the Light alignment.
-    return new DeviceState(ThermalStatus.Moderate, null, false, false, false, false, 1.0, roomyMemory());
+    return new DeviceState(
+        new ThermalReading(ThermalStatus.Moderate, null, false),
+        new PowerReading(false, false, 1.0),
+        false,
+        roomyMemory(),
+    );
 };
 
 const severeState = (): DeviceState => {
-    return new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory());
+    return new DeviceState(
+        new ThermalReading(ThermalStatus.Severe, null, false),
+        new PowerReading(false, false, 1.0),
+        false,
+        roomyMemory(),
+    );
 };
 
 /** Nominal or light thermal, power saver on, optionally mid-recording. */
 const powerSaverStateOf = (thermalStatus: ThermalStatus, isRecordingInProgress: boolean): DeviceState => {
-    return new DeviceState(thermalStatus, null, false, isRecordingInProgress, false, true, 1.0, roomyMemory());
+    return new DeviceState(
+        new ThermalReading(thermalStatus, null, false),
+        new PowerReading(false, true, 1.0),
+        isRecordingInProgress,
+        roomyMemory(),
+    );
 };
 
 /** On battery at the given level, never plugged. */
 const batteryStateOf = (level: number, thermalStatus: ThermalStatus): DeviceState => {
-    return new DeviceState(thermalStatus, null, false, false, false, false, level, roomyMemory());
+    return new DeviceState(
+        new ThermalReading(thermalStatus, null, false),
+        new PowerReading(false, false, level),
+        false,
+        roomyMemory(),
+    );
 };
 
 /** A throttle over the given clock and signals, with the Gentle recording
@@ -256,7 +278,12 @@ describe('StepJobThrottler', () => {
         it('converges the probe to the cap on a still-strained device and shrinks it once cooled', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Severe, null, false),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    roomyMemory(),
+                ),
             );
             const stepJobThrottler = makeStepJobThrottler(
                 signals,
@@ -292,7 +319,12 @@ describe('StepJobThrottler', () => {
             PermissionAssertion.assertGranted(granted);
             await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Vad, 1000, true));
 
-            signals.setState(new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory()));
+            signals.setState(new DeviceState(
+                new ThermalReading(ThermalStatus.Severe, null, false),
+                new PowerReading(false, false, 1.0),
+                false,
+                roomyMemory(),
+            ));
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Now);
 
             // round(20000 × 0.5): the cooled answer shrank the probe, and the
@@ -303,7 +335,12 @@ describe('StepJobThrottler', () => {
         it('counts a wait that is not thermal as a cooled one', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Severe, null, false),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    roomyMemory(),
+                ),
             );
             const stepJobThrottler = makeStepJobThrottler(
                 signals,
@@ -320,14 +357,24 @@ describe('StepJobThrottler', () => {
             // the thermal reason lifted but a battery hold waits instead: the
             // tension is gone, the shrink applies (8 s × 0.5 floors at 8 s)
             signals.setState(
-                new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 0.05, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, null, false),
+                    new PowerReading(false, false, 0.05),
+                    false,
+                    roomyMemory(),
+                ),
             );
             const batteryWait = await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Now);
             PermissionAssertion.assertWaiting(batteryWait);
             expect(PermissionAssertion.assertWaiting(batteryWait).reason).toBe(WaitReason.BatteryLow);
 
             signals.setState(
-                new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 0.05, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Severe, null, false),
+                    new PowerReading(false, false, 0.05),
+                    false,
+                    roomyMemory(),
+                ),
             );
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Now);
             expect(pendingDurations(clock)).toEqual([8000]);
@@ -429,7 +476,12 @@ describe('StepJobThrottler', () => {
         it('a Nominal headroom wait probes on the delay alone, never subscribing', async () => {
             const clock = new ManualClock();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, 0.85, true, true, false, false, 1.0, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, 0.85, true),
+                    new PowerReading(false, false, 1.0),
+                    true,
+                    roomyMemory(),
+                ),
             );
             const stepJobThrottler = stepJobThrottlerWith(clock, signals);
 
@@ -448,7 +500,12 @@ describe('StepJobThrottler', () => {
     describe('the now rules', () => {
         it('the now throttle waits on cooling past a Severe-or-worse state', async () => {
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Severe, null, false),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    roomyMemory(),
+                ),
             );
             const stepJobThrottler = makeStepJobThrottler(
                 signals,
@@ -466,7 +523,12 @@ describe('StepJobThrottler', () => {
 
         it('the now throttle refuses while a recording is in progress', async () => {
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, null, false, true, false, false, 1.0, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, null, false),
+                    new PowerReading(false, false, 1.0),
+                    true,
+                    roomyMemory(),
+                ),
             );
             const stepJobThrottler = makeStepJobThrottler(
                 signals,
@@ -510,7 +572,12 @@ describe('StepJobThrottler', () => {
         it('a memory-tight but pressure-free reading loads the model', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, memoryOf(1_000_000_000)),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, null, false),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    memoryOf(1_000_000_000),
+                ),
             );
             const stepJobThrottler = makeStepJobThrottler(
                 signals,
@@ -530,7 +597,12 @@ describe('StepJobThrottler', () => {
             const loader = new CountingLoader();
             const logger = makeLogger();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, pressuredMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, null, false),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    pressuredMemory(),
+                ),
             );
             const stepJobThrottler = makeStepJobThrottler(
                 signals,
@@ -576,7 +648,12 @@ describe('StepJobThrottler', () => {
         it('an unknown memory reading never blocks a load', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, null),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, null, false),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    null,
+                ),
             );
             const stepJobThrottler = makeStepJobThrottler(
                 signals,
@@ -595,7 +672,12 @@ describe('StepJobThrottler', () => {
         it('a reserved model is never unloaded before the report, and may be after', async () => {
             const loader = new CountingLoader();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, null, false),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    roomyMemory(),
+                ),
             );
             const stepJobThrottler = makeStepJobThrottler(
                 signals,
@@ -615,7 +697,12 @@ describe('StepJobThrottler', () => {
 
             // after the report the reserve ends: the pressured demand frees
             // model-a without loading model-b
-            signals.setState(new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, pressuredMemory()));
+            signals.setState(new DeviceState(
+                new ThermalReading(ThermalStatus.Nominal, null, false),
+                new PowerReading(false, false, 1.0),
+                false,
+                pressuredMemory(),
+            ));
             await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Vad, 1000, true));
             const answerBAgain = await stepJobThrottler.askPermission(heavyRequirements(), ExecutionMode.Now);
             PermissionAssertion.assertWaiting(answerBAgain);
@@ -624,7 +711,12 @@ describe('StepJobThrottler', () => {
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(1);
 
             // the pressure lifts: model-a loads again (a fresh instance after the pressured eviction)
-            signals.setState(new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, roomyMemory()));
+            signals.setState(new DeviceState(
+                new ThermalReading(ThermalStatus.Nominal, null, false),
+                new PowerReading(false, false, 1.0),
+                false,
+                roomyMemory(),
+            ));
             const grantedAAgain = await stepJobThrottler.askPermission(modelARequirements(), ExecutionMode.Now);
             PermissionAssertion.assertGranted(grantedAAgain);
             expect(loader.nbLoadsPerCapability.get('model-a')).toBe(2);
@@ -729,7 +821,12 @@ describe('StepJobThrottler', () => {
             const clock = new ManualClock();
             const activity = new PipelineActivity();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, null, false, false, false, false, 1.0, pressuredMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, null, false),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    pressuredMemory(),
+                ),
             );
             const stepJobThrottler = stepJobThrottlerWith(clock, signals, new CountingLoader(), activity);
 
@@ -1098,7 +1195,12 @@ describe('StepJobThrottler', () => {
             const clock = new ManualClock();
             const activity = new PipelineActivity();
             const signals = new FakeDeviceStateReader(
-                new DeviceState(ThermalStatus.Nominal, 0.9, true, false, false, false, 1.0, roomyMemory()),
+                new DeviceState(
+                    new ThermalReading(ThermalStatus.Nominal, 0.9, true),
+                    new PowerReading(false, false, 1.0),
+                    false,
+                    roomyMemory(),
+                ),
             );
             const stepJobThrottler = stepJobThrottlerWith(clock, signals, new CountingLoader(), activity);
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
@@ -1106,7 +1208,12 @@ describe('StepJobThrottler', () => {
             await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Vad, 0, true));
 
             stepJobThrottler.resetLearning();
-            signals.setState(new DeviceState(ThermalStatus.Nominal, 0.75, true, false, false, false, 1.0, roomyMemory()));
+            signals.setState(new DeviceState(
+                new ThermalReading(ThermalStatus.Nominal, 0.75, true),
+                new PowerReading(false, false, 1.0),
+                false,
+                roomyMemory(),
+            ));
             await stepJobThrottler.askPermission(noModelRequirements(), ExecutionMode.Background);
 
             expect(activity.getReading().pace).toBe(Pace.Gentle);

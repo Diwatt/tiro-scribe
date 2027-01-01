@@ -4,9 +4,14 @@ import {
     HabitStatus,
     ProsodyMeasureKind,
     ProsodyTrack,
+    ProsodyTrackSet,
+    RecordingContext,
+    SessionContext,
     ShiftDirection,
 } from '@/Pipeline';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import { HabitReference } from '@/ViewModel/Encounter/Sheet/Voice/Value/HabitReference';
+import { HabitShift } from '@/ViewModel/Encounter/Sheet/Voice/Value/HabitShift';
 import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
 import { VoiceTechnicalFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTechnicalFormatter';
@@ -22,14 +27,8 @@ const changeOf = (robustZScore: number): VoiceChange =>
     new VoiceChange(
         ProsodyMeasureKind.MedianPitch,
         VoiceAspect.Pitch,
-        ShiftDirection.Up,
-        186,
-        160,
-        150,
-        170,
-        robustZScore,
-        0.9,
-        VoiceGapLevel.Slight,
+        new HabitReference(160, 150, 170),
+        new HabitShift(186, ShiftDirection.Up, robustZScore, 0.9, VoiceGapLevel.Slight),
         3,
         [],
     );
@@ -38,11 +37,11 @@ const reportOf = (): EncounterProsodyComparison =>
     new EncounterProsodyComparison(
         new HabitStatus(5, 30, true),
         [],
-        EMPTY_TRACK,
-        EMPTY_TRACK,
-        EMPTY_TRACK,
-        30,
+        new ProsodyTrackSet(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK),
+        new RecordingContext(null, '', ''),
         2,
+        new SessionContext(30, null, null),
+        [],
     );
 
 describe('VoiceTechnicalFormatter', () => {

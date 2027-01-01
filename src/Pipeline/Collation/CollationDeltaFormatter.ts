@@ -5,13 +5,10 @@ import type { TrackSignal } from './Value/TrackSignal';
 import { TurnAgreement } from './Value/TurnAgreement';
 
 /**
- * CollationDeltaFormatter - the bounded track delta the arbitration appends to its
- * dialogue window (docs/LIVE_PIPELINE.md § 6): one header line naming the
- * reference and the declared tracks, then one line per divergent turn with its
- * per-track signals and at most five divergent words. A session where no track
- * spoke produces no text at all, so the arbiter never reads an absent signal as
- * agreement. Lossy on purpose: the agreed turns and the full reference text
- * stay out of the prompt.
+ * CollationDeltaFormatter - the bounded track delta the arbitration appends to
+ * its dialogue window (docs/LIVE_PIPELINE.md § 6): a header naming the reference
+ * and the declared tracks, then one line per divergent turn, lossy on purpose.
+ * A session where no track spoke produces no text at all.
  */
 export class CollationDeltaFormatter {
     public static readonly MAX_VARIANT_READINGS = 5;
@@ -76,7 +73,7 @@ export class CollationDeltaFormatter {
     }
 
     private static getTurnLine(turn: CollatedTurn): string {
-        const parts = [`turn=${turn.id}`, `${turn.startMs}-${turn.endMs}ms`];
+        const parts = [`turn=${turn.reference.id}`, `${turn.reference.startMs}-${turn.reference.endMs}ms`];
         for (const signal of turn.signals) {
             if (signal.agreement !== TurnAgreement.ReferenceOnly) {
                 parts.push(CollationDeltaFormatter.getSignalText(signal));

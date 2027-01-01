@@ -1,11 +1,9 @@
 import { SpeechSegment } from '../Transcript/SpeechSegment';
 
 /**
- * TailLoopGuard – Flags the dated piece whose text ends in a fast run of one
- * word repeated: a decoder loop the token-level guard missed, its copies
- * sitting inside an otherwise varied tail. The text stays as is; the piece
- * is marked with the loop-break confidence so a retry can re-decode its
- * audio from the piece's start.
+ * TailLoopGuard – flags the dated piece whose text ends in a fast run of one
+ * repeated word: a decoder loop the token-level guard missed. The text stays
+ * as is; the piece takes the loop-break confidence so a retry can re-decode.
  */
 export class TailLoopGuard {
     /** How many trailing identical words flag a piece as a suspected tail loop. */

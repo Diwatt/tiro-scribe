@@ -4,14 +4,14 @@ describe('DiarizationCalibration', () => {
     it('pins the naming floor and margin of the 03/12 mean-normed same-channel calibration', () => {
         const calibration = DiarizationCalibration.calibrated();
 
-        expect(calibration.therapistNamingFloor).toBe(0.55);
-        expect(calibration.therapistNamingMargin).toBe(0.1);
+        expect(calibration.therapistNaming.floor).toBe(0.55);
+        expect(calibration.therapistNaming.minMargin).toBe(0.1);
     });
 
     it('keeps the naming margin under the smallest measured genuine enrollment gap (0.213)', () => {
         const calibration = DiarizationCalibration.calibrated();
 
-        expect(calibration.therapistNamingMargin).toBeLessThan(0.213);
+        expect(calibration.therapistNaming.minMargin).toBeLessThan(0.213);
     });
 
     it('pins the phrase confidence margin scale of the 04/12 uncertainty calibration', () => {

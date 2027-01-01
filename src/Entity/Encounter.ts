@@ -117,10 +117,7 @@ export class Encounter extends Schema.class {
         this.encryptedAudioPaths = [...this.encryptedAudioPaths, path];
     }
 
-    /**
-     * Returns the session ID for SecureRecorder.
-     * Format: encounter-{uuid}
-     */
+    /** The SecureRecorder session ID of this encounter: encounter-{uuid}. */
     public getSessionId(): string {
         return `${Encounter.SESSION_PREFIX}-${this.uuid}`;
     }

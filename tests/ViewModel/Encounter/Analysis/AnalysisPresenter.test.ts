@@ -22,6 +22,7 @@ import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
 import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { AnalysisStageStatus } from '@/ViewModel/Queue/Value/AnalysisStageStatus';
 import { AnalysisPresenter } from '@/ViewModel/Encounter/Analysis/AnalysisPresenter';
+import { AttachedSubject } from '@/ViewModel/Encounter/Analysis/Value/AttachedSubject';
 import { LoadedAnalysis } from '@/ViewModel/Encounter/Analysis/Value/LoadedAnalysis';
 import { LoadedPatientConfirmation } from '@/ViewModel/Encounter/Analysis/Value/LoadedPatientConfirmation';
 
@@ -49,7 +50,7 @@ const makeEncounter = (): Encounter =>
 
 const makeAnalyzed = (options: {
     items?: QueueItem[];
-    subject?: LoadedAnalysis['subject'];
+    subject?: LoadedAnalysis['attachedSubject']['subject'];
     patientConfirmation?: LoadedPatientConfirmation | null;
 } = {}): LoadedAnalysis => {
     const items = options.items ?? [];
@@ -59,8 +60,7 @@ const makeAnalyzed = (options: {
         EncounterProgress.fromQueueItems(items, new EncounterProgressInput(DURATION_MS, 4)),
         EncounterReadiness.fromQueueItems(items),
         null,
-        options.subject ?? null,
-        options.patientConfirmation ?? null,
+        new AttachedSubject(options.subject ?? null, options.patientConfirmation ?? null),
         false,
     );
 };

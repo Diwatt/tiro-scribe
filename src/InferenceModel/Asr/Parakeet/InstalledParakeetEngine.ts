@@ -16,6 +16,7 @@ import type { AsrTranscriptionRequest } from '../Contract/AsrTranscriptionReques
 import { ParakeetModel } from './ParakeetModel';
 import { ParakeetTokenizer } from './ParakeetTokenizer';
 import { ParakeetUltraEngine } from './ParakeetUltraEngine';
+import { ProgramLocation } from './Value/ProgramLocation';
 import { ParakeetUltraSetting } from './Value/ParakeetUltraSetting';
 import { ErrorMessage } from '@/Exception';
 
@@ -93,9 +94,7 @@ export class InstalledParakeetEngine extends AbstractInferenceModel implements A
             new TiroDsp(),
             new PcmSampleConverter(),
             identity,
-            encoderPath,
-            decoderPath,
-            jointPath,
+            new ProgramLocation(encoderPath, decoderPath, jointPath),
         );
         await this.engine.initialize();
     }

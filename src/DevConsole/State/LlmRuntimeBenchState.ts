@@ -9,10 +9,10 @@ import { Container } from '@/Core/Container';
 import { ErrorMessage } from '@/Exception';
 import { LlmRunner } from '@/InferenceModel';
 import type { Clock } from '@/Pipeline';
-import { CollationDeltaFormatter, EncounterCollator, ModelCache, SystemClock } from '@/Pipeline';
-import { EncounterRepository } from '@/Repository/EncounterRepository';
+import { ModelCache, SystemClock } from '@/Pipeline';
 import { BenchMetricsWriter } from '../Benchmark/BenchMetricsWriter';
 import { LlmBenchBundleResolver } from '../Benchmark/LlmBenchBundleResolver';
+import { LlmBenchPromptReader } from '../Benchmark/LlmBenchPromptReader';
 import { LlmBenchBundle, LlmBenchBundleSource } from '../Value/LlmBenchBundle';
 import { LlmBenchPrompt, LlmBenchPromptKind } from '../Value/LlmBenchPrompt';
 import { LlmBenchPromptOutput } from '../Value/LlmBenchPromptOutput';
@@ -27,10 +27,6 @@ dayjs.extend(utc);
  */
 export class LlmRuntimeBenchState {
     public static readonly BYTES_PER_MEGABYTE = 1024 * 1024;
-
-    /** 1 token is about 3.5 characters of French: nine thousand characters land
-     * the long prompt in the 2 000-2 500 token window of the plan. */
-    public static readonly LONG_PROMPT_TARGET_CHARS = 9_000;
 
     public static readonly MAX_NEW_TOKENS = 64;
 
@@ -47,22 +43,6 @@ export class LlmRuntimeBenchState {
     public static readonly SETTLE_DELAY_MS = 2_000;
 
     private static readonly FAILED_MARKER = 'failed';
-
-    private static readonly LONG_PROMPT_DIALOGUE_BLOCK =
-        "Thérapeute : Comment s'est passée la semaine depuis notre dernière séance ?\n" +
-        "Patient : Plutôt bien, même si j'ai eu du mal à dormir les deux premières nuits.\n" +
-        'Thérapeute : Vous avez une idée de ce qui a perturbé votre sommeil ?\n' +
-        'Patient : Je repensais beaucoup au travail, aux délais qui s’accumulent.\n' +
-        'Thérapeute : Et quand vous repensez à ces délais, que se passe-t-il dans votre corps ?\n' +
-        "Patient : Une tension dans la poitrine, comme si je n'arrivais pas à respirer complètement.\n" +
-        'Thérapeute : Nous avons déjà travaillé cette sensation, vous souvenez-vous de ce qui l’apaise ?\n' +
-        "Patient : La respiration en trois temps, celle qu'on avait essayée au début.\n\n";
-
-    private static readonly LONG_PROMPT_HEADER =
-        "Tu arbitres la transcription d'une séance entre un thérapeute et son patient. " +
-        "Les échanges ci-dessous sont la fenêtre de dialogue retenue pour la séance, dans l'ordre chronologique.\n\n";
-
-    private static readonly SHORT_PROMPT_TEXT = 'Réponds OK.';
 
     public readonly error$ = observable<string | null>(null);
 
@@ -81,8 +61,7 @@ export class LlmRuntimeBenchState {
         private readonly deviceStatus: DeviceStatus,
         private readonly modelCache: ModelCache,
         private readonly bundleResolver: LlmBenchBundleResolver,
-        private readonly encounterRepository: EncounterRepository,
-        private readonly encounterCollator: EncounterCollator,
+        private readonly promptReader: LlmBenchPromptReader,
         private readonly createLlmRunner: () => LlmRunner,
         private readonly logger: AppLogger,
     ) {
@@ -138,7 +117,7 @@ export class LlmRuntimeBenchState {
                 availableBytesBefore,
                 availableBytesAfterLoad,
             );
-            const prompts = await this.getPrompts();
+            const prompts = await this.promptReader.read();
             for (const [index, prompt] of prompts.entries()) {
                 this.status$.set(`generating ${index + 1}/${prompts.length} (${prompt.kind})`);
                 const promptRun = await this.measurePrompt(llmRunner, metricsWriter, prompt, bundle, availableBytesBefore);
@@ -205,17 +184,6 @@ export class LlmRuntimeBenchState {
 
             return null;
         }
-    }
-
-    private async getPrompts(): Promise<readonly LlmBenchPrompt[]> {
-        const prompts = [new LlmBenchPrompt(LlmBenchPromptKind.Short, LlmRuntimeBenchState.SHORT_PROMPT_TEXT)];
-        const deltaText = await this.readDeltaText();
-        if (deltaText !== null) {
-            prompts.push(new LlmBenchPrompt(LlmBenchPromptKind.Delta, deltaText));
-        }
-        prompts.push(new LlmBenchPrompt(LlmBenchPromptKind.Long, LlmRuntimeBenchState.getLongPromptText()));
-
-        return prompts;
     }
 
     private async measurePrompt(
@@ -296,26 +264,6 @@ export class LlmRuntimeBenchState {
         }
     }
 
-    /** The last encounter's collation delta, or null while there is no attributed
-     * transcript or no divergent turn to arbitrate. */
-    private async readDeltaText(): Promise<string | null> {
-        try {
-            const encounter = await this.encounterRepository.findLatest();
-            if (encounter === null) {
-                return null;
-            }
-            const collated = await this.encounterCollator.collate(encounter);
-
-            return collated === null ? null : CollationDeltaFormatter.getText(collated);
-        } catch (error: unknown) {
-            this.logger.warn('[LlmRuntimeBenchState] no collation delta for the bench', {
-                message: ErrorMessage.describe(error),
-            });
-
-            return null;
-        }
-    }
-
     /** Writes the synthetic prompts' generations next to the metrics: the archive
      * reads back to see whether the model emits text at all. */
     private async writeOutputs(
@@ -368,17 +316,6 @@ export class LlmRuntimeBenchState {
             temperature: 0,
             topK: 1,
         };
-    }
-
-    private static getLongPromptText(): string {
-        const blocks: string[] = [];
-        let length = LlmRuntimeBenchState.LONG_PROMPT_HEADER.length;
-        while (length < LlmRuntimeBenchState.LONG_PROMPT_TARGET_CHARS) {
-            blocks.push(LlmRuntimeBenchState.LONG_PROMPT_DIALOGUE_BLOCK);
-            length += LlmRuntimeBenchState.LONG_PROMPT_DIALOGUE_BLOCK.length;
-        }
-
-        return `${LlmRuntimeBenchState.LONG_PROMPT_HEADER}${blocks.join('')}`;
     }
 
     private static getMegabytesBetween(before: number | null, after: number | null): number | null {
@@ -507,8 +444,7 @@ Container.register(
             new DeviceStatus(),
             Container.get(ModelCache),
             Container.get(LlmBenchBundleResolver),
-            Container.get(EncounterRepository),
-            Container.get(EncounterCollator),
+            Container.get(LlmBenchPromptReader),
             Container.factory(LlmRunner),
             Container.get(AppLogger),
         ),

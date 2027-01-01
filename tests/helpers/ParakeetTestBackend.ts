@@ -2,6 +2,7 @@ import type { ExecuTorchBackend, ExecuTorchDType, ExecuTorchTensor } from '@/Inf
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
+import { ExecuTorchProgramSchemaCollection } from '@/InferenceModel/ExecuTorch/ExecuTorchProgramSchema';
 import { ParakeetModelContract } from '@/InferenceModel/Asr';
 
 /** One scripted joint decision of the fake TDT loop: the token and duration
@@ -174,8 +175,7 @@ export class ParakeetTestBackend implements ExecuTorchBackend {
     private encoderProgram(path: string): ExecuTorchProgram {
         return new ExecuTorchProgram(
             path,
-            ParakeetTestBackend.ENCODER_INPUTS,
-            ParakeetTestBackend.ENCODER_OUTPUTS,
+            new ExecuTorchProgramSchemaCollection(ParakeetTestBackend.ENCODER_INPUTS, ParakeetTestBackend.ENCODER_OUTPUTS),
             new Map(),
             this.runtimeThreadCount,
             () => undefined,
@@ -198,8 +198,7 @@ export class ParakeetTestBackend implements ExecuTorchBackend {
 
         return new ExecuTorchProgram(
             path,
-            inputSchema,
-            outputSchema,
+            new ExecuTorchProgramSchemaCollection(inputSchema, outputSchema),
             new Map(),
             this.runtimeThreadCount,
             () => undefined,
@@ -222,8 +221,7 @@ export class ParakeetTestBackend implements ExecuTorchBackend {
 
         return new ExecuTorchProgram(
             path,
-            inputSchema,
-            outputSchema,
+            new ExecuTorchProgramSchemaCollection(inputSchema, outputSchema),
             new Map(),
             this.runtimeThreadCount,
             () => undefined,

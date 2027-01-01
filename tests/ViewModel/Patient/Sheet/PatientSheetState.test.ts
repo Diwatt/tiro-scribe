@@ -97,10 +97,10 @@ describe('PatientSheetState.load', () => {
         await state.load('patient-b');
 
         const view = viewOf(state);
-        expect(view.name).toBe(display.getPseudonym(2));
+        expect(view.identity.name).toBe(display.getPseudonym(2));
         expect(view.nbEncounters).toBe(2);
         expect(view.facts).toHaveLength(4);
-        expect(view.lastEncounterId).toBe('enc-new');
+        expect(view.last.id).toBe('enc-new');
         expect(view.previous.map((row) => row.id)).toEqual(['enc-old']);
         expect(loader.load).toHaveBeenCalledWith('patient-b');
     });

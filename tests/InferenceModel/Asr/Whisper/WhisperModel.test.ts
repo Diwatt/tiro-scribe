@@ -7,6 +7,7 @@ import type {
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
+import { ExecuTorchProgramSchemaCollection } from '@/InferenceModel/ExecuTorch/ExecuTorchProgramSchema';
 import { WhisperContractReader, WhisperModel, WhisperModelContract } from '@/InferenceModel/Asr';
 import { WhisperTestBackend } from '../../../helpers/WhisperTestBackend';
 
@@ -26,7 +27,14 @@ class ContractBackend implements ExecuTorchBackend {
         if (path.includes('encode')) {
             outputSchema.set('forward', [ContractBackend.tensor('float32', 1, 10, 16)]);
 
-            return new ExecuTorchProgram(path, inputSchema, outputSchema, new Map(), null, () => undefined, () => undefined);
+            return new ExecuTorchProgram(
+                path,
+                new ExecuTorchProgramSchemaCollection(inputSchema, outputSchema),
+                new Map(),
+                null,
+                () => undefined,
+                () => undefined,
+            );
         }
         const stepInputs = [
             ContractBackend.tensor('int64', 1, 1),
@@ -42,7 +50,14 @@ class ContractBackend implements ExecuTorchBackend {
             outputSchema.set('decode_step_policy', [ContractBackend.tensor('int64', 1), ContractBackend.tensor('float32', 1)]);
         }
 
-        return new ExecuTorchProgram(path, inputSchema, outputSchema, new Map(), null, () => undefined, () => undefined);
+        return new ExecuTorchProgram(
+            path,
+            new ExecuTorchProgramSchemaCollection(inputSchema, outputSchema),
+            new Map(),
+            null,
+            () => undefined,
+            () => undefined,
+        );
     }
 
     public createTensor(dtype: ExecuTorchDType, shape: readonly number[]): ExecuTorchTensor {

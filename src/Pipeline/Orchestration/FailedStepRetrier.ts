@@ -7,13 +7,9 @@ import { ActivityWait } from './Value/ActivityWait';
 
 /**
  * FailedStepRetrier - the delayed retry of a failed pass: one timer per
- * failure, walked through a backoff (2 -> 5 -> 15 min, capped at 30 min).
- * cancel() kills the live timer and resets the walk at once: every fresh
- * event (an announcement, a successful pass) goes through it. The stopped
- * state is one-way per lifecycle run: stop() kills the timer for good, and a
- * pass still failing past that point programs nothing - the pipeline is going
- * down, nobody would wake for the timer. The publication is limited to the
- * wait detail: the phase itself is the worker's.
+ * failure, walked through a backoff, superseded by any fresh event. stop()
+ * kills the timer for good, and a failure surfacing after it programs nothing.
+ * The publication is limited to the wait detail.
  */
 export class FailedStepRetrier {
     public static readonly BACKOFF_STEPS_MS = [120_000, 300_000, 900_000];
@@ -32,9 +28,8 @@ export class FailedStepRetrier {
     ) {}
 
     /** Called by the loop after a failed pass: arms one delayed retry at the
-     * backoff step for the consecutive failures so far. A later failure never
-     * stacks a second timer: the newest schedule supersedes the sleep still
-     * in flight. A failure surfacing after stop() programs nothing. */
+     * backoff step for the consecutive failures so far, superseding the sleep
+     * still in flight. A failure surfacing after stop() programs nothing. */
     public scheduleAfterFailure(): void {
         this.nbConsecutiveFailures += 1;
         if (this.isStopped) {

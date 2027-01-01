@@ -1,11 +1,10 @@
 import type { AudioCutterPolicy } from './Value/AudioCutterPolicy';
 
 /**
- * AudioPhraseVoicing - the open spoken phrase's voicing, one flag per frame:
- * did that frame hear speech (probability at or above the policy silence
- * threshold; padding frames count as unvoiced). It answers the
- * closing-boundary questions: does the phrase end in a silence gap long
- * enough to close it, and how many silent frames trail.
+ * AudioPhraseVoicing - voicing flags of the open spoken phrase, one per frame
+ * (voiced at or above the policy silence threshold, padding unvoiced). Answers
+ * the closing-boundary questions: does the phrase end in a long enough silence
+ * gap, and how many silent frames trail.
  */
 export class AudioPhraseVoicing {
     private flags: boolean[] = [];
@@ -46,7 +45,7 @@ export class AudioPhraseVoicing {
     }
 
     public appendProbability(speechProbability: number): void {
-        this.flags.push(speechProbability >= this.policy.silenceThreshold);
+        this.flags.push(speechProbability >= this.policy.voicing.silenceThreshold);
     }
 
     public hasClosingGap(): boolean {

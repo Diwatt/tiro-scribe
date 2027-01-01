@@ -38,13 +38,13 @@ export class ParakeetTranscriber {
     }
 
     public isTextToken(tokenId: number): boolean {
-        if (tokenId >= this.setting.vocabSize) {
+        if (tokenId >= this.setting.decoding.vocabSize) {
             return false;
         }
         if (
-            tokenId === this.setting.blankTokenId ||
-            tokenId === this.setting.padTokenId ||
-            tokenId === this.setting.eosTokenId
+            tokenId === this.setting.decoding.blankTokenId ||
+            tokenId === this.setting.decoding.padTokenId ||
+            tokenId === this.setting.decoding.eosTokenId
         ) {
             return false;
         }

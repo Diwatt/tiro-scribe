@@ -29,7 +29,7 @@ import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Localization } from '@/Localization';
 import { RoutePath } from '@/Navigation';
-import { EncounterProgress, EncounterProgressInput, EncounterReadiness, type Clock, type PipelineLifecycle } from '@/Pipeline';
+import { EncounterProgress, EncounterProgressInput, EncounterReadiness, type Clock, type PipelineLifecycle, StepCompletion, type StepCompletionAnnouncer } from '@/Pipeline';
 import type { DeviceMonitor } from '@/ViewModel/Device/DeviceMonitor';
 import type { EncounterPreviewLoader } from '@/ViewModel/Encounter/List/EncounterPreviewLoader';
 import type { ModelInstallState } from '@/ViewModel/Model/ModelInstallState';
@@ -43,12 +43,12 @@ import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
 import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
 import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
-import { AnalysisStageBuilder } from '@/ViewModel/Queue/AnalysisStageBuilder';
 import { QueueFormatter } from '@/ViewModel/Queue/QueueFormatter';
 import { SettingsFormatter } from '@/ViewModel/Settings/SettingsFormatter';
 import { HomePresenter } from '@/ViewModel/Home/HomePresenter';
 import type { HomePatientCardLoader } from '@/ViewModel/Home/HomePatientCardLoader';
 import { HomeState } from '@/ViewModel/Home/HomeState';
+import { FeedSourceCollection } from '@/ViewModel/Home/Value/FeedSourceCollection';
 import { HomePatientCardKind } from '@/ViewModel/Home/Value/HomePatientCardKind';
 import { LoadedHomePatientCard } from '@/ViewModel/Home/Value/LoadedHomePatientCard';
 
@@ -60,7 +60,7 @@ const homeFormatter = new HomeFormatter(localization, settingsFormatter);
 const headingFormatter = new EncounterHeadingFormatter(localization);
 const patientFormatter = new PatientFormatter(localization, headingFormatter);
 const previewFormatter = new EncounterPreviewFormatter(localization, patientFormatter);
-const queueFormatter = new QueueFormatter(localization, headingFormatter, new AnalysisStageBuilder(localization));
+const queueFormatter = new QueueFormatter(localization, headingFormatter);
 const presenter = new HomePresenter(homeFormatter, queueFormatter, previewFormatter, patientFormatter, headingFormatter);
 
 const NOW_MS = dayjs.utc('2026-11-04T10:30:00Z').valueOf();
@@ -88,6 +88,27 @@ const makeQueued = (runningStep: StepKey | null): QueuedEncounterProgress =>
             ], new EncounterProgressInput(3_120_000, 4)),
         runningStep,
         EncounterReadiness.fromQueueItems([]),
+    );
+
+const makeReadableQueued = (): QueuedEncounterProgress =>
+    new QueuedEncounterProgress(
+        ENCOUNTER,
+        EncounterProgress.fromQueueItems([], new EncounterProgressInput(3_120_000, 4)),
+        null,
+        EncounterReadiness.fromQueueItems([
+            new QueueItem({
+                encounterId: 'enc-1',
+                step: StepKey.Asr,
+                cursorUnit: CursorUnit.SegmentIndex,
+                status: QueueItemStatus.Completed,
+            }),
+            new QueueItem({
+                encounterId: 'enc-1',
+                step: StepKey.SpeakerAttribution,
+                cursorUnit: CursorUnit.SegmentIndex,
+                status: QueueItemStatus.Completed,
+            }),
+        ]),
     );
 
 const makeState = (options: {
@@ -124,12 +145,24 @@ const makeState = (options: {
             ? jest.fn().mockRejectedValue(new Error('card failed'))
             : jest.fn().mockResolvedValue(options.card ?? null),
     };
-    let processingListener: ((nbJobs: number) => void) | null = null;
+    const processingListeners = new Set<(nbJobs: number) => void>();
     const lifecycle = {
         onProcessingFinished: jest.fn((listener: (nbJobs: number) => void): (() => void) => {
-            processingListener = listener;
+            processingListeners.add(listener);
 
-            return () => {};
+            return () => {
+                processingListeners.delete(listener);
+            };
+        }),
+    };
+    const stepListeners = new Set<(completion: StepCompletion) => void>();
+    const stepCompletionAnnouncer = {
+        onStepCompleted: jest.fn((listener: (completion: StepCompletion) => void): (() => void) => {
+            stepListeners.add(listener);
+
+            return () => {
+                stepListeners.delete(listener);
+            };
         }),
     };
     const state = new HomeState(
@@ -138,12 +171,16 @@ const makeState = (options: {
         { now: () => NOW_MS, sleep: jest.fn() } as unknown as Clock,
         deviceMonitor as unknown as DeviceMonitor,
         modelInstall as unknown as ModelInstallState,
-        { queue$ } as unknown as QueueState,
-        previewLoader as unknown as EncounterPreviewLoader,
-        patientCardLoader as unknown as HomePatientCardLoader,
-        lifecycle as unknown as PipelineLifecycle,
+        new FeedSourceCollection(
+            previewLoader as unknown as EncounterPreviewLoader,
+            patientCardLoader as unknown as HomePatientCardLoader,
+            { queue$ } as unknown as QueueState,
+            lifecycle as unknown as PipelineLifecycle,
+            stepCompletionAnnouncer as unknown as StepCompletionAnnouncer,
+        ),
         presenter,
     );
+    const stopFollowing = state.followPipeline();
 
     return {
         state,
@@ -154,7 +191,18 @@ const makeState = (options: {
         queue$,
         previewLoader,
         patientCardLoader,
-        triggerProcessingFinished: (): void => processingListener?.(1),
+        stopFollowing,
+        announceStep: (step: StepKey): void => {
+            const completion = new StepCompletion('enc-1', step);
+            for (const listener of [...stepListeners]) {
+                listener(completion);
+            }
+        },
+        triggerProcessingFinished: (): void => {
+            for (const listener of [...processingListeners]) {
+                listener(1);
+            }
+        },
     };
 };
 
@@ -165,6 +213,22 @@ describe('HomeState navigation', () => {
         state.openQueue();
 
         expect(appRouter.open).toHaveBeenCalledWith(RoutePath.QUEUE);
+    });
+
+    it('opens the follow-up of the running encounter', () => {
+        const { state, appRouter } = makeState({ queueContent: new QueueContent(makeQueued(StepKey.Asr), []) });
+
+        state.openRunningEncounter();
+
+        expect(appRouter.open).toHaveBeenCalledWith(RoutePath.ANALYSIS, { encounterUuid: 'enc-1' });
+    });
+
+    it('opens nothing when the running encounter has just finished', () => {
+        const { state, appRouter } = makeState();
+
+        state.openRunningEncounter();
+
+        expect(appRouter.open).not.toHaveBeenCalled();
     });
 
     it('opens the full encounters list', () => {
@@ -289,28 +353,71 @@ describe('HomeState loading', () => {
         expect(previewLoader.loadRecent).toHaveBeenCalledTimes(1);
         expect(patientCardLoader.load).toHaveBeenCalledTimes(1);
     });
+
+    it('rereads both feed lists when a queued encounter becomes readable', async () => {
+        const { state, previewLoader, patientCardLoader, queue$ } = makeState();
+        await tick();
+        queue$.set(new QueueContent(makeQueued(StepKey.Asr), []));
+        await tick();
+        previewLoader.loadRecent.mockClear();
+        patientCardLoader.load.mockClear();
+
+        queue$.set(new QueueContent(makeReadableQueued(), []));
+        await tick();
+
+        expect(previewLoader.loadRecent).toHaveBeenCalledTimes(1);
+        expect(patientCardLoader.load).toHaveBeenCalledTimes(1);
+        expect(state.recentEncounters$.get()).toEqual([]);
+    });
+
+    it('rereads the feed when a finished encounter leaves the queue', async () => {
+        const { state, previewLoader, queue$ } = makeState();
+        await tick();
+        queue$.set(new QueueContent(makeReadableQueued(), []));
+        await tick();
+        previewLoader.loadRecent.mockClear();
+
+        queue$.set(QueueContent.EMPTY);
+        await tick();
+
+        expect(previewLoader.loadRecent).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the feed alone while the queue only advances the running step', async () => {
+        const { state, previewLoader, queue$ } = makeState();
+        await tick();
+        queue$.set(new QueueContent(makeQueued(StepKey.Asr), []));
+        await tick();
+        previewLoader.loadRecent.mockClear();
+
+        queue$.set(new QueueContent(makeQueued(StepKey.Prosody), []));
+        await tick();
+
+        expect(previewLoader.loadRecent).not.toHaveBeenCalled();
+        expect(state.recentEncounters$.get()).toEqual([]);
+    });
 });
 
 describe('HomeState live view', () => {
     it('recomputes the running tile when the queue changes', async () => {
         const { state, queue$ } = makeState();
         await tick();
-        expect(state.view$.get().runningPercent).toBeNull();
+        expect(state.view$.get().queue.runningPercent).toBeNull();
 
         const running = makeQueued(StepKey.Asr);
         queue$.set(new QueueContent(running, []));
 
-        expect(state.view$.get().runningPercent).toBe(running.progress.getPercent());
+        expect(state.view$.get().queue.runningPercent).toBe(running.progress.getPercent());
     });
 
     it('recomputes the charging state when the device changes', async () => {
         const { state, deviceMonitor } = makeState();
         await tick();
-        expect(state.view$.get().isCharging).toBe(false);
+        expect(state.view$.get().queue.isCharging).toBe(false);
 
         deviceMonitor.isCharging$.set(true);
 
-        expect(state.view$.get().isCharging).toBe(true);
+        expect(state.view$.get().queue.isCharging).toBe(true);
     });
 
     it('counts the waiting encounters', async () => {
@@ -319,7 +426,7 @@ describe('HomeState live view', () => {
 
         queue$.set(new QueueContent(null, [makeQueued(null), makeQueued(null)]));
 
-        expect(state.view$.get().nbWaitingEncounters).toBe(2);
+        expect(state.view$.get().queue.nbWaiting).toBe(2);
     });
 
     it('adds the free disk space to the record hero when the device answers', async () => {
@@ -327,5 +434,173 @@ describe('HomeState live view', () => {
         await tick();
 
         expect(state.view$.get().recordHero.detail).toContain(homeFormatter.getFreeSpace(43 * 1024 ** 3));
+    });
+});
+
+describe('HomeState pipeline following', () => {
+    const newVoiceCard = (): LoadedHomePatientCard =>
+        new LoadedHomePatientCard(HomePatientCardKind.NewVoice, ENCOUNTER, 'The first line.', null);
+
+    it.each([StepKey.Asr, StepKey.SpeakerAttribution, StepKey.Prosody, StepKey.EncounterSummary])(
+        'rereads the feed when %s completes',
+        async (step) => {
+            const { previewLoader, patientCardLoader, announceStep } = makeState();
+            await tick();
+            previewLoader.loadRecent.mockClear();
+            patientCardLoader.load.mockClear();
+
+            announceStep(step);
+            await tick();
+
+            expect(previewLoader.loadRecent).toHaveBeenCalledTimes(1);
+            expect(patientCardLoader.load).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it.each([StepKey.Vad, StepKey.AsrSegmentPlanning, StepKey.EmbeddingIndex])(
+        'leaves the feed alone when %s completes',
+        async (step) => {
+            const { previewLoader, patientCardLoader, announceStep } = makeState();
+            await tick();
+            previewLoader.loadRecent.mockClear();
+            patientCardLoader.load.mockClear();
+
+            announceStep(step);
+            await tick();
+
+            expect(previewLoader.loadRecent).not.toHaveBeenCalled();
+            expect(patientCardLoader.load).not.toHaveBeenCalled();
+        },
+    );
+
+    it('shows the new-subject card as soon as the speaker attribution completes', async () => {
+        const { state, appRouter, patientCardLoader, announceStep } = makeState();
+        await tick();
+        expect(state.patientCard$.get()).toBeNull();
+        const card = newVoiceCard();
+        patientCardLoader.load.mockResolvedValue(card);
+
+        announceStep(StepKey.SpeakerAttribution);
+        await tick();
+
+        expect(state.patientCard$.get()).toBe(card);
+        expect(state.view$.get().patientCard?.kind).toBe(HomePatientCardKind.NewVoice);
+        expect(appRouter.open).not.toHaveBeenCalled();
+    });
+
+    it('rereads the card excerpt once the summary completes', async () => {
+        const { state, patientCardLoader, announceStep } = makeState();
+        await tick();
+        patientCardLoader.load.mockResolvedValue(newVoiceCard());
+        announceStep(StepKey.SpeakerAttribution);
+        await tick();
+        const summaryCard = new LoadedHomePatientCard(
+            HomePatientCardKind.NewVoice,
+            ENCOUNTER,
+            'The summary opening line.',
+            null,
+        );
+        patientCardLoader.load.mockResolvedValue(summaryCard);
+
+        announceStep(StepKey.EncounterSummary);
+        await tick();
+
+        expect(state.patientCard$.get()?.excerpt).toBe('The summary opening line.');
+        expect(state.view$.get().patientCard?.excerpt).toBe('The summary opening line.');
+    });
+
+    it('stops following the pipeline once the screen is left', async () => {
+        const { state, appRouter, patientCardLoader, previewLoader, stopFollowing, announceStep } = makeState();
+        await tick();
+        stopFollowing();
+        previewLoader.loadRecent.mockClear();
+        const card = newVoiceCard();
+        patientCardLoader.load.mockResolvedValue(card);
+
+        announceStep(StepKey.SpeakerAttribution);
+        await tick();
+
+        expect(previewLoader.loadRecent).not.toHaveBeenCalled();
+        expect(state.patientCard$.get()).toBeNull();
+        expect(appRouter.open).not.toHaveBeenCalled();
+
+        const stopAgain = state.followPipeline();
+        await tick();
+
+        expect(previewLoader.loadRecent).not.toHaveBeenCalled();
+
+        announceStep(StepKey.SpeakerAttribution);
+        await tick();
+
+        expect(previewLoader.loadRecent).toHaveBeenCalledTimes(1);
+        expect(state.patientCard$.get()).toBe(card);
+        expect(appRouter.open).not.toHaveBeenCalled();
+        stopAgain();
+    });
+
+    it('replaces its subscription instead of doubling it', async () => {
+        const { state, previewLoader, announceStep } = makeState();
+        await tick();
+        const stop = state.followPipeline();
+        previewLoader.loadRecent.mockClear();
+
+        announceStep(StepKey.Asr);
+        await tick();
+
+        expect(previewLoader.loadRecent).toHaveBeenCalledTimes(1);
+        stop();
+        stop();
+    });
+
+    it('coalesces the events landing during a read into one extra read', async () => {
+        const { previewLoader, announceStep } = makeState();
+        await tick();
+        previewLoader.loadRecent.mockClear();
+        let resolveRead: (sources: LoadedEncounterPreview[]) => void = () => {};
+        previewLoader.loadRecent.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveRead = resolve;
+                }),
+        );
+
+        announceStep(StepKey.Asr);
+        await tick();
+        announceStep(StepKey.Prosody);
+        announceStep(StepKey.EncounterSummary);
+        resolveRead([]);
+        await tick();
+        await tick();
+
+        expect(previewLoader.loadRecent).toHaveBeenCalledTimes(2);
+    });
+
+    it('publishes nothing anew when a reread brings the same rows and card', async () => {
+        const recent = [new LoadedEncounterPreview('enc-1', dayjs.utc('2026-11-04T10:30:00Z'), 'The opening words')];
+        const card = newVoiceCard();
+        const { state, announceStep } = makeState({ recent, card });
+        await tick();
+        const previews = state.recentEncounters$.get();
+        const publishedCard = state.patientCard$.get();
+
+        announceStep(StepKey.Prosody);
+        await tick();
+        await tick();
+
+        expect(state.recentEncounters$.get()).toBe(previews);
+        expect(state.patientCard$.get()).toBe(publishedCard);
+    });
+
+    it('drops the card on the next reread once the subject is handled', async () => {
+        const card = newVoiceCard();
+        const { state, patientCardLoader, announceStep } = makeState({ card });
+        await tick();
+        expect(state.patientCard$.get()).toBe(card);
+        patientCardLoader.load.mockResolvedValue(null);
+
+        announceStep(StepKey.EncounterSummary);
+        await tick();
+
+        expect(state.patientCard$.get()).toBeNull();
     });
 });

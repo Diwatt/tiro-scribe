@@ -9,9 +9,12 @@
 
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TurnProsodyRecord } from '@/Entity/TurnProsodyRecord';
 import {
     ArticulationRateAnalyzer,
+    EncounterMeasure,
     EncounterProsodyReader,
     EncounterTimelineMeasurer,
     PitchTurnSelector,
@@ -21,6 +24,8 @@ import {
     ProsodyStep,
     ProsodyTrackSetBuilder,
     ProsodyTurnMatcher,
+    MeasureSynthesis,
+    TurnPreparation,
     VoiceRegisterClassifier,
     ProsodyTurnSelector,
     RejectedMeasureFinder,
@@ -39,7 +44,7 @@ const turnOf = (
     speakerLabel: string,
     speakerConfidence = 1,
     text = 'texte',
-): SpeechTurn => new SpeechTurn(id, startTime, endTime, text, speakerLabel, 0.9, 'fr', speakerConfidence, 0);
+): SpeechTurn => new SpeechTurn(id, startTime, endTime, text, 0.9, new SpeakerAttribution(speakerLabel, speakerConfidence), new AsrOrigin('fr', 0));
 
 const histogramOf = (...entries: readonly [number, number][]): number[] => {
     const counts = new Array<number>(77).fill(0);
@@ -82,18 +87,24 @@ const analyzer = (): EncounterProsodyReader => {
     const policy = ProsodyMeasurePolicy.default();
 
     return new EncounterProsodyReader(
-        new ProsodyTurnSelector(policy),
-        new SpeechTurnMerger(),
-        new ProsodyTurnMatcher(),
-        new PitchTurnSelector(policy),
-        new ArticulationRateAnalyzer(policy),
-        new ResponseDelayAnalyzer(),
-        new EncounterTimelineMeasurer(),
-        new VoicedCoverageMeasurer(policy),
-        new ProsodyMeasureAggregator(policy),
-        new RejectedMeasureFinder(policy),
-        new ProsodyTrackSetBuilder(policy),
-        new VoiceRegisterClassifier(policy),
+        new TurnPreparation(
+            new ProsodyTurnSelector(policy),
+            new SpeechTurnMerger(),
+            new ProsodyTurnMatcher(),
+            new PitchTurnSelector(policy),
+        ),
+        new EncounterMeasure(
+            new ArticulationRateAnalyzer(policy),
+            new ResponseDelayAnalyzer(),
+            new EncounterTimelineMeasurer(),
+            new VoicedCoverageMeasurer(policy),
+        ),
+        new MeasureSynthesis(
+            new ProsodyMeasureAggregator(policy),
+            new RejectedMeasureFinder(policy),
+            new ProsodyTrackSetBuilder(policy),
+            new VoiceRegisterClassifier(policy),
+        ),
     );
 };
 
@@ -152,21 +163,21 @@ describe('EncounterProsodyReader', () => {
         expect(reading.getValue(ProsodyMeasureKind.TalkTime)).toBeCloseTo((7_000 / 9_000) * 100, 6);
         expect(reading.getValue(ProsodyMeasureKind.TurnLength)).toBe(7);
         expect(reading.rejected).toEqual([]);
-        expect(reading.responseDelay).toEqual(expect.objectContaining({ medianMs: 500, p90Ms: 500, nbSamples: 1 }));
-        expect(reading.spokenMs).toBe(7_000);
-        expect(reading.nbPatientTurns).toBe(2);
-        expect(reading.nbVoicedPatientTurns).toBe(2);
-        expect(reading.nbExcludedTurns).toBe(0);
-        expect(reading.hasSufficientVoicedCoverage).toBe(true);
-        expect(reading.dspVersion).toBe(ProsodyStep.DSP_VERSION);
-        expect(reading.modelVersion).toBe('1.0.0');
-        expect(reading.pitch.values).toEqual([210]);
-        expect(reading.intensity.values).toEqual([-15]);
-        expect(reading.articulation.values).toEqual([expect.closeTo(16 / 9, 6)]);
-        expect(reading.articulation.scaleMin).toBe(0);
-        expect(reading.articulation.scaleMax).toBe(8);
-        expect(reading.pitch.scaleMin).toBe(200);
-        expect(reading.pitch.scaleMax).toBe(220);
+        expect(reading.aggregate.responseDelay).toEqual(expect.objectContaining({ medianMs: 500, p90Ms: 500, nbSamples: 1 }));
+        expect(reading.timeline.spokenMs).toBe(7_000);
+        expect(reading.turnCoverage.nbPatientTurns).toBe(2);
+        expect(reading.turnCoverage.nbVoicedPatientTurns).toBe(2);
+        expect(reading.turnCoverage.nbExcludedTurns).toBe(0);
+        expect(reading.turnCoverage.hasSufficientVoicedCoverage).toBe(true);
+        expect(reading.provenance.dspVersion).toBe(ProsodyStep.DSP_VERSION);
+        expect(reading.provenance.modelVersion).toBe('1.0.0');
+        expect(reading.tracks.pitch.values).toEqual([210]);
+        expect(reading.tracks.intensity.values).toEqual([-15]);
+        expect(reading.tracks.articulation.values).toEqual([expect.closeTo(16 / 9, 6)]);
+        expect(reading.tracks.articulation.scaleMin).toBe(0);
+        expect(reading.tracks.articulation.scaleMax).toBe(8);
+        expect(reading.tracks.pitch.scaleMin).toBe(200);
+        expect(reading.tracks.pitch.scaleMax).toBe(220);
     });
 
     it('keeps the pitch, intensity and intensity-gap measures absent on a turn without voiced frame', () => {
@@ -195,10 +206,10 @@ describe('EncounterProsodyReader', () => {
         expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBeNull();
         expect(reading.getValue(ProsodyMeasureKind.TurnLength)).toBe(5);
         expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBeNull();
-        expect(reading.hasSufficientVoicedCoverage).toBe(false);
-        expect(reading.pitch.values).toEqual([]);
-        expect(reading.intensity.values).toEqual([]);
-        expect(reading.articulation.values).toEqual([]);
+        expect(reading.turnCoverage.hasSufficientVoicedCoverage).toBe(false);
+        expect(reading.tracks.pitch.values).toEqual([]);
+        expect(reading.tracks.intensity.values).toEqual([]);
+        expect(reading.tracks.articulation.values).toEqual([]);
     });
 
     it('collects pauses only inside retained patient merged turns', () => {
@@ -226,10 +237,10 @@ describe('EncounterProsodyReader', () => {
         expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBeNull();
         expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBeNull();
         expect(reading.getValue(ProsodyMeasureKind.ArticulationRate)).toBeNull();
-        expect(reading.spokenMs).toBe(0);
-        expect(reading.nbPatientTurns).toBe(0);
-        expect(reading.hasSufficientVoicedCoverage).toBe(false);
-        expect(reading.pitch.values).toEqual([]);
+        expect(reading.timeline.spokenMs).toBe(0);
+        expect(reading.turnCoverage.nbPatientTurns).toBe(0);
+        expect(reading.turnCoverage.hasSufficientVoicedCoverage).toBe(false);
+        expect(reading.tracks.pitch.values).toEqual([]);
     });
 
     it('rejects the values outside the physiological limits instead of aggregating them', () => {
@@ -310,7 +321,7 @@ describe('EncounterProsodyReader', () => {
         expect(reading.rejected).toEqual([
             expect.objectContaining({ kind: RejectedMeasureKind.Pitch, value: 440 }),
         ]);
-        expect(reading.pitch.values).toEqual([200, 200]);
+        expect(reading.tracks.pitch.values).toEqual([200, 200]);
     });
 
     it('applies the pause rate boundaries: 2 s is normal, 2 001 ms is long, over 30 s is rejected', () => {
@@ -382,7 +393,7 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(8_000), [], turns, trace);
 
-        expect(reading.responseDelay).toEqual(
+        expect(reading.aggregate.responseDelay).toEqual(
             expect.objectContaining({ medianMs: 300, p90Ms: 380, nbSamples: 3 }),
         );
         expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBe(0.3);
@@ -397,7 +408,7 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(5_000), [], turns, trace);
 
-        expect(reading.responseDelay).toEqual(expect.objectContaining({ medianMs: 50, nbSamples: 1 }));
+        expect(reading.aggregate.responseDelay).toEqual(expect.objectContaining({ medianMs: 50, nbSamples: 1 }));
         expect(reading.getValue(ProsodyMeasureKind.ResponseDelay)).toBe(0.05);
         expect(reading.getValue(ProsodyMeasureKind.LongPauses)).toBe(0);
         expect(reading.getValue(ProsodyMeasureKind.MedianPauseDuration)).toBeNull();
@@ -432,8 +443,8 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(5_000), rows, turns, traceOf([0, 1_000], [1_000, 5_000]));
 
-        expect(reading.dspVersion).toBe(ProsodyStep.DSP_VERSION);
-        expect(reading.modelVersion).toBe('1.0.0');
+        expect(reading.provenance.dspVersion).toBe(ProsodyStep.DSP_VERSION);
+        expect(reading.provenance.modelVersion).toBe('1.0.0');
         expect(reading.getValue(ProsodyMeasureKind.RelativeIntensity)).toBe(10);
     });
 
@@ -494,8 +505,8 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(4_000), rows, turns, traceOf());
 
-        expect(reading.nbExcludedTurns).toBe(2);
-        expect(reading.nbPatientTurns).toBe(1);
+        expect(reading.turnCoverage.nbExcludedTurns).toBe(2);
+        expect(reading.turnCoverage.nbPatientTurns).toBe(1);
         expect(reading.getValue(ProsodyMeasureKind.MedianPitch)).toBe(200);
         expect(reading.rejected).toEqual([]);
     });
@@ -517,16 +528,18 @@ describe('EncounterProsodyReader', () => {
 
         const reading = analyzer().read(encounterOf(660_000), rows, turns, trace);
 
-        expect(reading.pitch.values).toEqual([200, 200, 200, 200, 200, 200, 300, 300, 300, 300, 150]);
-        expect(reading.articulation.values).toEqual([2, 2.5, 2]);
-        expect(reading.articulation.scaleMin).toBe(0);
-        expect(reading.articulation.scaleMax).toBe(8);
+        expect(reading.tracks.pitch.values).toEqual([200, 200, 200, 200, 200, 200, 300, 300, 300, 300, 150]);
+        expect(reading.tracks.articulation.values).toEqual([2, 2.5, 2]);
+        expect(reading.tracks.articulation.scaleMin).toBe(0);
+        expect(reading.tracks.articulation.scaleMax).toBe(8);
     });
 
     it('flags an encounter below the voiced coverage floor', () => {
         const turns = [turnOf('patient-1', 0, 1_000, 'patient')];
         const rows = [rowOf('patient-1', { nbFrames: 10, voicedRatio: 0.2 })];
 
-        expect(analyzer().read(encounterOf(1_000), rows, turns, traceOf()).hasSufficientVoicedCoverage).toBe(false);
+        expect(analyzer().read(encounterOf(1_000), rows, turns, traceOf()).turnCoverage.hasSufficientVoicedCoverage).toBe(
+            false,
+        );
     });
 });

@@ -19,7 +19,7 @@ import { Transcription } from '@/Entity/Transcription';
 import { DatabaseWriteQueue } from '@/Database/DatabaseWriteQueue';
 import { AsrEngineKind, InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import type { AsrEngine } from '@/InferenceModel/Asr';
-import { AsrEngineIdentity, AsrEngineSpec, AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
+import { AsrEngineIdentity, AsrEngineSpec, AsrTranscription, AsrTranscriptionReport, SpeechSegment, TokenGenerationReport } from '@/InferenceModel/Asr';
 import type { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PipelineException } from '@/Exception';
@@ -58,11 +58,7 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 class ScriptedTranscriptionEngine implements AsrEngine {
     public readonly audios: Float32Array[] = [];
     public readonly identity = new AsrEngineIdentity('scripted-asr', '9.9');
-    public readonly profile: AsrEngineSpec = {
-        identity: this.identity,
-        maxAudioMs: 30_000,
-        hasTimestamps: true,
-    } as AsrEngineSpec;
+    public readonly profile: AsrEngineSpec = new AsrEngineSpec(this.identity, true, null);
     private callIndex = 0;
 
     public constructor(private readonly transcriptions: readonly AsrTranscription[]) {}
@@ -96,7 +92,13 @@ const transcriptionOf = (
         segments,
         'fr',
         [1],
-        new AsrTranscriptionReport(1, 1, 1, 0, isTruncated, isTruncated ? 1 : 0, loopBreakMs, 1, 2, 3),
+        new AsrTranscriptionReport(
+            1,
+            new TokenGenerationReport(1, 0, 1, isTruncated, isTruncated ? 1 : 0, loopBreakMs),
+            1,
+            2,
+            3,
+        ),
     );
 
 describe('AsrStep', () => {
@@ -247,7 +249,7 @@ describe('AsrStep', () => {
             gapBeforeMs: 0,
             gapAfterMs: 0,
         });
-        expect(step.getLastJobTiming()).toMatchObject({ segmentIndex: 2, totalSegments: 3, isInterior: false });
+        expect(step.getLastJobTiming()).toMatchObject({ place: { segmentIndex: 2, totalSegments: 3, isInterior: false } });
     });
 
     it('reads a null real-time factor on a zero-duration segment', async () => {
@@ -307,7 +309,7 @@ describe('AsrStep', () => {
                     ],
                     'fr',
                     [1, 2],
-                    new AsrTranscriptionReport(1, 1, 2, 0, false, 0, null, 1, 2, 3),
+                    new AsrTranscriptionReport(1, new TokenGenerationReport(2, 0, 1, false, 0, null), 1, 2, 3),
                 );
             }
         })();

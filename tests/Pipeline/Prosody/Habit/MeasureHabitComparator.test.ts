@@ -6,32 +6,30 @@
 
 import {
     EncounterProsodyMeasurement,
+    EncounterTimeline,
     HabitStatus,
     MeasureHabitComparator,
+    MeasureProvenance,
     MeasureTrendKind,
+    ProsodyAggregate,
     ProsodyMeasureKind,
     ProsodyTrack,
+    ProsodyTrackSet,
     RecentMark,
+    TurnCoverage,
 } from '@/Pipeline';
 
 const factsOf = (...values: readonly (readonly [ProsodyMeasureKind, number])[]): EncounterProsodyMeasurement => {
     const track = new ProsodyTrack([], 0, 1);
 
     return new EncounterProsodyMeasurement(
-        new Map(values),
+        new ProsodyAggregate(new Map(values), null),
         [],
-        0,
-        0,
-        0,
-        0,
+        new EncounterTimeline(0, 0),
+        new TurnCoverage(0, 0, 0, false),
+        new MeasureProvenance('', '', null, ''),
+        new ProsodyTrackSet(track, track, track),
         null,
-        false,
-        '',
-        '',
-        track,
-        track,
-        track,
-        0,
     );
 };
 

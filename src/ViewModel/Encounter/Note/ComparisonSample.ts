@@ -5,20 +5,13 @@ import { ComparisonResult } from './Value/ComparisonResult';
 import { MatchedNote } from './Value/MatchedNote';
 import { SaidPassage } from './Value/SaidPassage';
 
-/*
- * ==========================================================================
- * TODO(data) - THE COMPARISON IS A SAMPLE (DESIGN.md 2.9, frame F7)
- * --------------------------------------------------------------------------
- * Missing: the on-device comparison between the notes and the transcript
- * (EMBEDDINGS.md 8), its topics, and the medical-device opinion that must
- * come before any delivery.
- * What is real here: the lines of the notes, the quotes and their times.
- * What is invented: which line matches which quote, and the topics.
- * To plug: replace compare() by the engine, check in code that every quote
- * exists in the transcript at its time, keep the order of the encounter,
- * and publish its failure through ComparisonState.
- * ==========================================================================
- */
+// TODO(data) - the comparison is a sample (DESIGN.md 2.9, frame F7): the
+// on-device comparison between the notes and the transcript (EMBEDDINGS.md 8),
+// its topics, and the medical-device opinion are missing. Real here: the lines
+// of the notes, the quotes and their times. Invented: which line matches which
+// quote, and the topics. To plug: replace compare() by the engine, check in
+// code that every quote exists in the transcript at its time, keep the order of
+// the encounter, and publish its failure through ComparisonState.
 
 /** ComparisonSample - stands in for the comparison engine in development builds. */
 export class ComparisonSample {

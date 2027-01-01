@@ -35,9 +35,7 @@ export class Vad extends AbstractInferenceModel {
     }
 
     /**
-     * Speech probability for one segment of PCM samples.
-     * @param pcmChunk - Mono PCM float samples, exactly windowSamples long
-     * @returns Speech probability in [0, 1]
+     * Speech probability in [0, 1] for one window of exactly windowSamples PCM samples.
      */
     public async run(pcmChunk: Float32Array): Promise<number> {
         try {
@@ -88,8 +86,7 @@ export class Vad extends AbstractInferenceModel {
     }
 
     /**
-     * Validated model parameters, available after initialize().
-     * @throws {VadException} If the model is not initialized yet
+     * Validated model parameters; throws VadException before initialize().
      */
     public getConfig(): VadConfig {
         if (this.config == null) {

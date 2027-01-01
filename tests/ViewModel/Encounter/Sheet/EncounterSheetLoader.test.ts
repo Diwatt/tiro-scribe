@@ -16,6 +16,7 @@ import {
     Patient,
     QueueItem,
     QueueItemStatus,
+    SpeakerAttribution,
     SpeechTurn,
     StepKey,
     Transcription,
@@ -34,6 +35,8 @@ import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { EncounterSheetLoader } from '@/ViewModel/Encounter/Sheet/EncounterSheetLoader';
+import { RepositoryCollection } from '@/ViewModel/Encounter/Sheet/Value/RepositoryCollection';
+import type { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
 import { VoiceVerdict } from '@/ViewModel/Encounter/Sheet/Value/VoiceVerdict';
 import type { MeasuredVoice } from '@/ViewModel/Encounter/Sheet/Value/MeasuredVoice';
 import { SummaryVerdict } from '@/ViewModel/Encounter/Sheet/Value/SummaryVerdict';
@@ -91,7 +94,7 @@ const makeEncounter = (patientId: string | null = null): Encounter =>
     });
 
 const makeSpeechTurn = (speakerLabel: string, startTimeMs: number, text: string): SpeechTurn =>
-    new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, speakerLabel, 0.9);
+    new SpeechTurn(`turn-${startTimeMs}`, startTimeMs, startTimeMs + 1_500, text, 0.9, new SpeakerAttribution(speakerLabel));
 
 const buildLoader = (options: { encryptedAudioPresence?: unknown } = {}): EncounterSheetLoader => {
     const identityReader = new PatientIdentityReader(patientRepositoryMock as unknown as PatientRepository);
@@ -103,9 +106,11 @@ const buildLoader = (options: { encryptedAudioPresence?: unknown } = {}): Encoun
 
     return new EncounterSheetLoader(
         mockLogger,
-        encounterRepositoryMock as unknown as EncounterRepository,
-        patientRepositoryMock as unknown as PatientRepository,
-        queueItemRepositoryMock as unknown as QueueItemRepository,
+        new RepositoryCollection(
+            encounterRepositoryMock as unknown as EncounterRepository,
+            patientRepositoryMock as unknown as PatientRepository,
+            queueItemRepositoryMock as unknown as QueueItemRepository,
+        ),
         prosodyComparatorMock as unknown as EncounterProsodyComparator,
         voiceHistoryLoaderMock as unknown as VoiceHistoryLoader,
         (options.encryptedAudioPresence ?? encryptedAudioPresenceMock()) as unknown as EncryptedAudioPresence,
@@ -114,8 +119,8 @@ const buildLoader = (options: { encryptedAudioPresence?: unknown } = {}): Encoun
     );
 };
 
-const getNumberedSubject = (loaded: { subject: unknown }): NumberedPatient => {
-    const subject = loaded.subject;
+const getNumberedSubject = (loaded: LoadedEncounter): NumberedPatient => {
+    const subject = loaded.attributedSubject.subject;
     if (!(subject instanceof NumberedPatient)) {
         throw new Error('Expected a numbered subject');
     }
@@ -258,7 +263,7 @@ describe('EncounterSheetLoader', () => {
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
         expect(patientRepositoryMock.getCreationRank).not.toHaveBeenCalled();
-        expect(loaded.subject).toBeNull();
+        expect(loaded.attributedSubject.subject).toBeNull();
     });
 
     it('leaves no subject when the patient row is missing', async () => {
@@ -269,7 +274,7 @@ describe('EncounterSheetLoader', () => {
 
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
-        expect(loaded.subject).toBeNull();
+        expect(loaded.attributedSubject.subject).toBeNull();
     });
 
     it('leaves no subject when the patient rank cannot be read', async () => {
@@ -281,7 +286,7 @@ describe('EncounterSheetLoader', () => {
 
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
-        expect(loaded.subject).toBeNull();
+        expect(loaded.attributedSubject.subject).toBeNull();
     });
 
     it('reads the subject by the memorable label of its patient', async () => {
@@ -295,9 +300,9 @@ describe('EncounterSheetLoader', () => {
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
         expect(patientRepositoryMock.findOne).toHaveBeenCalledWith({ uuid: 'patient-a' });
-        expect(loaded.subject).toBeInstanceOf(NamedPatient);
-        expect((loaded.subject as NamedPatient).label).toBe("L'homme aux loups");
-        expect(loaded.subject?.verdict).toBe(EncounterPatientVerdict.Named);
+        expect(loaded.attributedSubject.subject).toBeInstanceOf(NamedPatient);
+        expect((loaded.attributedSubject.subject as NamedPatient).label).toBe("L'homme aux loups");
+        expect(loaded.attributedSubject.subject?.verdict).toBe(EncounterPatientVerdict.Named);
     });
 
     it('keeps the numbered subject when the memorable label is blank', async () => {
@@ -322,7 +327,7 @@ describe('EncounterSheetLoader', () => {
 
         const loaded = await buildLoader().load(ENCOUNTER_UUID);
 
-        expect(loaded.encounterRank).toBe(12);
+        expect(loaded.attributedSubject.rank).toBe(12);
     });
 
     it('keeps empty turns when the encounter has no transcription yet', async () => {

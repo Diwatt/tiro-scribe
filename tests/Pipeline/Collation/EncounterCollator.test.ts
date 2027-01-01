@@ -26,7 +26,7 @@ const makeTranscription = (turns: SpeechTurn[]): Transcription =>
     }) as unknown as Transcription;
 
 const whisperTurnOf = (text: string): SpeechTurn =>
-    new SpeechTurn('t1', 0, 1200, text, SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, 0.9);
+    new SpeechTurn('t1', 0, 1200, text, 0.9);
 
 const sodaTrackOf = (words: SpeechWord[]): Track =>
     new Track('soda', TrackMode.Partial, [new SpeechStatement('Bonjour le monde', 0, 1200, words)]);

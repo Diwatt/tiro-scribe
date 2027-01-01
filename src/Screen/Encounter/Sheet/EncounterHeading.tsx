@@ -5,12 +5,10 @@ import { PaperInk } from '@/theme/PaperInk';
 import { PatientColor } from '@/theme/PatientColor';
 import { Tone } from '@/theme/Tone';
 import { TypeScale } from '@/theme/TypeScale';
+import type { SubjectChipView } from '@/ViewModel/Encounter/Sheet/Value/SubjectChipView';
 
 interface Props {
-    patientName: string;
-    patientKey: string;
-    patientInitial: string;
-    patientActionLabel: string | null;
+    subject: SubjectChipView;
     title: string;
     duration: string;
     rank: string | null;
@@ -21,26 +19,26 @@ interface Props {
 
 /** The encounter sheet heading: subject chip and rank, date title, duration with the device tag, recovery notice. */
 export function EncounterHeading(props: Props): React.JSX.Element {
-    const patientColor = PatientColor.of(props.patientKey);
+    const patientColor = PatientColor.of(props.subject.patientKey);
     const subject = (
         <View style={[STYLES.subject, { backgroundColor: patientColor.background }]}>
             <Text style={[STYLES.patientAvatar, { backgroundColor: patientColor.foreground }]}>
-                {props.patientInitial}
+                {props.subject.patientInitial}
             </Text>
-            <Text style={[STYLES.patientName, { color: patientColor.foreground }]}>{props.patientName}</Text>
+            <Text style={[STYLES.patientName, { color: patientColor.foreground }]}>{props.subject.patientName}</Text>
         </View>
     );
 
     return (
         <View style={STYLES.heading}>
             <View style={STYLES.tags}>
-                {props.patientActionLabel === null || props.onOpenPatient === undefined ? (
+                {props.subject.patientActionLabel === null || props.onOpenPatient === undefined ? (
                     subject
                 ) : (
                     <Pressable
                         onPress={props.onOpenPatient}
                         accessibilityRole="button"
-                        accessibilityLabel={props.patientActionLabel}
+                        accessibilityLabel={props.subject.patientActionLabel}
                         style={({ pressed }) => (pressed ? STYLES.pressed : null)}
                     >
                         {subject}

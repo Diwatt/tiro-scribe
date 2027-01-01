@@ -1,4 +1,6 @@
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { WaitingPace } from '@/Pipeline/Throttle/Pace/Value/WaitingPace';
 import { Scheduler } from '@/Pipeline/Throttle/Postponement/Scheduler';
@@ -13,7 +15,12 @@ import {
 } from '../ThrottleTestHarness';
 
 const severeState = (): DeviceState =>
-    new DeviceState(ThermalStatus.Severe, null, false, false, false, false, 1.0, roomyMemory());
+    new DeviceState(
+        new ThermalReading(ThermalStatus.Severe, null, false),
+        new PowerReading(false, false, 1.0),
+        false,
+        roomyMemory(),
+    );
 
 describe('Scheduler', () => {
     it('schedules the remaining cooldown as a plain delay with no resume condition', () => {

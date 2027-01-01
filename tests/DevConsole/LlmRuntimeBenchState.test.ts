@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import type { AppLogger } from '@/Core/AppLogger';
 import { BenchMetricsWriter } from '@/DevConsole/Benchmark/BenchMetricsWriter';
 import { LlmBenchBundleResolver } from '@/DevConsole/Benchmark/LlmBenchBundleResolver';
+import { LlmBenchPromptReader } from '@/DevConsole/Benchmark/LlmBenchPromptReader';
 import { LlmRuntimeBenchState } from '@/DevConsole/State/LlmRuntimeBenchState';
 import type { Encounter } from '@/Entity';
 import type { DeviceMemoryStatus, DeviceStatus } from 'device-status';
@@ -9,7 +10,7 @@ import type { Downloader } from '@/InferenceModel/Installation/Downloader';
 import type { ModelArtifactStorage } from '@/InferenceModel/Installation/ModelArtifactStorage';
 import type { LlmRunner } from '@/InferenceModel';
 import type { Clock, CollatedTranscript, EncounterCollator, ModelCache } from '@/Pipeline';
-import { CollatedTurn, Track, TrackMode, TrackSignal, TurnAgreement } from '@/Pipeline';
+import { CollatedTurn, ReferenceTurn, Track, TrackMode, TrackSignal, TurnAgreement } from '@/Pipeline';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 
 jest.mock('@/Core/Container', () => ({
@@ -91,14 +92,9 @@ function makeCollatedTranscript(): CollatedTranscript {
         tracks: [new Track('speech-transcriber', TrackMode.Partial, [])],
         turns: [
             new CollatedTurn(
-                't1',
-                0,
-                1_000,
-                'bonjour',
+                new ReferenceTurn('t1', 0, 1_000, 'bonjour', 'patient', null),
                 [],
                 [],
-                'patient',
-                null,
                 [new TrackSignal('speech-transcriber', TurnAgreement.Divergent, 1, null)],
             ),
         ],
@@ -157,8 +153,7 @@ function createBench(options: {
         makeDeviceStatus(options.availableBytes ?? [1_000, 900, 800, 700, 600, 950, 990, 990, 990]),
         modelCache,
         new LlmBenchBundleResolver(downloader, artifactStorage),
-        encounterRepository,
-        collator,
+        new LlmBenchPromptReader(encounterRepository, collator, logger),
         createLlmRunner,
         logger,
     );

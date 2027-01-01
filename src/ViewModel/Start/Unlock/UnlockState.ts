@@ -18,16 +18,15 @@ import {
 import { AbstractStepState } from '@/ViewModel/Onboarding/AbstractStepState';
 import { AppStartup, StartupState } from '../AppStartup';
 import { VaultRecoveryState } from '../Recovery/VaultRecoveryState';
+import { VaultKeyCollection } from '../Value/VaultKeyCollection';
 import { UnlockPresenter } from './UnlockPresenter';
 import type { UnlockView } from './Value/UnlockView';
 
 /**
- * UnlockState – Auth-gated boot ViewModel: decrypts the database key from the
- * keyfile with the master password, then opens the database and routes. A
- * wrong password leaves the error set and the app locked; a vault that fails
- * to open (corrupt database, schema, unexpected) is never silent either - the
- * error is classified, shown, and the explicit recovery route is offered
- * (cf. docs/AUTH_GATED_BOOT.md).
+ * UnlockState - auth-gated boot: decrypts the database key from the keyfile with the
+ * master password, then opens the database and routes. A wrong password sets the error
+ * and keeps the app locked; a vault that fails to open is classified, shown and answered
+ * by the explicit recovery route (cf. docs/AUTH_GATED_BOOT.md).
  */
 export class UnlockState extends AbstractStepState {
     public readonly password$ = observable<string>('');
@@ -37,10 +36,7 @@ export class UnlockState extends AbstractStepState {
     /** The raw failure message, carried to the recovery screen when the user
      * chooses the reset route. Never holds the password. */
     public readonly technicalMessage$ = observable('');
-    /** Route to replace to after a successful unlock instead of the startup
-     * route: the dev console deep link sets it on a locked vault (a cold
-     * deep link skips the boot gate). Consumed once, never leaks to a later
-     * unlock. */
+    /** Route to replace to after the unlock instead of the startup one; the dev console sets it, consumed once. */
     public readonly postUnlockRoute$ = observable<Route | null>(null);
     /** Whether the keyfile carries a biometry slot: the screen offers the
      * biometric prompt whenever this is true and auto-triggers it once. */
@@ -51,13 +47,11 @@ export class UnlockState extends AbstractStepState {
 
     public constructor(
         logger: AppLogger,
-        private readonly keyfile: DatabaseKeyfileStore,
-        private readonly keyEncryption: DatabaseKeyCipher,
+        private readonly vaultKeys: VaultKeyCollection,
         private readonly appStartup: AppStartup,
         private readonly router: AppRouter,
         private readonly presenter: UnlockPresenter,
         private readonly vaultRecovery: VaultRecoveryState,
-        private readonly biometricKeyVault: BiometricKeyVault,
     ) {
         super(logger);
         this.view$ = computed(() =>
@@ -87,7 +81,8 @@ export class UnlockState extends AbstractStepState {
     public async refreshBiometrySlot(): Promise<void> {
         try {
             const hasBiometrySlot =
-                (await this.keyfile.exists()) && (await this.keyfile.read()).slots.biometry !== undefined;
+                (await this.vaultKeys.keyfile.exists()) &&
+                (await this.vaultKeys.keyfile.read()).slots.biometry !== undefined;
             this.hasBiometrySlot$.set(hasBiometrySlot);
         } catch (error: unknown) {
             this.logger.debug('[UnlockState] biometric slot refresh failed', { message: ErrorMessage.describe(error) });
@@ -153,10 +148,7 @@ export class UnlockState extends AbstractStepState {
         this.isPasswordRevealed$.set(false);
     }
 
-    /** The unlock sequence: every failure mode is caught, classified and shown
-     * on the screen - the sequence never rejects and never leaves the lock
-     * silent. A step whose failure is already displayed just ends the
-     * sequence. */
+    /** The unlock sequence: every failure is classified and shown, so it never rejects and never locks silently. */
     private async runUnlockSequence(): Promise<void> {
         this.clearFailure();
 
@@ -195,7 +187,7 @@ export class UnlockState extends AbstractStepState {
         }
         let dbKey: string;
         try {
-            dbKey = await this.biometricKeyVault.decrypt(
+            dbKey = await this.vaultKeys.biometricVault.decrypt(
                 slot.alias,
                 slot.encrypted,
                 this.presenter.getBiometryTitle(),
@@ -233,7 +225,7 @@ export class UnlockState extends AbstractStepState {
      * already shown). */
     private async readKeyfile(): Promise<DatabaseKeyfileContent | null> {
         try {
-            return await this.keyfile.read();
+            return await this.vaultKeys.keyfile.read();
         } catch (error: unknown) {
             this.logger.error('[UnlockState] keyfile unreadable', {
                 error: ErrorMessage.describe(error),
@@ -249,7 +241,7 @@ export class UnlockState extends AbstractStepState {
      * still a wrong password: the raw crypto wording never reaches the screen. */
     private decryptKey(content: DatabaseKeyfileContent): string | null {
         try {
-            return this.keyEncryption.decryptWithPassword(content, this.password$.get());
+            return this.vaultKeys.encryption.decryptWithPassword(content, this.password$.get());
         } catch (error: unknown) {
             if (Cryptography.isAuthenticationFailure(error)) {
                 this.logger.warn('[UnlockState] keyfile slot rejected the password');
@@ -290,11 +282,7 @@ export class UnlockState extends AbstractStepState {
         return ErrorMessage.describe(error).toLowerCase().includes('cancel');
     }
 
-    /** The post-unlock route follows the startup state; Onboarding after an
-     * unlock means an existing vault opened without its therapist - an
-     * inconsistent vault goes to /recovery, never to a second onboarding.
-     * A requested route (dev console deep link) wins and is consumed once:
-     * the dev console owns its handling of every startup state. */
+    /** Routes after unlock: a requested route wins and is consumed; Onboarding after an unlock goes to /recovery. */
     private routeAfterUnlock(): void {
         const requestedRoute = this.postUnlockRoute$.get();
         if (requestedRoute !== null) {
@@ -313,19 +301,18 @@ export class UnlockState extends AbstractStepState {
 
 Container.register(UnlockState, () => {
     const logger = Container.get(AppLogger);
-    const keyfile = Container.get(DatabaseKeyfileStore);
-    const keyEncryption = Container.get(DatabaseKeyCipher);
-    const appStartup = Container.get(AppStartup);
-    const router = Container.get(AppRouter);
+    const vaultKeys = new VaultKeyCollection(
+        Container.get(DatabaseKeyfileStore),
+        Container.get(DatabaseKeyCipher),
+        Container.get(BiometricKeyVault),
+    );
 
     return new UnlockState(
         logger,
-        keyfile,
-        keyEncryption,
-        appStartup,
-        router,
+        vaultKeys,
+        Container.get(AppStartup),
+        Container.get(AppRouter),
         Container.get(UnlockPresenter),
         Container.get(VaultRecoveryState),
-        Container.get(BiometricKeyVault),
     );
 });

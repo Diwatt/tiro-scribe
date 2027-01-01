@@ -8,9 +8,9 @@ import { useLocalization } from '@/Localization';
 import type { ProsodyMeasureKind } from '@/Pipeline';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
-import type { ProgressLine } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
 import type { EncounterSheetView } from '@/ViewModel/Encounter/Sheet/Value/EncounterSheetView';
 import { EncounterTab } from '@/ViewModel/Encounter/Sheet/Value/EncounterTab';
+import type { ProgressLine } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
 import { EncounterHeading } from './EncounterHeading';
 import { EncounterNoteRow } from './EncounterNoteRow';
 import { EncounterProgressBanner } from './EncounterProgressBanner';
@@ -53,10 +53,7 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                 }
             />
             <EncounterHeading
-                patientName={view.heading.patientName}
-                patientKey={view.heading.patientKey}
-                patientInitial={view.heading.patientInitial}
-                patientActionLabel={view.heading.patientActionLabel}
+                subject={view.heading.subject}
                 title={view.heading.title}
                 duration={view.heading.duration}
                 rank={view.heading.rank}
@@ -93,24 +90,26 @@ export function EncounterScreen(props: Props): React.JSX.Element {
                         timingNote={view.transcriptTab.timingNote}
                         focusLineId={view.transcriptTab.focusLineId}
                         scrollRef={scrollRef}
-                        patientKey={view.heading.patientKey}
-                        patientName={view.heading.patientName}
+                        patientKey={view.heading.subject.patientKey}
+                        patientName={view.heading.subject.patientName}
                     />
                 </View>
             ) : props.selectedTab === EncounterTab.Voice ? (
-                <EncounterVoiceTab
-                    view={view.voiceTab.comparison}
-                    selectedKind={props.selectedVoiceKind}
-                    voiceHistory={view.voiceTab.history}
-                    onSelectChange={props.onSelectVoiceKind}
-                    onCloseChange={props.onCloseVoiceChange}
-                    onOpenTranscript={() => props.onSelectTab?.(EncounterTab.Transcript)}
-                    onOpenVoiceHistory={view.voiceTab.canOpenVoiceHistory ? props.onOpenVoiceHistory : undefined}
-                />
+                <View style={STYLES.sheet}>
+                    <EncounterVoiceTab
+                        view={view.voiceTab.comparison}
+                        selectedKind={props.selectedVoiceKind}
+                        voiceHistory={view.voiceTab.history}
+                        onSelectChange={props.onSelectVoiceKind}
+                        onCloseChange={props.onCloseVoiceChange}
+                        onOpenTranscript={() => props.onSelectTab?.(EncounterTab.Transcript)}
+                        onOpenVoiceHistory={view.voiceTab.canOpenVoiceHistory ? props.onOpenVoiceHistory : undefined}
+                    />
+                </View>
             ) : (
                 <View style={STYLES.sheet}>
                     <EncounterSummaryTab summary={view.summaryTab.summary} onGenerate={props.onGenerateSummary} />
-                    {view.summaryTab.hasNoteRow ? <EncounterNoteRow onPress={props.onOpenNotes} /> : null}
+                    <EncounterNoteRow onPress={props.onOpenNotes} />
                 </View>
             )}
         </ScreenFrame>

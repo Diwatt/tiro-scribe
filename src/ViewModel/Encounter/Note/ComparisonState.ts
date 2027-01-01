@@ -39,12 +39,25 @@ export class ComparisonState {
     }
 
     /** Adds the words of one passage at the end of the notes, once, on demand only. */
-    public addToNotes(startMs: number): void {
+    public async addToNotes(startMs: number): Promise<void> {
         const passage = this.result?.saidOnly.find((candidate) => candidate.startMs === startMs);
-        if (passage === undefined || this.encounterUuid === null || this.addedStartTimes.has(startMs)) {
+        const encounterUuid = this.encounterUuid;
+        if (passage === undefined || encounterUuid === null || this.addedStartTimes.has(startMs)) {
             return;
         }
-        this.store.appendLine(this.encounterUuid, passage.text);
+        try {
+            await this.store.appendLine(encounterUuid, passage.text);
+        } catch (error: unknown) {
+            this.logger.error('[ComparisonState] add to notes failed', {
+                uuid: encounterUuid,
+                message: ErrorMessage.describe(error),
+            });
+
+            return;
+        }
+        if (this.encounterUuid !== encounterUuid) {
+            return;
+        }
         this.addedStartTimes = new Set([...this.addedStartTimes, startMs]);
         this.publishResult();
     }
@@ -111,14 +124,32 @@ export class ComparisonState {
         this.loadState.showReady(this.presenter.getRunningView(loaded));
         this.timer = setTimeout(() => {
             this.timer = null;
-            this.result = this.sample.compare(this.store.getText(encounterUuid), loaded.speechTurns);
-            this.publishResult();
+            void this.runComparison(encounterUuid, loaded);
         }, ComparisonSample.DURATION_MS);
     }
 
     private publishResult(): void {
         if (this.loaded !== null && this.result !== null) {
             this.loadState.showReady(this.presenter.getResultView(this.loaded, this.result, this.addedStartTimes));
+        }
+    }
+
+    private async runComparison(encounterUuid: string, loaded: LoadedDraft): Promise<void> {
+        try {
+            const text = await this.store.getText(encounterUuid);
+            if (this.encounterUuid !== encounterUuid) {
+                return;
+            }
+            this.result = this.sample.compare(text, loaded.speechTurns);
+            this.publishResult();
+        } catch (error: unknown) {
+            this.logger.error('[ComparisonState] comparison failed', {
+                uuid: encounterUuid,
+                message: ErrorMessage.describe(error),
+            });
+            if (this.encounterUuid === encounterUuid) {
+                this.loadState.showFailed(this.presenter.getFailureMessage());
+            }
         }
     }
 

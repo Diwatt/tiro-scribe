@@ -1,4 +1,5 @@
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { TranscriptChunkAssembler } from '@/Pipeline/Chunking/TranscriptChunkAssembler';
 import type { TranscriptChunkDraft } from '@/Pipeline/Chunking/Value/TranscriptChunkDraft';
 import { TranscriptChunkPiece } from '@/Pipeline/Chunking/Value/TranscriptChunkPiece';
@@ -55,8 +56,8 @@ describe(TranscriptChunkAssembler, () => {
 
     it('enriches a micro patient piece with the previous therapist turn', () => {
         const turns = [
-            new SpeechTurn('turn-1', 0, 1_000, 'Bonjour.', THERAPIST, 0.9),
-            new SpeechTurn('turn-2', 1_000, 1_500, 'Oui.', PATIENT, 0.9),
+            new SpeechTurn('turn-1', 0, 1_000, 'Bonjour.', 0.9, new SpeakerAttribution(THERAPIST)),
+            new SpeechTurn('turn-2', 1_000, 1_500, 'Oui.', 0.9, new SpeakerAttribution(PATIENT)),
         ];
         const assembler = new TranscriptChunkAssembler(turns);
         assembler.addPiece(pieceOf(1, PATIENT, 1_000, 1_500, 1, 'Oui.'));

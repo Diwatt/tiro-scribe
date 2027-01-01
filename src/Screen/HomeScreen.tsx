@@ -21,6 +21,8 @@ export const HomeScreen = observer((): React.JSX.Element => {
     useFocusEffect(
         useCallback(() => {
             void homeState.refreshFeed();
+
+            return homeState.followPipeline();
         }, [homeState]),
     );
 
@@ -30,13 +32,10 @@ export const HomeScreen = observer((): React.JSX.Element => {
                 dateLabel={view.dateLabel}
                 recent={view.recent}
                 patientCard={view.patientCard}
-                runningPercent={view.runningPercent}
-                runningTitle={view.runningTitle}
-                runningDetail={view.runningDetail}
-                nbWaitingEncounters={view.nbWaitingEncounters}
-                isCharging={view.isCharging}
+                queue={view.queue}
                 installPanel={view.installPanel}
                 recordHero={view.recordHero}
+                onOpenRunning={() => homeState.openRunningEncounter()}
                 onOpenQueue={() => homeState.openQueue()}
                 onOpenModels={() => homeState.openModels()}
                 onOpenEncounter={(id) => homeState.openEncounter(id)}

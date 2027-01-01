@@ -8,17 +8,10 @@ import { VoiceLabel } from './Value/VoiceLabel';
 import { VoiceVector } from './Value/VoiceVector';
 
 /**
- * TurnSpeakerReviser - the session-wide correction the per-turn vote cannot make.
- *
- * The diarizer labels each turn from the phrases inside it, so a short turn
- * carries little evidence and lands on the wrong voice. Measured on the
- * `podcast_16k` ground truth (v2, 232 mono turns): a global two-voice split
- * computed on the long turns only, and applied to the long turns only, moves the
- * baseline from 80.6 % to 89.7 % (+23 corrected, -2 broken, 89.2 % on 5-fold
- * cross-validation). Short turns keep the diarizer's label.
- *
- * The orientation is anchored on the enrolled therapist, never on the cluster
- * order: a session with one voice, or too few long turns, is a silent no-op.
+ * TurnSpeakerReviser - the session-wide correction the per-turn vote cannot
+ * make: a global two-voice split on the long turns only, applied to the long
+ * turns only. The orientation is anchored on the enrolled therapist, never on
+ * the cluster order; a session with one voice is a silent no-op.
  */
 export class TurnSpeakerReviser {
     /** Below this duration a turn voiceprint is mostly silence padding. */

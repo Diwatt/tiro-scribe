@@ -10,6 +10,7 @@ import type { AsrTranscriptionRequest } from '../Contract/AsrTranscriptionReques
 import type { AsrWaveformPreparer } from './AsrWaveformPreparer';
 import { NextTokenPicker } from './Decoding/NextTokenPicker';
 import { TokenGenerator } from './Decoding/TokenGenerator';
+import type { EncoderStateLocation } from './Value/EncoderStateLocation';
 import type { WhisperModelSetting } from './Value/WhisperModelSetting';
 import { WhisperEncoder } from './WhisperEncoder';
 import type { WhisperModel } from './WhisperModel';
@@ -18,11 +19,9 @@ import { WhisperTranscriber } from './WhisperTranscriber';
 
 /**
  * WhisperEngine – the production AsrEngine over the exported Whisper .pte
- * pair: it conditions the handed audio into the frozen 30 s segment itself
- * and imposes the transcript language the caller hands down (never a free
- * detection). It only orchestrates: load the model once, generate the segment
- * tokens (every native run awaited on the worker thread), cut the tokens into
- * the dated transcript on the JS thread.
+ * pair: it conditions the handed audio into the frozen 30 s segment and
+ * imposes the caller's language (never a free detection). It only
+ * orchestrates load, token generation and cut into the dated transcript.
  */
 export class WhisperEngine implements AsrEngine {
     /** Longest audio a single transcribe accepts: the frozen 30 s segment. */
@@ -36,8 +35,7 @@ export class WhisperEngine implements AsrEngine {
         textDecoder: WhisperTokenDecoder,
         private readonly modelSettings: WhisperModelSetting,
         private readonly identity: AsrEngineIdentity,
-        private readonly encoderPath: string,
-        private readonly statePath: string,
+        private readonly encoderStateLocation: EncoderStateLocation,
         private readonly waveformPreparer: AsrWaveformPreparer,
         private readonly logger: AppLogger,
     ) {
@@ -50,14 +48,14 @@ export class WhisperEngine implements AsrEngine {
     }
 
     public getProfile(): AsrEngineSpec {
-        return new AsrEngineSpec(this.identity, WhisperEngine.MAX_AUDIO_MS, true, this.model.getRuntimeThreadCount());
+        return new AsrEngineSpec(this.identity, true, this.model.getRuntimeThreadCount());
     }
 
     public async initialize(): Promise<void> {
         if (this.tokenGenerator != null) {
             throw new AsrException('WhisperEngine is already initialized');
         }
-        await this.model.load(this.encoderPath, this.statePath);
+        await this.model.load(this.encoderStateLocation.encoderPath, this.encoderStateLocation.statePath);
         this.tokenGenerator = new TokenGenerator(
             this.model.getEncoder(),
             this.model.getDecoder(),

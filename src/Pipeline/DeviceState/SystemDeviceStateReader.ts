@@ -9,18 +9,15 @@ import { ThermalDropAwaiter } from './ThermalDropAwaiter';
 import { ThermalStatusMapper } from './ThermalStatusMapper';
 import { DeviceMemory } from './Value/DeviceMemory';
 import { DeviceState } from './Value/DeviceState';
+import { PowerReading } from './Value/PowerReading';
+import { ThermalReading } from './Value/ThermalReading';
 import { ThermalStatus } from './Value/ThermalStatus';
 
 /**
- * SystemDeviceStateReader - the DeviceStateReader implementation: thermal level and
- * headroom plus the memory reading from the device-status native module,
- * charging, power saver and battery level from expo-battery, the recording
- * state from ActiveRecordingTracker. The native side rate-limits the measured headroom
- * (at most one system call per second), so a state per job stays cheap; failing
- * readings land as null (unknown - never blocks). The reading is pulled per
- * job; expo-battery also ships Battery.addBatteryLevelListener (iOS and
- * Android, docs.expo.dev/versions/latest/sdk/battery) if a cached state ever
- * needs push updates - the per-job pull makes it unnecessary today.
+ * SystemDeviceStateReader - the DeviceStateReader implementation: thermal level,
+ * headroom and memory from the device-status native module, charging, power saver
+ * and battery level from expo-battery, the recording state from
+ * ActiveRecordingTracker. Failing readings land as null - they never block.
  */
 export class SystemDeviceStateReader {
     /** The guard delay of whenCharging when the platform listener is
@@ -43,13 +40,17 @@ export class SystemDeviceStateReader {
         ]);
 
         return new DeviceState(
-            thermalReading === null ? ThermalStatus.Unknown : ThermalStatusMapper.toThermalStatus(thermalReading.level),
-            thermalReading?.headroom ?? null,
-            thermalReading?.isHeadroomMeasured ?? false,
+            new ThermalReading(
+                thermalReading === null ? ThermalStatus.Unknown : ThermalStatusMapper.toThermalStatus(thermalReading.level),
+                thermalReading?.headroom ?? null,
+                thermalReading?.isHeadroomMeasured ?? false,
+            ),
+            new PowerReading(
+                powerState !== null && SystemDeviceStateReader.isCharging(powerState.batteryState),
+                powerState?.lowPowerMode === true,
+                SystemDeviceStateReader.getBatteryLevel(batteryLevel),
+            ),
             this.recordingStatus.isRecordingInProgress(),
-            powerState !== null && SystemDeviceStateReader.isCharging(powerState.batteryState),
-            powerState?.lowPowerMode === true,
-            SystemDeviceStateReader.getBatteryLevel(batteryLevel),
             memoryReading == null
                 ? null
                 : new DeviceMemory(
@@ -61,12 +62,8 @@ export class SystemDeviceStateReader {
         );
     }
 
-    /** Resolves once the phone is charging (checked first - a phone already
-     * plugged never transitions), on the next battery-state event, or after
-     * the guard delay when the listener is unavailable (docs.expo.dev/
-     * versions/latest/sdk/battery). The subscription is removed in every
-     * case: an event, the initial reading, or a guard delay that wins the
-     * race (ChargerAwaiter). */
+    /** Resolves once the phone is charging, on the next battery-state event, or
+     * after the guard delay when the listener is unavailable (ChargerAwaiter). */
     public async whenCharging(): Promise<void> {
         const charging = ChargerAwaiter.start(SystemDeviceStateReader.isCharging);
         try {
@@ -79,11 +76,8 @@ export class SystemDeviceStateReader {
         }
     }
 
-    /** Resolves on the first thermal level strictly colder than fromStatus,
-     * through the native level event or the catch-up reading (the drop may
-     * have landed before the subscription - ThermalDropAwaiter). Never
-     * resolves when the listener is unavailable or no drop comes: the
-     * caller's probe delay decides the wait. Never rejects. */
+    /** Resolves on the first thermal level strictly colder than fromStatus, through
+     * the level event or the catch-up reading. Never resolves with no drop; never rejects. */
     public whenCooled(fromStatus: ThermalStatus, signal?: AbortSignal): Promise<void> {
         const wait = ThermalDropAwaiter.start(
             fromStatus,

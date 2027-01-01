@@ -4,34 +4,32 @@ import { Pressable, StyleSheet } from 'react-native';
 import { Text } from '@/Components';
 import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
-import { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
+import type { PassageQuote } from '@/ViewModel/PatientSearch/Value/PassageQuote';
 
 interface Props {
-    quote: string;
+    quote: PassageQuote;
 }
 
-/** A quote cut at four lines with its read-more action. The full height is
- * measured on the first layout; the open state is pure view state. */
+/** A passage quote: the window around its matched words, the whole passage on demand. */
 export function PatientPassageQuote({ quote }: Props): React.JSX.Element {
     const { LL } = useLocalization();
-    const [nbLines, setNbLines] = useState<number | null>(null);
     const [isOpen, setIsOpen] = useState(false);
-    const isCut = !isOpen && nbLines !== null && nbLines > PassageView.NB_COLLAPSED_LINES;
+    const segments = quote.getSegments(isOpen);
 
     return (
         <>
-            <Text
-                style={STYLES.quote}
-                numberOfLines={isCut ? PassageView.NB_COLLAPSED_LINES : undefined}
-                onTextLayout={(event) => {
-                    if (nbLines === null) {
-                        setNbLines(event.nativeEvent.lines.length);
-                    }
-                }}
-            >
-                {quote}
+            <Text style={STYLES.quote}>
+                {segments.map((segment, index) =>
+                    segment.isMatch ? (
+                        <Text key={`match-${index}`} style={STYLES.match}>
+                            {segment.text}
+                        </Text>
+                    ) : (
+                        segment.text
+                    ),
+                )}
             </Text>
-            {isCut ? (
+            {quote.hasMore && !isOpen ? (
                 <Pressable
                     onPress={() => setIsOpen(true)}
                     accessibilityRole="button"
@@ -46,6 +44,7 @@ export function PatientPassageQuote({ quote }: Props): React.JSX.Element {
 }
 
 const STYLES = StyleSheet.create({
+    match: { fontWeight: '700' },
     quote: { fontSize: 16, lineHeight: 23, color: PaperInk.TEXT_READING },
     readMore: { alignSelf: 'flex-start' },
     readMoreLabel: { fontSize: 14, fontWeight: '600', color: PaperInk.INK },

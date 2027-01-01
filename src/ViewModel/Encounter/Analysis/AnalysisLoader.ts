@@ -9,6 +9,7 @@ import {
     EncounterSummaryPlanner,
     EncryptedAudioPresence,
     StepDurationEstimator,
+    TranscriptionCoverage,
 } from '@/Pipeline';
 import { AsrSegmentRepository } from '@/Repository/AsrSegmentRepository';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -16,18 +17,17 @@ import { PatientRepository } from '@/Repository/PatientRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
+import { AttachedSubject } from './Value/AttachedSubject';
 import { LoadedAnalysis } from './Value/LoadedAnalysis';
 import { LoadedPatientConfirmation } from './Value/LoadedPatientConfirmation';
+import { RepositoryCollection } from './Value/RepositoryCollection';
 
 /** AnalysisLoader - reads everything the analysis follow-up of one
  * encounter shows: its queue items, transcription, attached subject and the
  * confirmation a provisional voice still waits for. */
 export class AnalysisLoader {
     public constructor(
-        private readonly encounterRepository: EncounterRepository,
-        private readonly queueItemRepository: QueueItemRepository,
-        private readonly asrSegmentRepository: AsrSegmentRepository,
-        private readonly patientRepository: PatientRepository,
+        private readonly repositories: RepositoryCollection,
         private readonly encryptedAudioPresence: EncryptedAudioPresence,
         private readonly confirmationReader: PatientConfirmationReader,
         private readonly identityReader: PatientIdentityReader,
@@ -37,13 +37,13 @@ export class AnalysisLoader {
 
     /** Throws EncounterNotFoundException when the encounter is gone. */
     public async load(encounterUuid: string): Promise<LoadedAnalysis> {
-        const encounter = await this.encounterRepository.findOne({ uuid: encounterUuid });
+        const encounter = await this.repositories.encounter.findOne({ uuid: encounterUuid });
         if (encounter === null) {
             throw new EncounterNotFoundException(encounterUuid);
         }
-        const queueItems = await this.queueItemRepository.findByEncounter(encounterUuid);
-        const nbPlannedSegments = await this.asrSegmentRepository.countForEncounter(encounterUuid);
-        const transcription = await this.encounterRepository.findTranscription(encounter);
+        const queueItems = await this.repositories.queueItem.findByEncounter(encounterUuid);
+        const nbPlannedSegments = await this.repositories.asrSegment.countForEncounter(encounterUuid);
+        const transcription = await this.repositories.encounter.findTranscription(encounter);
         const nbSpeechTurns = transcription === null ? null : transcription.getSpeechTurns().length;
         const nbSummaryBlocks =
             transcription === null ? null : this.summaryPlanner.plan(transcription.getSpeechTurns()).length;
@@ -53,7 +53,7 @@ export class AnalysisLoader {
         const progress = EncounterProgress.fromQueueItems(
             queueItems,
             new EncounterProgressInput(encounter.getTotalDuration(), nbPlannedSegments)
-                .withCounts(nbSpeechTurns ?? 0, nbSummaryBlocks ?? 0)
+                .withTranscriptionCoverage(new TranscriptionCoverage(nbSpeechTurns ?? 0, nbSummaryBlocks ?? 0))
                 .withExpectedMsByStep(estimate.expectedMsByStep),
         );
         const patient = await this.getPatient(encounter);
@@ -67,8 +67,7 @@ export class AnalysisLoader {
             progress,
             EncounterReadiness.fromQueueItems(queueItems),
             transcription,
-            subject,
-            patientConfirmation,
+            new AttachedSubject(subject, patientConfirmation),
             isAudioDestroyed,
         );
     }
@@ -79,7 +78,7 @@ export class AnalysisLoader {
             return null;
         }
 
-        return this.patientRepository.findOne({ uuid: patientId });
+        return this.repositories.patient.findOne({ uuid: patientId });
     }
 
     private async getSubjectConfirmation(
@@ -100,10 +99,12 @@ Container.register(
     AnalysisLoader,
     () =>
         new AnalysisLoader(
-            Container.get(EncounterRepository),
-            Container.get(QueueItemRepository),
-            Container.get(AsrSegmentRepository),
-            Container.get(PatientRepository),
+            new RepositoryCollection(
+                Container.get(EncounterRepository),
+                Container.get(QueueItemRepository),
+                Container.get(AsrSegmentRepository),
+                Container.get(PatientRepository),
+            ),
             Container.get(EncryptedAudioPresence),
             Container.get(PatientConfirmationReader),
             Container.get(PatientIdentityReader),

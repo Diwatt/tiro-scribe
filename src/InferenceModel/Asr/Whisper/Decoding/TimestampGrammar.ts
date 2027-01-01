@@ -1,3 +1,4 @@
+import type { TokenRuleSetting } from '../Value/TokenRuleSetting';
 import type { WhisperModelSetting } from '../Value/WhisperModelSetting';
 import { NextTokenRange } from './Value/NextTokenRange';
 import { NextTokenRuleInput } from './Value/NextTokenRuleInput';
@@ -13,23 +14,21 @@ export enum TimestampsMode {
 }
 
 /**
- * TimestampGrammar – The timestamp grammar of a Whisper decode, with the exact
- * semantics of the HF WhisperTimeStampLogitsProcessor the teacher-forcing
- * references were generated with: a timestamp opens a segment, the next one
- * closes it, the segment text sits between the two, EOS ends the transcript,
- * the no-timestamps marker never leaks into a timestamps-mode decode and time
- * never goes back. Instead of masking the score array, it hands the allowed
- * regions out as two contiguous ranges the picker scans. Token ids come from
- * the model's own generation_config.json via WhisperModelSetting.
+ * TimestampGrammar – the timestamp grammar of a Whisper decode, with the exact
+ * semantics of the HF WhisperTimeStampLogitsProcessor: a timestamp opens a
+ * segment, the next one closes it, EOS ends the transcript, time never goes
+ * back and the no-timestamps marker never leaks. Allowed regions, not masks.
  */
 export class TimestampGrammar {
-    public constructor(private readonly modelSettings: WhisperModelSetting) {}
+    private readonly tokenRule: TokenRuleSetting;
 
-    /** The token regions allowed after the generated ones: the first generated
-     * step must open with one of the initial timestamps and no text; a closed
-     * segment (two timestamps in a row) is followed by text only; an open
-     * segment (opened by the last timestamp) may only be closed by EOS or a
-     * later timestamp; and an emitted timestamp cannot recur. */
+    public constructor(modelSettings: WhisperModelSetting) {
+        this.tokenRule = modelSettings.tokenRule;
+    }
+
+    /** The token regions allowed next: the first step opens on an initial
+     * timestamp, a closed segment is followed by text, an open one by EOS or a
+     * later timestamp, and an emitted timestamp cannot recur. */
     public getAllowedRanges(
         generatedTokens: readonly number[],
         isFirstGeneratedStep: boolean,
@@ -72,25 +71,25 @@ export class TimestampGrammar {
     /** First generated step: only the initial timestamps may open the segment. */
     private getInitialRanges(nbTokens: number): NextTokenRange {
         return NextTokenRange.timestampsOnly(
-            this.modelSettings.timestampBeginId,
-            Math.min(this.modelSettings.timestampBeginId + this.modelSettings.maxInitialTimestampIndex + 1, nbTokens),
+            this.tokenRule.timestampBeginId,
+            Math.min(this.tokenRule.timestampBeginId + this.tokenRule.maxInitialTimestampIndex + 1, nbTokens),
         );
     }
 
     /** Two timestamps in a row close the segment: only text may follow. */
     private getClosedSegmentRanges(nbTokens: number): NextTokenRange {
-        return NextTokenRange.textOnly(Math.min(this.modelSettings.timestampBeginId, nbTokens));
+        return NextTokenRange.textOnly(Math.min(this.tokenRule.timestampBeginId, nbTokens));
     }
 
     /** Between two timestamps: the open segment waits for its closing timestamp,
      * a closed one for text or the next timestamp. */
     private getSegmentRanges(grammarState: NextTokenRuleInput, nbTokens: number): NextTokenRange {
         const isSegmentOpen = grammarState.lastIsTimestamp;
-        const textFirstId = isSegmentOpen ? this.modelSettings.eosId : 0;
+        const textFirstId = isSegmentOpen ? this.tokenRule.eosId : 0;
 
         return new NextTokenRange(
             textFirstId,
-            Math.min(this.modelSettings.timestampBeginId, nbTokens),
+            Math.min(this.tokenRule.timestampBeginId, nbTokens),
             this.getTimestampsFirstId(grammarState, isSegmentOpen),
             nbTokens,
         );
@@ -98,7 +97,7 @@ export class TimestampGrammar {
 
     private getTimestampsFirstId(grammarState: NextTokenRuleInput, isSegmentOpen: boolean): number {
         if (grammarState.lastTimestampId < 0) {
-            return this.modelSettings.timestampBeginId;
+            return this.tokenRule.timestampBeginId;
         }
         if (isSegmentOpen) {
             // the closing timestamp may repeat the opening one
@@ -110,13 +109,13 @@ export class TimestampGrammar {
     }
 
     private isTimestamp(tokens: readonly number[], index: number): boolean {
-        return tokens[index] !== undefined && tokens[index] >= this.modelSettings.timestampBeginId;
+        return tokens[index] !== undefined && tokens[index] >= this.tokenRule.timestampBeginId;
     }
 
     private lastProducedTimestamp(tokens: readonly number[]): number | null {
         for (let index = tokens.length - 1; index >= 0; index--) {
             const token = tokens[index];
-            if (token !== undefined && token >= this.modelSettings.timestampBeginId) {
+            if (token !== undefined && token >= this.tokenRule.timestampBeginId) {
                 return token;
             }
         }

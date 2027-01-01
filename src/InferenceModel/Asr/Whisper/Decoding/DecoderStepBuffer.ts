@@ -1,9 +1,8 @@
 /**
- * DecoderStepBuffer – The reusable buffers of one model step: the token fed to the
- * model, where it sits in the model's memory, which memory slot is written,
- * which slots are still read, and where the raw scores of the next token land.
- * Allocated once, rewritten between calls: nothing is allocated per step.
- * WhisperDecoder wraps them in the native tensors it allocated at load.
+ * DecoderStepBuffer – the reusable buffers of one model step: the token fed to
+ * the model, where it sits in the model's memory, which slot is written, which
+ * slots are still read, and where the raw scores land. Allocated once and
+ * rewritten between calls; WhisperDecoder wraps them in its native tensors.
  */
 export class DecoderStepBuffer {
     public constructor(

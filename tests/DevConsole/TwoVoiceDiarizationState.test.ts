@@ -1,4 +1,5 @@
 import { TwoVoiceDiarizationState, TwoVoiceAttributionSummary } from '@/DevConsole/State/TwoVoiceDiarizationState';
+import { TherapistVoiceBench } from '@/DevConsole/Benchmark/TherapistVoiceBench';
 import { SimilarityCell } from '@/DevConsole/Value/SimilarityCell';
 import { SpeakerLineSimilarity } from '@/DevConsole/Value/SpeakerLineSimilarity';
 import { ScenarioRunDirectory } from '@/DevConsole/E2e/ScenarioRunDirectory';
@@ -6,6 +7,7 @@ import { EnrollmentRecording } from '@/DevConsole/Seed/EnrollmentRecording';
 import { SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
 import { VoiceLabel } from '@/Pipeline/Diarize/Value/VoiceLabel';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { SecureRecorder } from 'secure-recorder';
 import { TimeRange } from '@/DevConsole/Value/TimeRange';
 import { CaptureAssertion } from '@/DevConsole/E2e/CaptureAssertion';
@@ -14,7 +16,7 @@ import dayjs from 'dayjs';
 const UNCERTAIN_CONFIDENCE = 0.5;
 
 const makeTurn = (speakerLabel: string, speakerConfidence: number | null): SpeechTurn =>
-    new SpeechTurn('turn-1', 0, 1000, 'hello', speakerLabel, 0.9, null, speakerConfidence, 0);
+    new SpeechTurn('turn-1', 0, 1000, 'hello', 0.9, new SpeakerAttribution(speakerLabel, speakerConfidence));
 
 describe('TwoVoiceDiarizationState.summarizeTurns', () => {
     it('splits the turns across the two speakers', () => {
@@ -80,10 +82,10 @@ const makeState = (): TwoVoiceDiarizationState =>
         {} as never,
         {} as never,
         {} as never,
-        {} as never,
-        {} as never,
-        {} as never,
     );
+
+const makeVoiceBench = (therapistSeeder: unknown, voiceReferenceLoader: unknown): TherapistVoiceBench =>
+    new TherapistVoiceBench(therapistSeeder as any, voiceReferenceLoader as any, {} as never, {} as never);
 
 /** Stubs the whole capture path so a run reaches the report without fixtures. */
 const spyCaptureFixtures = (): (() => void) => {
@@ -123,8 +125,6 @@ describe('TwoVoiceDiarizationState.run', () => {
             } as any,
             lifecycle as any,
             { subscribe: jest.fn(() => () => {}) } as any,
-            { seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) } as any,
-            { load: jest.fn().mockResolvedValue({ vector: [] }) } as any,
             {
                 findOne: jest.fn(async () => {
                     callOrder.push('find');
@@ -136,13 +136,16 @@ describe('TwoVoiceDiarizationState.run', () => {
                 }),
                 findTranscription: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
-                        new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
+                        new SpeechTurn('turn-1', 0, 1000, 'hello', 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL, 1)),
                     ],
                 }),
             } as any,
             {} as never,
-            {} as never,
-            {} as never,);
+            makeVoiceBench(
+                { seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) },
+                { load: jest.fn().mockResolvedValue({ vector: [] }) },
+            ),
+        );
         const installSpy = jest
             .spyOn(SecureRecorder, 'installSyntheticMicrophone')
             .mockImplementation(async () => {
@@ -203,8 +206,6 @@ describe('TwoVoiceDiarizationState.run', () => {
             } as any,
             { waitUntilIdle: jest.fn(async () => {}) } as any,
             { subscribe: jest.fn(() => () => {}) } as any,
-            { seedFromRecording } as any,
-            { load: jest.fn().mockResolvedValue({ vector: [] }) } as any,
             {
                 findOne: jest.fn(async () => ({
                     getUuid: () => 'encounter-1',
@@ -212,13 +213,13 @@ describe('TwoVoiceDiarizationState.run', () => {
                 })),
                 findTranscription: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
-                        new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
+                        new SpeechTurn('turn-1', 0, 1000, 'hello', 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL, 1)),
                     ],
                 }),
             } as any,
             {} as never,
-            {} as never,
-            {} as never,);
+            makeVoiceBench({ seedFromRecording }, { load: jest.fn().mockResolvedValue({ vector: [] }) }),
+        );
         const installSpy = jest.spyOn(SecureRecorder, 'installSyntheticMicrophone').mockImplementation(async (path) => {
             replayedFrom.push(path);
         });
@@ -267,8 +268,6 @@ describe('TwoVoiceDiarizationState.run', () => {
             { start: jest.fn(async () => 'encounter-1'), stop: jest.fn(async () => {}) } as any,
             { waitUntilIdle: jest.fn(async () => {}) } as any,
             { subscribe: jest.fn(() => () => {}) } as any,
-            { seedFromRecording } as any,
-            { load } as any,
             {
                 findOne: jest.fn(async () => ({
                     getUuid: () => 'encounter-1',
@@ -276,13 +275,13 @@ describe('TwoVoiceDiarizationState.run', () => {
                 })),
                 findTranscription: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
-                        new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
+                        new SpeechTurn('turn-1', 0, 1000, 'hello', 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL, 1)),
                     ],
                 }),
             } as any,
             {} as never,
-            {} as never,
-            {} as never,);
+            makeVoiceBench({ seedFromRecording }, { load }),
+        );
         const restoreSpies = spyCaptureFixtures();
 
         try {
@@ -306,12 +305,10 @@ describe('TwoVoiceDiarizationState.run', () => {
             {} as never,
             {} as never,
             { subscribe: jest.fn(() => () => {}) } as any,
-            { seedFromRecording: jest.fn() } as any,
-            { load: jest.fn().mockResolvedValue(null) } as any,
             {} as never,
             {} as never,
-            {} as never,
-            {} as never,);
+            makeVoiceBench({ seedFromRecording: jest.fn() }, { load: jest.fn().mockResolvedValue(null) }),
+        );
 
         await expect(
             state.run('/captures/session.wav', '/captures/enrollment-close.wav', null, false),
@@ -324,8 +321,6 @@ describe('TwoVoiceDiarizationState.run', () => {
             { start: jest.fn(async () => 'encounter-1'), stop: jest.fn(async () => {}) } as any,
             { waitUntilIdle: jest.fn(async () => {}) } as any,
             { subscribe: jest.fn(() => () => {}) } as any,
-            { seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) } as any,
-            { load: jest.fn() } as any,
             {
                 findOne: jest.fn(async () => ({
                     getUuid: () => 'encounter-1',
@@ -333,13 +328,13 @@ describe('TwoVoiceDiarizationState.run', () => {
                 })),
                 findTranscription: jest.fn().mockResolvedValue({
                     getSpeechTurns: () => [
-                        new SpeechTurn('turn-1', 0, 1000, 'hello', SpeechTurn.THERAPIST_SPEAKER_LABEL, 0.9, null, 1, 0),
+                        new SpeechTurn('turn-1', 0, 1000, 'hello', 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL, 1)),
                     ],
                 }),
             } as any,
             {} as never,
-            {} as never,
-            {} as never,);
+            makeVoiceBench({ seedFromRecording: jest.fn().mockResolvedValue({ getUuid: () => 'therapist-1' }) }, { load: jest.fn() }),
+        );
         const openSpy = jest
             .spyOn(ScenarioRunDirectory.prototype, 'open')
             .mockResolvedValue('/runs/diarization-2voices-1');
@@ -370,11 +365,8 @@ describe('TwoVoiceDiarizationState.purgeBenchEncounters', () => {
             {} as never,
             {} as never,
             {} as never,
-            {} as never,
-            {} as never,
             { findOne } as any,
             encounterPurge as any,
-            {} as never,
             {} as never,
         );
 
@@ -439,12 +431,12 @@ describe('TwoVoiceAttributionSummary', () => {
     });
 });
 
-describe('TwoVoiceDiarizationState.scoreSimilarityMatrix', () => {
+describe('TherapistVoiceBench.scoreSimilarityMatrix', () => {
     const THERAPIST = VoiceLabel.THERAPIST;
     const PATIENT = VoiceLabel.PATIENT;
 
     it('groups one cell per actual-voice/profile pair with the similarity distribution', () => {
-        const cells = TwoVoiceDiarizationState.scoreSimilarityMatrix([
+        const cells = TherapistVoiceBench.scoreSimilarityMatrix([
             new SpeakerLineSimilarity(THERAPIST, THERAPIST, 0.6),
             new SpeakerLineSimilarity(THERAPIST, THERAPIST, 0.7),
             new SpeakerLineSimilarity(THERAPIST, PATIENT, 0.1),
@@ -461,7 +453,7 @@ describe('TwoVoiceDiarizationState.scoreSimilarityMatrix', () => {
     });
 
     it('keeps an unknown voice as its own cell', () => {
-        const cells = TwoVoiceDiarizationState.scoreSimilarityMatrix([
+        const cells = TherapistVoiceBench.scoreSimilarityMatrix([
             new SpeakerLineSimilarity('stranger', THERAPIST, 0.3),
         ]);
 
@@ -471,7 +463,7 @@ describe('TwoVoiceDiarizationState.scoreSimilarityMatrix', () => {
     });
 
     it('returns no cell when no similarity was scored', () => {
-        expect(TwoVoiceDiarizationState.scoreSimilarityMatrix([])).toHaveLength(0);
+        expect(TherapistVoiceBench.scoreSimilarityMatrix([])).toHaveLength(0);
     });
 });
 

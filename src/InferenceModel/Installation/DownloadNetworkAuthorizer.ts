@@ -4,13 +4,10 @@ import { ExpoNetworkStateReader } from './ExpoNetworkStateReader';
 import { ConnectionKind, type NetworkStateReader } from './NetworkStateReader';
 
 /**
- * DownloadNetworkAuthorizer - the one decision every model download passes: an
- * unmetered connection downloads at once, cellular waits for the explicit
- * in-session consent and offline never downloads. It refuses before the
- * download queue is touched, so a refused download leaves no pending entry
- * behind - onboarding, boot, home and reinstalls all share this single
- * policy, and onDownloadAllowed signals when wifi is back so a waiting
- * download starts again without polling.
+ * DownloadNetworkAuthorizer - the one decision every model download passes:
+ * unmetered downloads at once, cellular waits for the in-session consent,
+ * offline never downloads. It refuses before the download queue is touched, so
+ * a refusal leaves no pending entry; onDownloadAllowed signals wifi is back.
  */
 export class DownloadNetworkAuthorizer {
     private isCellularApproved = false;

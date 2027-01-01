@@ -18,6 +18,7 @@ import {
 import { ActivityStatus } from '@/Entity';
 import { ActivityBarState } from '@/ViewModel/Activity/ActivityBarState';
 import { AppStartup } from '@/ViewModel/Start/AppStartup';
+import { VaultKeyCollection } from '@/ViewModel/Start/Value/VaultKeyCollection';
 import { AbstractStepState } from './AbstractStepState';
 import type { PendingPasswordProvider } from './PendingPasswordProvider';
 import type { PendingTherapistProvider } from './PendingTherapistProvider';
@@ -32,9 +33,7 @@ export class RecoveryKitStepState extends AbstractStepState {
     public constructor(
         logger: AppLogger,
         private readonly recoveryKit: RecoveryKitExporter,
-        private readonly keyfile: DatabaseKeyfileStore,
-        private readonly keyEncryption: DatabaseKeyCipher,
-        private readonly biometricKeyVault: BiometricKeyVault,
+        private readonly vaultKeys: VaultKeyCollection,
         private readonly globalActivityStatus: ActivityBarState,
         private readonly localization: Localization,
         private readonly appStartup: AppStartup,
@@ -140,19 +139,19 @@ export class RecoveryKitStepState extends AbstractStepState {
     /** Wraps the dbKey under a fresh hardware-gated key after the biometric prompt and adds
      * the slot to the keyfile content; a failure deletes the orphaned hardware key. */
     private async enrollBiometry(content: DatabaseKeyfileContent, dbKey: string): Promise<DatabaseKeyfileContent> {
-        const alias = this.keyEncryption.createBiometryAlias();
-        await this.biometricKeyVault.createWrappingKey(alias);
+        const alias = this.vaultKeys.encryption.createBiometryAlias();
+        await this.vaultKeys.biometricVault.createWrappingKey(alias);
         try {
             const ll = this.localization.getLL();
-            const encrypted = await this.biometricKeyVault.wrap(
+            const encrypted = await this.vaultKeys.biometricVault.wrap(
                 alias,
                 dbKey,
                 ll.unlockVault.biometryTitle(),
                 ll.unlockVault.biometryCancel(),
             );
-            return this.keyEncryption.withBiometrySlot(content, alias, encrypted);
+            return this.vaultKeys.encryption.withBiometrySlot(content, alias, encrypted);
         } catch (error: unknown) {
-            await this.biometricKeyVault.delete(alias);
+            await this.vaultKeys.biometricVault.delete(alias);
             throw error;
         }
     }
@@ -197,7 +196,7 @@ export class RecoveryKitStepState extends AbstractStepState {
         let content: DatabaseKeyfileContent;
         try {
             dbKey = Database.getDatabaseKey();
-            content = this.keyEncryption.create({
+            content = this.vaultKeys.encryption.create({
                 dbKey,
                 password,
                 recoveryCode: this.recoveryCode$.get(),
@@ -230,7 +229,7 @@ export class RecoveryKitStepState extends AbstractStepState {
     // ast-grep-ignore: boolean-method-prefix — a command reporting whether the keyfile was written, not a predicate
     private async writeKeyfile(content: DatabaseKeyfileContent): Promise<boolean> {
         try {
-            await this.keyfile.write(content);
+            await this.vaultKeys.keyfile.write(content);
             return true;
         } catch (error: unknown) {
             this.logger.error('[RecoveryKitStepState] keyfile write failed', {
@@ -245,22 +244,18 @@ export class RecoveryKitStepState extends AbstractStepState {
 // DI registration for recovery substate
 Container.register(RecoveryKitStepState, () => {
     const logger = Container.get(AppLogger);
-    const recoveryKit = Container.get(RecoveryKitExporter);
-    const keyfile = Container.get(DatabaseKeyfileStore);
-    const keyEncryption = Container.get(DatabaseKeyCipher);
-    const biometricKeyVault = Container.get(BiometricKeyVault);
-    const globalActivityStatus = Container.get(ActivityBarState);
-    const localization = Container.get(Localization);
-    const appStartup = Container.get(AppStartup);
+    const vaultKeys = new VaultKeyCollection(
+        Container.get(DatabaseKeyfileStore),
+        Container.get(DatabaseKeyCipher),
+        Container.get(BiometricKeyVault),
+    );
 
     return new RecoveryKitStepState(
         logger,
-        recoveryKit,
-        keyfile,
-        keyEncryption,
-        biometricKeyVault,
-        globalActivityStatus,
-        localization,
-        appStartup,
+        Container.get(RecoveryKitExporter),
+        vaultKeys,
+        Container.get(ActivityBarState),
+        Container.get(Localization),
+        Container.get(AppStartup),
     );
 });

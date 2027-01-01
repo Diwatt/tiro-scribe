@@ -1,12 +1,9 @@
 import { ThermalStatusLevel } from './ThermalStatusLevel';
 
 /**
- * Thermal status value read by the module: the level, and a usable headroom
- * on every platform. headroom is normalized 0 = cool to 1.0 = the SEVERE
- * threshold. On Android it is the measured PowerManager value
- * (isHeadroomMeasured = true); on iOS the platform exposes no headroom API,
- * so it is estimated from the level through HEADROOM_BY_LEVEL and
- * isHeadroomMeasured is false - never confuse the two downstream.
+ * Thermal status read by the module: the level and a usable headroom, normalized 0 = cool to
+ * 1.0 = the SEVERE threshold. Measured by PowerManager on Android; estimated from the level on
+ * iOS, where isHeadroomMeasured is false - never confuse the two downstream.
  */
 export class ThermalStatus {
     private static readonly HEADROOM_BY_LEVEL: ReadonlyMap<ThermalStatusLevel, number> = new Map([

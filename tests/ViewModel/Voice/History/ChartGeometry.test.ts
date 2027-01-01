@@ -1,5 +1,7 @@
 import { ProsodyMeasureKind } from '@/Pipeline';
+import { HabitBandView } from '@/ViewModel/Voice/History/Value/HabitBandView';
 import { MeasureView } from '@/ViewModel/Voice/History/Value/MeasureView';
+import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
 import { PointView } from '@/ViewModel/Voice/History/Value/PointView';
 import { ChartGeometry } from '@/ViewModel/Voice/History/Value/ChartGeometry';
 
@@ -9,8 +11,7 @@ const pointOf = (value: number | null, isExcluded = false): PointView =>
         '2 Sept.',
         value,
         value === null ? '—' : `${value}`,
-        false,
-        isExcluded,
+        isExcluded ? PointTone.Excluded : PointTone.Usual,
         isExcluded ? 'Trop de bruit de fond' : null,
         false,
     );
@@ -19,12 +20,9 @@ const measureOf = (pointValues: readonly (number | null)[], habitLow: number | n
     new MeasureView(
         ProsodyMeasureKind.MedianPitch,
         'Hauteur médiane',
-        'Hz',
+        'La hauteur de sa voix.',
         pointValues.map((value) => pointOf(value)),
-        habitLow,
-        habitHigh,
-        null,
-        '—',
+        new HabitBandView(habitLow, habitHigh, null, 'comme d’habitude'),
         '',
         '',
     );
@@ -54,6 +52,15 @@ describe('ChartGeometry', () => {
         expect(geometry.getX(1, 2, 300)).toBe(300 - ChartGeometry.PADDING);
     });
 
+    it('takes a smaller padding for the small curves', () => {
+        const geometry = ChartGeometry.of(measureOf([154, 186], null, null));
+
+        expect(geometry.getX(0, 2, 104, 5)).toBe(5);
+        expect(geometry.getX(1, 2, 104, 5)).toBe(99);
+        expect(geometry.getY(geometry.max, 34, 5)).toBe(5);
+        expect(geometry.getY(geometry.min, 34, 5)).toBe(29);
+    });
+
     it('maps the scale bounds to the padded vertical frame', () => {
         const geometry = ChartGeometry.of(measureOf([154, 186], null, null));
         const top = geometry.getY(geometry.max, 150);
@@ -69,12 +76,9 @@ describe('ChartGeometry', () => {
             new MeasureView(
                 ProsodyMeasureKind.MedianPitch,
                 'Hauteur médiane',
-                'Hz',
-                [new PointView('enc-1', '2 Sept.', 154, '154 Hz', false, false, null, false)],
-                140,
-                170,
-                null,
-                '154 Hz',
+                'La hauteur de sa voix.',
+                [new PointView('enc-1', '2 Sept.', 154, '154 Hz', PointTone.Usual, null, false)],
+                new HabitBandView(140, 170, null, 'comme d’habitude'),
                 '',
                 '',
             ),

@@ -19,7 +19,6 @@ import { KitRecoveryState } from '@/ViewModel/Start/KitRecovery/KitRecoveryState
 import { PasswordStrengthFormatter } from '@/ViewModel/Start/PasswordStrengthFormatter';
 import { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryState';
 
-jest.mock('@legendapp/state', () => jest.requireActual('../../../stubs/LegendAppStateStub'));
 
 jest.mock('@/Core/Container', () => ({
     Container: { register: jest.fn(), get: jest.fn() },

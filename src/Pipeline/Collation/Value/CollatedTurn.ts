@@ -1,24 +1,19 @@
-import type { VariantReading } from './VariantReading';
 import type { CollatedWord } from './CollatedWord';
+import type { ReferenceTurn } from './ReferenceTurn';
 import type { TrackSignal } from './TrackSignal';
 import { TurnAgreement } from './TurnAgreement';
+import type { VariantReading } from './VariantReading';
 
 /**
- * CollatedTurn - one reference turn carrying the tracks' signal: the text is the
- * reference's and is never rewritten, the diarization fields come through
- * unchanged, and each track adds dated words, coverage, confidence and the
- * bounded divergence the arbitration reads.
+ * CollatedTurn - one reference turn carrying the tracks' signal: the reference
+ * and its diarization fields come through unchanged, and each track adds dated
+ * words, coverage, confidence and the bounded divergence the arbitration reads.
  */
 export class CollatedTurn {
     public constructor(
-        public readonly id: string,
-        public readonly startMs: number,
-        public readonly endMs: number,
-        public readonly text: string,
+        public readonly reference: ReferenceTurn,
         public readonly words: readonly CollatedWord[],
         public readonly variantReadings: readonly VariantReading[],
-        public readonly speakerLabel: string,
-        public readonly speakerConfidence: number | null,
         public readonly signals: readonly TrackSignal[],
     ) {}
 

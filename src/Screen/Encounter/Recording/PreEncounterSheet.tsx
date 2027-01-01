@@ -7,6 +7,7 @@ import { useLocalization } from '@/Localization';
 import { Metric } from '@/theme/Metric';
 import { PaperInk } from '@/theme/PaperInk';
 import { TypeScale } from '@/theme/TypeScale';
+import type { PatientSelectorView } from '@/ViewModel/Encounter/Recording/Value/PatientSelectorView';
 import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { PreEncounterPatientSelector } from './PreEncounterPatientSelector';
 import { PreEncounterStartForm } from './PreEncounterStartForm';
@@ -17,9 +18,7 @@ interface Props {
     patient?: PatientRowView;
     lastSummary?: string;
     checks: readonly string[];
-    isSelectorOpen?: boolean;
-    patients?: readonly PatientRowView[];
-    query?: string;
+    selector: PatientSelectorView;
     isDoNotDisturb?: boolean;
     onModeChange?: (isManual: boolean) => void;
     onChangePatient?: () => void;
@@ -35,7 +34,6 @@ interface Props {
 export function PreEncounterSheet(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
     const insets = useSafeAreaInsets();
-    const isSelectorOpen = props.isSelectorOpen ?? false;
 
     return (
         <View style={STYLES.backdrop}>
@@ -55,10 +53,10 @@ export function PreEncounterSheet(props: Props): React.JSX.Element {
                         <Text style={[TypeScale.TITLE, STYLES.title]}>{LL.preEncounter.title()}</Text>
                         <RoundIconButton icon={X} label={LL.shell.close()} onPress={props.onClose} />
                     </View>
-                    {isSelectorOpen ? (
+                    {props.selector.isOpen ? (
                         <PreEncounterPatientSelector
-                            patients={props.patients ?? []}
-                            query={props.query}
+                            patients={props.selector.patients}
+                            query={props.selector.query}
                             onQueryChange={props.onQueryChange}
                             onSelectPatient={props.onSelectPatient}
                             onClose={props.onCloseSelector}

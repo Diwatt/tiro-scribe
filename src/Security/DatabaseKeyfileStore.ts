@@ -68,10 +68,8 @@ export class DatabaseKeyfileStore {
         return this.parse(raw);
     }
 
-    /** Atomic persistence: the content lands through a rename with explicit
-     * overwrite, so a kill mid-write can never leave a half-written JSON at the
-     * keyfile path (cf. docs/AUTH_GATED_BOOT.md — a torn keyfile would brick
-     * the next boot). */
+    /** Atomic persistence: content lands through a rename with explicit overwrite, so a kill
+     * mid-write can never leave a torn keyfile that would brick the next boot. */
     public async write(content: DatabaseKeyfileContent): Promise<void> {
         const target = DatabaseKeyfileStore.getFile();
         // the new file-system API does not create parents on write: the SQLite

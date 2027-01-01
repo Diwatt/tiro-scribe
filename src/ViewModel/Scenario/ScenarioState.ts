@@ -14,6 +14,8 @@ import {
     type TherapistSample,
 } from '@/Scenario';
 import { ScenarioPresenter } from '@/ViewModel/Scenario/ScenarioPresenter';
+import { PackSnapshot } from '@/ViewModel/Scenario/Value/PackSnapshot';
+import { PackStorage } from '@/ViewModel/Scenario/Value/PackStorage';
 import type { ScenarioPackView } from '@/ViewModel/Scenario/Value/ScenarioPackView';
 import type { ScenarioProgressView } from '@/ViewModel/Scenario/Value/ScenarioProgressView';
 import { ScenarioRunPhase } from '@/ViewModel/Scenario/Value/ScenarioRunPhase';
@@ -42,13 +44,10 @@ export class ScenarioState {
     private lastGuestId: string | null = null;
 
     public constructor(
-        private readonly packReader: PackReader,
-        private readonly packLocation: PackLocation,
-        private readonly journal: IngestJournal,
+        private readonly storage: PackStorage,
         private readonly ingestor: Ingestor,
         private readonly therapistEnroller: TherapistEnroller,
         private readonly presenter: ScenarioPresenter,
-        private readonly runEraser: RunEraser,
         private readonly logger: AppLogger,
     ) {
         this.view$ = this.loadState.load$;
@@ -79,7 +78,7 @@ export class ScenarioState {
             return;
         }
         try {
-            await this.runEraser.erase();
+            await this.storage.runEraser.erase();
             this.logger.info('[ScenarioState] scenario data reset');
         } catch (error: unknown) {
             this.failureMessage = ErrorMessage.describe(error);
@@ -100,13 +99,13 @@ export class ScenarioState {
         this.progress = null;
         this.loadState.showLoading();
         try {
-            this.pack = await this.packReader.read();
+            this.pack = await this.storage.reader.read();
             if (this.pack === null) {
                 this.publishView();
 
                 return;
             }
-            this.ingestedSessionIds = await this.journal.read();
+            this.ingestedSessionIds = await this.storage.journal.getSessionIds();
             this.logger.debug('[ScenarioState] pack loaded', {
                 packId: this.pack.packId,
                 nbGuests: this.pack.guests.length,
@@ -154,7 +153,7 @@ export class ScenarioState {
                 guestId === null
                     ? await this.ingestor.ingestAll(pack, onProgress)
                     : await this.ingestor.ingestGuest(pack, guestId, onProgress);
-            this.ingestedSessionIds = await this.journal.read();
+            this.ingestedSessionIds = await this.storage.journal.getSessionIds();
             this.progress = null;
             this.phase = result.isPaused ? ScenarioRunPhase.Paused : ScenarioRunPhase.Done;
             this.logger.debug('[ScenarioState] ingestion ended', {
@@ -207,20 +206,22 @@ export class ScenarioState {
     }
 
     private getView(): ScenarioPackView {
-        const directory = this.packLocation.getDirectoryPath();
+        const directory = this.storage.location.getDirectoryPath();
         if (this.pack === null) {
             return this.presenter.getMissingPackView(directory, this.failureMessage);
         }
 
         return this.presenter.getPackView(
             directory,
-            this.pack,
-            this.ingestedSessionIds,
-            this.isTherapistEnrolled,
-            this.isTherapistEnrolling,
-            this.phase,
-            this.progress,
-            this.failureMessage,
+            new PackSnapshot(
+                this.pack,
+                this.ingestedSessionIds,
+                this.isTherapistEnrolled,
+                this.isTherapistEnrolling,
+                this.phase,
+                this.progress,
+                this.failureMessage,
+            ),
         );
     }
 
@@ -233,13 +234,15 @@ Container.register(
     ScenarioState,
     () =>
         new ScenarioState(
-            Container.get(PackReader),
-            Container.get(PackLocation),
-            Container.get(IngestJournal),
+            new PackStorage(
+                Container.get(PackReader),
+                Container.get(PackLocation),
+                Container.get(IngestJournal),
+                Container.get(RunEraser),
+            ),
             Container.get(Ingestor),
             Container.get(TherapistEnroller),
             Container.get(ScenarioPresenter),
-            Container.get(RunEraser),
             Container.get(AppLogger),
         ),
 );

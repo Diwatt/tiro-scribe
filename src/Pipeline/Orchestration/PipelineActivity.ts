@@ -8,13 +8,9 @@ import { ActivityPhase, PipelineActivityReading } from './Value/PipelineActivity
 
 /**
  * PipelineActivity - the read-only publication of what the pipeline is doing,
- * for the dev tooling: the worker, the throttle and the retry set the values
- * already in their hands at the point they arise, and whoever observes reads
- * getReading() or subscribes. Publishing is assignment on a fresh copy only
- * - the class owns one consistency rule: a phase other than Waiting is never
- * published with a wait attached, so a resolved wait disappears with the
- * resume it belonged to. Plain subscribe/getReading on purpose: the
- * observable adaptation is dev-console wiring, not pipeline plumbing.
+ * for the dev tooling. Publishing is assignment on a fresh copy only; its
+ * consistency rule: a phase other than Waiting is never published with a wait
+ * attached, so a resolved wait disappears with the resume it belonged to.
  */
 export class PipelineActivity {
     private reading: PipelineActivityReading = PipelineActivityReading.initial();
@@ -34,32 +30,32 @@ export class PipelineActivity {
     }
 
     public setCurrentStepJob(job: ActivityStepJob | null): void {
-        this.publish(this.reading.clone().setCurrentStepJob(job));
+        this.publish(this.reading.withCurrentStepJob(job));
     }
 
     public setLastJob(lastJob: FinishedStepJob | null): void {
-        this.publish(this.reading.clone().setLastJob(lastJob));
+        this.publish(this.reading.withLastJob(lastJob));
     }
 
     public setLastDeviceState(state: DeviceState | null): void {
-        this.publish(this.reading.clone().setLastDeviceState(state));
+        this.publish(this.reading.withLastDeviceState(state));
     }
 
     public setNbProcessables(nbProcessables: number): void {
-        this.publish(this.reading.clone().setNbProcessables(nbProcessables));
+        this.publish(this.reading.withNbProcessables(nbProcessables));
     }
 
     public setPace(pace: Pace | null): void {
-        this.publish(this.reading.clone().setPace(pace));
+        this.publish(this.reading.withPace(pace));
     }
 
     public setPhase(phase: ActivityPhase): void {
-        const next = this.reading.clone();
-        this.publish(phase === ActivityPhase.Waiting ? next.setPhase(phase) : next.setPhase(phase).setWait(null));
+        const next = this.reading.withPhase(phase);
+        this.publish(phase === ActivityPhase.Waiting ? next : next.withWait(null));
     }
 
     public setWait(wait: ActivityWait | null): void {
-        this.publish(this.reading.clone().setWait(wait));
+        this.publish(this.reading.withWait(wait));
     }
 
     private publish(next: PipelineActivityReading): void {

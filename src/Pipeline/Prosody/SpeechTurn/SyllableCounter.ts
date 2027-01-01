@@ -4,9 +4,7 @@ import { Statistics } from '@/Math';
 /**
  * SyllableCounter - language-independent syllable count on one turn's frame
  * levels relative to full scale and CREPE voicing (de Jong & Wempe): light
- * 3-frame smoothing, adaptive p99 - 25 dB threshold, local peaks that are
- * voiced, fall at least 2 dB after the previous accepted peak and stay 80 ms apart.
- * The levels are dBFS (decibels relative to full scale).
+ * 3-frame smoothing, then local peaks that are voiced, dip and stay spaced.
  */
 export class SyllableCounter {
     public static readonly SMOOTHING_WINDOW = 3;

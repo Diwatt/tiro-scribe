@@ -9,6 +9,8 @@
 import { Container } from '@/Core/Container';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { PitchConfig, PitchEstimate } from '@/InferenceModel/Pitch';
 import type { Pitch } from '@/InferenceModel/Pitch';
 import { TiroDsp } from 'tiro-dsp';
@@ -101,7 +103,7 @@ const toneOf = (nbSamples: number): Float32Array => {
 };
 
 const turnOf = (text: string, durationMs: number): SpeechTurn =>
-    new SpeechTurn('turn-1', 0, durationMs, text, 'patient', 0.9, 'fr', 0.8, 0);
+    new SpeechTurn('turn-1', 0, durationMs, text, 0.9, new SpeakerAttribution('patient', 0.8), new AsrOrigin('fr', 0));
 
 describe('SpeechTurnProsodyAnalyzer', () => {
     const analyzer = (): SpeechTurnProsodyAnalyzer => {

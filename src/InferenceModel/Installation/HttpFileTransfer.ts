@@ -4,14 +4,10 @@ import { FileEraser } from '@/Core/FileEraser';
 import { ErrorMessage, InferenceModelDownloaderException } from '@/Exception';
 
 /**
- * HttpFileTransfer – Downloads a file over HTTP into a `.part` file, resuming
- * from the bytes already on disk (`Range: bytes=N-`); the caller verifies the
- * part (ChecksumVerifier) and then promotes it to its final destination, so a
- * corrupted part is discarded and never promoted. The transfer rides Expo's
- * background download task on iOS, so a suspended app keeps downloading. A
- * server that ignores the Range sends the whole file again (200): the chunk
- * then replaces the part cleanly, and a `416` discards the part and restarts
- * from zero. Everything streams in bounded chunks - no whole-file buffer.
+ * HttpFileTransfer – downloads a file over HTTP into a `.part` file, resuming
+ * from the bytes already on disk (`Range: bytes=N-`). The caller verifies the
+ * part (ChecksumVerifier) before promoting it; a 200 replaces the part, a 416
+ * restarts from zero. Rides Expo's background download task on iOS, in chunks.
  */
 export class HttpFileTransfer {
     /** Copy buffer of the part append: bounded memory on 900 MB models. */

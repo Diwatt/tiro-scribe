@@ -16,15 +16,20 @@ import {
     EncounterComparabilityIssue,
     EncounterProsodyComparator,
     EncounterProsodyMeasurement,
+    EncounterTimeline,
     MeasureHabitComparator,
+    MeasureProvenance,
     MeasureTrendKind,
     PatientHabitHistoryLoader,
+    ProsodyAggregate,
     ProsodyMeasureGroup,
     ProsodyMeasureKind,
     ProsodyStep,
     ProsodyTrack,
+    ProsodyTrackSet,
     RecentMark,
     ShiftDirection,
+    TurnCoverage,
 } from '@/Pipeline';
 import type { EncounterProsodyReadingLoader } from '@/Pipeline/Prosody/Reading/EncounterProsodyReadingLoader';
 
@@ -54,22 +59,27 @@ const readingOf = (
     } = {},
 ): EncounterProsodyMeasurement =>
     new EncounterProsodyMeasurement(
-        new Map(Object.entries(values) as [ProsodyMeasureKind, number][]),
+        new ProsodyAggregate(new Map(Object.entries(values) as [ProsodyMeasureKind, number][]), null),
         [],
-        overrides.spokenMs ?? 300_000,
-        overrides.nbPatientTurns ?? 20,
-        overrides.nbVoicedPatientTurns ?? 20,
-        0,
+        new EncounterTimeline(600_000, overrides.spokenMs ?? 300_000),
+        new TurnCoverage(
+            overrides.nbPatientTurns ?? 20,
+            overrides.nbVoicedPatientTurns ?? 20,
+            0,
+            overrides.hasSufficientVoicedCoverage ?? true,
+        ),
+        new MeasureProvenance(
+            ProsodyStep.DSP_VERSION,
+            '1.0.0',
+            overrides.signalToNoiseDb === undefined ? 20 : overrides.signalToNoiseDb,
+            overrides.deviceModel ?? 'Pixel 10a',
+        ),
+        new ProsodyTrackSet(
+            new ProsodyTrack([200, 200], 180, 220),
+            new ProsodyTrack([120], 0, 140),
+            new ProsodyTrack([-25], -30, -20),
+        ),
         null,
-        overrides.hasSufficientVoicedCoverage ?? true,
-        ProsodyStep.DSP_VERSION,
-        '1.0.0',
-        new ProsodyTrack([200, 200], 180, 220),
-        new ProsodyTrack([120], 0, 140),
-        new ProsodyTrack([-25], -30, -20),
-        600_000,
-        overrides.signalToNoiseDb === undefined ? 20 : overrides.signalToNoiseDb,
-        overrides.deviceModel ?? 'Pixel 10a',
     );
 
 const makeAnalysis = (
@@ -184,8 +194,8 @@ describe('EncounterProsodyComparator', () => {
             expect(measure.recent).toEqual(new Array(5).fill(RecentMark.Missing));
             expect(measure.trend).toBeNull();
         }
-        expect(voice.pitch.hasBand()).toBe(false);
-        expect(voice.durationMinutes).toBe(10);
+        expect(voice.tracks.pitch.hasBand()).toBe(false);
+        expect(voice.session.durationMinutes).toBe(10);
     });
 
     it('carries the encounter signal-to-noise ratio and device into the report', async () => {
@@ -203,9 +213,9 @@ describe('EncounterProsodyComparator', () => {
 
         const voice = await comparator.compare(current);
 
-        expect(voice.signalToNoiseDb).toBe(18);
-        expect(voice.deviceModel).toBe('Pixel 10a');
-        expect(voice.habitDeviceModel).toBe('');
+        expect(voice.recording.signalToNoiseDb).toBe(18);
+        expect(voice.recording.deviceModel).toBe('Pixel 10a');
+        expect(voice.recording.habitDeviceModel).toBe('');
         expect(voice.comparabilityIssues).toEqual([]);
     });
 
@@ -232,8 +242,8 @@ describe('EncounterProsodyComparator', () => {
         const voice = await comparator.compare(current);
 
         expect(voice.status.nbComparableEncounters).toBe(0);
-        expect(voice.deviceModel).toBe('iPhone 16');
-        expect(voice.habitDeviceModel).toBe('Pixel 10a');
+        expect(voice.recording.deviceModel).toBe('iPhone 16');
+        expect(voice.recording.habitDeviceModel).toBe('Pixel 10a');
         expect(voice.comparabilityIssues).toContain(EncounterComparabilityIssue.OtherDevice);
     });
 
@@ -294,7 +304,7 @@ describe('EncounterProsodyComparator', () => {
         expect(pitch.recent).toEqual(new Array(5).fill(RecentMark.InRange));
         expect(pitch.isOutOfHabit()).toBe(true);
         expect(pitch.trend).toBeNull();
-        expect(voice.pitch.hasBand()).toBe(true);
+        expect(voice.tracks.pitch.hasBand()).toBe(true);
     });
 
     it('builds the robust habit from the ten anterior encounters and raises the joint shift', async () => {
@@ -353,11 +363,11 @@ describe('EncounterProsodyComparator', () => {
         expect(pace.habit?.high).toBeCloseTo(102.5 + 3.7 * 1.4826 * 12.5, 6);
         expect(pace.trend?.kind).toBe(MeasureTrendKind.Above);
         expect(pace.trend?.nbEncounters).toBe(2);
-        expect(voice.talkTimePercent).toBe(50);
-        expect(voice.pitch.hasBand()).toBe(true);
-        expect(voice.pitch.bandLows).toHaveLength(2);
-        expect(voice.pitch.bandLows[0]).toBeCloseTo(145 - 3.7 * 1.4826 * 25, 6);
-        expect(voice.pitch.bandHighs[0]).toBeCloseTo(145 + 3.7 * 1.4826 * 25, 6);
+        expect(voice.session.talkTimePercent).toBe(50);
+        expect(voice.tracks.pitch.hasBand()).toBe(true);
+        expect(voice.tracks.pitch.bandLows).toHaveLength(2);
+        expect(voice.tracks.pitch.bandLows[0]).toBeCloseTo(145 - 3.7 * 1.4826 * 25, 6);
+        expect(voice.tracks.pitch.bandHighs[0]).toBeCloseTo(145 + 3.7 * 1.4826 * 25, 6);
     });
 
     it('ignores a non-comparable encounter when counting the habit', async () => {
@@ -462,7 +472,7 @@ describe('EncounterProsodyComparator', () => {
             ProsodyMeasureKind.MedianPitch,
             ProsodyMeasureKind.PitchVariability,
         ]);
-        expect(voice.talkTimePercent).toBe(63);
+        expect(voice.session.talkTimePercent).toBe(63);
     });
 
     it('does not flag a single out-of-band encounter as persistent', async () => {

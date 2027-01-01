@@ -20,12 +20,9 @@ import { PcmBatch } from './PcmBatch';
 import { ErrorMessage } from '@/Exception';
 
 /**
- * SpeechTrackWriter - the native speech track of the live capture (J3.2 tranche B2):
- * it batches the PCM the pump hands it into 250 ms lots, feeds the OS engine,
- * injects silence on a capture gap and persists every finalized statement. The
- * gate is decided once, at the start: iOS SpeechTranscriber (complete), Android
- * 34+ SODA (partial), nothing elsewhere - a silent no-op that writes no track.
- * The OS engine runs outside ModelCache: it is never counted in freeExcept and
+ * SpeechTrackWriter - the native speech track of the live capture: it batches the
+ * PCM into 250 ms lots, feeds the OS engine, injects silence on a capture gap and
+ * persists every finalized statement. The OS engine runs outside ModelCache and
  * never stacks with Whisper or Gemma.
  */
 export class SpeechTrackWriter {

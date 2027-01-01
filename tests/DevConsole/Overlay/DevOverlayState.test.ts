@@ -14,6 +14,8 @@ import {
     DeviceMemory,
     DeviceState,
     PipelineActivity,
+    ThermalReading,
+    PowerReading,
     ThermalStatus,
     WaitReason,
     Pace,
@@ -65,7 +67,12 @@ describe('DevOverlayState', () => {
 
         activity.setPhase(ActivityPhase.Processing);
         activity.setLastDeviceState(
-            new DeviceState(ThermalStatus.Nominal, 0.2, false, false, true, false, 0.87, new DeviceMemory(1_000_000_000, 8_000_000_000, false, false)),
+            new DeviceState(
+                new ThermalReading(ThermalStatus.Nominal, 0.2, false),
+                new PowerReading(true, false, 0.87),
+                false,
+                new DeviceMemory(1_000_000_000, 8_000_000_000, false, false),
+            ),
         );
         activity.setCurrentStepJob(new ActivityStepJob('enc-1', StepKey.Asr, 2, 1_000));
         activity.setPace(Pace.Normal);
@@ -82,9 +89,9 @@ describe('DevOverlayState', () => {
         await pumpMicrotasks();
 
         const reading = state.overlay$.get();
-        expect(reading.device.batteryLevel).toBe(0.72);
-        expect(reading.device.isCharging).toBe(true);
-        expect(reading.device.thermalStatus).toBe(ThermalStatus.Light);
+        expect(reading.device.live.batteryLevel).toBe(0.72);
+        expect(reading.device.live.isCharging).toBe(true);
+        expect(reading.device.live.thermalStatus).toBe(ThermalStatus.Light);
         expect(reading.activity.phase).toBe(ActivityPhase.Idle);
     });
 

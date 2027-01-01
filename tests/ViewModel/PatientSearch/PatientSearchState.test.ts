@@ -13,23 +13,30 @@ import { RoutePath } from '@/Navigation';
 import { Encounter, NamedPatient, Patient } from '@/Entity';
 import { Localization } from '@/Localization';
 import {
+    ChunkProvenance,
     EncounterThemePresence,
     EvolutionSearchResult,
     type EmbeddingIndexPreparer,
+    PassageScore,
     PatientIndexPreparation,
+    PatientSearchRequest,
+    PatientSearchResult,
     type TranscriptSearch,
     TranscriptSearchHit,
-    TranscriptSearchRequest,
     TranscriptSearchResult,
 } from '@/Retrieval';
 import type { EncounterRepository, PatientRepository } from '@/Repository';
 import { PatientSearchLoader } from '@/ViewModel/PatientSearch/PatientSearchLoader';
 import { PatientSearchPresenter } from '@/ViewModel/PatientSearch/PatientSearchPresenter';
 import { PatientSearchState } from '@/ViewModel/PatientSearch/PatientSearchState';
+import { SearchCollection } from '@/ViewModel/PatientSearch/Value/SearchCollection';
+import { SearchPreparation } from '@/ViewModel/PatientSearch/SearchPreparation';
+import { SearchQueue } from '@/ViewModel/PatientSearch/SearchQueue';
 import { DateFormatter } from '@/ViewModel/PatientSearch/DateFormatter';
 import { EvolutionFormatter } from '@/ViewModel/PatientSearch/EvolutionFormatter';
 import { NoticeFormatter } from '@/ViewModel/PatientSearch/NoticeFormatter';
 import { PassageFormatter } from '@/ViewModel/PatientSearch/PassageFormatter';
+import { PassageQuoteFormatter } from '@/ViewModel/PatientSearch/PassageQuoteFormatter';
 import type { StageState } from '@/ViewModel/PatientSearch/Synthesis/StageState';
 import { SourceView } from '@/ViewModel/PatientSearch/Synthesis/Value/SourceView';
 import type { ThemeFormatter } from '@/ViewModel/PatientSearch/ThemeFormatter';
@@ -56,7 +63,7 @@ const LL = localization.getLL();
 
 const dateFormatter = new DateFormatter(localization);
 const startFormatter = new StartFormatter(localization, dateFormatter, { getSection: () => null } as unknown as ThemeFormatter);
-const passageFormatter = new PassageFormatter(localization, dateFormatter);
+const passageFormatter = new PassageFormatter(localization, dateFormatter, new PassageQuoteFormatter());
 const evolutionFormatter = new EvolutionFormatter(localization, dateFormatter, passageFormatter);
 const noticeFormatter = new NoticeFormatter(localization);
 const presenter = new PatientSearchPresenter(
@@ -103,17 +110,36 @@ const ENCOUNTER_SINGLE = new Encounter({
 
 const hitOf = (options: { chunkId?: string; encounterId?: string; startMs?: number } = {}): TranscriptSearchHit =>
     new TranscriptSearchHit(
-        options.chunkId ?? 'chunk-1',
-        options.encounterId ?? 'enc-old',
+        new ChunkProvenance(
+            options.chunkId ?? 'chunk-1',
+            options.encounterId ?? 'enc-old',
+            options.startMs ?? 134_000,
+            (options.startMs ?? 134_000) + 5_000,
+        ),
         'patient-1',
-        options.startMs ?? 134_000,
-        (options.startMs ?? 134_000) + 5_000,
         'We met on Sunday, it was tense.',
         'patient',
-        true,
-        0.8,
-        0.03,
+        new PassageScore(true, 0.8, 0.03),
     );
+
+const searchResultOf = (
+    options: { hits?: TranscriptSearchHit[]; evolutionHits?: TranscriptSearchHit[] } = {},
+): PatientSearchResult => {
+    const hits = options.hits ?? [hitOf()];
+    const evolutionHits = options.evolutionHits ?? [hitOf({ encounterId: 'enc-old' })];
+
+    return new PatientSearchResult(
+        new TranscriptSearchResult(hits, 10, 2),
+        new EvolutionSearchResult(
+            [
+                new EncounterThemePresence('enc-old', true, evolutionHits),
+                new EncounterThemePresence('enc-new', true, []),
+            ],
+            2,
+            2,
+        ),
+    );
+};
 
 const makeState = (
     options: {
@@ -121,10 +147,8 @@ const makeState = (
         patients?: Patient[];
         preparation?: PatientIndexPreparation;
         prepareError?: Error;
-        topKResult?: TranscriptSearchResult;
-        evolutionResult?: EvolutionSearchResult;
-        topKError?: Error;
-        evolutionError?: Error;
+        searchResult?: PatientSearchResult;
+        searchError?: Error;
     } = {},
 ) => {
     const logger = makeLogger();
@@ -140,34 +164,9 @@ const makeState = (
     const encounterRepository = {
         findByPatient: jest.fn().mockResolvedValue(options.encounters ?? [ENCOUNTER_NEW, ENCOUNTER_OLD]),
     };
-    const searchTopK = jest
-        .fn()
-        .mockResolvedValue(options.topKResult ?? new TranscriptSearchResult([hitOf()], 10, 2));
-    const searchEvolution = jest
-        .fn()
-        .mockResolvedValue(
-            options.evolutionResult ??
-                new EvolutionSearchResult(
-                    [
-                        new EncounterThemePresence(
-                            'enc-old',
-                            true,
-                            0.8,
-                            true,
-                            hitOf({ encounterId: 'enc-old' }),
-                            1,
-                        ),
-                        new EncounterThemePresence('enc-new', true, 0.1, false, null, 0),
-                    ],
-                    2,
-                    2,
-                ),
-        );
-    if (options.topKError !== undefined) {
-        searchTopK.mockRejectedValue(options.topKError);
-    }
-    if (options.evolutionError !== undefined) {
-        searchEvolution.mockRejectedValue(options.evolutionError);
+    const searchPatient = jest.fn().mockResolvedValue(options.searchResult ?? searchResultOf());
+    if (options.searchError !== undefined) {
+        searchPatient.mockRejectedValue(options.searchError);
     }
     const prepare = jest
         .fn()
@@ -189,8 +188,11 @@ const makeState = (
     const state = new PatientSearchState(
         loader,
         presenter,
-        { searchTopK, searchEvolution } as unknown as TranscriptSearch,
-        indexPreparer as unknown as EmbeddingIndexPreparer,
+        new SearchCollection(
+            { searchPatient } as unknown as TranscriptSearch,
+            new SearchPreparation(indexPreparer as unknown as EmbeddingIndexPreparer),
+            new SearchQueue(),
+        ),
         appRouter as unknown as AppRouter,
         logger,
         synthesis as unknown as StageState,
@@ -201,8 +203,7 @@ const makeState = (
         synthesis,
         logger,
         encounterRepository,
-        searchTopK,
-        searchEvolution,
+        searchPatient,
         prepare,
         releaseModel,
         appRouter,
@@ -423,53 +424,68 @@ describe('PatientSearchState', () => {
     });
 
     describe('search', () => {
-        it('searches the whole subject and shows the passages first', async () => {
-            const { state, searchTopK, searchEvolution } = makeState();
+        it('searches the whole subject once and shows the passages first', async () => {
+            const { state, searchPatient } = makeState();
             await state.load('patient-1');
 
             await state.search('  sister  ');
 
-            const request = searchTopK.mock.calls[0][1] as TranscriptSearchRequest;
-            expect(searchTopK.mock.calls[0][0]).toBe('sister');
+            const request = searchPatient.mock.calls[0][1] as PatientSearchRequest;
+            expect(searchPatient).toHaveBeenCalledTimes(1);
+            expect(searchPatient.mock.calls[0][0]).toBe('sister');
+            expect(request).toBeInstanceOf(PatientSearchRequest);
             expect(request.patientId).toBe('patient-1');
-            expect(request.encounterIds).toBeNull();
-            expect(searchEvolution).toHaveBeenCalledWith('sister', expect.anything());
             expect(state.query$.get()).toBe('sister');
             expect(state.selectedTab$.get()).toBe(ResultTab.Passages);
             expect(resultsOf(state).passages.passages).toHaveLength(1);
             expect(resultsOf(state).evolution?.entries).toHaveLength(2);
         });
 
-        it('never reads as absent an encounter that holds a listed passage', async () => {
+        it('shows both tabs from the single search result', async () => {
             const { state } = makeState({
-                topKResult: new TranscriptSearchResult([hitOf({ encounterId: 'enc-new' })], 10, 2),
+                searchResult: new PatientSearchResult(
+                    new TranscriptSearchResult([hitOf({ encounterId: 'enc-new' })], 10, 2),
+                    new EvolutionSearchResult(
+                        [
+                            new EncounterThemePresence('enc-old', true, []),
+                            new EncounterThemePresence('enc-new', true, [
+                                hitOf({ encounterId: 'enc-new', chunkId: 'chunk-new' }),
+                            ]),
+                        ],
+                        2,
+                        2,
+                    ),
+                ),
             });
             await state.load('patient-1');
 
             await state.search('sister');
 
             expect(resultsOf(state).evolution?.entries.map((entry) => entry.kind)).toEqual([
-                EvolutionEntryKind.Present,
+                EvolutionEntryKind.AbsentSingle,
                 EvolutionEntryKind.Present,
             ]);
         });
 
         it('has no chronological reading for a single encounter', async () => {
-            const { state, searchEvolution } = makeState({ encounters: [ENCOUNTER_SINGLE] });
+            const { state, searchPatient } = makeState({ encounters: [ENCOUNTER_SINGLE] });
             await state.load('patient-1');
 
             await state.search('sister');
 
-            expect(searchEvolution).not.toHaveBeenCalled();
+            expect(searchPatient).toHaveBeenCalledTimes(1);
             expect(resultsOf(state).evolution).toBeNull();
         });
 
         it('derives the covered encounters from the evolution counts', async () => {
             const { state } = makeState({
-                evolutionResult: new EvolutionSearchResult(
-                    [new EncounterThemePresence('enc-old', true, 0.8, true, hitOf(), 1)],
-                    1,
-                    2,
+                searchResult: new PatientSearchResult(
+                    new TranscriptSearchResult([hitOf()], 10, 2),
+                    new EvolutionSearchResult(
+                        [new EncounterThemePresence('enc-old', true, [hitOf()])],
+                        1,
+                        2,
+                    ),
                 ),
             });
             await state.load('patient-1');
@@ -480,30 +496,32 @@ describe('PatientSearchState', () => {
         });
 
         it('ignores a blank query and a query before the subject is loaded', async () => {
-            const { state, searchTopK } = makeState();
+            const { state, searchPatient } = makeState();
             await state.search('sister');
             await state.load('patient-1');
 
             await state.search('   ');
 
-            expect(searchTopK).not.toHaveBeenCalled();
+            expect(searchPatient).not.toHaveBeenCalled();
         });
 
         it('shows the empty notice when no passage is found', async () => {
-            const { state, searchEvolution } = makeState({ topKResult: new TranscriptSearchResult([], 0, 0) });
+            const { state, searchPatient } = makeState({
+                searchResult: new PatientSearchResult(
+                    new TranscriptSearchResult([], 0, 0),
+                    new EvolutionSearchResult([], 0, 2),
+                ),
+            });
             await state.load('patient-1');
 
             await state.search('unknown theme');
 
             expect(noticeKindOf(state)).toBe(NoticeKind.Empty);
-            expect(searchEvolution).not.toHaveBeenCalled();
+            expect(searchPatient).toHaveBeenCalledTimes(1);
         });
 
-        it.each([
-            ['passage', { topKError: new Error('search failed') }],
-            ['evolution', { evolutionError: new Error('search failed') }],
-        ])('shows the failure notice when the %s search throws', async (_, options) => {
-            const { state, logger } = makeState(options);
+        it('shows the failure notice when the search throws', async () => {
+            const { state, logger } = makeState({ searchError: new Error('search failed') });
             await state.load('patient-1');
 
             await state.search('sister');
@@ -526,7 +544,7 @@ describe('PatientSearchState', () => {
         });
 
         it('waits for the running preparation, then searches', async () => {
-            const { state, prepare, searchTopK } = makeState();
+            const { state, prepare, searchPatient } = makeState();
             const preparation = new Deferred<PatientIndexPreparation>();
             prepare.mockReturnValue(preparation.promise);
             const loading = state.load('patient-1');
@@ -535,16 +553,16 @@ describe('PatientSearchState', () => {
             const searching = state.search('sister');
             await flush();
             expect(state.isSearching$.get()).toBe(true);
-            expect(searchTopK).not.toHaveBeenCalled();
+            expect(searchPatient).not.toHaveBeenCalled();
             preparation.resolve(new PatientIndexPreparation(true, 2, 2));
             await Promise.all([loading, searching]);
 
-            expect(searchTopK).toHaveBeenCalledTimes(1);
+            expect(searchPatient).toHaveBeenCalledTimes(1);
             expect(state.isSearching$.get()).toBe(false);
         });
 
         it('runs the latest of two searches typed during the preparation', async () => {
-            const { state, prepare, searchTopK } = makeState();
+            const { state, prepare, searchPatient } = makeState();
             const preparation = new Deferred<PatientIndexPreparation>();
             prepare.mockReturnValue(preparation.promise);
             const loading = state.load('patient-1');
@@ -555,22 +573,22 @@ describe('PatientSearchState', () => {
             preparation.resolve(new PatientIndexPreparation(true, 2, 2));
             await Promise.all([loading, first, second]);
 
-            expect(searchTopK.mock.calls.map(([query]) => query)).toEqual(['sleep']);
+            expect(searchPatient.mock.calls.map(([query]) => query)).toEqual(['sleep']);
         });
 
         it('never overlaps two searches and drops the overtaken result', async () => {
-            const { state, searchTopK } = makeState();
+            const { state, searchPatient } = makeState();
             await state.load('patient-1');
-            const firstResult = new Deferred<TranscriptSearchResult>();
-            searchTopK.mockReturnValueOnce(firstResult.promise);
+            const firstResult = new Deferred<PatientSearchResult>();
+            searchPatient.mockReturnValueOnce(firstResult.promise);
 
             const first = state.search('sister');
             await flush();
             const second = state.search('sleep');
             await flush();
-            expect(searchTopK).toHaveBeenCalledTimes(1);
-            searchTopK.mockResolvedValueOnce(new TranscriptSearchResult([], 0, 0));
-            firstResult.resolve(new TranscriptSearchResult([hitOf()], 10, 2));
+            expect(searchPatient).toHaveBeenCalledTimes(1);
+            searchPatient.mockResolvedValueOnce(searchResultOf({ hits: [] }));
+            firstResult.resolve(searchResultOf());
             await Promise.all([first, second]);
 
             expect(noticeKindOf(state)).toBe(NoticeKind.Empty);
@@ -578,12 +596,12 @@ describe('PatientSearchState', () => {
         });
 
         it('does not search without the embedding model', async () => {
-            const { state, searchTopK } = makeState({ preparation: new PatientIndexPreparation(false, 0, 2) });
+            const { state, searchPatient } = makeState({ preparation: new PatientIndexPreparation(false, 0, 2) });
             await state.load('patient-1');
 
             await state.search('sister');
 
-            expect(searchTopK).not.toHaveBeenCalled();
+            expect(searchPatient).not.toHaveBeenCalled();
             expect(noticeKindOf(state)).toBe(NoticeKind.ModelUnavailable);
             expect(state.isSearching$.get()).toBe(false);
         });
@@ -614,15 +632,15 @@ describe('PatientSearchState', () => {
         });
 
         it('drops the search still running', async () => {
-            const { state, searchTopK } = makeState();
+            const { state, searchPatient } = makeState();
             await state.load('patient-1');
-            const result = new Deferred<TranscriptSearchResult>();
-            searchTopK.mockReturnValue(result.promise);
+            const result = new Deferred<PatientSearchResult>();
+            searchPatient.mockReturnValue(result.promise);
 
             const searching = state.search('sister');
             await flush();
             state.clearSearch();
-            result.resolve(new TranscriptSearchResult([hitOf()], 10, 2));
+            result.resolve(searchResultOf());
             await searching;
 
             expect(contentOf(state)).toBeInstanceOf(StartView);
@@ -641,13 +659,13 @@ describe('PatientSearchState', () => {
         });
 
         it('keeps the typed text without searching', async () => {
-            const { state, searchTopK } = makeState();
+            const { state, searchPatient } = makeState();
             await state.load('patient-1');
 
             state.setQuery('slee');
 
             expect(state.query$.get()).toBe('slee');
-            expect(searchTopK).not.toHaveBeenCalled();
+            expect(searchPatient).not.toHaveBeenCalled();
         });
 
         it('clears the search once the field is emptied by hand', async () => {
@@ -662,43 +680,65 @@ describe('PatientSearchState', () => {
     });
 
     describe('showEncounterPassages', () => {
-        it('opens the passages of one encounter with the searched words, not the edited ones', async () => {
-            const { state, searchTopK } = makeState();
+        const twoHitsResult = (): PatientSearchResult =>
+            searchResultOf({ evolutionHits: [hitOf({ chunkId: 'chunk-a' }), hitOf({ chunkId: 'chunk-b' })] });
+
+        it('expands the passages of one encounter already loaded, without searching again', async () => {
+            const { state, searchPatient } = makeState({ searchResult: twoHitsResult() });
             await state.load('patient-1');
             await state.search('sister');
             state.setQuery('sister and');
-            searchTopK.mockResolvedValueOnce(
-                new TranscriptSearchResult([hitOf({ chunkId: 'chunk-a' }), hitOf({ chunkId: 'chunk-b' })], 2, 1),
+            expect(resultsOf(state).evolution?.entries[0].passages.map((passage) => passage.target.chunkId)).toEqual([
+                'chunk-a',
+            ]);
+            expect(resultsOf(state).evolution?.entries[0].passageCountLabel).toBe(
+                LL.subjectSearch.seePassages({ count: 2 }),
             );
 
-            await state.showEncounterPassages('enc-old');
+            state.showEncounterPassages('enc-old');
 
-            expect(searchTopK.mock.calls[1][0]).toBe('sister');
-            expect((searchTopK.mock.calls[1][1] as TranscriptSearchRequest).encounterIds).toEqual(['enc-old']);
-            expect(resultsOf(state).evolution?.entries[0].passages.map((passage) => passage.chunkId)).toEqual([
+            expect(searchPatient).toHaveBeenCalledTimes(1);
+            expect(resultsOf(state).evolution?.entries[0].passages.map((passage) => passage.target.chunkId)).toEqual([
                 'chunk-a',
                 'chunk-b',
             ]);
+            expect(resultsOf(state).evolution?.entries[0].passageCountLabel).toBeNull();
         });
 
-        it('leaves the row as it is when nothing comes back', async () => {
-            const { state, searchTopK } = makeState();
+        it('keeps the row expanded once and ignores a second opening', async () => {
+            const { state, searchPatient } = makeState({ searchResult: twoHitsResult() });
             await state.load('patient-1');
             await state.search('sister');
-            searchTopK.mockResolvedValueOnce(new TranscriptSearchResult([], 0, 0));
 
-            await state.showEncounterPassages('enc-old');
+            state.showEncounterPassages('enc-old');
+            const expanded = resultsOf(state);
+            state.showEncounterPassages('enc-old');
 
-            expect(resultsOf(state).evolution?.entries[0].passages).toHaveLength(1);
+            expect(resultsOf(state)).toBe(expanded);
+            expect(searchPatient).toHaveBeenCalledTimes(1);
+        });
+
+        it('forgets the expanded rows on a new search', async () => {
+            const { state } = makeState({ searchResult: twoHitsResult() });
+            await state.load('patient-1');
+            await state.search('sister');
+            state.showEncounterPassages('enc-old');
+
+            await state.search('sleep');
+
+            expect(resultsOf(state).evolution?.entries[0].passages.map((passage) => passage.target.chunkId)).toEqual([
+                'chunk-a',
+            ]);
         });
 
         it('does nothing without results', async () => {
-            const { state, searchTopK } = makeState();
+            const { state, searchPatient } = makeState();
             await state.load('patient-1');
 
-            await state.showEncounterPassages('enc-old');
+            state.showEncounterPassages('enc-old');
 
-            expect(searchTopK).not.toHaveBeenCalled();
+            expect(searchPatient).not.toHaveBeenCalled();
+            expect(contentOf(state)).toBeInstanceOf(StartView);
         });
     });
 
@@ -747,9 +787,9 @@ describe('PatientSearchState', () => {
 
     describe('retry, close and dispose', () => {
         it('searches again after a failed search', async () => {
-            const { state, searchTopK } = makeState();
+            const { state, searchPatient } = makeState();
             await state.load('patient-1');
-            searchTopK.mockRejectedValueOnce(new Error('search failed'));
+            searchPatient.mockRejectedValueOnce(new Error('search failed'));
             await state.search('sister');
 
             await state.retry();
@@ -873,7 +913,7 @@ describe('PatientSearchState › synthesis', () => {
         await state.search('sunday');
 
         expect(synthesis.offer).toHaveBeenLastCalledWith([ENCOUNTER_NEW, ENCOUNTER_OLD], 'sunday', [
-            expect.objectContaining({ chunkId: 'chunk-1' }),
+            expect.objectContaining({ provenance: expect.objectContaining({ chunkId: 'chunk-1' }) }),
         ]);
     });
 

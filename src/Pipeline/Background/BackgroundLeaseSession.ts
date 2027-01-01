@@ -19,10 +19,8 @@ export class BackgroundLeaseSession {
         this.nbJobs += nbJobs;
     }
 
-    /** Builds the report: the lifecycle calls it once the interrupted job
-     * finished, so the finished count is final - the duration runs from the
-     * opening to the closing, not through the finalization. The release is
-     * the exact ending the native side announced. */
+    /** Builds the report once the interrupted job finished, so the finished count
+     * is final: the duration runs to the release the native side announced. */
     public close(closedAtMs: number, release: Release): BackgroundLeaseReport {
         return new BackgroundLeaseReport(this.source, this.openedAtMs, closedAtMs, closedAtMs - this.openedAtMs, this.nbJobs, release);
     }

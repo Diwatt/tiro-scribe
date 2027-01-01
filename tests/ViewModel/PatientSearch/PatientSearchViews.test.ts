@@ -3,13 +3,12 @@ import { NoticeView } from '@/ViewModel/PatientSearch/Value/NoticeView';
 import { PatientSearchScreenView } from '@/ViewModel/PatientSearch/Value/PatientSearchScreenView';
 import { StartView } from '@/ViewModel/PatientSearch/Value/StartView';
 import type { PassageView } from '@/ViewModel/PatientSearch/Value/PassageView';
+import { PassageTarget } from '@/ViewModel/PatientSearch/Value/PassageTarget';
 import { PassagesView } from '@/ViewModel/PatientSearch/Value/PassagesView';
 
 const passageOf = (chunkId: string): PassageView =>
     ({
-        chunkId,
-        encounterId: 'enc-1',
-        startMs: 0,
+        target: new PassageTarget(chunkId, 'enc-1', 0),
         dateLabel: '',
         speakerLabel: '',
         quote: 'words',
@@ -34,7 +33,7 @@ describe('PassagesView', () => {
     it('lists only the first three passages while collapsed', () => {
         const visible = passagesViewOf().getVisiblePassages(false);
 
-        expect(visible.map((passage) => passage.chunkId)).toEqual(['chunk-1', 'chunk-2', 'chunk-3']);
+        expect(visible.map((passage) => passage.target.chunkId)).toEqual(['chunk-1', 'chunk-2', 'chunk-3']);
     });
 
     it('lists every passage once expanded', () => {

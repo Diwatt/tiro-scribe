@@ -13,11 +13,10 @@ import type { VaultRecoveryView } from './Value/VaultRecoveryView';
 import { VaultRecoveryPresenter } from './VaultRecoveryPresenter';
 
 /**
- * VaultRecoveryState – Explicit recovery path for an orphaned vault (database
- * without keyfile or the reverse, e.g. setup killed mid-onboarding): after the
- * user's explicit confirmation, deletes the orphaned files, re-creates a fresh
- * vault and routes to onboarding. Replaces what used to be an uncaught boot
- * exception (cf. docs/AUTH_GATED_BOOT.md).
+ * VaultRecoveryState - the explicit recovery path for an orphaned vault (database
+ * without keyfile or the reverse): after the user's confirmation, deletes the orphaned
+ * files, re-creates a fresh vault and routes to onboarding
+ * (cf. docs/AUTH_GATED_BOOT.md).
  */
 export class VaultRecoveryState extends AbstractStepState {
     private static readonly ORPHAN_DETAILS: Record<

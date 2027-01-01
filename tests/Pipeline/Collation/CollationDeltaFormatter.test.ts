@@ -4,6 +4,7 @@ import {
     CollatedTranscript,
     CollatedTurn,
     CollationDeltaFormatter,
+    ReferenceTurn,
     Track,
     WordVariant,
     TrackMode,
@@ -20,14 +21,9 @@ function collatedTurnOf(
     confidence: number | null = null,
 ): CollatedTurn {
     return new CollatedTurn(
-        't1',
-        0,
-        1000,
-        'texte reference',
+        new ReferenceTurn('t1', 0, 1000, 'texte reference', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, null),
         [],
         variantReadings,
-        SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
-        null,
         [new TrackSignal('speech-transcriber', agreement, coverage, confidence)],
     );
 }
@@ -41,7 +37,12 @@ function transcriptOf(
 
 describe('CollationDeltaFormatter', () => {
     it('returns no delta at all when no track spoke', () => {
-        const silentTurn = new CollatedTurn('t1', 0, 1000, 'texte', [], [], SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, null, []);
+        const silentTurn = new CollatedTurn(
+            new ReferenceTurn('t1', 0, 1000, 'texte', SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL, null),
+            [],
+            [],
+            [],
+        );
 
         expect(CollationDeltaFormatter.getText(transcriptOf([silentTurn]))).toBeNull();
     });

@@ -3,9 +3,11 @@ import { AppLogger } from '@/Core/AppLogger';
 import { AudioFormat } from '@/Core/AudioFormat';
 import { Container } from '@/Core/Container';
 import type { AsrSegment } from '@/Entity/AsrSegment';
-import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import { Encounter } from '@/Entity/Encounter';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { AsrOrigin } from '@/Entity/Value/AsrOrigin';
+import { CursorUnit } from '@/Entity/Value/CursorUnit';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { PipelineException } from '@/Exception';
 import type { AsrEngine, AsrTranscription, AsrTranscriptionReport } from '@/InferenceModel/Asr';
@@ -19,20 +21,18 @@ import type { RecordingSampleReader } from '../Recording/RecordingSampleReader';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepDemand } from '../Throttle/Value/StepDemand';
 import { AsrSegmentDecodeReport } from '../Value/AsrSegmentDecodeReport';
+import { DecodeEmission } from '../Value/DecodeEmission';
+import { DecodeTiming } from '../Value/DecodeTiming';
+import { DecodeTruncation } from '../Value/DecodeTruncation';
 import type { Step } from './Step';
+import { SegmentPlace } from './Value/SegmentPlace';
 import { StepJobTiming } from './Value/StepJobTiming';
 
 /**
- * AsrStep - the per-segment ASR pass: ONE segment per job (the throttle consults
- * the device between segments), over the recording reader held open across the
- * consecutive jobs of a pass (RecordingReaderCache, tied to ONE
- * encounter). The carry cursor follows the sequential reads, so a pass
- * decrypts its recording once and the worker releases it when the pass stops
- * or finishes. The engine is reserved from the throttle (loaded once, kept across
- * slots) and never created nor disposed here. The turns of a segment are
- * persisted per segment through the encounter aggregate; the worker
- * checkpoints the cursor after the job, and a replay replaces the turns of a
- * segment by range, so a crash never duplicates a result.
+ * AsrStep - the per-segment ASR pass: ONE segment per job, over the recording
+ * reader held open across the consecutive jobs of a pass. The engine is reserved
+ * from the throttle and never created nor disposed here; a replay replaces the
+ * turns of a segment by range, so a crash never duplicates a result.
  */
 export class AsrStep implements Step {
     /** The default Whisper artifact identity: the queue items' invalidation
@@ -132,10 +132,8 @@ export class AsrStep implements Step {
         await this.heldReader.release();
     }
 
-    /** The transcription row holds every turn of every segment: an invalidation
-     * replay starts from an empty row, so stale turns of dropped segments never
-     * survive a model change. The reader is released first: the replayed
-     * segments restart from the beginning of the recording. */
+    /** The transcription row holds every turn of every segment. The reader is
+     * released first, so a replay restarts from the recording's beginning. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
         await this.encounterRepository.deleteTranscription(encounterId);
@@ -163,11 +161,9 @@ export class AsrStep implements Step {
                     startTime,
                     endTime,
                     speechSegment.text,
-                    SpeechTurn.UNATTRIBUTED_SPEAKER_LABEL,
                     speechSegment.confidence,
-                    transcription.languageTag,
-                    null,
-                    segment.getSegmentIndex(),
+                    SpeakerAttribution.UNATTRIBUTED,
+                    new AsrOrigin(transcription.languageTag, segment.getSegmentIndex()),
                 ),
             );
         }
@@ -218,15 +214,21 @@ export class AsrStep implements Step {
             new AsrSegmentDecodeReport(
                 encounter.getUuid(),
                 segment.getSegmentIndex(),
-                transcription.report.nbDecodeSteps,
-                transcription.report.nbGeneratedTokens,
-                transcription.report.nbSpecialTokens,
-                transcription.report.isTruncated,
-                transcription.report.nbLoopBreaks,
-                transcription.report.loopBreakMs,
-                transcription.report.encodeMs,
-                transcription.report.decodeMs,
-                transcription.report.wallMs,
+                new DecodeEmission(
+                    transcription.report.generation.nbDecodeSteps,
+                    transcription.report.generation.nbGeneratedTokens,
+                    transcription.report.generation.nbSpecialTokens,
+                ),
+                new DecodeTruncation(
+                    transcription.report.generation.isTruncated,
+                    transcription.report.generation.nbLoopBreaks,
+                    transcription.report.generation.loopBreakMs,
+                ),
+                new DecodeTiming(
+                    transcription.report.encodeMs,
+                    transcription.report.decodeMs,
+                    transcription.report.wallMs,
+                ),
                 profile.runtimeThreadCount,
                 identity.name,
             ),
@@ -243,7 +245,13 @@ export class AsrStep implements Step {
             audioDurationMs,
             rtf,
         });
-        this.lastJobTiming = await this.buildJobTiming(encounter.getUuid(), segment, audioDurationMs, transcribeMs, rtf);
+        this.lastJobTiming = await this.buildJobTiming(
+            encounter.getUuid(),
+            segment,
+            audioDurationMs,
+            transcribeMs,
+            rtf,
+        );
     }
 
     /** The segment's place in its plan: interior segments are neither the
@@ -279,16 +287,17 @@ export class AsrStep implements Step {
             });
         }
 
-        return new StepJobTiming(encounterUuid, segmentIndex, totalSegments, isInterior, isShortInterior, audioDurationMs, transcribeMs, rtf);
+        return new StepJobTiming(
+            encounterUuid,
+            new SegmentPlace(segmentIndex, totalSegments, isInterior, isShortInterior),
+            audioDurationMs,
+            transcribeMs,
+            rtf,
+        );
     }
 
-    /** The one bounded retry of a truncated segment: restart at the cut timestamp,
-     * decode the remaining tail once, and accept it only when it does not loop
-     * itself. The retry REPLACES the first-pass turns it covers: a first-pass
-     * turn still spanning the break (a flagged suspected-loop piece keeps its
-     * text until the retry answers) is dropped, never duplicated. Counters go
-     * to the debug log, never the journal entry of the segment: the journal
-     * keeps one report per segment. */
+    /** The one bounded retry of a truncated segment: restart at the cut timestamp
+     * and accept the tail only when it does not loop itself, replacing its turns. */
     private async retryAfterLoopBreak(
         encounter: Encounter,
         engine: AsrEngine,
@@ -297,8 +306,8 @@ export class AsrStep implements Step {
         segment: AsrSegment,
         firstPass: AsrTranscription,
     ): Promise<SpeechTurn[]> {
-        const loopBreakMs = firstPass.report.loopBreakMs;
-        if (!firstPass.report.isTruncated || loopBreakMs == null || loopBreakMs <= 0) {
+        const loopBreakMs = firstPass.report.generation.loopBreakMs;
+        if (!firstPass.report.generation.isTruncated || loopBreakMs == null || loopBreakMs <= 0) {
             return [];
         }
         const remainingMs = segment.getEndMs() - (segment.getStartMs() + loopBreakMs);
@@ -316,11 +325,11 @@ export class AsrStep implements Step {
             fromMs: loopBreakMs,
             remainingMs,
             nbSegments: retry.segments.length,
-            isTruncated: retry.report.isTruncated,
-            nbLoopBreaks: retry.report.nbLoopBreaks,
-            nbGeneratedTokens: retry.report.nbGeneratedTokens,
+            isTruncated: retry.report.generation.isTruncated,
+            nbLoopBreaks: retry.report.generation.nbLoopBreaks,
+            nbGeneratedTokens: retry.report.generation.nbGeneratedTokens,
         });
-        if (retry.report.isTruncated) {
+        if (retry.report.generation.isTruncated) {
             return []; // a looping retry never replaces the first pass, and never retries again
         }
 
@@ -339,7 +348,7 @@ export class AsrStep implements Step {
         if (retriedTurns.length === 0) {
             return firstPassTurns;
         }
-        const breakMs = segment.getStartMs() + (report.loopBreakMs ?? 0);
+        const breakMs = segment.getStartMs() + (report.generation.loopBreakMs ?? 0);
 
         return firstPassTurns
             .filter((turn) => turn.endTime <= breakMs)

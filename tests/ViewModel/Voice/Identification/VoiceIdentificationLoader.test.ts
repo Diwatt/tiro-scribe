@@ -13,6 +13,7 @@ import {
     NamedPatient,
     NumberedPatient,
     Patient,
+    SpeakerAttribution,
     SpeechTurn,
     Transcription,
 } from '@/Entity';
@@ -161,13 +162,43 @@ describe('VoiceIdentificationLoader', () => {
             summary: new EncounterSummary({ encounterId: 'enc-1', text: 'Partial.', isComplete: false }),
             transcription: new Transcription({
                 encounterId: 'enc-1',
-                speechTurns: [new SpeechTurn('turn-0', 0, 1_200, 'Opening words.', 'patient', 0.9)],
+                speechTurns: [new SpeechTurn('turn-0', 0, 1_200, 'Opening words.', 0.9, new SpeakerAttribution('patient'))],
             }),
         });
 
         expect(await loader.load('enc-1')).toEqual(
             expect.objectContaining({ summaryParagraphs: ['Opening words.'], pseudonymProposals: [] }),
         );
+    });
+
+    it('builds the fallback opening from the first turns', async () => {
+        const loader = makeLoader({
+            transcription: new Transcription({
+                encounterId: 'enc-1',
+                speechTurns: [
+                    new SpeechTurn('turn-0', 0, 1_200, 'First turn.', 0.9, new SpeakerAttribution('patient')),
+                    new SpeechTurn('turn-1', 1_200, 2_400, '   ', 0.9, new SpeakerAttribution('therapist')),
+                    new SpeechTurn('turn-2', 2_400, 3_600, 'Second turn.', 0.9, new SpeakerAttribution('therapist')),
+                ],
+            }),
+        });
+
+        expect((await loader.load('enc-1'))?.summaryParagraphs).toEqual(['First turn. Second turn.']);
+    });
+
+    it('bounds the fallback opening to the turn budget', async () => {
+        const turns = Array.from(
+            { length: VoiceIdentificationLoader.TRANSCRIPT_OPENING_MAX_TURNS + 2 },
+            (_unused, index) => new SpeechTurn(`turn-${index}`, index * 100, index * 100 + 50, `Turn ${index}.`, 0.9, new SpeakerAttribution('patient')),
+        );
+        const loader = makeLoader({
+            transcription: new Transcription({ encounterId: 'enc-1', speechTurns: turns }),
+        });
+
+        const opening = (await loader.load('enc-1'))?.summaryParagraphs[0] ?? '';
+
+        expect(opening).toContain(`Turn ${VoiceIdentificationLoader.TRANSCRIPT_OPENING_MAX_TURNS - 1}.`);
+        expect(opening).not.toContain(`Turn ${VoiceIdentificationLoader.TRANSCRIPT_OPENING_MAX_TURNS}.`);
     });
 
     it('exposes no paragraph without summary or transcript', async () => {

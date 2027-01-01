@@ -1,15 +1,12 @@
 /**
- * TokenScoreShortlist – The tokens scored close to the best text score during
- * one decode step. They are the only ones needed to measure how sure the
- * model is of its pick: every other token's share is negligible. The list is
- * capped, and trimmed back to the close scores whenever it fills. Reused
- * between steps: clear it before each scan.
+ * TokenScoreShortlist – the tokens scored close to the best text score during
+ * one decode step: enough to measure how sure the model is of its pick, since
+ * every other token's share is negligible. Capped, trimmed back to the close
+ * scores when full, and reused between steps: clear it before each scan.
  */
 export class TokenScoreShortlist {
-    /** A token scoring more than this below the best one is ignored in the
-     * sureness measure: its share of the total is below e^-20, so leaving out
-     * every such token shifts the result by at most nbTokens x e^-20 (about
-     * 1.1e-4 relative on the 51,866-token vocabulary). */
+    /** A token scoring more than this below the best one is left out of the
+     * sureness measure: its share of the total stays negligible. */
     public static readonly NEGLIGIBLE_SCORE_GAP = 20;
     private static readonly MAX_SHORTLISTED_TOKENS = 1024;
 

@@ -31,20 +31,10 @@ export class Downloader {
         private readonly configResolver: ModelConfigResolver,
         private readonly integrity: IntegrityChecker,
         private readonly networkAuthorizer: DownloadNetworkAuthorizer,
-        // SAFETY: default is a live feed with no subscribers - a notify is then a no-op
-        private readonly installationAnnouncer: ModelInstallationAnnouncer = new ModelInstallationAnnouncer(),
-        private readonly checksumVerifier: ChecksumVerifier,
     ) {}
 
-    /**
-     * Download a model bundle for the given capability.
-     *
-     * If the model already exists locally the existing URI is returned immediately;
-     * otherwise the download (with checksum verification) is started in the
-     * background while this method returns.  The returned `ModelDownload`
-     * is already running – callers may subscribe to its `state$`, `progress$` and
-     * `error$` streams to follow progress or await `download.start()` themselves.
-     */
+    /** Downloads a bundle for a capability: an installed model answers at once,
+     * otherwise the returned download is already running and emits its state$. */
     public async download(capability: string, localization?: string): Promise<ModelDownload> {
         const installed = await this.configResolver.findInstalled(capability, localization);
         if (installed !== null) {
@@ -78,11 +68,8 @@ export class Downloader {
         return download;
     }
 
-    /**
-     * Downloads the model bundle if needed and resolves once every file is on
-     * disk. Unlike download(), the returned download is guaranteed completed
-     * (or the promise rejects), so callers can read artifacts immediately.
-     */
+    /** Downloads the bundle if needed and resolves once every file is on disk;
+     * unlike download(), the returned download is guaranteed completed. */
     public async ensureDownloaded(capability: string, localization?: string): Promise<ModelDownload> {
         const download = await this.download(capability, localization);
         await this.waitForDownload(download);
@@ -91,12 +78,8 @@ export class Downloader {
         return download;
     }
 
-    /**
-     * Resolves a bundle artifact by role (e.g. 'config' for the model
-     * configuration, 'encoder' for a multi-program ExecuTorch bundle). The
-     * artifact reads its URI and text lazily from disk; an absent role throws
-     * from the storage.
-     */
+    /** Resolves a bundle artifact by role; the artifact reads its URI and text
+     * lazily from disk, and an absent role throws from the storage. */
     public async getArtifact(capability: string, role: InferenceModelFileRole): Promise<ModelArtifact> {
         const config = await this.configResolver.resolve(capability);
         return this.artifactStorage.getArtifact(config, role);
@@ -141,14 +124,7 @@ export class Downloader {
     private createCompletedDownload(config: ModelConfig): ModelDownload {
         this.logger.debug(`Model ${config.capability} (${config.id}) already exists`);
 
-        return ModelDownload.createCompleted(
-            config.capability,
-            config,
-            this.logger,
-            this.artifactStorage,
-            this.checksumVerifier,
-            this.installationAnnouncer,
-        );
+        return this.downloadTaskManager.createCompletedDownload(config);
     }
 
     private getModelUri(config: ModelConfig): string | null {
@@ -187,10 +163,8 @@ export class Downloader {
         await this.download(capability, localization);
     }
 
-    /** Waits for the download to reach a terminal state: Completed
-     * resolves, Failed and Cancelled reject. The wait reads the current state
-     * before subscribing - the download may have completed between download()
-     * and this wait. */
+    /** Waits for a terminal state: Completed resolves, Failed and Cancelled
+     * reject. The current state is read before subscribing. */
     private waitForDownload(download: ModelDownload): Promise<void> {
         return new Promise<void>((resolve, reject) => {
             const close = (state: DownloadState): void => {
@@ -229,7 +203,5 @@ Container.register(Downloader, () => {
         Container.get(ModelConfigResolver),
         Container.get(IntegrityChecker),
         Container.get(DownloadNetworkAuthorizer),
-        Container.get(ModelInstallationAnnouncer),
-        checksumVerifier,
     );
 });

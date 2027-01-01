@@ -8,7 +8,7 @@ jest.mock('@/Core/Container', () => ({
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AppLogger } from '@/Core/AppLogger';
-import { Encounter, EncounterSummary, SpeechTurn, Transcription } from '@/Entity';
+import { Encounter, EncounterSummary, SpeakerAttribution, SpeechTurn, Transcription } from '@/Entity';
 import { SharingUnavailableException } from '@/Exception';
 import { Localization } from '@/Localization';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
@@ -27,7 +27,7 @@ const ENCOUNTER_UUID = '11111111-2222-3333-4444-555555555555';
 const ENCOUNTER = new Encounter({ therapistId: 'therapist-1', uuid: ENCOUNTER_UUID, createdAt: dayjs.utc('2026-11-04T10:30:00.000Z') });
 const TRANSCRIPTION = new Transcription({
     encounterId: ENCOUNTER_UUID,
-    speechTurns: [new SpeechTurn('turn-1', 0, 1_000, 'Hello.', 'patient', 0.9)],
+    speechTurns: [new SpeechTurn('turn-1', 0, 1_000, 'Hello.', 0.9, new SpeakerAttribution('patient'))],
 });
 const COMPLETE_SUMMARY = new EncounterSummary({
     encounterId: ENCOUNTER_UUID,

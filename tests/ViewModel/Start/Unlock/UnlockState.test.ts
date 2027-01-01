@@ -11,8 +11,8 @@ import { VaultRecoveryState } from '@/ViewModel/Start/Recovery/VaultRecoveryStat
 import { UnlockPresenter } from '@/ViewModel/Start/Unlock/UnlockPresenter';
 import { UnlockActionFormatter } from '@/ViewModel/Start/Unlock/UnlockActionFormatter';
 import { UnlockState } from '@/ViewModel/Start/Unlock/UnlockState';
+import { VaultKeyCollection } from '@/ViewModel/Start/Value/VaultKeyCollection';
 
-jest.mock('@legendapp/state', () => jest.requireActual('../../../stubs/LegendAppStateStub'));
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },
@@ -63,13 +63,11 @@ describe('UnlockState', () => {
         jest.clearAllMocks();
         unlockState = new UnlockState(
             mockLogger,
-            mockKeyfile,
-            mockKeyWrap,
+            new VaultKeyCollection(mockKeyfile, mockKeyWrap, mockBiometricVault),
             mockOrchestrator,
             mockRouter,
             presenter,
             mockVaultRecovery,
-            mockBiometricVault,
         );
     });
 

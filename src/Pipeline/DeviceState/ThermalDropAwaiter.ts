@@ -3,15 +3,10 @@ import { ThermalStatusMapper } from './ThermalStatusMapper';
 import type { ThermalStatus } from './Value/ThermalStatus';
 
 /**
- * ThermalDropAwaiter - one wait for the device to cool, behind the
- * SystemDeviceStateReader.whenCooled contract: it resolves on the first
- * thermal event whose level is strictly colder than the status captured at
- * arming time. The subscription opens first and a fresh reading follows it -
- * the native side only emits on level changes, so a drop that landed between
- * the caller's read and the arming would otherwise never be announced.
- * Dispose removes the subscription and the abort listener in every exit
- * path. A listener the native module never provides (Expo Go, missing
- * module) leaves the wait unresolved: the caller's probe delay decides.
+ * ThermalDropAwaiter - one wait for the device to cool: resolves on the first
+ * thermal event strictly colder than the status captured at arming. The
+ * subscription opens first and a fresh reading closes the arming gap, since the
+ * native side only emits on changes; an absent listener leaves it unresolved.
  */
 export class ThermalDropAwaiter {
     public readonly dropped: Promise<void>;

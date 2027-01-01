@@ -1,4 +1,11 @@
-import { TurnProsodyMeasure } from '@/Entity';
+import {
+    IntensityMeasure,
+    PitchMeasure,
+    SpeechRateMeasure,
+    TurnProsodyMeasure,
+    VoicedCoverage,
+    VoiceQuality,
+} from '@/Entity';
 import type { PitchEstimate } from '@/InferenceModel/Pitch';
 import { IntensitySummary } from './IntensitySummary';
 import { PitchHistogram } from './PitchHistogram';
@@ -43,17 +50,11 @@ export class SpeechTurnProsody {
 
     public getTurnProsodyMeasure(): TurnProsodyMeasure {
         return new TurnProsodyMeasure(
-            this.pitch.nbFrames,
-            this.pitch.voicedRatio,
-            this.pitch.medianHz,
-            this.pitch.dispersionSemitones,
-            this.intensity.averageDbfs,
-            this.intensity.dispersionDb,
-            this.speechRate.wordsPerMinute,
-            this.nbSyllables,
-            [...this.pitchHistogram.counts],
-            this.highFrequencyEnergyRatioDb,
-            this.voicePeriodicityDb,
+            new VoicedCoverage(this.pitch.nbFrames, this.pitch.voicedRatio),
+            new PitchMeasure(this.pitch.medianHz, this.pitch.dispersionSemitones, [...this.pitchHistogram.counts]),
+            new IntensityMeasure(this.intensity.averageDbfs, this.intensity.dispersionDb),
+            new SpeechRateMeasure(this.speechRate.wordsPerMinute, this.nbSyllables),
+            new VoiceQuality(this.highFrequencyEnergyRatioDb, this.voicePeriodicityDb),
         );
     }
 }

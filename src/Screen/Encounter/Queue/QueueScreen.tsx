@@ -6,27 +6,19 @@ import { useLocalization } from '@/Localization';
 import { PaperInk } from '@/theme/PaperInk';
 import type { QueueBannerView } from '@/ViewModel/Queue/Value/QueueBannerView';
 import type { QueuedEncounterView } from '@/ViewModel/Queue/Value/QueuedEncounterView';
-import type { RunningEncounterView } from '@/ViewModel/Queue/Value/RunningEncounterView';
-import { QueueRunningEncounter } from './QueueRunningEncounter';
 import { QueueStatusBanner } from './QueueStatusBanner';
 import { QueueWaitingEncounters } from './QueueWaitingEncounters';
 
 interface Props {
-    /** Null on an empty queue. */
+    /** Null when nothing waits. */
     status: QueueBannerView | null;
-    remainingMinutes?: number;
-    nbQueuedEncounters: number;
-    overallProgress: number;
-    current?: RunningEncounterView;
-    next: readonly QueuedEncounterView[];
+    waiting: readonly QueuedEncounterView[];
     onBack?: () => void;
     onResume?: (id: string) => void;
-    onOpenCurrent?: () => void;
-    onReadCurrent?: () => void;
     onOpenEncounter?: (id: string) => void;
 }
 
-/** Transcription queue: status banner, current encounter stages, encounters waiting. */
+/** The encounters waiting for their transcription, and why they wait; the running one has its own screen. */
 export function QueueScreen(props: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
@@ -34,28 +26,16 @@ export function QueueScreen(props: Props): React.JSX.Element {
         <ScreenFrame>
             <NavigationBar backLabel={LL.homeScreen.title()} onBack={props.onBack} />
             <LargeTitle title={LL.queue.title()} />
-            {props.status !== null ? (
-                <QueueStatusBanner
-                    status={props.status}
-                    remainingMinutes={props.remainingMinutes}
-                    nbQueuedEncounters={props.nbQueuedEncounters}
-                    overallProgress={props.overallProgress}
-                />
-            ) : null}
-            {props.current ? (
-                <QueueRunningEncounter
-                    encounter={props.current}
-                    onPress={props.onOpenCurrent}
-                    onReadTranscript={props.onReadCurrent}
-                />
-            ) : null}
-            {props.next.length > 0 ? (
+            {props.status === null ? null : <QueueStatusBanner status={props.status} />}
+            {props.waiting.length === 0 ? (
+                <Text style={[STYLES.muted, STYLES.empty]}>{LL.queue.empty()}</Text>
+            ) : (
                 <QueueWaitingEncounters
-                    encounters={props.next}
+                    encounters={props.waiting}
                     onResume={props.onResume}
                     onOpen={props.onOpenEncounter}
                 />
-            ) : null}
+            )}
             <View style={STYLES.footnote}>
                 <Trash2 size={16} color={PaperInk.TEXT_MUTED} strokeWidth={2} />
                 <Text style={[STYLES.muted, STYLES.flex]}>{LL.queue.destroyed()}</Text>
@@ -65,6 +45,7 @@ export function QueueScreen(props: Props): React.JSX.Element {
 }
 
 const STYLES = StyleSheet.create({
+    empty: { paddingHorizontal: 8 },
     flex: { flex: 1, gap: 2 },
     footnote: { flexDirection: 'row', gap: 8, paddingHorizontal: 8 },
     muted: { fontSize: 13, lineHeight: 18, color: PaperInk.TEXT_MUTED },

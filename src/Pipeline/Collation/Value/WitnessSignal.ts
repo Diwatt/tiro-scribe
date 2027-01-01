@@ -1,15 +1,4 @@
-/** What the witness reports: a hole the native engine heard and the reference
- * missed, or a reference turn a trusted engine reads very differently. */
-export enum WitnessSignalKind {
-    MissedSpeech = 'missed-speech',
-    UncertainTurn = 'uncertain-turn',
-}
-
-/** Why the witness raised the signal: a structured cause, never a free text. */
-export enum WitnessReason {
-    TrackSpeechWithoutReference = 'track-speech-without-reference',
-    StrongDivergence = 'strong-divergence',
-}
+import type { WitnessCause } from './WitnessCause';
 
 /**
  * WitnessSignal - one doubt the surgical witness raises over a reference
@@ -19,8 +8,7 @@ export enum WitnessReason {
  */
 export class WitnessSignal {
     public constructor(
-        public readonly kind: WitnessSignalKind,
-        public readonly reason: WitnessReason,
+        public readonly cause: WitnessCause,
         public readonly startMs: number,
         public readonly endMs: number,
         public readonly turnId: string | null,

@@ -1,4 +1,6 @@
 import { AudioCutterPolicy, VadStep } from '@/Pipeline';
+import { AudioCutterTuning } from '@/Pipeline/Cut/Value/AudioCutterTuning';
+import { VoicingThreshold } from '@/Pipeline/Cut/Value/VoicingThreshold';
 import { AudioFormat } from '@/Core/AudioFormat';
 import type { AppLogger } from '@/Core/AppLogger';
 import { PcmSampleConverter } from '@/Math';
@@ -6,8 +8,8 @@ import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { EncounterVadTrackRepository } from '@/Repository/EncounterVadTrackRepository';
 import type { SpokenPhraseRepository } from '@/Repository/SpokenPhraseRepository';
 import { StubAsrEngineSetting } from '../../helpers/StubAsrEngineSetting';
-import type { AsrEngine, AsrEngineSpec, AsrTranscriptionRequest } from '@/InferenceModel/Asr';
-import { AsrEngineIdentity, AsrTranscriptionReport, AsrTranscription, SpeechSegment } from '@/InferenceModel/Asr';
+import type { AsrEngine, AsrTranscriptionRequest } from '@/InferenceModel/Asr';
+import { AsrEngineIdentity, AsrEngineSpec, AsrTranscriptionReport, AsrTranscription, SpeechSegment, TokenGenerationReport } from '@/InferenceModel/Asr';
 import type { Vad, VadConfig } from '@/InferenceModel/Vad';
 import { CursorUnit } from '@/Entity/Value/CursorUnit';
 import type { Encounter } from '@/Entity/Encounter';
@@ -30,7 +32,15 @@ export const VOICE_PROBABILITY = 0.9;
 export const SILENCE_PROBABILITY = 0.1;
 /** Small cutting policy so tests stay tiny: a 200 ms voice run closes on a
  * 100 ms gap, splits at 2000 ms. */
-export const TEST_POLICY = new AudioCutterPolicy(2000, 200, 50, 100, 200, 50, 0.5, 0.35, 1);
+export const TEST_POLICY = new AudioCutterPolicy(
+    2000,
+    200,
+    50,
+    100,
+    50,
+    new AudioCutterTuning(200, 0, 50),
+    new VoicingThreshold(0.5, 0.35, 1),
+);
 
 /** VadStep over TEST_POLICY so the existing slicing scenarios keep their short scripts. */
 export class TestPolicyVadStep extends VadStep {
@@ -131,10 +141,9 @@ export class StepTestEngine implements AsrEngine {
     public constructor(
         private readonly segmentTexts: readonly string[],
         identityName = 'fake-asr',
-        maxAudioMs = 30_000,
     ) {
         this.identity = new AsrEngineIdentity(identityName, '9.9');
-        this.profile = { identity: this.identity, maxAudioMs, hasTimestamps: false } as AsrEngineSpec;
+        this.profile = new AsrEngineSpec(this.identity, false, null);
         this.transcribeMock = jest.fn(async (audio: Float32Array, _options: AsrTranscriptionRequest): Promise<AsrTranscription> => {
             const callIndex = this.transcribeMock.mock.calls.length;
             if (this.failAtCall === callIndex || (this.failFromCall >= 0 && callIndex >= this.failFromCall)) {
@@ -149,7 +158,7 @@ export class StepTestEngine implements AsrEngine {
                 [new SpeechSegment(0, durationMs, text, 0.9)],
                 'fr',
                 [10 + callIndex, 11 + callIndex],
-                new AsrTranscriptionReport(1, 1, 2, 0, false, 0, null, 1, 2, 3),
+                new AsrTranscriptionReport(1, new TokenGenerationReport(2, 0, 1, false, 0, null), 1, 2, 3),
             );
         });
     }

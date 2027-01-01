@@ -1,4 +1,3 @@
-jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
 
 jest.mock('@/Core/Container', () => ({
     Container: { get: jest.fn(), register: jest.fn() },

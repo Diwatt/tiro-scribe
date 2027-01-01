@@ -1,7 +1,16 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import type { AppConfig } from '@/Core/AppConfig';
-import { Encounter, EncounterSummary, NamedPatient, NumberedPatient, RecoveryStatus, SpeechTurn } from '@/Entity';
+import {
+    Encounter,
+    EncounterSummary,
+    NamedPatient,
+    NumberedPatient,
+    RecoveryStatus,
+    SpeakerAttribution,
+    SpeechTurn,
+    type EncounterPatient,
+} from '@/Entity';
 import { Localization } from '@/Localization';
 import {
     EncounterProsodyComparison,
@@ -10,10 +19,15 @@ import {
     ProsodyMeasure,
     ProsodyMeasureKind,
     ProsodyTrack,
+    ProsodyTrackSet,
+    RecordingContext,
+    SessionContext,
     VoiceHistory,
 } from '@/Pipeline';
 import { EncounterJobStatus, EncounterSummaryJobState } from '@/ViewModel/Encounter/Sheet/Value/EncounterJobStatus';
 import { AnalysisStanding } from '@/ViewModel/Encounter/Sheet/Value/AnalysisStanding';
+import { AttributedSubject } from '@/ViewModel/Encounter/Sheet/Value/AttributedSubject';
+import { PassStanding } from '@/ViewModel/Encounter/Sheet/Value/PassStanding';
 import { LoadedEncounter } from '@/ViewModel/Encounter/Sheet/Value/LoadedEncounter';
 import { MeasuredVoice } from '@/ViewModel/Encounter/Sheet/Value/MeasuredVoice';
 import { MissingSummary } from '@/ViewModel/Encounter/Sheet/Value/MissingSummary';
@@ -23,13 +37,15 @@ import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingF
 import { ProgressLineKind } from '@/ViewModel/Encounter/Sheet/Value/ProgressLine';
 import { ProgressLineFormatter } from '@/ViewModel/Encounter/Sheet/ProgressLineFormatter';
 import { EncounterSheetPresenter } from '@/ViewModel/Encounter/Sheet/EncounterSheetPresenter';
+import { FormatterCollection } from '@/ViewModel/Encounter/Sheet/Value/FormatterCollection';
 import { EncounterSummaryKind } from '@/ViewModel/Encounter/Sheet/Value/SummaryContentView';
 import { SummaryFormatter } from '@/ViewModel/Encounter/Sheet/SummaryFormatter';
 import { TranscriptFormatter } from '@/ViewModel/Encounter/Sheet/TranscriptFormatter';
 import { TurnTimingResolver } from '@/ViewModel/Encounter/Sheet/TurnTimingResolver';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
+import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
-import { EarlierEncounterFormatter } from '@/ViewModel/Encounter/Sheet/Voice/EarlierEncounterFormatter';
 import { VoiceTabPresenter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceTabPresenter';
 import { SampleContent } from '@/ViewModel/Preview/SampleContent';
 import { VoiceComparisonVerdict } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceComparisonVerdict';
@@ -42,18 +58,25 @@ const headingFormatter = new EncounterHeadingFormatter(localization);
 const patientFormatter = new PatientFormatter(localization, headingFormatter);
 const presenter = new EncounterSheetPresenter(
     localization,
-    headingFormatter,
-    new TranscriptFormatter(localization, new TurnTimingResolver()),
-    new ProgressLineFormatter(localization),
-    new SummaryFormatter(localization),
+    new FormatterCollection(
+        headingFormatter,
+        new TranscriptFormatter(localization, new TurnTimingResolver()),
+        new ProgressLineFormatter(localization),
+        new SummaryFormatter(localization),
+        patientFormatter,
+    ),
+    new VoiceHistoryPresenter(
+    localization,
     patientFormatter,
-    new VoiceHistoryPresenter(localization, patientFormatter),
+    new EarlierEncounterFormatter(localization),
+    new EarlierValueComparator(),
+),
     new VoiceTabPresenter(
         localization,
         new EarlierEncounterFormatter(localization),
-        new SampleContent({ isDev: false } as unknown as AppConfig),
-    ),
+        new EarlierValueComparator(),
     new SampleContent({ isDev: false } as unknown as AppConfig),
+    ),
 );
 
 const ENCOUNTER = new Encounter({
@@ -68,7 +91,7 @@ const PAUSES_HABIT = new HabitRange(0, 1, 0.5, 2);
 const HISTORY = new VoiceHistory(new Map(), new HabitStatus(5, 30, true), 'enc-1');
 
 const turnOf = (id: string, startMs: number, speakerLabel: string): SpeechTurn =>
-    new SpeechTurn(id, startMs, startMs + 1_000, 'Words.', speakerLabel, 0.9);
+    new SpeechTurn(id, startMs, startMs + 1_000, 'Words.', 0.9, new SpeakerAttribution(speakerLabel));
 
 const standingOf = (options: {
     isReadable?: boolean;
@@ -88,15 +111,12 @@ const standingOf = (options: {
         options.isAudioDestroyed ?? false,
         options.needsVoiceConfirmation ?? false,
         options.hasSpeech ?? false,
-        options.summaryJob ?? EncounterSummaryJobState.Missing,
-        options.waitReason ?? null,
-        options.isCharging ?? false,
-        null,
+        new PassStanding(options.summaryJob ?? EncounterSummaryJobState.Missing, options.waitReason ?? null, options.isCharging ?? false, null),
     );
 
 const loadedOf = (options: {
     turns?: readonly SpeechTurn[];
-    subject?: LoadedEncounter['subject'];
+    subject?: EncounterPatient | null;
     encounterRank?: number | null;
     summary?: LoadedEncounter['summary'];
     voice?: LoadedEncounter['voice'];
@@ -105,8 +125,7 @@ const loadedOf = (options: {
     new LoadedEncounter(
         ENCOUNTER,
         options.turns ?? [],
-        options.subject ?? null,
-        options.encounterRank ?? null,
+        new AttributedSubject(options.subject ?? null, options.encounterRank ?? null),
         options.summary ?? new MissingSummary(),
         options.voice ?? new UnmeasuredVoice(),
         EncounterJobStatus.fromQueueItems(options.queueItems ?? [], false),
@@ -114,17 +133,25 @@ const loadedOf = (options: {
     );
 
 const reportOf = (measures: readonly ProsodyMeasure[], status = new HabitStatus(5, 30, true)) =>
-    new EncounterProsodyComparison(status, measures, EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK, 52, 0);
+    new EncounterProsodyComparison(
+        status,
+        measures,
+        new ProsodyTrackSet(EMPTY_TRACK, EMPTY_TRACK, EMPTY_TRACK),
+        new RecordingContext(null, '', ''),
+        0,
+        new SessionContext(52, null, null),
+        [],
+    );
 
 describe('EncounterSheetPresenter', () => {
     it('renders the empty encounter with the generic subject and no voice yet', () => {
         const standing = standingOf();
         const view = presenter.getView(loadedOf(), standing, Number.NaN);
 
-        expect(view.heading.patientName).toBe(Ll.encounterScreen.defaultPatientName());
-        expect(view.heading.patientKey).toBe(view.heading.patientName);
-        expect(view.heading.patientInitial).toBe(patientFormatter.getInitial(view.heading.patientName));
-        expect(view.heading.patientActionLabel).toBeNull();
+        expect(view.heading.subject.patientName).toBe(Ll.encounterScreen.defaultPatientName());
+        expect(view.heading.subject.patientKey).toBe(view.heading.subject.patientName);
+        expect(view.heading.subject.patientInitial).toBe(patientFormatter.getInitial(view.heading.subject.patientName));
+        expect(view.heading.subject.patientActionLabel).toBeNull();
         expect(view.heading.title).toBe(headingFormatter.getTitle(ENCOUNTER.getCreatedAt()));
         expect(view.heading.duration).toBe(headingFormatter.getDuration(ENCOUNTER.getTotalDuration()));
         expect(view.heading.rank).toBeNull();
@@ -168,9 +195,9 @@ describe('EncounterSheetPresenter', () => {
             Number.NaN,
         );
 
-        expect(view.heading.patientName).toBe('The Wolf Man');
-        expect(view.heading.patientKey).toBe('patient-a');
-        expect(view.heading.patientActionLabel).toBe(Ll.encounterScreen.openPatientLabel());
+        expect(view.heading.subject.patientName).toBe('The Wolf Man');
+        expect(view.heading.subject.patientKey).toBe('patient-a');
+        expect(view.heading.subject.patientActionLabel).toBe(Ll.encounterScreen.openPatientLabel());
         expect(view.heading.rank).toBe(headingFormatter.getRank(2));
         expect(view.transcriptTab.lines).toHaveLength(1);
         expect(view.voiceTab.comparison.verdict).toBe(VoiceComparisonVerdict.Unavailable);
@@ -189,8 +216,8 @@ describe('EncounterSheetPresenter', () => {
             Number.NaN,
         );
 
-        expect(view.heading.patientName).toBe(patientFormatter.getPseudonym(3));
-        expect(view.heading.patientKey).toBe('patient-b');
+        expect(view.heading.subject.patientName).toBe(patientFormatter.getPseudonym(3));
+        expect(view.heading.subject.patientKey).toBe('patient-b');
     });
 
     it('carries one compared change, its banner and its badge', () => {
@@ -265,8 +292,7 @@ describe('EncounterSheetPresenter', () => {
         const loaded = new LoadedEncounter(
             interrupted,
             [],
-            null,
-            null,
+            new AttributedSubject(null, null),
             new MissingSummary(),
             new UnmeasuredVoice(),
             EncounterJobStatus.fromQueueItems([], false),

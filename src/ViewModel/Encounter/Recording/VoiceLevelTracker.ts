@@ -4,11 +4,10 @@ import { VoiceLevelGeometry } from '@/ViewModel/Encounter/Recording/Value/VoiceL
 import { VoiceLevelMotion } from '@/ViewModel/Encounter/Recording/Value/VoiceLevelMotion';
 
 /**
- * VoiceLevelTracker - the stable voice-level reading of one recording: the
- * median of the recent speech (5 s), a hysteresis around the thresholds, a
- * 2 s speech confirmation (1 s for the first reading), silences that hold the
- * last reading, the listening state after 20 s without speech, and the two
- * superimposed disc movements. Only levels leave this class, never samples.
+ * VoiceLevelTracker - the stable voice-level reading of one recording: the median of
+ * the recent speech, a hysteresis around the thresholds, a speech confirmation delay,
+ * silences that hold the last reading, the listening state after a long silence, and
+ * the two superimposed disc movements. Only levels leave this class, never samples.
  */
 export class VoiceLevelTracker {
     public static readonly FIRST_READING_SPEECH_MS = 1000;

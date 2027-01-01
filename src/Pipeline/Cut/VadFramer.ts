@@ -30,10 +30,8 @@ export class VadFramer {
         return frames;
     }
 
-    /**
-     * End of the stream: returns the leftover samples that never filled a
-     * whole frame (empty when everything was framed), and clears them.
-     */
+    /** End of the stream: returns the leftover samples that never filled a
+     * whole frame, and clears them. */
     public takeLeftover(): Float32Array {
         const leftover = this.leftover;
         this.leftover = new Float32Array(0);

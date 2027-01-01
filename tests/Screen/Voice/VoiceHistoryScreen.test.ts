@@ -7,21 +7,28 @@ import {
     HabitStatus,
     ProsodyMeasureKind,
     VoiceHistory,
-    VoiceHistoryBand,
     VoiceHistoryPoint,
     VoiceHistorySeries,
 } from '@/Pipeline';
 import { EncounterHeadingFormatter } from '@/ViewModel/Wording/EncounterHeadingFormatter';
 import { PatientFormatter } from '@/ViewModel/Wording/PatientFormatter';
+import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import { EarlierEncounterFormatter } from '@/ViewModel/Voice/History/EarlierEncounterFormatter';
+import { EarlierValueComparator } from '@/ViewModel/Voice/History/EarlierValueComparator';
 import { VoiceHistoryPresenter } from '@/ViewModel/Voice/History/VoiceHistoryPresenter';
 import { VoiceHistoryScreen } from '@/Screen/Voice/VoiceHistoryScreen';
 
 const EXPANDABLE = new Set([
-    'VoiceHistoryMeasureSelector',
-    'VoiceHistoryMeasureCard',
+    'VoiceAspectExplanation',
+    'VoiceAspectRow',
+    'VoiceAspectScreen',
+    'VoiceHabitProgress',
+    'VoiceHistoryHeadlineCard',
     'VoiceHistoryLegend',
     'VoiceHistoryLegendItem',
-    'VoiceHistoryExcludedRow',
+    'VoiceHistoryMeasureCard',
+    'VoiceHistoryPointRow',
+    'VoiceHistoryTimeline',
 ]);
 
 dayjs.extend(utc);
@@ -29,23 +36,29 @@ dayjs.extend(utc);
 const localization = new Localization();
 const LL = localization.getLL();
 const patientFormatter = new PatientFormatter(localization, new EncounterHeadingFormatter(localization));
-const display = new VoiceHistoryPresenter(localization, patientFormatter);
+const display = new VoiceHistoryPresenter(
+    localization,
+    patientFormatter,
+    new EarlierEncounterFormatter(localization),
+    new EarlierValueComparator(),
+);
 const SUBJECT = new NamedPatient('patient-2', 'Sujet 2');
 
-const pointOf = (
-    encounterId: string,
-    iso: string,
-    value: number | null,
-    options: { isExcluded?: boolean; exclusionReason?: EncounterComparabilityIssue | null; isCurrentEncounter?: boolean } = {},
-): VoiceHistoryPoint =>
-    new VoiceHistoryPoint(
-        encounterId,
-        dayjs.utc(iso),
-        value,
-        options.isExcluded ?? false,
-        options.exclusionReason ?? null,
-        options.isCurrentEncounter ?? false,
-    );
+const PITCH = new VoiceHistorySeries(
+    ProsodyMeasureKind.MedianPitch,
+    [104, 106, 300, 108, 110, 119].map(
+        (value, index) =>
+            new VoiceHistoryPoint(
+                `enc-${index + 1}`,
+                dayjs.utc('2026-09-02T10:00:00Z').add(index * 7, 'day'),
+                value,
+                index === 2,
+                index === 2 ? EncounterComparabilityIssue.NoisyRoom : null,
+                index === 5,
+            ),
+    ),
+    null,
+);
 
 const viewOf = (series: VoiceHistorySeries[], status: HabitStatus): ReturnType<VoiceHistoryPresenter['getView']> =>
     display.getView(
@@ -104,113 +117,61 @@ const collectText = (node: unknown): string[] => {
 };
 
 describe('VoiceHistoryScreen', () => {
-    it('shows the heading, headline card, measure, legend and excluded encounter', () => {
-        const view = viewOf(
-            [
-                new VoiceHistorySeries(
-                    ProsodyMeasureKind.MedianPitch,
-                    [
-                        pointOf('enc-1', '2026-09-02T10:00:00Z', 154),
-                        pointOf('enc-2', '2026-09-09T10:00:00Z', 186, { isCurrentEncounter: true }),
-                        pointOf('enc-3', '2026-09-16T10:00:00Z', 170, {
-                            isExcluded: true,
-                            exclusionReason: EncounterComparabilityIssue.NoisyRoom,
-                            isCurrentEncounter: true,
-                        }),
-                    ],
-                    new VoiceHistoryBand(150, 170),
-                ),
-            ],
-            new HabitStatus(5, 30, true),
-        );
-        const texts = collectText(
-            expand(
-                VoiceHistoryScreen({
-                    view,
-                    selectedKind: ProsodyMeasureKind.MedianPitch,
-                    onSelectKind: jest.fn(),
-                    onOpenEncounter: jest.fn(),
-                    onBack: jest.fn(),
-                }),
-            ),
-        );
+    it('shows the sentence, the timeline, the aspects and the footnote', () => {
+        const view = viewOf([PITCH], new HabitStatus(4, 30, true));
+        const element = expand(VoiceHistoryScreen({ view, selectedAspect: null, onBack: jest.fn() }));
+        const texts = collectText(element);
 
-        expect(texts).toContain(LL.voiceHistory.open());
-        expect(texts).toContain(view.subtitle);
-        expect(texts).toContain(view.headlineContext);
-        expect(texts).toContain(view.headline);
-        expect(texts).toContain(view.headlineDetail);
-        expect(texts).toContain(view.bandNote);
-        expect(texts).toContain(LL.voiceTab.nameMedianPitch());
-        expect(texts).toContain(LL.voiceHistory.legendUsual());
-        expect(texts).toContain(LL.voiceHistory.legendChanged());
-        expect(texts).toContain(LL.voiceHistory.legendExcluded());
-        expect(texts).toContain(LL.voiceHistory.legendCurrent());
-        expect(texts).toContain(LL.voiceTab.issueNoisyRoom());
-        const element = expand(
-            VoiceHistoryScreen({
-                view,
-                selectedKind: ProsodyMeasureKind.MedianPitch,
-                onSelectKind: jest.fn(),
-                onOpenEncounter: jest.fn(),
-                onBack: jest.fn(),
-            }),
-        );
-        expect(hasProp(element, 'label', LL.voiceHistory.excludedSection())).toBe(true);
         expect(hasProp(element, 'backLabel', 'Sujet 2')).toBe(true);
+        expect(hasProp(element, 'label', LL.voiceHistory.sessionsSection())).toBe(true);
+        expect(hasProp(element, 'label', LL.voiceHistory.aspectsSection())).toBe(true);
+        for (const text of [
+            LL.voiceHistory.open(),
+            view.heading.subtitle,
+            view.heading.context,
+            view.headline.title,
+            LL.voiceTab.habitMissingOne(),
+            LL.voiceHistory.legendEarlier(),
+            LL.voiceHistory.legendDifferent(),
+            LL.voiceHistory.legendExcluded(),
+            view.aspects[0].name,
+            view.aspects[0].status,
+            view.aspects[0].figureLabel,
+            view.footnote,
+        ]) {
+            expect(texts).toContain(text);
+        }
+        expect(texts).not.toContain(LL.voiceHistory.legendUsual());
+        expect(texts).not.toContain(LL.voiceHistory.legendChanged());
     });
 
-    it('shows the missing habit label while the habit is not armed', () => {
-        const view = viewOf(
-            [
-                new VoiceHistorySeries(
-                    ProsodyMeasureKind.MedianPitch,
-                    [pointOf('enc-1', '2026-09-02T10:00:00Z', 160, { isCurrentEncounter: true })],
-                    null,
-                ),
-            ],
-            new HabitStatus(2, 30, true),
+    it('opens one aspect with its explanation and its values, the set-aside one without figure', () => {
+        const view = viewOf([PITCH], new HabitStatus(4, 30, true));
+        const element = expand(
+            VoiceHistoryScreen({ view, selectedAspect: VoiceAspect.Pitch, onOpenEncounter: jest.fn() }),
         );
-        const texts = collectText(
-            expand(VoiceHistoryScreen({ view, selectedKind: ProsodyMeasureKind.MedianPitch })),
-        );
+        const texts = collectText(element);
+        const unit = LL.voiceTab.unitHertz();
 
-        expect(texts).toContain(LL.voiceHistory.missingHabitMany({ count: 3 }));
-        expect(
-            hasProp(
-                expand(VoiceHistoryScreen({ view, selectedKind: ProsodyMeasureKind.MedianPitch })),
-                'label',
-                LL.voiceHistory.excludedSection(),
-            ),
-        ).toBe(false);
+        expect(hasProp(element, 'backLabel', LL.voiceHistory.open())).toBe(true);
+        expect(texts).toContain(LL.voiceTab.definitionMedianPitch());
+        expect(texts).toContain(`119 ${unit}`);
+        expect(texts).toContain(LL.voiceTab.issueNoisyRoom());
+        expect(texts).not.toContain(`300 ${unit}`);
     });
 
-    it('shows the empty state when the patient has no session', () => {
+    it('stays on the overview when the opened aspect is missing', () => {
+        const view = viewOf([PITCH], new HabitStatus(4, 30, true));
+        const texts = collectText(expand(VoiceHistoryScreen({ view, selectedAspect: VoiceAspect.Pauses })));
+
+        expect(texts).toContain(view.headline.title);
+    });
+
+    it('shows the heading alone when the patient has no session', () => {
         const view = viewOf([], new HabitStatus(0, 0, false));
-        const texts = collectText(
-            expand(VoiceHistoryScreen({ view, selectedKind: ProsodyMeasureKind.MedianPitch })),
-        );
+        const element = expand(VoiceHistoryScreen({ view, selectedAspect: null }));
 
-        expect(texts.filter((text) => text === LL.voiceHistory.noSessions()).length).toBeGreaterThan(0);
-        expect(texts).toContain(LL.voiceHistory.missingHabitMany({ count: 5 }));
-    });
-
-    it('selects the first measure when the requested one is absent from the view', () => {
-        const view = viewOf(
-            [
-                new VoiceHistorySeries(
-                    ProsodyMeasureKind.LongPauses,
-                    [pointOf('enc-1', '2026-09-02T10:00:00Z', 2, { isCurrentEncounter: true })],
-                    null,
-                ),
-            ],
-            new HabitStatus(1, 30, true),
-        );
-        const texts = collectText(
-            expand(VoiceHistoryScreen({ view, selectedKind: ProsodyMeasureKind.MedianPitch })),
-        );
-
-        expect(texts).toContain(LL.voiceTab.nameLongPauses());
-        expect(texts).not.toContain(LL.voiceTab.nameMedianPitch());
+        expect(collectText(element)).toContain(LL.voiceHistory.noSessions());
+        expect(hasProp(element, 'label', LL.voiceHistory.aspectsSection())).toBe(false);
     });
 });

@@ -2,6 +2,7 @@ import type { ExecuTorchBackend, ExecuTorchDType, ExecuTorchTensor } from '@/Inf
 import { ExecuTorchDimension } from '@/InferenceModel/ExecuTorch/ExecuTorchDimension';
 import { ExecuTorchParameter } from '@/InferenceModel/ExecuTorch/ExecuTorchParameter';
 import { ExecuTorchProgram } from '@/InferenceModel/ExecuTorch/ExecuTorchProgram';
+import { ExecuTorchProgramSchemaCollection } from '@/InferenceModel/ExecuTorch/ExecuTorchProgramSchema';
 
 /**
  * WhisperTestBackend – in-memory ExecuTorch backend for the Whisper tests: it
@@ -95,8 +96,7 @@ export class WhisperTestBackend implements ExecuTorchBackend {
     private encoderProgram(path: string): ExecuTorchProgram {
         return new ExecuTorchProgram(
             path,
-            WhisperTestBackend.ENCODER_INPUTS,
-            WhisperTestBackend.ENCODER_OUTPUTS,
+            new ExecuTorchProgramSchemaCollection(WhisperTestBackend.ENCODER_INPUTS, WhisperTestBackend.ENCODER_OUTPUTS),
             new Map(),
             this.runtimeThreadCount,
             () => undefined,
@@ -118,8 +118,7 @@ export class WhisperTestBackend implements ExecuTorchBackend {
 
         return new ExecuTorchProgram(
             path,
-            inputSchema,
-            outputSchema,
+            new ExecuTorchProgramSchemaCollection(inputSchema, outputSchema),
             new Map(),
             this.runtimeThreadCount,
             (methodName, inputs, outputs) => this.execute(methodName, inputs, outputs),

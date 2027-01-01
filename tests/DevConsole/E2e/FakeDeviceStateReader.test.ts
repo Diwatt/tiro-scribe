@@ -1,13 +1,18 @@
 import { FakeDeviceStateReader } from '@/DevConsole/E2e/FakeDeviceStateReader';
 import { SystemDeviceStateReader } from '@/Pipeline';
-import { DeviceState, ThermalStatus } from '@/Pipeline';
+import { DeviceState, PowerReading, ThermalReading, ThermalStatus } from '@/Pipeline';
 
 class RealReaderStandIn extends SystemDeviceStateReader {
     public nbChargingWaits = 0;
     public nbCoolingWaits = 0;
 
     public override async read(): Promise<DeviceState> {
-        return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, false, false, 0.8, null);
+        return new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, 0.5, false),
+            new PowerReading(false, false, 0.8),
+            false,
+            null,
+        );
     }
 
     public override async whenCharging(): Promise<void> {
@@ -22,7 +27,12 @@ class RealReaderStandIn extends SystemDeviceStateReader {
 /** The bench's always-plugged virtual charger: the real reader reports charging. */
 class PluggedRealReader extends SystemDeviceStateReader {
     public override async read(): Promise<DeviceState> {
-        return new DeviceState(ThermalStatus.Nominal, 0.5, false, false, true, false, 1, null);
+        return new DeviceState(
+            new ThermalReading(ThermalStatus.Nominal, 0.5, false),
+            new PowerReading(true, false, 1),
+            false,
+            null,
+        );
     }
 
     public override async whenCharging(): Promise<void> {}

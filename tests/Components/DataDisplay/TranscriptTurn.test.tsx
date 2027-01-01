@@ -30,15 +30,30 @@ const stylesMatching = (element: unknown, predicate: (style: Record<string, unkn
         .filter((style) => predicate(style));
 
 describe('TranscriptTurn', () => {
-    it.each([Speaker.Therapist, Speaker.Patient])('aligns the %s turn to the left', (speaker) => {
-        const element = renderTurn(speaker);
+    it('aligns the therapist turn to the right', () => {
+        const element = renderTurn(Speaker.Therapist);
 
         const turn = stylesMatching(element, (style) => style.gap === 6)[0];
         const header = stylesMatching(element, (style) => style.flexDirection === 'row')[0];
+        const text = stylesMatching(element, (style) => style.fontSize === 16 && style.lineHeight === 26)[0];
+
+        expect(turn.paddingLeft).toBe(32);
+        expect(turn.paddingRight).toBeUndefined();
+        expect(header.justifyContent).toBe('flex-end');
+        expect(text.textAlign).toBe('right');
+    });
+
+    it('aligns the patient turn to the left', () => {
+        const element = renderTurn(Speaker.Patient);
+
+        const turn = stylesMatching(element, (style) => style.gap === 6)[0];
+        const header = stylesMatching(element, (style) => style.flexDirection === 'row')[0];
+        const text = stylesMatching(element, (style) => style.fontSize === 16 && style.lineHeight === 26)[0];
 
         expect(turn.paddingRight).toBe(32);
         expect(turn.paddingLeft).toBeUndefined();
         expect(header.justifyContent).toBeUndefined();
+        expect(text.textAlign).toBe('left');
     });
 
     it('hides the header on the following turns of the same group', () => {

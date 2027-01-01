@@ -6,35 +6,57 @@
  */
 
 import { PipelineException } from '@/Exception';
-import { ProsodyMeasurePolicy } from '@/Pipeline';
+import {
+    CoverageFloor,
+    CurveResolution,
+    PauseThreshold,
+    PhysiologicalBound,
+    ProsodyMeasurePolicy,
+    RegisterThreshold,
+} from '@/Pipeline';
 
 const policyWith = (overrides: Partial<Record<string, number>> = {}): ProsodyMeasurePolicy => {
     const defaults = ProsodyMeasurePolicy.default();
+    const pause = defaults.pauseThreshold;
+    const bound = defaults.physiologicalBound;
+    const floor = defaults.coverageFloor;
+    const resolution = defaults.curveResolution;
+    const register = defaults.registerThreshold;
 
     return new ProsodyMeasurePolicy(
-        overrides.longPauseMs ?? defaults.longPauseMs,
-        overrides.maxPauseMs ?? defaults.maxPauseMs,
-        overrides.minPauseMs ?? defaults.minPauseMs,
-        overrides.minSpeakerConfidence ?? defaults.minSpeakerConfidence,
-        overrides.minPitchHz ?? defaults.minPitchHz,
-        overrides.maxPitchHz ?? defaults.maxPitchHz,
-        overrides.minArticulationRate ?? defaults.minArticulationRate,
-        overrides.maxArticulationRate ?? defaults.maxArticulationRate,
-        overrides.minVoicedRatio ?? defaults.minVoicedRatio,
-        overrides.minMeasuredTurnRatio ?? defaults.minMeasuredTurnRatio,
-        overrides.minVoicedMs ?? defaults.minVoicedMs,
-        overrides.pitchBinMs ?? defaults.pitchBinMs,
-        overrides.articulationBinMs ?? defaults.articulationBinMs,
-        overrides.minArticulationScaleMax ?? defaults.minArticulationScaleMax,
-        overrides.articulationPadding ?? defaults.articulationPadding,
-        defaults.trackPadding,
-        overrides.minRegistryPhonationMs ?? defaults.minRegistryPhonationMs,
-        overrides.fragmentedPauseRatio ?? defaults.fragmentedPauseRatio,
-        overrides.activatedMinArticulationRate ?? defaults.activatedMinArticulationRate,
-        overrides.activatedMinPitchVariabilitySt ?? defaults.activatedMinPitchVariabilitySt,
-        overrides.slowMaxArticulationRate ?? defaults.slowMaxArticulationRate,
-        overrides.slowMaxPitchVariabilitySt ?? defaults.slowMaxPitchVariabilitySt,
-        overrides.slowMinPauseRatio ?? defaults.slowMinPauseRatio,
+        new PauseThreshold(
+            overrides.longPauseMs ?? pause.longPauseMs,
+            overrides.maxPauseMs ?? pause.maxPauseMs,
+            overrides.minPauseMs ?? pause.minPauseMs,
+        ),
+        new PhysiologicalBound(
+            overrides.minPitchHz ?? bound.minPitchHz,
+            overrides.maxPitchHz ?? bound.maxPitchHz,
+            overrides.minArticulationRate ?? bound.minArticulationRate,
+            overrides.maxArticulationRate ?? bound.maxArticulationRate,
+        ),
+        new CoverageFloor(
+            overrides.minSpeakerConfidence ?? floor.minSpeakerConfidence,
+            overrides.minVoicedRatio ?? floor.minVoicedRatio,
+            overrides.minMeasuredTurnRatio ?? floor.minMeasuredTurnRatio,
+            overrides.minVoicedMs ?? floor.minVoicedMs,
+        ),
+        new CurveResolution(
+            overrides.pitchBinMs ?? resolution.pitchBinMs,
+            overrides.articulationBinMs ?? resolution.articulationBinMs,
+            overrides.minArticulationScaleMax ?? resolution.minArticulationScaleMax,
+            overrides.articulationPadding ?? resolution.articulationPadding,
+            resolution.trackPadding,
+        ),
+        new RegisterThreshold(
+            overrides.minRegistryPhonationMs ?? register.minRegistryPhonationMs,
+            overrides.fragmentedPauseRatio ?? register.fragmentedPauseRatio,
+            overrides.activatedMinArticulationRate ?? register.activatedMinArticulationRate,
+            overrides.activatedMinPitchVariabilitySt ?? register.activatedMinPitchVariabilitySt,
+            overrides.slowMaxArticulationRate ?? register.slowMaxArticulationRate,
+            overrides.slowMaxPitchVariabilitySt ?? register.slowMaxPitchVariabilitySt,
+            overrides.slowMinPauseRatio ?? register.slowMinPauseRatio,
+        ),
         overrides.lowVoiceRegularityDb ?? defaults.lowVoiceRegularityDb,
     );
 };
@@ -43,29 +65,29 @@ describe('ProsodyMeasurePolicy', () => {
     it('ships the validated defaults', () => {
         const policy = ProsodyMeasurePolicy.default();
 
-        expect(policy.longPauseMs).toBe(2_000);
-        expect(policy.maxPauseMs).toBe(30_000);
-        expect(policy.minPauseMs).toBe(200);
-        expect(policy.minSpeakerConfidence).toBe(0.9);
-        expect(policy.minPitchHz).toBe(50);
-        expect(policy.maxPitchHz).toBe(450);
-        expect(policy.minArticulationRate).toBe(1.5);
-        expect(policy.maxArticulationRate).toBe(9);
-        expect(policy.minVoicedRatio).toBe(0.4);
-        expect(policy.minMeasuredTurnRatio).toBe(0.8);
-        expect(policy.minVoicedMs).toBe(60_000);
-        expect(policy.pitchBinMs).toBe(60_000);
-        expect(policy.articulationBinMs).toBe(300_000);
-        expect(policy.minArticulationScaleMax).toBe(8);
-        expect(policy.articulationPadding).toBe(1);
-        expect(policy.trackPadding).toBe(10);
-        expect(policy.minRegistryPhonationMs).toBe(500);
-        expect(policy.fragmentedPauseRatio).toBe(0.35);
-        expect(policy.activatedMinArticulationRate).toBe(5.5);
-        expect(policy.activatedMinPitchVariabilitySt).toBe(3.0);
-        expect(policy.slowMaxArticulationRate).toBe(3.0);
-        expect(policy.slowMaxPitchVariabilitySt).toBe(1.5);
-        expect(policy.slowMinPauseRatio).toBe(0.2);
+        expect(policy.pauseThreshold.longPauseMs).toBe(2_000);
+        expect(policy.pauseThreshold.maxPauseMs).toBe(30_000);
+        expect(policy.pauseThreshold.minPauseMs).toBe(200);
+        expect(policy.coverageFloor.minSpeakerConfidence).toBe(0.9);
+        expect(policy.physiologicalBound.minPitchHz).toBe(50);
+        expect(policy.physiologicalBound.maxPitchHz).toBe(450);
+        expect(policy.physiologicalBound.minArticulationRate).toBe(1.5);
+        expect(policy.physiologicalBound.maxArticulationRate).toBe(9);
+        expect(policy.coverageFloor.minVoicedRatio).toBe(0.4);
+        expect(policy.coverageFloor.minMeasuredTurnRatio).toBe(0.8);
+        expect(policy.coverageFloor.minVoicedMs).toBe(60_000);
+        expect(policy.curveResolution.pitchBinMs).toBe(60_000);
+        expect(policy.curveResolution.articulationBinMs).toBe(300_000);
+        expect(policy.curveResolution.minArticulationScaleMax).toBe(8);
+        expect(policy.curveResolution.articulationPadding).toBe(1);
+        expect(policy.curveResolution.trackPadding).toBe(10);
+        expect(policy.registerThreshold.minRegistryPhonationMs).toBe(500);
+        expect(policy.registerThreshold.fragmentedPauseRatio).toBe(0.35);
+        expect(policy.registerThreshold.activatedMinArticulationRate).toBe(5.5);
+        expect(policy.registerThreshold.activatedMinPitchVariabilitySt).toBe(3.0);
+        expect(policy.registerThreshold.slowMaxArticulationRate).toBe(3.0);
+        expect(policy.registerThreshold.slowMaxPitchVariabilitySt).toBe(1.5);
+        expect(policy.registerThreshold.slowMinPauseRatio).toBe(0.2);
         expect(policy.lowVoiceRegularityDb).toBe(8.0);
     });
 
@@ -138,10 +160,10 @@ describe('ProsodyMeasurePolicy', () => {
     it('accepts custom coherent bounds', () => {
         const policy = policyWith({ longPauseMs: 1_500, minPitchHz: 70, minArticulationRate: 2, pitchBinMs: 30_000 });
 
-        expect(policy.longPauseMs).toBe(1_500);
-        expect(policy.minPitchHz).toBe(70);
-        expect(policy.minArticulationRate).toBe(2);
-        expect(policy.minVoicedMs).toBe(60_000);
-        expect(policy.pitchBinMs).toBe(30_000);
+        expect(policy.pauseThreshold.longPauseMs).toBe(1_500);
+        expect(policy.physiologicalBound.minPitchHz).toBe(70);
+        expect(policy.physiologicalBound.minArticulationRate).toBe(2);
+        expect(policy.coverageFloor.minVoicedMs).toBe(60_000);
+        expect(policy.curveResolution.pitchBinMs).toBe(30_000);
     });
 });

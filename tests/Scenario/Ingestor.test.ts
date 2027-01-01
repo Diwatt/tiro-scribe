@@ -22,7 +22,9 @@ import type { AudioEncryptor } from '@/Scenario/AudioEncryptor';
 import type { IngestJournal } from '@/Scenario/IngestJournal';
 import type { PackLocation } from '@/Scenario/PackLocation';
 import { EncryptedAudio } from '@/Scenario/Value/EncryptedAudio';
+import { IngestPersistence } from '@/Scenario/Value/IngestPersistence';
 import { Pack } from '@/Scenario/Value/Pack';
+import { PackAudioSource } from '@/Scenario/Value/PackAudioSource';
 
 const makePack = (): Pack =>
     Pack.fromJson({
@@ -66,7 +68,7 @@ const makeHarness = (options: { ingestedIds?: string[]; therapist?: { getUuid: (
     const events: string[] = [];
     const ingested = new Set(options.ingestedIds ?? []);
     const journal = {
-        read: jest.fn(async () => new Set(ingested)),
+        getSessionIds: jest.fn(async () => new Set(ingested)),
         add: jest.fn(async (sessionId: string) => {
             ingested.add(sessionId);
             events.push(`journal:${sessionId}`);
@@ -101,11 +103,12 @@ const makeHarness = (options: { ingestedIds?: string[]; therapist?: { getUuid: (
     const logger = { debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() } as unknown as AppLogger;
     const packLocation = { getFilePath: jest.fn((relative: string) => `/pack/${relative}`) };
     const ingestor = new Ingestor(
-        packLocation as unknown as PackLocation,
-        encryptor as unknown as AudioEncryptor,
-        journal as unknown as IngestJournal,
-        encounterRepository as unknown as EncounterRepository,
-        therapistRepository as unknown as TherapistRepository,
+        new PackAudioSource(packLocation as unknown as PackLocation, encryptor as unknown as AudioEncryptor),
+        new IngestPersistence(
+            encounterRepository as unknown as EncounterRepository,
+            therapistRepository as unknown as TherapistRepository,
+            journal as unknown as IngestJournal,
+        ),
         pipeline as unknown as PipelineLifecycle,
         clock,
         logger,

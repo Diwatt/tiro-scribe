@@ -1,29 +1,40 @@
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalization } from '@/Localization';
+import { PointTone } from '@/ViewModel/Voice/History/Value/PointTone';
 import { VoiceHistoryLegendItem } from './VoiceHistoryLegendItem';
-import { VoiceHistoryLegendKind } from './VoiceHistoryLegendKind';
 
 interface Props {
-    hasCurrentEncounter: boolean;
+    usualLabel: string;
+    tones: readonly PointTone[];
+    hasCurrentEncounter?: boolean;
 }
 
-/** The dot meanings of a voice history chart; the ring only when one encounter carries it. */
-export function VoiceHistoryLegend({ hasCurrentEncounter }: Props): React.JSX.Element {
+/** The dot meanings, only for the dots actually drawn. */
+export function VoiceHistoryLegend({ usualLabel, tones, hasCurrentEncounter = false }: Props): React.JSX.Element {
     const { LL } = useLocalization();
 
     return (
         <View style={STYLES.legend}>
-            <VoiceHistoryLegendItem label={LL.voiceHistory.legendUsual()} kind={VoiceHistoryLegendKind.Usual} />
-            <VoiceHistoryLegendItem label={LL.voiceHistory.legendChanged()} kind={VoiceHistoryLegendKind.Changed} />
-            <VoiceHistoryLegendItem label={LL.voiceHistory.legendExcluded()} kind={VoiceHistoryLegendKind.Excluded} />
+            {tones.includes(PointTone.Usual) ? (
+                <VoiceHistoryLegendItem label={usualLabel} tone={PointTone.Usual} />
+            ) : null}
+            {tones.includes(PointTone.Different) ? (
+                <VoiceHistoryLegendItem label={LL.voiceHistory.legendDifferent()} tone={PointTone.Different} />
+            ) : null}
+            {tones.includes(PointTone.Changed) ? (
+                <VoiceHistoryLegendItem label={LL.voiceHistory.legendChanged()} tone={PointTone.Changed} />
+            ) : null}
+            {tones.includes(PointTone.Excluded) ? (
+                <VoiceHistoryLegendItem label={LL.voiceHistory.legendExcluded()} tone={PointTone.Excluded} />
+            ) : null}
             {hasCurrentEncounter ? (
-                <VoiceHistoryLegendItem label={LL.voiceHistory.legendCurrent()} kind={VoiceHistoryLegendKind.Current} />
+                <VoiceHistoryLegendItem label={LL.voiceHistory.legendCurrent()} tone={null} />
             ) : null}
         </View>
     );
 }
 
 const STYLES = StyleSheet.create({
-    legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 2 },
+    legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 },
 });

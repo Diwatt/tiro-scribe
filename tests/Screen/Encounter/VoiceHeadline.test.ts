@@ -1,6 +1,8 @@
 import { Localization } from '@/Localization';
 import { ProsodyMeasureKind, ShiftDirection } from '@/Pipeline';
 import { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import { HabitReference } from '@/ViewModel/Encounter/Sheet/Voice/Value/HabitReference';
+import { HabitShift } from '@/ViewModel/Encounter/Sheet/Voice/Value/HabitShift';
 import { VoiceChange } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceChange';
 import { VoiceGapLevel } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceGapLevel';
 import { VoiceFormatter } from '@/ViewModel/Encounter/Sheet/Voice/VoiceFormatter';
@@ -10,7 +12,14 @@ const LL_FR = LOCALIZATION.getTranslationFunctions('fr');
 const LL_EN = LOCALIZATION.getTranslationFunctions('en');
 
 const makeChange = (kind: ProsodyMeasureKind, direction: ShiftDirection): VoiceChange =>
-    new VoiceChange(kind, VoiceAspect.Pitch, direction, 0, 0, 0, 0, 0, 0, VoiceGapLevel.Slight, 1, []);
+    new VoiceChange(
+        kind,
+        VoiceAspect.Pitch,
+        new HabitReference(0, 0, 0),
+        new HabitShift(0, direction, 0, 0, VoiceGapLevel.Slight),
+        1,
+        [],
+    );
 
 const PITCH_UP = makeChange(ProsodyMeasureKind.MedianPitch, ShiftDirection.Up);
 const LONG_PAUSES_UP = makeChange(ProsodyMeasureKind.LongPauses, ShiftDirection.Up);

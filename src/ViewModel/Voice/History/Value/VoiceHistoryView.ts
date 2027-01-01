@@ -1,34 +1,38 @@
 import type { ProsodyMeasureKind } from '@/Pipeline';
+import type { VoiceAspect } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceAspect';
+import type { VoiceHeadline } from '@/ViewModel/Encounter/Sheet/Voice/Value/VoiceHeadline';
+import type { AspectView } from './AspectView';
+import type { HabitProgressView } from './HabitProgressView';
 import type { MeasureView } from './MeasureView';
+import type { SubjectHeadingView } from './SubjectHeadingView';
+import type { TimelineView } from './TimelineView';
 
 /** The "voice over time" screen model: the patient heading, the headline
- * card, the measure series and the habit wording shared by the screen and its stories. */
+ * card, the encounter timeline and one row per aspect of the voice. */
 export class VoiceHistoryView {
     public constructor(
-        public readonly title: string,
-        public readonly subtitle: string,
-        public readonly headlineContext: string,
-        public readonly headline: string,
-        public readonly headlineDetail: string,
-        public readonly measures: readonly MeasureView[],
-        public readonly hasHabit: boolean,
-        public readonly missingHabitLabel: string | null,
-        public readonly bandNote: string,
+        public readonly heading: SubjectHeadingView,
+        public readonly headline: VoiceHeadline,
+        /** Null once the habit exists, or when the read encounter is set aside. */
+        public readonly progress: HabitProgressView | null,
+        public readonly timeline: TimelineView,
+        public readonly aspects: readonly AspectView[],
+        public readonly footnote: string | null,
     ) {}
 
-    public getActiveMeasure(selectedKind: ProsodyMeasureKind): MeasureView | null {
-        return this.getMeasure(selectedKind) ?? this.measures[0] ?? null;
+    public findAspect(aspect: VoiceAspect): AspectView | null {
+        return this.aspects.find((candidate) => candidate.aspect === aspect) ?? null;
+    }
+
+    public findAspectByMeasure(kind: ProsodyMeasureKind): AspectView | null {
+        return this.aspects.find((candidate) => candidate.hasMeasure(kind)) ?? null;
     }
 
     public getMeasure(kind: ProsodyMeasureKind): MeasureView | null {
-        return this.measures.find((measure) => measure.kind === kind) ?? null;
-    }
-
-    public getNbMeasures(): number {
-        return this.measures.length;
+        return this.findAspectByMeasure(kind)?.measures.find((measure) => measure.kind === kind) ?? null;
     }
 
     public hasSessions(): boolean {
-        return this.measures.some((measure) => measure.points.length > 0);
+        return this.timeline.dots.length > 0;
     }
 }

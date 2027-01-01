@@ -1,23 +1,19 @@
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
-import type { PauseInterval } from '../../MergedTurn/Value/PauseInterval';
 import type { MergedTurn } from '../../MergedTurn/Value/MergedTurn';
 import type { VoiceActivityTrace } from '../../Quality/Value/VoiceActivityTrace';
-import type { ArticulationSelection } from '../../Reading/Value/ArticulationSelection';
-import type { PitchSelection } from '../../Reading/Value/PitchSelection';
-import type { ProsodyTurn } from '../../Reading/Value/ProsodyTurn';
+import type { PauseReading } from './PauseReading';
 import type { ResponseDelaySummary } from './ResponseDelaySummary';
+import type { SampleSelection } from './SampleSelection';
+import type { SpeakerTurnMatch } from './SpeakerTurnMatch';
 
-/** Everything the encounter measure aggregator reads: retained turns, merged turns, pauses and prepared summaries. */
+/** Everything the encounter measure aggregator reads: matched turns, merged turns, pauses and prepared samples. */
 export class ProsodyMeasureInput {
     public constructor(
-        public readonly patientTurns: readonly ProsodyTurn[],
-        public readonly therapistTurns: readonly ProsodyTurn[],
-        public readonly pitchSelection: PitchSelection,
+        public readonly speakerTurnMatch: SpeakerTurnMatch,
+        public readonly sampleSelection: SampleSelection,
         public readonly attributedTurns: readonly SpeechTurn[],
         public readonly mergedTurns: readonly MergedTurn[],
-        public readonly pauses: readonly PauseInterval[],
-        public readonly spokenMs: number,
-        public readonly articulationSelection: ArticulationSelection,
+        public readonly pauseReading: PauseReading,
         public readonly voiceActivityTrace: VoiceActivityTrace,
         public readonly responseDelay: ResponseDelaySummary | null,
     ) {}

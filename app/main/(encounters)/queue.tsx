@@ -14,13 +14,8 @@ function QueueRoute(): React.JSX.Element {
     return (
         <QueueScreen
             status={view.status}
-            nbQueuedEncounters={view.nbQueuedEncounters}
-            overallProgress={view.overallProgress}
-            current={view.current ?? undefined}
-            next={view.next}
+            waiting={view.waiting}
             onBack={() => state.goBack()}
-            onOpenCurrent={view.current === null ? undefined : () => state.openCurrent()}
-            onReadCurrent={view.current === null ? undefined : () => state.openCurrent()}
             onOpenEncounter={(encounterUuid) => state.openEncounter(encounterUuid)}
         />
     );

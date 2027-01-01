@@ -4,6 +4,7 @@ import { ParakeetContractReader } from './ParakeetContractReader';
 import { ParakeetDecoder } from './ParakeetDecoder';
 import { ParakeetEncoder } from './ParakeetEncoder';
 import { ParakeetJoint } from './ParakeetJoint';
+import { ExecuTorchProgramSet } from './Value/ExecuTorchProgramSet';
 import { ParakeetLoadedModel } from './Value/ParakeetLoadedModel';
 import type { ParakeetUltraSetting } from './Value/ParakeetUltraSetting';
 
@@ -76,9 +77,7 @@ export class ParakeetModel {
                 decoder,
                 encoder,
                 joint,
-                encoderProgram,
-                decoderProgram,
-                jointProgram,
+                new ExecuTorchProgramSet(encoderProgram, decoderProgram, jointProgram),
                 jointProgram.runtimeThreadCount ?? decoderProgram.runtimeThreadCount ?? encoderProgram.runtimeThreadCount,
             );
         } catch (error: unknown) {
@@ -101,9 +100,9 @@ export class ParakeetModel {
         loaded.encoder.dispose();
         loaded.decoder.dispose();
         loaded.joint.dispose();
-        loaded.encoderProgram.dispose();
-        loaded.decoderProgram.dispose();
-        loaded.jointProgram.dispose();
+        loaded.programSet.encoder.dispose();
+        loaded.programSet.decoder.dispose();
+        loaded.programSet.joint.dispose();
     }
 
     public getDecoder(): ParakeetDecoder {

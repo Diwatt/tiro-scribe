@@ -25,17 +25,9 @@ import type { Step } from './Step';
 
 /**
  * VadStep - the background vad pass: cuts the encrypted recording through the
- * exact production stack (VadFramer + Silero VAD + AudioCutter) with the
- * cut held open across jobs (ResumableRecordingCutter). One job covers one audio
- * slice of jobSliceMs (~60 s, calibrated on device), persisting every run the
- * slice closed; the covered audio is the cursor. The cut belongs to ONE
- * encounter: another encounter's job closes it and the next job re-opens its
- * own recording. The pass replays from the beginning once per interruption - a
- * fresh cut is deterministic from a fresh VAD state, already persisted runs
- * (endMs <= cursor) are skipped, and the final card is identical to an
- * uninterrupted run, to the millisecond. The job that exhausts the recording
- * also persists the per-frame speech probabilities it produced, so the
- * diarization replay can reuse them instead of running Silero again.
+ * exact production stack, the cut held open across jobs. One job covers one audio
+ * slice and the covered audio is the cursor; a replay skips the already persisted
+ * runs (endMs <= cursor), so the final card is identical to an uninterrupted run.
  */
 export class VadStep implements Step {
     public static readonly MODEL_VERSION = 'silero-vad@6.3';
@@ -190,9 +182,7 @@ export class VadStep implements Step {
     }
 
     /** The phrase map is rebuilt from the recording, the source of truth: an
-     * invalidation replay releases the open cut, deletes the rows and
-     * replays the whole stream. The live cursor is part of the persisted vad
-     * state: a stale seed must never make the replay skip the stream. */
+     * invalidation replay releases the open cut, deletes the rows and replays. */
     public async clearOutput(encounterId: string): Promise<void> {
         await this.releaseResources();
         await this.spokenPhraseRepository.deleteByEncounter(encounterId);

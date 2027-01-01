@@ -1,7 +1,8 @@
 import { Container } from '@/Core/Container';
 import { Localization } from '@/Localization';
-import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
+import type { PatientRowView } from '@/ViewModel/Patient/Value/PatientRowView';
+import { PatientSelectorView } from './Value/PatientSelectorView';
 import { PreEncounterView } from './Value/PreEncounterView';
 
 /** PreEncounterPresenter - the pre-encounter sheet wording: the real device
@@ -43,9 +44,7 @@ export class PreEncounterPresenter {
             PreEncounterPresenter.findPatient(patients, selectedPatientId),
             lastSummary,
             checks,
-            isSelectorOpen,
-            PreEncounterPresenter.filterPatients(patients, query),
-            query,
+            new PatientSelectorView(isSelectorOpen, PreEncounterPresenter.filterPatients(patients, query), query),
         );
     }
 

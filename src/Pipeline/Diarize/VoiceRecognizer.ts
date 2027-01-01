@@ -19,15 +19,9 @@ import { VoiceSplitter } from './VoiceSplitter';
 
 /**
  * VoiceRecognizer - recognizes the session's voices from a replay of the
- * encrypted recording: one raw unit-length CAM++ voiceprint per phrase (the
- * replay runs through its own RecordingCutter with the diarization calibration,
- * so a voiceprint never mixes voices the way a full ASR segment would), the
- * session's own voices split out of the voiceprints (VoiceSplitter -
- * determined in-session, robust to the room, the microphone and the voice), the voice
- * clearing the enrolled therapist floor with a margin over the runner-up
- * named "therapist" - every other voice groups as "patient", doubt never
- * names one - and each phrase labeled from its voice. The result is the
- * ReplayReading the EncounterDiarizer attributes text jobs from.
+ * encrypted recording: one raw unit-length CAM++ voiceprint per phrase, the
+ * session's own voices split out of them, and the voice clearing the enrolled
+ * therapist floor with a margin named "therapist" - doubt never names one.
  */
 export class VoiceRecognizer {
     public constructor(
@@ -100,9 +94,8 @@ export class VoiceRecognizer {
     }
 
     /** The label of each of the session's voices: the one clearing the naming
-     * floor with a margin over the runner-up is the therapist, every other
-     * voice - and all voices when none clears the floor or when the margin
-     * cannot separate them (doubt never names a therapist) - is the patient. */
+     * floor with a margin over the runner-up is the therapist, every other voice
+     * is the patient. Doubt never names a therapist. */
     private static getVoiceLabels(split: VoiceSplit, namingDecision: TherapistNamingDecision): string[] {
         return split.centroids.map((_, nbVoice) =>
             nbVoice === namingDecision.therapistVoiceIndex ? VoiceLabel.THERAPIST : VoiceLabel.PATIENT,
@@ -147,10 +140,9 @@ export class VoiceRecognizer {
         });
     }
 
-    /** The observable of the naming decision: what the two centroids actually
-     * scored against the enrolled therapist (each against its best reference,
-     * close or far), and why the floor or the margin kept the session unnamed
-     * when they did. */
+    /** The observable of the naming decision: what the centroids scored against
+     * the enrolled therapist (each against its best reference), and why the
+     * floor or the margin kept the session unnamed when they did. */
     private logNamingDecision(
         matches: readonly TherapistSimilarity[],
         calibration: DiarizationCalibration,
@@ -167,8 +159,8 @@ export class VoiceRecognizer {
             bestSim: best.similarity,
             secondSim: second.similarity,
             margin,
-            floor: calibration.therapistNamingFloor,
-            minMargin: calibration.therapistNamingMargin,
+            floor: calibration.therapistNaming.floor,
+            minMargin: calibration.therapistNaming.minMargin,
             decision: namingDecision.kind,
             bestReference: best.distance,
             references: matches.map((match) => match.distance),
@@ -186,22 +178,21 @@ export class VoiceRecognizer {
     }
 
     /** The voice determined to be the therapist: the one clearing the naming
-     * floor with a margin over the runner-up (a lone voice answers to the
-     * floor alone); the decision carries the rejection reason when doubt
-     * wins and no voice can be determined. */
+     * floor with a margin over the runner-up; a lone voice answers to the floor
+     * alone. The decision carries the rejection reason under doubt. */
     private static determineTherapistVoice(
         similarities: readonly number[],
         calibration: DiarizationCalibration,
     ): TherapistNamingDecision {
         const ranked = [...similarities].sort((left, right) => right - left);
         const bestSimilarity = ranked[0];
-        if (bestSimilarity === undefined || bestSimilarity <= calibration.therapistNamingFloor) {
+        if (bestSimilarity === undefined || bestSimilarity <= calibration.therapistNaming.floor) {
             return TherapistNamingDecision.rejectedByFloor();
         }
         const runnerUpSimilarity = ranked[1];
         if (
             runnerUpSimilarity !== undefined &&
-            bestSimilarity - runnerUpSimilarity < calibration.therapistNamingMargin
+            bestSimilarity - runnerUpSimilarity < calibration.therapistNaming.minMargin
         ) {
             return TherapistNamingDecision.rejectedByMargin();
         }

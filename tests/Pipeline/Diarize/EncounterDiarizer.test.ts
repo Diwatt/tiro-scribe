@@ -433,7 +433,7 @@ describe('EncounterDiarizer', () => {
         expect(payload.bestSim).toBeGreaterThan(0.99);
         expect(payload.references).toHaveLength(2);
         expect(new Set(payload.references)).toEqual(new Set(['close', 'far']));
-        expect(payload.margin).toBeLessThan(POLICY.therapistNamingMargin);
+        expect(payload.margin).toBeLessThan(POLICY.therapistNaming.minMargin);
         expect(payload.decision).toBe('rejected-margin');
         expect(diarization.patientBiocode).toBeNull();
     });

@@ -1,11 +1,10 @@
 import type { WhisperModelSetting } from '../Value/WhisperModelSetting';
 
 /**
- * TokenGenerationProgress – The running state of one segment generation: the
- * tokens emitted so far with their log-probabilities, the step and
- * special-token counters, and the loop-break outcome when a stuck loop was
- * cut. One instance per segment, created by TokenGenerator and threaded
- * through its phases.
+ * TokenGenerationProgress – the running state of one segment generation: the
+ * tokens emitted so far with their log-probabilities, the step and special-token
+ * counters, and the loop-break outcome. One instance per segment, threaded
+ * through the TokenGenerator phases.
  */
 export class TokenGenerationProgress {
     public isLoopBroken = false;
@@ -25,7 +24,7 @@ export class TokenGenerationProgress {
         this.generatedTokens.push(token);
         this.tokenLogProbs.push(logProbability);
         this.lastToken = token;
-        if (token >= this.modelSettings.sotId && token <= this.modelSettings.noTimestampsId) {
+        if (token >= this.modelSettings.sotId && token <= this.modelSettings.tokenRule.noTimestampsId) {
             this.nbSpecialTokens += 1;
         }
     }

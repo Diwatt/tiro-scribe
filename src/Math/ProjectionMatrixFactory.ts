@@ -21,11 +21,8 @@ export class ProjectionMatrixFactory {
         private readonly projectionSalt: string = 'biocode_projection',
     ) {}
 
-    /**
-     * Creates the rotation of the given dimension from a projection key: strict
-     * orthogonality by construction (sign-flipped Walsh-Hadamard transform),
-     * deterministic in the key and the salt.
-     */
+    /** Creates the rotation of the given dimension from a projection key: strictly
+     * orthogonal by construction, deterministic in the key and the salt. */
     public create(
         projectionKey: string | null | undefined,
         dimension: number = ProjectionMatrixFactory.DEFAULT_DIMENSION,

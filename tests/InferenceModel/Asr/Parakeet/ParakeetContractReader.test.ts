@@ -3,6 +3,7 @@ import {
     ExecuTorchDimensionKind,
     ExecuTorchParameter,
     ExecuTorchProgram,
+    ExecuTorchProgramSchemaCollection,
 } from '@/InferenceModel/ExecuTorch';
 import { ParakeetContractReader, ParakeetModelContract } from '@/InferenceModel/Asr';
 import type { ExecuTorchDType } from '@/InferenceModel/ExecuTorch';
@@ -21,8 +22,10 @@ const program = (
 ): ExecuTorchProgram =>
     new ExecuTorchProgram(
         path,
-        new Map([[ParakeetModelContract.FORWARD_METHOD, inputs]]),
-        new Map([[ParakeetModelContract.FORWARD_METHOD, outputs]]),
+        new ExecuTorchProgramSchemaCollection(
+            new Map([[ParakeetModelContract.FORWARD_METHOD, inputs]]),
+            new Map([[ParakeetModelContract.FORWARD_METHOD, outputs]]),
+        ),
         new Map(),
         null,
         () => undefined,
@@ -39,7 +42,14 @@ class ContractPrograms {
 
     public encoder(): ExecuTorchProgram {
         if (!this.includeForward) {
-            return new ExecuTorchProgram('/encoder.pte', new Map(), new Map(), new Map(), null, () => undefined, () => undefined);
+            return new ExecuTorchProgram(
+                '/encoder.pte',
+                new ExecuTorchProgramSchemaCollection(new Map(), new Map()),
+                new Map(),
+                null,
+                () => undefined,
+                () => undefined,
+            );
         }
         const inputs =
             this.encoderInputs ??

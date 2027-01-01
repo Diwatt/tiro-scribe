@@ -1,6 +1,7 @@
 import { PipelineException } from '@/Exception';
 import { AudioCutterPolicy } from '../../../src/Pipeline/Cut/Value/AudioCutterPolicy';
 import { AudioCutterTuning } from '../../../src/Pipeline/Cut/Value/AudioCutterTuning';
+import { VoicingThreshold } from '../../../src/Pipeline/Cut/Value/VoicingThreshold';
 
 describe('AudioCutterPolicy', () => {
     describe('forAsr', () => {
@@ -11,22 +12,22 @@ describe('AudioCutterPolicy', () => {
             expect(policy.minRunMs).toBe(AudioCutterPolicy.DEFAULT_MIN_RUN_MS);
             expect(policy.paddingMs).toBe(AudioCutterPolicy.DEFAULT_PADDING_MS);
             expect(policy.speechGapMs).toBe(AudioCutterPolicy.DEFAULT_SPEECH_GAP_MS);
-            expect(policy.energySearchMs).toBe(AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS);
+            expect(policy.tuning.energySearchMs).toBe(AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS);
             expect(policy.minCutTailMs).toBe(AudioCutterPolicy.DEFAULT_MIN_CUT_TAIL_MS);
-            expect(policy.voicedThreshold).toBe(AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD);
-            expect(policy.silenceThreshold).toBe(AudioCutterPolicy.DEFAULT_SILENCE_THRESHOLD);
-            expect(policy.voicedEnergyPenalty).toBe(AudioCutterPolicy.DEFAULT_VOICED_ENERGY_PENALTY);
-            expect(policy.tailPaddingMs).toBe(AudioCutterPolicy.DEFAULT_PADDING_MS);
-            expect(policy.microPauseMinFrames).toBe(AudioCutterPolicy.DEFAULT_MICRO_PAUSE_MIN_FRAMES);
+            expect(policy.voicing.voicedThreshold).toBe(AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD);
+            expect(policy.voicing.silenceThreshold).toBe(AudioCutterPolicy.DEFAULT_SILENCE_THRESHOLD);
+            expect(policy.voicing.voicedEnergyPenalty).toBe(AudioCutterPolicy.DEFAULT_VOICED_ENERGY_PENALTY);
+            expect(policy.tuning.tailPaddingMs).toBe(AudioCutterPolicy.DEFAULT_PADDING_MS);
+            expect(policy.tuning.microPauseMinFrames).toBe(AudioCutterPolicy.DEFAULT_MICRO_PAUSE_MIN_FRAMES);
         });
 
         it('should apply the engine cut tuning when one is given', () => {
             const policy = AudioCutterPolicy.createForAsr(27_500, new AudioCutterTuning(17_400, 4, 448));
 
             expect(policy.maxRunMs).toBe(27_500);
-            expect(policy.energySearchMs).toBe(17_400);
-            expect(policy.microPauseMinFrames).toBe(4);
-            expect(policy.tailPaddingMs).toBe(448);
+            expect(policy.tuning.energySearchMs).toBe(17_400);
+            expect(policy.tuning.microPauseMinFrames).toBe(4);
+            expect(policy.tuning.tailPaddingMs).toBe(448);
         });
     });
 
@@ -38,8 +39,8 @@ describe('AudioCutterPolicy', () => {
             expect(policy.minRunMs).toBe(AudioCutterPolicy.DIARIZATION_MIN_RUN_MS);
             expect(policy.paddingMs).toBe(AudioCutterPolicy.DEFAULT_PADDING_MS);
             expect(policy.speechGapMs).toBe(AudioCutterPolicy.DEFAULT_SPEECH_GAP_MS);
-            expect(policy.energySearchMs).toBe(AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS);
-            expect(policy.voicedThreshold).toBe(AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD);
+            expect(policy.tuning.energySearchMs).toBe(AudioCutterPolicy.DEFAULT_ENERGY_SEARCH_MS);
+            expect(policy.voicing.voicedThreshold).toBe(AudioCutterPolicy.DEFAULT_VOICED_THRESHOLD);
         });
     });
 
@@ -58,6 +59,9 @@ describe('AudioCutterPolicy', () => {
     });
 
     describe('validation', () => {
+        const tuning = (): AudioCutterTuning => new AudioCutterTuning(5000, 0, 200);
+        const voicing = (): VoicingThreshold => new VoicingThreshold(0.5, 0.35, 1);
+
         it('should reject a non positive minimum segment', () => {
             expect(() => AudioCutterPolicy.createForAsr(0)).toThrow(PipelineException);
         });
@@ -67,22 +71,26 @@ describe('AudioCutterPolicy', () => {
         });
 
         it('should reject a non positive speech gap', () => {
-            expect(() => new AudioCutterPolicy(30000, 5000, 200, 0, 5000, 1000, 0.5, 0.35, 1)).toThrow(PipelineException);
+            expect(() => new AudioCutterPolicy(30000, 5000, 200, 0, 1000, tuning(), voicing())).toThrow(
+                PipelineException,
+            );
         });
 
         it('should reject a silence threshold above the voiced threshold', () => {
-            expect(() => new AudioCutterPolicy(30000, 5000, 200, 500, 5000, 1000, 0.35, 0.5, 1)).toThrow(PipelineException);
+            expect(
+                () => new AudioCutterPolicy(30000, 5000, 200, 500, 1000, tuning(), new VoicingThreshold(0.35, 0.5, 1)),
+            ).toThrow(PipelineException);
         });
 
         it('should reject a negative tail padding', () => {
             expect(
-                () => new AudioCutterPolicy(30000, 5000, 200, 500, 5000, 1000, 0.5, 0.35, 1, -1, 0),
+                () => new AudioCutterPolicy(30000, 5000, 200, 500, 1000, new AudioCutterTuning(5000, 0, -1), voicing()),
             ).toThrow(PipelineException);
         });
 
         it('should reject a negative micro-pause length', () => {
             expect(
-                () => new AudioCutterPolicy(30000, 5000, 200, 500, 5000, 1000, 0.5, 0.35, 1, 200, -1),
+                () => new AudioCutterPolicy(30000, 5000, 200, 500, 1000, new AudioCutterTuning(5000, -1, 200), voicing()),
             ).toThrow(PipelineException);
         });
     });

@@ -1,9 +1,7 @@
-/** The notes screen around the free text: which encounter, whether it is saved, and the footnote. */
+/** The notes screen around the free text: which encounter, and whether the comparison is offered. */
 export class DraftView {
     public constructor(
         public readonly subtitle: string,
-        public readonly savedLabel: string,
-        public readonly footnote: string,
-        public readonly isSample: boolean,
+        public readonly hasComparison: boolean,
     ) {}
 }

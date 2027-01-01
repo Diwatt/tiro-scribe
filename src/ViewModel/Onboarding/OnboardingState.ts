@@ -118,10 +118,7 @@ export class OnboardingState implements PendingTherapistProvider {
         });
     }
 
-    /**
-     * Helper that attaches event handlers to every sub‑state in a consistent way.
-     * Pulling this out keeps the constructor lean and improves readability.
-     */
+    /** Wires every sub-state handler to the root in one place. */
     private setupBindings(): void {
         // callbacks that depend on `this`
         this.account.setOnSuccess(this.handleAccountSuccess.bind(this));

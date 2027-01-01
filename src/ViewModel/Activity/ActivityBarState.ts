@@ -15,13 +15,7 @@ export interface GlobalActivityState {
 }
 
 export class ActivityBarState {
-    /**
-     * single observable that holds the whole “slot” of information. keeping a
-     * single object avoids partial updates being visible and simplifies
-     * consumers that only care about a single subscription. the getters below
-     * make it easy to access individual fields, and we still export the
-     * observable so tests/components can observe as needed.
-     */
+    /** The one observable holding the whole slot; read its fields through the getters below. */
     public readonly state$ = observable<GlobalActivityState>({
         status: ActivityStatus.Ready,
         message: '',

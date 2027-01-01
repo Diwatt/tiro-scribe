@@ -1,4 +1,5 @@
 import type { LoadedEncounterPreview } from './LoadedEncounterPreview';
+import { PreviewBadge } from './PreviewBadge';
 
 /** One recent encounter as listed on the encounters home. */
 export class EncounterPreviewView {
@@ -8,9 +9,8 @@ export class EncounterPreviewView {
         public readonly patientInitial: string,
         public readonly when: string,
         public readonly excerpt: string,
-        public readonly nbOutOfHabit: number = 0,
+        public readonly badge: PreviewBadge = PreviewBadge.NONE,
         public readonly patientKey: string = '',
-        public readonly isAnalysisInProgress: boolean = false,
     ) {}
 
     public static fromSource(
@@ -25,9 +25,8 @@ export class EncounterPreviewView {
             patientInitial,
             when,
             source.excerpt,
-            0,
+            new PreviewBadge(source.isAnalysisInProgress),
             source.subject?.patientId ?? '',
-            source.isAnalysisInProgress,
         );
     }
 }

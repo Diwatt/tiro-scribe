@@ -49,13 +49,10 @@ export interface NativeBackgroundExecution {
 }
 
 /**
- * ExecutionGrant - one granted execution: updateProgress rides the platform
- * surface (the Android notification bar, the iOS task title and progress),
- * release hands the grant back, onReleased announces the single ending
- * whatever caused it, isReleased answers whether it already ended. The grant
- * never ends twice: the native GrantState deduplicates and the flip is
- * guarded here. The ending the grant really met is kept: a listener that
- * subscribes late receives it, never a stand-in.
+ * One granted execution: updateProgress rides the platform surface (the Android notification bar,
+ * the iOS task title and progress), release hands the grant back, onReleased announces the single
+ * ending whatever caused it, isReleased answers whether it already ended. The ending the grant
+ * really met is kept: a listener that subscribes late receives it, never a stand-in.
  */
 export class ExecutionGrant {
     private readonly releasedListeners = new Set<ReleaseListener>();

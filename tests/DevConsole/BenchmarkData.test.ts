@@ -1,16 +1,23 @@
 import { EncryptionRoundTripTiming } from '@/DevConsole/Value/EncryptionRoundTripTiming';
 import { SmokeCheck, SmokeCheckId, SmokeCheckStatus } from '@/DevConsole/Value/SmokeCheck';
 import { BenchCheckReading } from '@/DevConsole/Value/BenchCheckReading';
+import { WhisperFreeDecodeLoad } from '@/DevConsole/Value/WhisperFreeDecodeLoad';
 import { WhisperFreeDecodeResult } from '@/DevConsole/Value/WhisperFreeDecodeResult';
 import { WhisperFreeDecodeSegmentResult } from '@/DevConsole/Value/WhisperFreeDecodeSegmentResult';
-import { AsrTranscription, AsrTranscriptionReport, SpeechSegment } from '@/InferenceModel/Asr';
+import { AsrTranscription, AsrTranscriptionReport, SpeechSegment, TokenGenerationReport } from '@/InferenceModel/Asr';
 
 const makeTranscription = (nbLoopBreaks: number): AsrTranscription =>
     new AsrTranscription(
         [new SpeechSegment(0, 500, ' bonjour ', 0.9), new SpeechSegment(500, 900, '   ', 0.5), new SpeechSegment(900, 1000, 'à tous', 0.8)],
         'fr',
         [5, 6, 7],
-        new AsrTranscriptionReport(1, 4, 3, 0, false, nbLoopBreaks, nbLoopBreaks > 0 ? 800 : null, 10, 20, 30),
+        new AsrTranscriptionReport(
+            1,
+            new TokenGenerationReport(3, 0, 4, false, nbLoopBreaks, nbLoopBreaks > 0 ? 800 : null),
+            10,
+            20,
+            30,
+        ),
     );
 
 
@@ -73,6 +80,7 @@ describe('WhisperFreeDecodeSegmentResult.fromTranscription', () => {
 
 describe('WhisperFreeDecodeResult.create', () => {
     const encryptionRoundTrip = new EncryptionRoundTripTiming(2000, 5, 7, 64_000);
+    const load = new WhisperFreeDecodeLoad('whisper', '1.0', 'e.pte', 's.pte', 'fr', 40);
 
     it('sums audio, wall time and loop breaks over the segments', () => {
         const segments = [
@@ -80,7 +88,7 @@ describe('WhisperFreeDecodeResult.create', () => {
             WhisperFreeDecodeSegmentResult.fromTranscription(2, 1000, 300, makeTranscription(2)),
         ];
 
-        const result = WhisperFreeDecodeResult.create('whisper', '1.0', 'e.pte', 's.pte', 'fr', 40, segments, encryptionRoundTrip);
+        const result = WhisperFreeDecodeResult.create(load, segments, encryptionRoundTrip);
 
         expect(result.audioDurationMs).toBe(2000);
         expect(result.wallMs).toBe(500);
@@ -91,7 +99,7 @@ describe('WhisperFreeDecodeResult.create', () => {
     });
 
     it('reports a zero real-time factor without any segment', () => {
-        const result = WhisperFreeDecodeResult.create('whisper', '1.0', 'e.pte', 's.pte', 'fr', 40, [], encryptionRoundTrip);
+        const result = WhisperFreeDecodeResult.create(load, [], encryptionRoundTrip);
 
         expect(result.realTimeFactor).toBe(0);
     });

@@ -14,6 +14,7 @@ import {
     Patient,
     QueueItem,
     QueueItemStatus,
+    SpeakerAttribution,
     SpeechTurn,
     StepKey,
     Transcription,
@@ -48,7 +49,7 @@ const makeLoader = (options: {
 } = {}) => {
     const transcription = new Transcription({
         encounterId: 'enc-old',
-        speechTurns: [new SpeechTurn('turn-1', 0, 1_000, 'Opening words', 'patient', 1)],
+        speechTurns: [new SpeechTurn('turn-1', 0, 1_000, 'Opening words', 1, new SpeakerAttribution('patient'))],
     });
     const patientRepository = {
         findAllInCreationOrder: jest

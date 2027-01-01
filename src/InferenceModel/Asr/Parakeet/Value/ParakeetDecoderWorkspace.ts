@@ -1,4 +1,6 @@
 import type { ExecuTorchBackend, ExecuTorchDType, ExecuTorchTensor } from '@/InferenceModel/ExecuTorch';
+import { DecoderBufferSet } from './DecoderBufferSet';
+import { DecoderTensorSet } from './DecoderTensorSet';
 import type { ParakeetModelContract } from './ParakeetModelContract';
 
 /**
@@ -10,17 +12,8 @@ export class ParakeetDecoderWorkspace {
     private static readonly TOKEN_LENGTH = 1;
 
     public constructor(
-        public readonly tokenTensor: ExecuTorchTensor,
-        public readonly tokenBuffer: BigInt64Array,
-        public readonly hiddenTensor: ExecuTorchTensor,
-        public readonly cellTensor: ExecuTorchTensor,
-        public readonly predictionTensor: ExecuTorchTensor,
-        public readonly hiddenNextTensor: ExecuTorchTensor,
-        public readonly cellNextTensor: ExecuTorchTensor,
-        public readonly predictionBuffer: Float32Array,
-        public readonly hiddenNextBuffer: Float32Array,
-        public readonly cellNextBuffer: Float32Array,
-        public readonly zerosBuffer: Float32Array,
+        public readonly tensors: DecoderTensorSet,
+        public readonly buffers: DecoderBufferSet,
     ) {}
 
     public static allocate(backend: ExecuTorchBackend, contract: ParakeetModelContract): ParakeetDecoderWorkspace {
@@ -66,17 +59,21 @@ export class ParakeetDecoderWorkspace {
             const predictionElements = ParakeetDecoderWorkspace.getNbElements(contract.predictionShape);
 
             return new ParakeetDecoderWorkspace(
-                tokenTensor,
-                new BigInt64Array(ParakeetDecoderWorkspace.TOKEN_LENGTH),
-                hiddenTensor,
-                cellTensor,
-                predictionTensor,
-                hiddenNextTensor,
-                cellNextTensor,
-                new Float32Array(predictionElements),
-                new Float32Array(hiddenElements),
-                new Float32Array(hiddenElements),
-                new Float32Array(hiddenElements),
+                new DecoderTensorSet(
+                    tokenTensor,
+                    hiddenTensor,
+                    cellTensor,
+                    predictionTensor,
+                    hiddenNextTensor,
+                    cellNextTensor,
+                ),
+                new DecoderBufferSet(
+                    new BigInt64Array(ParakeetDecoderWorkspace.TOKEN_LENGTH),
+                    new Float32Array(predictionElements),
+                    new Float32Array(hiddenElements),
+                    new Float32Array(hiddenElements),
+                    new Float32Array(hiddenElements),
+                ),
             );
         } catch (error: unknown) {
             for (const tensor of createdTensors) {

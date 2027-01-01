@@ -2,18 +2,20 @@ import { AppLogger } from '@/Core/AppLogger';
 import { Container } from '@/Core/Container';
 import type { Encounter, EncounterSummary, Patient } from '@/Entity';
 import { EncounterNotFoundException, ErrorMessage } from '@/Exception';
-import { EncryptedAudioPresence, EncounterProsodyComparator, ProsodyMeasure, VoiceHistoryLoader } from '@/Pipeline';
+import { EncounterProsodyComparator, EncryptedAudioPresence, ProsodyMeasure, VoiceHistoryLoader } from '@/Pipeline';
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { PatientRepository } from '@/Repository/PatientRepository';
 import { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
+import { AttributedSubject } from './Value/AttributedSubject';
 import { EncounterJobStatus } from './Value/EncounterJobStatus';
+import { LoadedEncounter } from './Value/LoadedEncounter';
 import type { LoadedSummary } from './Value/LoadedSummary';
 import type { LoadedVoice } from './Value/LoadedVoice';
-import { LoadedEncounter } from './Value/LoadedEncounter';
 import { MeasuredVoice } from './Value/MeasuredVoice';
 import { MissingSummary } from './Value/MissingSummary';
+import { RepositoryCollection } from './Value/RepositoryCollection';
 import { UnmeasuredVoice } from './Value/UnmeasuredVoice';
 import { WrittenSummary } from './Value/WrittenSummary';
 
@@ -23,9 +25,7 @@ import { WrittenSummary } from './Value/WrittenSummary';
 export class EncounterSheetLoader {
     public constructor(
         private readonly logger: AppLogger,
-        private readonly encounterRepository: EncounterRepository,
-        private readonly patientRepository: PatientRepository,
-        private readonly queueItemRepository: QueueItemRepository,
+        private readonly repositories: RepositoryCollection,
         private readonly prosodyComparator: EncounterProsodyComparator,
         private readonly voiceHistoryLoader: VoiceHistoryLoader,
         private readonly encryptedAudioPresence: EncryptedAudioPresence,
@@ -34,21 +34,19 @@ export class EncounterSheetLoader {
     ) {}
 
     public async load(uuid: string): Promise<LoadedEncounter> {
-        const encounter = await this.encounterRepository.findOne({ uuid });
+        const encounter = await this.repositories.encounter.findOne({ uuid });
         if (encounter === null) {
             throw new EncounterNotFoundException(uuid);
         }
-        const transcription = await this.encounterRepository.findTranscription(encounter);
-        const summary = await this.encounterRepository.findEncounterSummary(uuid);
+        const transcription = await this.repositories.encounter.findTranscription(encounter);
+        const summary = await this.repositories.encounter.findEncounterSummary(uuid);
         // The queue decides the state, never the presence of a transcript
         // row: the asr step writes it segment by segment.
-        const queueItems = await this.queueItemRepository.findByEncounter(uuid);
+        const queueItems = await this.repositories.queueItem.findByEncounter(uuid);
         const patient = await this.getPatient(encounter);
         const subject = patient === null ? null : await this.identityReader.readFor(patient);
         const encounterRank =
-            subject === null
-                ? null
-                : await this.encounterRepository.getRankForPatient(encounter, subject.patientId);
+            subject === null ? null : await this.repositories.encounter.getRankForPatient(encounter, subject.patientId);
         const voice = await this.loadVoice(encounter);
         const isAudioDestroyed = this.encryptedAudioPresence.isAudioDestroyed(encounter, queueItems);
         const queue = EncounterJobStatus.fromQueueItems(queueItems, isAudioDestroyed);
@@ -57,8 +55,7 @@ export class EncounterSheetLoader {
         return new LoadedEncounter(
             encounter,
             transcription?.getSpeechTurns() ?? [],
-            subject,
-            encounterRank,
+            new AttributedSubject(subject, encounterRank),
             this.getSummary(summary),
             voice,
             queue,
@@ -72,7 +69,7 @@ export class EncounterSheetLoader {
             return null;
         }
 
-        return this.patientRepository.findOne({ uuid: patientId });
+        return this.repositories.patient.findOne({ uuid: patientId });
     }
 
     private getSummary(summary: EncounterSummary | null): LoadedSummary {
@@ -106,9 +103,11 @@ Container.register(
     () =>
         new EncounterSheetLoader(
             Container.get(AppLogger),
-            Container.get(EncounterRepository),
-            Container.get(PatientRepository),
-            Container.get(QueueItemRepository),
+            new RepositoryCollection(
+                Container.get(EncounterRepository),
+                Container.get(PatientRepository),
+                Container.get(QueueItemRepository),
+            ),
             Container.get(EncounterProsodyComparator),
             Container.get(VoiceHistoryLoader),
             Container.get(EncryptedAudioPresence),

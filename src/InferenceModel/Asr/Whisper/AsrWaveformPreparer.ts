@@ -7,11 +7,8 @@ import { WhisperEncoder } from './WhisperEncoder';
 
 /**
  * AsrWaveformPreparer - the deterministic conditioning of the buffer handed to
- * Whisper: level toward -20 dBFS, soft-knee limiting, padding to the frozen
- * 30 s segment and range validation. The native TiroDsp conditioner runs the
- * whole chain in Rust, synchronously, one call per segment; when the native
- * module is absent (Jest), the TypeScript normalizer plus the frozen-size fit
- * take over once, with one warning.
+ * Whisper (level, soft-knee limiting, frozen 30 s padding, range check). The
+ * chain runs in native TiroDsp; Jest falls back to the TypeScript path once.
  */
 export class AsrWaveformPreparer {
     private isNativeAvailable = true;

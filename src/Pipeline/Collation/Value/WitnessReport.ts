@@ -1,5 +1,5 @@
+import { WitnessSignalKind } from './WitnessCause';
 import type { WitnessSignal } from './WitnessSignal';
-import { WitnessSignalKind } from './WitnessSignal';
 
 /**
  * WitnessReport - what the surgical witness reads over one collated transcript:
@@ -15,14 +15,18 @@ export class WitnessReport {
 
     /** The holes: native speech the reference transcript never carried. */
     public getMissedSpeech(): readonly WitnessSignal[] {
-        return this.signals.filter((signal) => signal.kind === WitnessSignalKind.MissedSpeech);
+        return this.signals.filter((signal) => signal.cause.kind === WitnessSignalKind.MissedSpeech);
     }
 
     /** The doubtful reference turns, once each, in reading order. */
     public getUncertainTurnIds(): readonly string[] {
         const turnIds: string[] = [];
         for (const signal of this.signals) {
-            if (signal.kind === WitnessSignalKind.UncertainTurn && signal.turnId != null && !turnIds.includes(signal.turnId)) {
+            if (
+                signal.cause.kind === WitnessSignalKind.UncertainTurn &&
+                signal.turnId != null &&
+                !turnIds.includes(signal.turnId)
+            ) {
                 turnIds.push(signal.turnId);
             }
         }

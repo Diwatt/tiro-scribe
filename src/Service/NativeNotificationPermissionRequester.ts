@@ -6,12 +6,9 @@ import { NotificationPermissionAnswer } from './Value/NotificationPermissionAnsw
 import type { NotificationPermissionRequester } from './NotificationPermissionRequester';
 
 /**
- * NativeNotificationPermissionRequester - the Android 13+ runtime permission to post
- * notifications: the onboarding asks it once through the system dialog,
- * served by the background-execution module whose notification it grants.
- * A refusal never blocks anything - the background service runs anyway,
- * only the progress notification stays hidden. Platforms without the
- * runtime dialog (iOS, Android 12) are never asked.
+ * NativeNotificationPermissionRequester - Android 13+ notification runtime permission,
+ * asked once by onboarding. A refusal never blocks the background service; only the
+ * progress notification stays hidden. Non-eligible platforms are never asked.
  */
 export class NativeNotificationPermissionRequester implements NotificationPermissionRequester {
     /** Android 13 is the release where posting a notification became a runtime permission. */

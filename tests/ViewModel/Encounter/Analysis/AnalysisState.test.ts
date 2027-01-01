@@ -16,6 +16,7 @@ import { Encounter } from '@/Entity/Encounter';
 import { QueueItem } from '@/Entity/QueueItem';
 import { QueueItemStatus } from '@/Entity/Value/QueueItemStatus';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
+import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
 import { StepKey } from '@/Entity/Value/StepKey';
 import { Transcription } from '@/Entity/Transcription';
 import { Patient } from '@/Entity/Patient';
@@ -51,6 +52,8 @@ import { PatientConfirmationReader } from '@/Service/PatientConfirmationReader';
 import { PatientIdentityReader } from '@/Service/PatientIdentityReader';
 import { AnalysisView } from '@/ViewModel/Encounter/Analysis/Value/AnalysisView';
 import { AnalysisLoader } from '@/ViewModel/Encounter/Analysis/AnalysisLoader';
+import { PipelineWatchCollection } from '@/ViewModel/Encounter/Analysis/Value/PipelineWatchCollection';
+import { RepositoryCollection } from '@/ViewModel/Encounter/Analysis/Value/RepositoryCollection';
 import { AnalysisState } from '@/ViewModel/Encounter/Analysis/AnalysisState';
 import { ScreenLoadVerdict } from '@/ViewModel/ScreenLoad/ScreenLoadVerdict';
 import { QueuedEncounterProgress } from '@/ViewModel/Queue/Value/QueuedEncounterProgress';
@@ -89,7 +92,7 @@ const makeTranscription = (labels: readonly string[] = [VoiceLabel.THERAPIST, Vo
     new Transcription({
         encounterId: ENCOUNTER_UUID,
         speechTurns: labels.map(
-            (label, index) => new SpeechTurn(`turn-${index}`, index * 1_000, index * 1_000 + 500, 'text', label, 0.9),
+            (label, index) => new SpeechTurn(`turn-${index}`, index * 1_000, index * 1_000 + 500, 'text', 0.9, new SpeakerAttribution(label)),
         ),
     });
 
@@ -218,10 +221,12 @@ const makeState = (options: {
         identityReader,
     );
     const loader = new AnalysisLoader(
-        encounterRepository as unknown as EncounterRepository,
-        queueItemRepository as unknown as QueueItemRepository,
-        asrSegmentRepository as unknown as AsrSegmentRepository,
-        patientRepository as unknown as PatientRepository,
+        new RepositoryCollection(
+            encounterRepository as unknown as EncounterRepository,
+            queueItemRepository as unknown as QueueItemRepository,
+            asrSegmentRepository as unknown as AsrSegmentRepository,
+            patientRepository as unknown as PatientRepository,
+        ),
         encryptedAudioPresence as unknown as EncryptedAudioPresence,
         confirmationReader,
         identityReader,
@@ -241,9 +246,11 @@ const makeState = (options: {
         encounterRepository as unknown as EncounterRepository,
         loader,
         presenter,
-        { queue$: queueContent } as unknown as QueueState,
-        activity,
-        pipelineLifecycle as unknown as PipelineLifecycle,
+        new PipelineWatchCollection(
+            { queue$: queueContent } as unknown as QueueState,
+            activity,
+            pipelineLifecycle as unknown as PipelineLifecycle,
+        ),
         patientListState as unknown as PatientListState,
     );
 
@@ -515,6 +522,24 @@ describe('AnalysisState status', () => {
 
         expect(viewOf(state).status?.title).toBe(ll.queue.charging());
         expect(viewOf(state).status?.isActive()).toBe(true);
+    });
+
+    it('tells the running stage and its percent', async () => {
+        const { state, queueContent } = makeState({ queueItems: allCompletedItems() });
+        queueContent.set(new QueueContent(makeQueued(allCompletedItems(), StepKey.Asr), []));
+
+        await state.load(ENCOUNTER_UUID);
+
+        expect(viewOf(state).status?.detail).toBe(ll.queue.runningDetail({ stage: ll.queue.text(), percent: 100 }));
+    });
+
+    it.each([null, StepKey.EncounterSummary])('has no percent outside the measured stages (%s)', async (runningStep) => {
+        const { state, queueContent } = makeState({ queueItems: allCompletedItems() });
+        queueContent.set(new QueueContent(makeQueued(allCompletedItems(), runningStep), []));
+
+        await state.load(ENCOUNTER_UUID);
+
+        expect(viewOf(state).status?.detail).toBeNull();
     });
 
     it('explains the waiting for charge state', async () => {

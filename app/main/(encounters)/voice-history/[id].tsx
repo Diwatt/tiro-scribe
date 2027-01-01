@@ -1,7 +1,8 @@
 import { observer } from '@legendapp/state/react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type React from 'react';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
+import { BackHandler } from 'react-native';
 import { Container } from '@/Core/Container';
 import { ScreenLoadFrame } from '@/Screen/ScreenLoadFrame';
 import { VoiceHistoryScreen } from '@/Screen/Voice/VoiceHistoryScreen';
@@ -14,15 +15,24 @@ function VoiceHistoryRoute(): React.JSX.Element {
     const { id, encounterId } = useLocalSearchParams<{ id?: string; encounterId?: string }>();
     const state = Container.get(VoiceHistoryState);
     const load = state.view$.get();
-    const selectedKind = state.selectedKind$.get();
+    const selectedAspect = state.selectedAspect$.get();
 
     useFocusEffect(
         useCallback(() => {
             if (id !== undefined) {
                 void state.load(id, encounterId);
             }
+            const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+                const hasOpenAspect = state.hasOpenAspect();
+                state.closeAspect();
+
+                return hasOpenAspect;
+            });
+
+            return () => subscription.remove();
         }, [id, encounterId, state]),
     );
+    useEffect(() => () => state.closeAspect(), [state]);
 
     return (
         <ScreenLoadFrame
@@ -33,8 +43,8 @@ function VoiceHistoryRoute(): React.JSX.Element {
             {(view) => (
                 <VoiceHistoryScreen
                     view={view}
-                    selectedKind={selectedKind}
-                    onSelectKind={(kind) => state.select(kind)}
+                    selectedAspect={selectedAspect}
+                    onOpenAspect={(aspect) => state.openAspect(aspect)}
                     onOpenEncounter={(encounterUuid) => state.openEncounter(encounterUuid)}
                     onBack={() => state.goBack()}
                 />

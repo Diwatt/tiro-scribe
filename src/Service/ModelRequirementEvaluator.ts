@@ -6,16 +6,9 @@ import { SystemVerifierException } from '@/Exception';
 import { ErrorMessage } from '@/Exception';
 
 /**
- * ModelRequirementEvaluator
- *
- * Evaluates a set of simple constraints expressed as dotted paths into a small
- * set of supported modules (expo-device, expo-file-system via Paths).
- * Each requirement value must begin with one of: >=, <=, ==, !=, >, < followed
- * by a JSON-like literal. Single quoted strings are supported (they are converted
- * to double-quoted for parsing).
- *
- * Example:
- *   { "Device.osName": "==\"Android\"", "Device.totalMemory": ">= 2", "Paths.availableDiskSpace": ">= 1024" }
+ * ModelRequirementEvaluator - evaluates "Module.Property operator literal" constraints
+ * against expo-device and expo-file-system Paths. Operators: >=, <=, ==, !=, >, <;
+ * single-quoted strings are accepted.
  */
 export class ModelRequirementEvaluator {
     // Supported modules mapping
@@ -31,8 +24,7 @@ export class ModelRequirementEvaluator {
     public constructor(private readonly logger: AppLogger) {}
 
     /**
-     * Evaluate whether the provided requirements are supported by the current system context.
-     * Returns true when requirements is undefined/empty or when every requirement is satisfied.
+     * True when requirements is empty or every requirement is satisfied.
      */
     public async isSupported(requirements?: Record<string, string>): Promise<boolean> {
         if (!requirements || Object.keys(requirements).length === 0) {
@@ -74,11 +66,7 @@ export class ModelRequirementEvaluator {
     }
 
     /**
-     * Resolve a Module.Property dotted path against the known supported modules.
-     * If the resolved value is a function it will be invoked (with the module bound
-     * as `this`) and awaited if it returns a Promise.
-     *
-     * Throws SystemVerifierException on invalid format, unsupported module, missing property, or invocation failure.
+     * Resolves and awaits a Module.Property path; throws SystemVerifierException on failure.
      */
     private async resolveModuleProperty(path: string): Promise<unknown> {
         const parts = path.split('.');
@@ -111,10 +99,7 @@ export class ModelRequirementEvaluator {
     }
 
     /**
-     * Parse the RHS token into a JS value. Supports:
-     *  - JSON primitives (via JSON.parse)
-     *  - single-quoted strings (converted to double quotes before parsing)
-     *  - fallback to trimmed string if parse fails
+     * Parses a JSON literal, accepting single-quoted strings; falls back to the trimmed text.
      */
     private parseRawValue(raw: string): unknown {
         const trimmed = raw.trim();
@@ -128,9 +113,7 @@ export class ModelRequirementEvaluator {
     }
 
     /**
-     * Compare actual and expected according to operator.
-     * - For equality operators (==, !=) we use strict equality semantics.
-     * - For ordering operators, attempt numeric coercion and compare numerically.
+     * Equality is strict; ordering compares numerically and is false when non-numeric.
      */
     private isSatisfied(op: string, actual: unknown, expected: unknown): boolean {
         if (op === '==' || op === '!=') {

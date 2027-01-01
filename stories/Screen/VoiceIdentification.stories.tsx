@@ -5,6 +5,7 @@ import { VaultRecoveryScreen } from '../../src/Screen/Start/VaultRecoveryScreen'
 import { VaultRecoveryCause } from '../../src/ViewModel/Start/Recovery/Value/VaultRecoveryCause';
 import { Localization } from '../../src/Localization';
 import { HomeFormatter } from '@/ViewModel/Home/HomeFormatter';
+import { QueuePanelView } from '@/ViewModel/Home/Value/QueuePanelView';
 import { ModelInstallStatus } from '@/ViewModel/Model/Value/ModelInstallStatus';
 import { ModelInstallSummary } from '@/ViewModel/Model/Value/ModelInstallSummary';
 import { PatientStatus } from '@/ViewModel/Patient/Value/PatientStatus';
@@ -37,17 +38,14 @@ const readySummary = new ModelInstallSummary(ModelInstallStatus.Ready, 0, 0);
 const homeProps = {
     dateLabel: 'Thursday 5 November',
     recent: StoryFixture.RECENT,
-    runningPercent: null,
-    runningTitle: null,
-    runningDetail: null,
-    nbWaitingEncounters: 0,
-    isCharging: false,
+    queue: new QueuePanelView(0, false, null, null, null),
     installPanel: null,
     recordHero: homeFormatter.getRecordHero(readySummary, null),
     onRecord: () => undefined,
     onInstall: () => undefined,
     onRetry: () => undefined,
     onOpenModels: () => undefined,
+    onOpenRunning: () => undefined,
     onOpenQueue: () => undefined,
     onOpenEncounter: () => undefined,
     onOpenIdentify: () => undefined,

@@ -8,11 +8,9 @@ import { AbstractInferenceModel } from '../AbstractInferenceModel';
 import { SpeakerIdConfig } from './SpeakerIdConfig';
 
 /**
- * SpeakerId – CAM++ speaker recognition over a frozen ExecuTorch program.
- *
- * Design: this class manages the model only. Audio preprocessing
- * (PCM → mel features) and embedding postprocessing (normalization,
- * biocode projection) are handled by callers.
+ * SpeakerId – CAM++ speaker recognition over a frozen ExecuTorch program. The
+ * class manages the model only: audio preprocessing (PCM → mel) and embedding
+ * postprocessing (normalisation, biocode projection) stay with the callers.
  */
 export class SpeakerId extends AbstractInferenceModel {
     public static readonly CAPABILITY = 'speaker_id';
@@ -31,11 +29,8 @@ export class SpeakerId extends AbstractInferenceModel {
         super(SpeakerId.CAPABILITY, downloader, executorch, logger);
     }
 
-    /**
-     * Extract the speaker embedding from a mel spectrogram.
-     * @param spectrogram - Mean-centred mel spectrogram (preprocessed by caller)
-     * @returns Raw speaker embedding vector (caller normalizes to unit length)
-     */
+    /** Raw speaker embedding from a mean-centred mel spectrogram (preprocessed by
+     * the caller, which normalises the result to unit length). */
     public async run(spectrogram: Float32Array): Promise<number[]> {
         try {
             const numMelBins = this.getConfig().numMelBins;
@@ -50,10 +45,7 @@ export class SpeakerId extends AbstractInferenceModel {
         }
     }
 
-    /**
-     * Validated model parameters, available after initialize().
-     * @throws {SpeakerIdException} If the model is not initialized yet
-     */
+    /** Validated model parameters; throws SpeakerIdException before initialize(). */
     public getConfig(): SpeakerIdConfig {
         if (this.config == null) {
             throw new SpeakerIdException('Speaker id model not initialized. Call initialize() first.');

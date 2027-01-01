@@ -84,10 +84,8 @@ export class QueueItemRepository extends AbstractRepository<QueueItem> {
         return this.find({});
     }
 
-    /** Pending items and failed items still under their retry limit, in
-     * scheduling order (priority first, then creation order). Two plain status
-     * queries merged in code: the ORM's `$`-prefixed operators would trip the
-     * naming convention lint, and the table is small. */
+    /** Pending and failed items under their retry limit, by priority then creation order.
+     * Merged in code: `$`-prefixed ORM operators would trip the naming convention lint. */
     public async findProcessable(): Promise<QueueItem[]> {
         const [pending, failed] = await Promise.all([
             this.find({ status: QueueItemStatus.Pending }),

@@ -4,27 +4,18 @@ import { ReferenceDistance } from './ReferenceDistance';
 
 /**
  * CalibrationSampleQuality - the measured quality of one calibration sample,
- * read straight from the decoded PCM (no model, no VAD): how much of it
- * carries speech-level energy and how much of it clips. The blocking issue
- * decides whether the sample may become a biocode - the first finding wins,
- * in the order the therapist can act on them (nothing heard, then clipping,
- * then too little speech). Thresholds are display-of-record values, to be
- * calibrated on device.
+ * read straight from the decoded PCM (no model, no VAD): how much carries
+ * speech-level energy and how much clips. The first finding wins, in the
+ * order the therapist can act on: nothing heard, clipping, too little speech.
  */
 export class CalibrationSampleQuality {
     /** Analysis windows of 30 ms (the pipeline's own time scale). */
     public static readonly WINDOW_MS = 30;
-    /** A close-range window at or above this RMS (about -44 dBFS) counts as speech: above
-     * a room's noise floor (the podcast fixture floors around 0.002 while its
-     * speech windows sit between 0.007 and 0.015), still far below a phone
-     * mic speaking at close range (0.1+). Calibrated on 30/11 from the
-     * podcast_16k.wav measurements (the 0.02 first guess rejected a real
-     * room-level capture as speech_too_short). */
+    /** Close-range window RMS counting as speech: above a room's noise floor,
+     * far below a phone mic at close range. */
     public static readonly SPEECH_RMS_ABOVE = 0.006;
-    /** The far-range speech floor: a capture across the room lands around
-     * 0.002-0.005 RMS, a third of the close-range floor. Calibrated on device
-     * 04/12 from the onboarding-far capture (900 voiced ms at the close floor,
-     * 4200 ms at this one). */
+    /** Far-range speech floor: a capture across the room lands a third of the
+     * close-range floor. */
     public static readonly FAR_SPEECH_RMS_ABOVE = 0.002;
     /** The voiced time a usable calibration sample must carry. */
     public static readonly MIN_SPEECH_MS = 2000;

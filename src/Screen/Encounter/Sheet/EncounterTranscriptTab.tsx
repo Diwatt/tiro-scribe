@@ -72,7 +72,7 @@ export function EncounterTranscriptTab({
             {timingNote === null ? null : <Text style={STYLES.note}>{timingNote}</Text>}
             {lines.length === 0 ? <Text style={STYLES.empty}>{LL.encounterScreen.noSpeechDetected()}</Text> : null}
             {lines.map((line, index) => {
-                const { cue, pace, isInterrupted } = line.timing;
+                const { cue, pace, isInterrupted } = line.mark.timing;
                 const isFocused = line.id === focusLineId;
 
                 return (
@@ -81,9 +81,9 @@ export function EncounterTranscriptTab({
                         onLayout={(event) => handleLineLayout(line.id, event)}
                         style={isFocused ? STYLES.focused : undefined}
                     >
-                        {cue && line.cueLabel !== null ? (
+                        {cue && line.mark.cueLabel !== null ? (
                             <CueDivider
-                                label={line.cueLabel}
+                                label={line.mark.cueLabel}
                                 isNotable={cue.isNotable()}
                                 isOverlap={cue.kind === TurnCueKind.Overlap}
                             />
@@ -97,7 +97,7 @@ export function EncounterTranscriptTab({
                             patientKey={patientKey}
                             isFirstOfGroup={TranscriptLine.isFirstOfGroup(lines, index)}
                             isLastOfGroup={TranscriptLine.isLastOfGroup(lines, index)}
-                            headerAccessory={<TurnAccessory isUncertain={line.isUncertain} pace={pace} />}
+                            headerAccessory={<TurnAccessory isUncertain={line.mark.isUncertain} pace={pace} />}
                             content={<TurnSegments segments={line.segments} isInterrupted={isInterrupted} />}
                         />
                     </View>

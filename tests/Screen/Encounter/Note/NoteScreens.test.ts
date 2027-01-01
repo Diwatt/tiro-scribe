@@ -14,17 +14,19 @@ const press = (element: { props: Record<string, unknown> } | undefined): void =>
     (element?.props.onPress as () => void)();
 
 describe('DraftScreen', () => {
-    const render = (text: string, isSample = true, handlers = {}): unknown =>
-        expandTree(DraftScreen({ view: new DraftView('Lotus', 'Not saved', 'Footnote', isSample), text, ...handlers }));
+    const render = (text: string, hasComparison = true, handlers = {}): unknown =>
+        expandTree(DraftScreen({ view: new DraftView('Lotus', hasComparison), text, ...handlers }));
 
-    it('shows the encounter, the saved state and the sample tag', () => {
+    it('shows the encounter, the saved state and the encrypted footnote', () => {
         const texts = collectText(render('A note'));
 
-        expect(texts).toEqual(expect.arrayContaining(['Lotus', 'Not saved', 'Footnote', LL.sampleContent.tag()]));
+        expect(texts).toEqual(
+            expect.arrayContaining(['Lotus', LL.encounterNote.saved(), LL.encounterNote.footnote()]),
+        );
     });
 
-    it('drops the sample tag once the notes are saved', () => {
-        expect(collectText(render('A note', false))).not.toContain(LL.sampleContent.tag());
+    it('hides the comparison when it is not offered', () => {
+        expect(findElementsByProp(render('A note', false), 'label', LL.encounterNote.compare())).toHaveLength(0);
     });
 
     it('compares only with a text and forwards the edition', () => {

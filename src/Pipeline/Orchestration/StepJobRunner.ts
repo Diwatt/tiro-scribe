@@ -14,22 +14,18 @@ import type { Refusal } from '../Throttle/Value/Refusal';
 import { Verdict } from '../Throttle/Value/Verdict';
 import type { AsrPassSummaryBuilder } from './AsrPassSummaryBuilder';
 import type { EncounterFinalizer } from './EncounterFinalizer';
-import type { PipelineActivity } from './PipelineActivity';
-import type { StepCompletionAnnouncer } from './StepCompletionAnnouncer';
 import { FinishedStepJob } from './Value/FinishedStepJob';
 import { ActivityPhase } from './Value/PipelineActivityReading';
+import type { ProcessingPublication } from './Value/ProcessingPublication';
 import type { ReservedStepJob } from './Value/ReservedStepJob';
 import { StepCompletion } from './Value/StepCompletion';
 import { StepJobRunResult } from './Value/StepJobRunResult';
 
 /**
- * StepJobRunner - executes ONE reserved job end to end: asks the throttle
- * (honors a refusal by stopping, a waiting answer by holding the job
- * interruptibly), then runs the granted job, checkpoints its cursor, closes
- * the encounter when the item completes it, and on failure marks the item
- * and unloads stale-session capabilities before closeFinished.
- * The worker owns the abort controller and its clearing; the executor owns
- * the job.
+ * StepJobRunner - executes ONE reserved job end to end: asks the throttle,
+ * runs the granted job, checkpoints its cursor, closes the encounter when the
+ * item completes it, and on failure marks the item and unloads stale-session
+ * capabilities. The worker owns the abort controller.
  */
 export class StepJobRunner {
     public constructor(
@@ -37,10 +33,9 @@ export class StepJobRunner {
         private readonly queueItemRepository: QueueItemRepository,
         private readonly clock: Clock,
         private readonly logger: AppLogger,
-        private readonly activity: PipelineActivity,
+        private readonly publication: ProcessingPublication,
         private readonly encounterFinalizer: EncounterFinalizer,
         private readonly passSummaryBuilder: AsrPassSummaryBuilder,
-        private readonly stepCompletionAnnouncer: StepCompletionAnnouncer,
     ) {}
 
     /** Executes one reserved job: throttle admission first, then the granted
@@ -90,7 +85,7 @@ export class StepJobRunner {
         if (item.getStatus() === QueueItemStatus.Completed) {
             await this.encounterFinalizer.destroyAudioIfReleased(encounter.getUuid());
             await this.encounterFinalizer.finalizeEncounterIfAllStepsCompleted(encounter.getUuid());
-            this.stepCompletionAnnouncer.announce(new StepCompletion(encounter.getUuid(), step.key));
+            this.publication.stepCompletionAnnouncer.announce(new StepCompletion(encounter.getUuid(), step.key));
         }
     }
 
@@ -115,7 +110,7 @@ export class StepJobRunner {
     private async returnItemToPending(item: QueueItem): Promise<void> {
         item.release();
         await this.queueItemRepository.persist(item);
-        this.activity.setCurrentStepJob(null);
+        this.publication.activity.setCurrentStepJob(null);
     }
 
     /** The throttle-admitted job: execute the step once, persist its new
@@ -166,9 +161,7 @@ export class StepJobRunner {
 
     /** The single waiting path of an execution: holds the retry-after promise
      * until it elapses, and returns at once when a stop request aborted the
-     * signal in between (a stop asked while the reservation or its flush was
-     * still running has already aborted it: the wait ends instead of
-     * listening for an event that never fires). */
+     * signal in between. */
     private async waitOutThrottleDelay(retryAfter: Promise<unknown>, signal: AbortSignal): Promise<void> {
         if (signal.aborted) {
             return;
@@ -201,7 +194,7 @@ export class StepJobRunner {
             plannedMs: postponement.delayMs,
         });
         await this.returnItemToPending(item);
-        this.activity.setPhase(ActivityPhase.Waiting);
+        this.publication.activity.setPhase(ActivityPhase.Waiting);
         await this.waitOutThrottleDelay(postponement.elapsed, signal);
 
         return StepJobRunResult.Waiting;

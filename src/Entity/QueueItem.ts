@@ -13,10 +13,9 @@ import { StepKey } from './Value/StepKey';
 
 /**
  * QueueItem entity: the processing state of one pipeline step for an Encounter
- * (one item per encounter+step, unique index). Tracks the step, the execution
+ * (one item per encounter+step, unique index), tracking the step, the execution
  * mode and the resume cursor (processingOffset in cursorUnit) so a killed run
- * resumes where it stopped. Created by StepQueue, reserved and checkpointed
- * by PipelineWorker.
+ * resumes where it stopped.
  */
 const Schema = defineEntity({
     name: 'QueueItem',

@@ -49,24 +49,24 @@ describe('SpeechTurnProsody', () => {
 
         const measure = prosody.getTurnProsodyMeasure();
 
-        expect(measure.nbFrames).toBe(15);
-        expect(measure.voicedRatio).toBe(0.6);
-        expect(measure.medianPitchHz).toBe(185);
-        expect(measure.pitchDispersionSemitones).toBe(1.8);
-        expect(measure.averageIntensityDbfs).toBe(-26.3);
-        expect(measure.intensityDispersionDb).toBe(2.2);
-        expect(measure.speakingRateWordsPerMinute).toBe(144);
-        expect(measure.nbSyllables).toBe(17);
-        expect(measure.pitchHistogram).toEqual([1, 2, 3]);
-        expect(measure.pitchHistogram).not.toBe(prosody.pitchHistogram.counts);
-        expect(measure.highFrequencyEnergyRatioDb).toBe(-12.5);
-        expect(measure.voicePeriodicityDb).toBe(8.2);
+        expect(measure.coverage.nbFrames).toBe(15);
+        expect(measure.coverage.voicedRatio).toBe(0.6);
+        expect(measure.pitch.medianHz).toBe(185);
+        expect(measure.pitch.dispersionSemitones).toBe(1.8);
+        expect(measure.intensity.averageDbfs).toBe(-26.3);
+        expect(measure.intensity.dispersionDb).toBe(2.2);
+        expect(measure.speechRate.wordsPerMinute).toBe(144);
+        expect(measure.speechRate.nbSyllables).toBe(17);
+        expect(measure.pitch.histogram).toEqual([1, 2, 3]);
+        expect(measure.pitch.histogram).not.toBe(prosody.pitchHistogram.counts);
+        expect(measure.voiceQuality.highFrequencyEnergyRatioDb).toBe(-12.5);
+        expect(measure.voiceQuality.voicePeriodicityDb).toBe(8.2);
     });
 
     it('keeps the absent ratios null', () => {
         const measure = prosodyOf(null, null).getTurnProsodyMeasure();
 
-        expect(measure.highFrequencyEnergyRatioDb).toBeNull();
-        expect(measure.voicePeriodicityDb).toBeNull();
+        expect(measure.voiceQuality.highFrequencyEnergyRatioDb).toBeNull();
+        expect(measure.voiceQuality.voicePeriodicityDb).toBeNull();
     });
 });

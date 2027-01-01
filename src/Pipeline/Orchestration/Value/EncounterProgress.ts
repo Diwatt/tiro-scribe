@@ -100,10 +100,10 @@ export class EncounterProgress {
             return Math.max(0, input.nbPlannedSegments);
         }
         if (cursorUnit === CursorUnit.TurnIndex) {
-            return Math.max(1, input.nbSpeechTurns + 1);
+            return Math.max(1, input.transcriptionCoverage.nbSpeechTurns + 1);
         }
         if (cursorUnit === CursorUnit.BlockIndex) {
-            const blocks = Math.max(1, input.nbSummaryBlocks);
+            const blocks = Math.max(1, input.transcriptionCoverage.nbSummaryBlocks);
 
             return blocks + (blocks > 1 ? 1 : 0);
         }

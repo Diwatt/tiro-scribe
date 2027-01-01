@@ -22,7 +22,7 @@ describe('EncounterPreviewView.fromSource', () => {
         expect(preview.patientInitial).toBe('M');
         expect(preview.when).toBe('4 Nov · 10:30');
         expect(preview.excerpt).toBe('Opening words.');
-        expect(preview.nbOutOfHabit).toBe(0);
+        expect(preview.badge.nbOutOfHabit).toBe(0);
         expect(preview.patientKey).toBe('patient-3');
     });
 

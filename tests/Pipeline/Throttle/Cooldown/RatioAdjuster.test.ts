@@ -1,7 +1,10 @@
 import { StepKey } from '@/Entity/Value/StepKey';
 import { DeviceState } from '@/Pipeline/DeviceState/Value/DeviceState';
+import { PowerReading } from '@/Pipeline/DeviceState/Value/PowerReading';
+import { ThermalReading } from '@/Pipeline/DeviceState/Value/ThermalReading';
 import { ThermalStatus } from '@/Pipeline/DeviceState/Value/ThermalStatus';
 import { FinishedStepJob } from '@/Pipeline/Orchestration/Value/FinishedStepJob';
+import { SegmentPlace } from '@/Pipeline/Step/Value/SegmentPlace';
 import { StepJobTiming } from '@/Pipeline/Step/Value/StepJobTiming';
 import { BrakeDetector } from '@/Pipeline/Throttle/Cooldown/BrakeDetector';
 import { RatioAdjuster } from '@/Pipeline/Throttle/Cooldown/RatioAdjuster';
@@ -22,13 +25,9 @@ interface StateOverrides {
 
 const stateOf = (overrides: StateOverrides = {}): DeviceState =>
     new DeviceState(
-        overrides.thermalStatus ?? ThermalStatus.Nominal,
-        overrides.thermalHeadroom ?? null,
-        overrides.isThermalHeadroomMeasured ?? false,
+        new ThermalReading(overrides.thermalStatus ?? ThermalStatus.Nominal, overrides.thermalHeadroom ?? null, overrides.isThermalHeadroomMeasured ?? false),
+        new PowerReading(overrides.isCharging ?? true, overrides.isPowerSaverActive ?? false, overrides.batteryLevel ?? 0.8),
         false,
-        overrides.isCharging ?? true,
-        overrides.isPowerSaverActive ?? false,
-        overrides.batteryLevel ?? 0.8,
         null,
     );
 
@@ -37,7 +36,13 @@ const timingOf = (audioDurationMs: number | null, transcribeMs: number | null): 
         return null;
     }
 
-    return new StepJobTiming(null, null, null, false, false, audioDurationMs, transcribeMs, transcribeMs / audioDurationMs);
+    return new StepJobTiming(
+        null,
+        new SegmentPlace(null, null, false, false),
+        audioDurationMs,
+        transcribeMs,
+        transcribeMs / audioDurationMs,
+    );
 };
 
 const observationOf = (

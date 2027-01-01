@@ -8,7 +8,7 @@ import type { TextEmbedderRunner } from '@/InferenceModel';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
 import type { TranscriptChunkRepository, TranscriptChunkMatch } from '@/Repository';
 import type { LexicalSearchScope } from '@/Repository/Value/LexicalSearchScope';
-import { EvolutionSearchRequest, TranscriptSearch, TranscriptSearchRequest } from '@/Retrieval';
+import { EvolutionBuilder, PassageRanker, PatientSearchRequest, SearchCandidateCollection, TranscriptSearch } from '@/Retrieval';
 import { ChunkVector, PatientChunkVectorLoader } from '@/Service';
 
 dayjs.extend(utc);
@@ -67,12 +67,7 @@ const matchOf = (chunk: TranscriptChunk, hasExactMatch: boolean): TranscriptChun
     ({ chunk, hasExactMatch }) as TranscriptChunkMatch;
 
 class FakeChunkRepository {
-    public chunks: TranscriptChunk[] = [];
     public lexicalMatches: TranscriptChunkMatch[] = [];
-    public readonly findByFilter = jest.fn(async (): Promise<TranscriptChunk[]> => this.chunks);
-    public readonly findByEncounter = jest.fn(async (encounterId: string): Promise<TranscriptChunk[]> =>
-        this.chunks.filter((chunk) => chunk.getEncounterId() === encounterId),
-    );
     public readonly searchLexical = jest.fn(
         async (_query: string, _scope: LexicalSearchScope): Promise<TranscriptChunkMatch[]> => this.lexicalMatches,
     );
@@ -90,13 +85,6 @@ class FakeEncounterRepository {
     public readonly findByPatient = jest.fn(async (patientId: string): Promise<Encounter[]> =>
         this.encounters.filter((encounter) => encounter.getPatientId() === patientId),
     );
-    public readonly findByUuids = jest.fn(async (encounterIds: readonly string[]): Promise<Encounter[]> =>
-        this.encounters.filter((encounter) => encounterIds.includes(encounter.getUuid())),
-    );
-    public readonly findOne = jest.fn(
-        async (where: { uuid: string }): Promise<Encounter | null> =>
-            this.encounters.find((encounter) => encounter.getUuid() === where.uuid) ?? null,
-    );
 }
 
 const makeHarness = (queryVector: Float32Array = QUERY_VECTOR) => {
@@ -109,6 +97,8 @@ const makeHarness = (queryVector: Float32Array = QUERY_VECTOR) => {
         vectorLoader as unknown as PatientChunkVectorLoader,
         encounterRepository as unknown as EncounterRepository,
         embedder as unknown as TextEmbedderRunner,
+        new PassageRanker(),
+        new EvolutionBuilder(),
         makeLogger(),
     );
 
@@ -118,232 +108,188 @@ const makeHarness = (queryVector: Float32Array = QUERY_VECTOR) => {
 const vectorsOf = (chunks: readonly TranscriptChunk[]): ChunkVector[] =>
     chunks.map((chunk) => new ChunkVector(chunk, chunk.getEmbedding()));
 
+const patientRequestOf = (topK?: number, speakerLabel: string | null = null): PatientSearchRequest =>
+    new PatientSearchRequest('patient-1', topK ?? PatientSearchRequest.DEFAULT_TOP_K, speakerLabel);
+
 describe(TranscriptSearch, () => {
-    describe('searchTopK', () => {
+    describe('searchPatient', () => {
+        it('runs one embed, one vectors read and one lexical search for both tabs', async () => {
+            const harness = makeHarness();
+            harness.encounterRepository.encounters = [
+                makeEncounter('encounter-1', 'patient-1', '2026-01-01'),
+                makeEncounter('encounter-2', 'patient-1', '2026-01-02'),
+            ];
+            const firstChunk = makeChunk('chunk-first', 'encounter-1', { similarity: 0.9 });
+            const secondChunk = makeChunk('chunk-second', 'encounter-2', { similarity: 0.2 });
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf([firstChunk, secondChunk]));
+            harness.chunkRepository.lexicalMatches = [matchOf(secondChunk, true)];
+
+            const result = await harness.service.searchPatient('mere', patientRequestOf());
+
+            expect(harness.embedder.embed).toHaveBeenCalledTimes(1);
+            expect(harness.embedder.embed).toHaveBeenCalledWith('mere');
+            expect(harness.vectorLoader.getVectors).toHaveBeenCalledTimes(1);
+            expect(harness.vectorLoader.getVectors).toHaveBeenCalledWith('patient-1');
+            expect(harness.encounterRepository.findByPatient).toHaveBeenCalledTimes(1);
+            expect(harness.chunkRepository.searchLexical).toHaveBeenCalledTimes(1);
+            expect(result.passages.hits.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-first', 'chunk-second']);
+            expect(result.evolution.encounters.map((presence) => presence.encounterId)).toEqual([
+                'encounter-1',
+                'encounter-2',
+            ]);
+        });
+
         it('merges the dense and lexical rankings with RRF and carries the hit provenance', async () => {
             const harness = makeHarness();
-            const firstPatient = makeEncounter('encounter-1', 'patient-1', '2026-01-01');
-            const secondPatient = makeEncounter('encounter-2', 'patient-2', '2026-01-02');
-            harness.encounterRepository.encounters = [firstPatient, secondPatient];
+            harness.encounterRepository.encounters = [
+                makeEncounter('encounter-1', 'patient-1', '2026-01-01'),
+                makeEncounter('encounter-2', 'patient-1', '2026-01-02'),
+            ];
             const denseLeader = makeChunk('chunk-a', 'encounter-1', { similarity: 1, startMs: 10, endMs: 900 });
             const lexicalLeader = makeChunk('chunk-b', 'encounter-2', { similarity: 0.8 });
-            const fusedOnly = makeChunk('chunk-c', 'encounter-1', { similarity: 0.2 });
-            harness.chunkRepository.chunks = [denseLeader, lexicalLeader, fusedOnly];
+            const fusedOnly = makeChunk('chunk-c', 'encounter-1', { similarity: 0.7 });
+            const chunks = [denseLeader, lexicalLeader, fusedOnly];
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf(chunks));
             harness.chunkRepository.lexicalMatches = [matchOf(lexicalLeader, true), matchOf(fusedOnly, false)];
 
-            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
+            const result = await harness.service.searchPatient('mere', patientRequestOf(5));
 
-            expect(harness.chunkRepository.findByFilter).toHaveBeenCalledTimes(1);
-            expect(result.hits.map((hit) => hit.chunkId)).toEqual(['chunk-b', 'chunk-c', 'chunk-a']);
-            const lexicalHit = result.hits[0] as (typeof result.hits)[number];
-            expect(lexicalHit.encounterId).toBe('encounter-2');
-            expect(lexicalHit.patientId).toBe('patient-2');
-            expect(lexicalHit.isExactMatch).toBe(true);
-            expect(lexicalHit.denseSimilarity).toBeCloseTo(0.8, 6);
-            expect(lexicalHit.rrfScore).toBeCloseTo(1 / 61 + 1 / 62, 10);
-            const fusedHit = result.hits[1] as (typeof result.hits)[number];
-            expect(fusedHit.isExactMatch).toBe(false);
-            expect(fusedHit.rrfScore).toBeCloseTo(1 / 63 + 1 / 62, 10);
-            const denseOnlyHit = result.hits[2] as (typeof result.hits)[number];
-            expect(denseOnlyHit.isExactMatch).toBe(false);
-            expect(denseOnlyHit.rrfScore).toBeCloseTo(1 / 61, 10);
-            expect(denseOnlyHit.startMs).toBe(10);
-            expect(denseOnlyHit.endMs).toBe(900);
+            expect(result.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-b', 'chunk-c', 'chunk-a']);
+            const lexicalHit = result.passages.hits[0] as (typeof result.passages.hits)[number];
+            expect(lexicalHit.provenance.encounterId).toBe('encounter-2');
+            expect(lexicalHit.patientId).toBe('patient-1');
+            expect(lexicalHit.score.isExactMatch).toBe(true);
+            expect(lexicalHit.score.denseSimilarity).toBeCloseTo(0.8, 6);
+            expect(lexicalHit.score.rrfScore).toBeCloseTo(1 / 61 + 1 / 62, 10);
+            const fusedHit = result.passages.hits[1] as (typeof result.passages.hits)[number];
+            expect(fusedHit.score.isExactMatch).toBe(false);
+            expect(fusedHit.score.rrfScore).toBeCloseTo(1 / 63 + 1 / 62, 10);
+            const denseOnlyHit = result.passages.hits[2] as (typeof result.passages.hits)[number];
+            expect(denseOnlyHit.score.isExactMatch).toBe(false);
+            expect(denseOnlyHit.score.rrfScore).toBeCloseTo(1 / 61, 10);
+            expect(denseOnlyHit.provenance.startMs).toBe(10);
+            expect(denseOnlyHit.provenance.endMs).toBe(900);
             expect(denseOnlyHit.text).toBe('texte chunk-a');
             expect(denseOnlyHit.speakerLabel).toBe('patient');
-            expect(result.totalPassageCount).toBe(3);
-            expect(result.totalEncounterCount).toBe(2);
-        });
-
-        it('searches every patient by default and narrows on patientId when given', async () => {
-            const harness = makeHarness();
-            const firstPatient = makeEncounter('encounter-1', 'patient-1', '2026-01-01');
-            const secondPatient = makeEncounter('encounter-2', 'patient-2', '2026-01-02');
-            harness.encounterRepository.encounters = [firstPatient, secondPatient];
-            const firstChunk = makeChunk('chunk-first', 'encounter-1', { similarity: 0.9 });
-            const secondChunk = makeChunk('chunk-second', 'encounter-2', { similarity: 0.5 });
-            harness.chunkRepository.chunks = [firstChunk, secondChunk];
-            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf([firstChunk]));
-
-            const allPatients = await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
-            expect(allPatients.hits.map((hit) => hit.chunkId)).toEqual(['chunk-first', 'chunk-second']);
-            expect(harness.vectorLoader.getVectors).not.toHaveBeenCalled();
-            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.patientId).toBeNull();
-
-            harness.chunkRepository.findByFilter.mockClear();
-            harness.chunkRepository.searchLexical.mockClear();
-            const onePatient = await harness.service.searchTopK(
-                'mere',
-                new TranscriptSearchRequest(5, 'patient-1'),
-            );
-            expect(harness.vectorLoader.getVectors).toHaveBeenCalledWith('patient-1');
-            expect(harness.chunkRepository.findByFilter).not.toHaveBeenCalled();
-            expect(onePatient.hits.map((hit) => hit.chunkId)).toEqual(['chunk-first']);
-            expect(onePatient.hits[0]?.patientId).toBe('patient-1');
-            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.patientId).toBe('patient-1');
-        });
-
-        it('keeps the speaker filter optional on both paths', async () => {
-            const harness = makeHarness();
-            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
-            const patientChunk = makeChunk('chunk-patient', 'encounter-1', {
-                similarity: 0.5,
-                speakerLabel: 'patient',
-            });
-            const therapistChunk = makeChunk('chunk-therapist', 'encounter-1', {
-                similarity: 0.9,
-                speakerLabel: 'therapist',
-            });
-            harness.chunkRepository.chunks = [patientChunk, therapistChunk];
-
-            const everySpeaker = await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
-            expect(everySpeaker.hits.map((hit) => hit.chunkId)).toEqual(['chunk-therapist', 'chunk-patient']);
-            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.speakerLabel).toBeNull();
-
-            harness.chunkRepository.searchLexical.mockClear();
-            const patientsOnly = await harness.service.searchTopK(
-                'mere',
-                new TranscriptSearchRequest(5, null, null, 'patient'),
-            );
-            expect(patientsOnly.hits.map((hit) => hit.chunkId)).toEqual(['chunk-patient']);
-            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.speakerLabel).toBe('patient');
-        });
-
-        it('flags exact, phonetic and semantic-only hits distinctly', async () => {
-            const harness = makeHarness();
-            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
-            const exactChunk = makeChunk('chunk-exact', 'encounter-1', { similarity: 0.6 });
-            const phoneticChunk = makeChunk('chunk-phonetic', 'encounter-1', { similarity: 0.5 });
-            const semanticChunk = makeChunk('chunk-semantic', 'encounter-1', { similarity: 0.9 });
-            harness.chunkRepository.chunks = [exactChunk, phoneticChunk, semanticChunk];
-            harness.chunkRepository.lexicalMatches = [
-                matchOf(phoneticChunk, false),
-                matchOf(exactChunk, true),
-            ];
-
-            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
-            const hitsByChunkId = new Map(result.hits.map((hit) => [hit.chunkId, hit]));
-
-            expect(hitsByChunkId.get('chunk-exact')?.isExactMatch).toBe(true);
-            expect(hitsByChunkId.get('chunk-phonetic')?.isExactMatch).toBe(false);
-            expect(hitsByChunkId.get('chunk-semantic')?.isExactMatch).toBe(false);
-            expect(hitsByChunkId.get('chunk-semantic')?.denseSimilarity).toBeCloseTo(0.9, 6);
+            expect(result.passages.totalPassageCount).toBe(3);
+            expect(result.passages.totalEncounterCount).toBe(2);
         });
 
         it('caps the fused hits at topK while counting the whole searched scope', async () => {
             const harness = makeHarness();
             harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
-            harness.chunkRepository.chunks = [
+            const chunks = [
                 makeChunk('chunk-a', 'encounter-1', { similarity: 0.9 }),
                 makeChunk('chunk-b', 'encounter-1', { similarity: 0.8 }),
                 makeChunk('chunk-c', 'encounter-1', { similarity: 0.7 }),
             ];
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf(chunks));
 
-            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest(2));
+            const result = await harness.service.searchPatient('mere', patientRequestOf(2));
 
-            expect(result.hits).toHaveLength(2);
-            expect(result.totalPassageCount).toBe(3);
-            expect(result.totalEncounterCount).toBe(1);
+            expect(result.passages.hits).toHaveLength(2);
+            expect(result.passages.totalPassageCount).toBe(3);
+            expect(result.passages.totalEncounterCount).toBe(1);
+            expect(result.evolution.encounters[0]?.hits).toHaveLength(3);
         });
 
-        it('drops the dense tail below the similarity floor when no lexical term matched it', async () => {
+        it('applies the 0.42 and 0.55 dense floors', () => {
+            expect(SearchCandidateCollection.MIN_DENSE_SIMILARITY).toBe(0.42);
+            expect(SearchCandidateCollection.EXACT_MATCH_MIN_DENSE_SIMILARITY).toBe(0.55);
+        });
+
+        it('drops the dense tail below the 0.42 floor when no exact word answered', async () => {
             const harness = makeHarness();
             harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
-            harness.chunkRepository.chunks = [
+            const chunks = [
                 makeChunk('chunk-close', 'encounter-1', { similarity: 0.9 }),
-                makeChunk('chunk-far', 'encounter-1', { similarity: TranscriptSearch.MIN_DENSE_SIMILARITY - 0.01 }),
+                makeChunk('chunk-far', 'encounter-1', { similarity: SearchCandidateCollection.MIN_DENSE_SIMILARITY - 0.01 }),
             ];
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf(chunks));
 
-            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest());
+            const result = await harness.service.searchPatient('mere', patientRequestOf());
 
-            expect(result.hits.map((hit) => hit.chunkId)).toEqual(['chunk-close']);
+            expect(result.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-close']);
         });
 
-        it('keeps a lexically matched chunk below the dense floor', async () => {
+        it('keeps a phonetically matched chunk below the dense floor when no exact word answered', async () => {
             const harness = makeHarness();
             harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
             const lexicalOnly = makeChunk('chunk-lexical', 'encounter-1', { similarity: 0.1 });
-            harness.chunkRepository.chunks = [
-                makeChunk('chunk-close', 'encounter-1', { similarity: 0.9 }),
-                lexicalOnly,
-            ];
-            harness.chunkRepository.lexicalMatches = [matchOf(lexicalOnly, true)];
+            const chunks = [makeChunk('chunk-close', 'encounter-1', { similarity: 0.9 }), lexicalOnly];
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf(chunks));
+            harness.chunkRepository.lexicalMatches = [matchOf(lexicalOnly, false)];
 
-            const result = await harness.service.searchTopK('mere', new TranscriptSearchRequest());
+            const result = await harness.service.searchPatient('mere', patientRequestOf());
 
-            expect(result.hits.map((hit) => hit.chunkId).sort()).toEqual(['chunk-close', 'chunk-lexical']);
+            expect(result.passages.hits.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-close', 'chunk-lexical']);
         });
 
-        it('returns only the passages of the encounter that matched instead of filling the top-k', async () => {
+        it('drops a weak close meaning once exact words answer the query', async () => {
             const harness = makeHarness();
-            harness.encounterRepository.encounters = [
-                makeEncounter('encounter-1', 'patient-1', '2026-01-01'),
-                makeEncounter('encounter-2', 'patient-1', '2026-01-02'),
-            ];
-            const lexicalMatch = makeChunk('chunk-marc', 'encounter-1', { similarity: 0.2 });
-            harness.chunkRepository.chunks = [
-                lexicalMatch,
-                makeChunk('chunk-noise-1', 'encounter-2', { similarity: 0.3 }),
-                makeChunk('chunk-noise-2', 'encounter-2', { similarity: 0.25 }),
-                makeChunk('chunk-noise-3', 'encounter-2', { similarity: 0.15 }),
-            ];
-            harness.chunkRepository.lexicalMatches = [matchOf(lexicalMatch, true)];
+            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
+            const exactHit = makeChunk('chunk-exact', 'encounter-1', { similarity: 0.3 });
+            const weakDense = makeChunk('chunk-weak-dense', 'encounter-1', { similarity: 0.47 });
+            const strongDense = makeChunk('chunk-strong-dense', 'encounter-1', { similarity: 0.8 });
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf([exactHit, weakDense, strongDense]));
+            harness.chunkRepository.lexicalMatches = [matchOf(exactHit, true)];
 
-            const result = await harness.service.searchTopK('marc aurele', new TranscriptSearchRequest());
+            const result = await harness.service.searchPatient('marc aurel', patientRequestOf());
 
-            expect(result.hits).toHaveLength(1);
-            expect(result.hits[0]?.encounterId).toBe('encounter-1');
-            expect(result.hits[0]?.isExactMatch).toBe(true);
+            expect(result.passages.hits.map((hit) => hit.provenance.chunkId).sort()).toEqual(['chunk-exact', 'chunk-strong-dense']);
         });
 
-        it('narrows the scope to encounterIds when given', async () => {
+        it('drops a phonetic-only match below the strong floor beside exact words', async () => {
             const harness = makeHarness();
-            harness.encounterRepository.encounters = [
-                makeEncounter('encounter-1', 'patient-1', '2026-01-01'),
-                makeEncounter('encounter-2', 'patient-1', '2026-01-02'),
-            ];
-            const firstChunk = makeChunk('chunk-first', 'encounter-1', { similarity: 0.9 });
-            const secondChunk = makeChunk('chunk-second', 'encounter-2', { similarity: 0.5 });
-            harness.chunkRepository.chunks = [firstChunk, secondChunk];
+            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
+            const exactHit = makeChunk('chunk-exact', 'encounter-1', { similarity: 0.4 });
+            const phoneticHit = makeChunk('chunk-phonetic', 'encounter-1', { similarity: 0.2 });
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf([exactHit, phoneticHit]));
+            harness.chunkRepository.lexicalMatches = [matchOf(phoneticHit, false), matchOf(exactHit, true)];
 
-            const result = await harness.service.searchTopK(
-                'mere',
-                new TranscriptSearchRequest(5, null, ['encounter-1']),
-            );
+            const result = await harness.service.searchPatient('marc aurel', patientRequestOf());
 
-            expect(result.hits.map((hit) => hit.chunkId)).toEqual(['chunk-first']);
-            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.encounterIds).toEqual(['encounter-1']);
+            expect(result.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-exact']);
         });
 
-        it('wires the language tag from the options, the single encounter or the French default', async () => {
+        it('keeps the speaker filter on the vectors and on the lexical scope', async () => {
             const harness = makeHarness();
-            harness.encounterRepository.encounters = [
-                makeEncounter('encounter-1', 'patient-1', '2026-01-01', 'en'),
-                makeEncounter('encounter-2', 'patient-1', '2026-01-02', 'de'),
-            ];
-            harness.chunkRepository.chunks = [makeChunk('chunk-a', 'encounter-1', { similarity: 0.9 })];
+            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
+            const patientChunk = makeChunk('chunk-patient', 'encounter-1', { similarity: 0.5, speakerLabel: 'patient' });
+            const therapistChunk = makeChunk('chunk-therapist', 'encounter-1', {
+                similarity: 0.9,
+                speakerLabel: 'therapist',
+            });
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf([patientChunk, therapistChunk]));
 
-            await harness.service.searchTopK(
-                'mere',
-                new TranscriptSearchRequest(5, null, null, null, 'en'),
-            );
-            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.languageTag).toBe('en');
+            const everySpeaker = await harness.service.searchPatient('mere', patientRequestOf());
+            expect(everySpeaker.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-therapist', 'chunk-patient']);
+            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.speakerLabel).toBeNull();
 
             harness.chunkRepository.searchLexical.mockClear();
-            await harness.service.searchTopK(
-                'mere',
-                new TranscriptSearchRequest(5, null, ['encounter-1']),
-            );
-            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.languageTag).toBe('en');
-
-            harness.chunkRepository.searchLexical.mockClear();
-            await harness.service.searchTopK('mere', new TranscriptSearchRequest(5));
-            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.languageTag).toBe('fr');
+            const patientsOnly = await harness.service.searchPatient('mere', patientRequestOf(undefined, 'patient'));
+            expect(patientsOnly.passages.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-patient']);
+            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[1]?.speakerLabel).toBe('patient');
+            expect(patientsOnly.evolution.encounters[0]?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-patient']);
         });
-    });
 
-    describe('searchEvolution', () => {
-        it('lists every encounter chronologically with absent ones explicit and indexed counters', async () => {
+        it('narrows the lexical scope to the patient and the searched passages', async () => {
+            const harness = makeHarness();
+            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
+            const chunk = makeChunk('chunk-a', 'encounter-1', { similarity: 0.9 });
+            harness.vectorLoader.vectorsByPatient.set('patient-1', vectorsOf([chunk]));
+
+            await harness.service.searchPatient('mere', patientRequestOf());
+
+            const scope = harness.chunkRepository.searchLexical.mock.calls[0]?.[1] as LexicalSearchScope;
+            expect(harness.chunkRepository.searchLexical.mock.calls[0]?.[0]).toBe('mere');
+            expect(scope.patientId).toBe('patient-1');
+            expect(scope.encounterIds).toBeNull();
+            expect(scope.limit).toBe(1);
+            expect(scope.languageTag).toBe('fr');
+        });
+
+        it('lists every encounter chronologically, absent ones explicit, with the indexed count', async () => {
             const harness = makeHarness();
             const firstEncounter = makeEncounter('encounter-1', 'patient-1', '2026-01-01');
             const secondEncounter = makeEncounter('encounter-2', 'patient-1', '2026-01-02');
@@ -351,111 +297,143 @@ describe(TranscriptSearch, () => {
             harness.encounterRepository.encounters = [thirdEncounter, secondEncounter, firstEncounter];
             const absentChunk = makeChunk('chunk-absent', 'encounter-1', { similarity: 0.1 });
             const bestChunk = makeChunk('chunk-best', 'encounter-2', { similarity: 0.8, startMs: 100 });
-            const otherChunk = makeChunk('chunk-other', 'encounter-2', { similarity: 0.6, startMs: 2_000 });
+            const otherChunk = makeChunk('chunk-other', 'encounter-1', { similarity: 0.6, startMs: 2_000 });
             harness.vectorLoader.vectorsByPatient.set(
                 'patient-1',
                 vectorsOf([absentChunk, bestChunk, otherChunk]),
             );
 
-            const result = await harness.service.searchEvolution('mere', new EvolutionSearchRequest('patient-1'));
+            const result = await harness.service.searchPatient('mere', patientRequestOf());
 
-            expect(harness.chunkRepository.searchLexical).not.toHaveBeenCalled();
-            expect(result.encounters.map((presence) => presence.encounterId)).toEqual([
+            expect(result.evolution.encounters.map((presence) => presence.encounterId)).toEqual([
                 'encounter-1',
                 'encounter-2',
                 'encounter-3',
             ]);
-            const first = result.encounters[0];
+            const first = result.evolution.encounters[0];
             expect(first?.isIndexed).toBe(true);
-            expect(first?.isPresent).toBe(false);
-            expect(first?.bestHit).toBeNull();
-            expect(first?.maxDenseSimilarity).toBeCloseTo(0.1, 6);
-            expect(first?.nbPassagesAboveThreshold).toBe(0);
-            const second = result.encounters[1];
+            expect(first?.isPresent).toBe(true);
+            expect(first?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-other']);
+            const second = result.evolution.encounters[1];
             expect(second?.isIndexed).toBe(true);
             expect(second?.isPresent).toBe(true);
-            expect(second?.maxDenseSimilarity).toBeCloseTo(0.8, 6);
-            expect(second?.nbPassagesAboveThreshold).toBe(2);
-            expect(second?.bestHit?.chunkId).toBe('chunk-best');
-            expect(second?.bestHit?.patientId).toBe('patient-1');
-            expect(second?.bestHit?.denseSimilarity).toBeCloseTo(0.8, 6);
-            expect(second?.bestHit?.rrfScore).toBeNull();
-            expect(second?.bestHit?.isExactMatch).toBe(false);
-            expect(second?.bestHit?.startMs).toBe(100);
-            const third = result.encounters[2];
+            expect(second?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-best']);
+            expect(second?.hits[0]?.patientId).toBe('patient-1');
+            expect(second?.hits[0]?.score.denseSimilarity).toBeCloseTo(0.8, 6);
+            expect(second?.hits[0]?.score.rrfScore).toBeNull();
+            expect(second?.hits[0]?.provenance.startMs).toBe(100);
+            const third = result.evolution.encounters[2];
             expect(third?.isIndexed).toBe(false);
             expect(third?.isPresent).toBe(false);
-            expect(third?.bestHit).toBeNull();
-            expect(third?.maxDenseSimilarity).toBe(0);
-            expect(third?.nbPassagesAboveThreshold).toBe(0);
-            expect(result.indexedEncounterCount).toBe(2);
-            expect(result.totalEncounterCount).toBe(3);
+            expect(third?.hits).toEqual([]);
+            expect(result.evolution.indexedEncounterCount).toBe(2);
+            expect(result.evolution.totalEncounterCount).toBe(3);
         });
 
-        it('applies the 0.42 default threshold on the dense cosine alone', async () => {
+        it('lists the relevant passages of an encounter exact words first, then by similarity', async () => {
+            const harness = makeHarness();
+            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
+            const exactChunk = makeChunk('chunk-exact', 'encounter-1', { similarity: 0.3 });
+            const denseChunk = makeChunk('chunk-dense', 'encounter-1', { similarity: 0.9 });
+            const weakChunk = makeChunk('chunk-weak', 'encounter-1', { similarity: 0.47 });
+            harness.vectorLoader.vectorsByPatient.set(
+                'patient-1',
+                vectorsOf([exactChunk, denseChunk, weakChunk]),
+            );
+            harness.chunkRepository.lexicalMatches = [matchOf(exactChunk, true)];
+
+            const result = await harness.service.searchPatient('marc aurel', patientRequestOf());
+            const presence = result.evolution.encounters[0];
+
+            expect(presence?.hits.map((hit) => hit.provenance.chunkId)).toEqual(['chunk-exact', 'chunk-dense']);
+            expect(presence?.hits[0]?.score.isExactMatch).toBe(true);
+            expect(presence?.hits[1]?.score.isExactMatch).toBe(false);
+        });
+
+        it('reads the two tabs from the same filtered passages', async () => {
             const harness = makeHarness();
             harness.encounterRepository.encounters = [
-                makeEncounter('encounter-present', 'patient-1', '2026-01-01'),
-                makeEncounter('encounter-absent', 'patient-1', '2026-01-02'),
+                makeEncounter('encounter-1', 'patient-1', '2026-01-01'),
+                makeEncounter('encounter-2', 'patient-1', '2026-02-01'),
+                makeEncounter('encounter-3', 'patient-1', '2026-03-01'),
             ];
+            const exactHit = makeChunk('chunk-exact', 'encounter-1', { similarity: 0.3 });
+            const weakDense = makeChunk('chunk-weak', 'encounter-2', { similarity: 0.47 });
+            const strongDense = makeChunk('chunk-strong', 'encounter-3', { similarity: 0.8 });
             harness.vectorLoader.vectorsByPatient.set(
                 'patient-1',
-                vectorsOf([
-                    makeChunk('chunk-present', 'encounter-present', { similarity: 0.5 }),
-                    makeChunk('chunk-absent', 'encounter-absent', { similarity: 0.4 }),
-                ]),
+                vectorsOf([exactHit, weakDense, strongDense]),
             );
+            harness.chunkRepository.lexicalMatches = [matchOf(exactHit, true)];
 
-            const result = await harness.service.searchEvolution('mere', new EvolutionSearchRequest('patient-1'));
+            const result = await harness.service.searchPatient('marc aurel', patientRequestOf());
 
-            expect(EvolutionSearchRequest.DEFAULT_MIN_SIMILARITY).toBe(0.42);
-            expect(result.encounters[0]?.isPresent).toBe(true);
-            expect(result.encounters[1]?.isPresent).toBe(false);
+            const hitEncounterIds = [
+                ...new Set(result.passages.hits.map((hit) => hit.provenance.encounterId)),
+            ].sort();
+            const presentEncounterIds = result.evolution.encounters
+                .filter((presence) => presence.isPresent)
+                .map((presence) => presence.encounterId)
+                .sort();
+            expect(hitEncounterIds).toEqual(['encounter-1', 'encounter-3']);
+            expect(presentEncounterIds).toEqual(hitEncounterIds);
+            expect(result.passages.hits.some((hit) => hit.score.isExactMatch)).toBe(true);
         });
 
-        it('honors a custom minSimilarity threshold', async () => {
+        it('answers empty passages and unindexed presences when the patient has no chunk', async () => {
             const harness = makeHarness();
             harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
-            harness.vectorLoader.vectorsByPatient.set(
-                'patient-1',
-                vectorsOf([makeChunk('chunk-1', 'encounter-1', { similarity: 0.8 })]),
+
+            const result = await harness.service.searchPatient('mere', patientRequestOf());
+
+            expect(harness.vectorLoader.getVectors).toHaveBeenCalledTimes(1);
+            expect(harness.chunkRepository.searchLexical).toHaveBeenCalledTimes(1);
+            expect((harness.chunkRepository.searchLexical.mock.calls[0]?.[1] as LexicalSearchScope).limit).toBe(1);
+            expect(result.passages.hits).toEqual([]);
+            expect(result.passages.totalPassageCount).toBe(0);
+            expect(result.evolution.encounters[0]?.isIndexed).toBe(false);
+            expect(result.evolution.indexedEncounterCount).toBe(0);
+        });
+    });
+
+    describe('getMatchedRanges', () => {
+        const matchedWordsOf = (text: string, query: string, languageTag = 'fr'): string[] =>
+            TranscriptSearch.getMatchedRanges(text, query, languageTag).map((range) =>
+                text.slice(range.start, range.end),
             );
 
-            const result = await harness.service.searchEvolution(
-                'mere',
-                new EvolutionSearchRequest('patient-1', null, 0.85),
-            );
+        it('locates the matched words in the original text with their spelling kept', () => {
+            const text = 'Son nom, Marc Aurèle, est revenu.';
 
-            expect(result.encounters[0]?.isPresent).toBe(false);
-            expect(result.encounters[0]?.bestHit).toBeNull();
-            expect(result.encounters[0]?.nbPassagesAboveThreshold).toBe(0);
+            expect(matchedWordsOf(text, 'marc aurel')).toEqual(['Marc', 'Aurèle']);
         });
 
-        it('filters the evolution passages by speakerLabel when given', async () => {
-            const harness = makeHarness();
-            harness.encounterRepository.encounters = [makeEncounter('encounter-1', 'patient-1', '2026-01-01')];
-            harness.vectorLoader.vectorsByPatient.set(
-                'patient-1',
-                vectorsOf([
-                    makeChunk('chunk-therapist', 'encounter-1', { similarity: 0.9, speakerLabel: 'therapist' }),
-                    makeChunk('chunk-patient', 'encounter-1', { similarity: 0.1, speakerLabel: 'patient' }),
-                ]),
-            );
+        it('matches the query spelling variants and inflections', () => {
+            const text = 'Marc Aurel et Marc Aurèle, puis les marcs.';
 
-            const everySpeaker = await harness.service.searchEvolution(
-                'mere',
-                new EvolutionSearchRequest('patient-1'),
-            );
-            expect(everySpeaker.encounters[0]?.isPresent).toBe(true);
-            expect(everySpeaker.encounters[0]?.bestHit?.speakerLabel).toBe('therapist');
+            expect(matchedWordsOf(text, 'marc Aurel')).toEqual(['Marc', 'Aurel', 'Marc', 'Aurèle', 'marcs']);
+        });
 
-            const patientsOnly = await harness.service.searchEvolution(
-                'mere',
-                new EvolutionSearchRequest('patient-1', 'patient'),
-            );
-            expect(patientsOnly.encounters[0]?.isPresent).toBe(false);
-            expect(patientsOnly.encounters[0]?.isIndexed).toBe(true);
-            expect(patientsOnly.encounters[0]?.bestHit).toBeNull();
+        it('ignores the stop words of the query and of the text', () => {
+            const text = 'Il a parlé de Marc Aurèle.';
+
+            expect(matchedWordsOf(text, 'Quand a t il parlé de marc Aurel ?')).toEqual(['parlé', 'Marc', 'Aurèle']);
+        });
+
+        it('answers no range when the query holds only stop words', () => {
+            expect(TranscriptSearch.getMatchedRanges('Il a parlé de cela.', 'de a il', 'fr')).toEqual([]);
+        });
+
+        it('answers no range for an empty text', () => {
+            expect(TranscriptSearch.getMatchedRanges('', 'marc aurel', 'fr')).toEqual([]);
+        });
+
+        it('hands the character bounds of each matched word', () => {
+            const text = 'Son nom, Marc Aurèle, est revenu.';
+            const ranges = TranscriptSearch.getMatchedRanges(text, 'aurel', 'fr');
+
+            expect(ranges).toHaveLength(1);
+            expect(ranges[0]).toEqual({ end: text.indexOf('Aurèle') + 'Aurèle'.length, start: text.indexOf('Aurèle') });
         });
     });
 });

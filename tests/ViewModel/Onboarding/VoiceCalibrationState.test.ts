@@ -1,4 +1,3 @@
-jest.mock('@legendapp/state', () => jest.requireActual('../../stubs/LegendAppStateStub'));
 
 import { VoiceCalibrationState } from '@/ViewModel/Onboarding/VoiceCalibrationState';
 import { AppLogger } from '@/Core/AppLogger';
@@ -70,9 +69,6 @@ describe('VoiceCalibrationState', () => {
     it('sets error message if calibrator throws', async () => {
         mockCalibrator.captureVoiceSample = jest.fn().mockRejectedValue(new Error('oops')) as any;
 
-        // spy on observable so we can see what gets written
-        const errorSpy = jest.spyOn(voiceState.error$, 'set');
-
         // grant permission so the method proceeds past the guard
         voiceState.hasPermission$.set(true);
 
@@ -86,14 +82,8 @@ describe('VoiceCalibrationState', () => {
             expect.objectContaining({ error: expect.anything(), message: expect.any(String) }),
         );
 
-        // make sure the error setter was invoked and record its argument
-        expect(errorSpy).toHaveBeenCalled();
-        const calledWith = errorSpy.mock.calls[errorSpy.mock.calls.length - 1][0];
         const ll = mockLocalization.getLL();
-        expect(calledWith).toBe(ll.onboarding.errorVoiceCalibration());
-        // we don't assert on `error.get()` because the observable stub does not
-        // always reflect changes synchronously; verifying the setter call is
-        // sufficient to exercise the error path.
+        expect(voiceState.error$.get()).toBe(ll.onboarding.errorVoiceCalibration());
     });
 
     describe('Permission Gate', () => {
