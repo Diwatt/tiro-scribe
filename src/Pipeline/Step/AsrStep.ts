@@ -77,7 +77,6 @@ export class AsrStep implements Step {
         return new StepDemand({
             capabilities: [AsrEngineProfile.CAPABILITY],
             estimatedRamBytes: this.getProfile().estimatedRamBytes,
-            canUseAccelerator: false,
         });
     }
 

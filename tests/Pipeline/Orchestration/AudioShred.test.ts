@@ -100,7 +100,7 @@ describe('Audio shred at pass end', () => {
             new FakeDeviceStateReader(nominalState()),
             new Policy(new Preference(false), new StrainSlowdown()),
             clock,
-            new Reserver(new ModelCache(new NoModelLoader()), async () => false),
+            new Reserver(new ModelCache(new NoModelLoader())),
             logger,
         );
         const audioDestroyer = new AudioDestroyer(queueItemRepository, encounterRepository, graph, logger);

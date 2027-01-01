@@ -217,7 +217,7 @@ export class FakeStep implements Step {
         public readonly modelVersion = 'fake@1',
         private readonly isReady: (encounterId: string, cursor: number) => Promise<boolean> = async (_encounterId, cursor) => cursor < 1,
         private readonly hasProducedOutput: (encounterId: string) => Promise<boolean> = async () => false,
-        requirements: StepDemand = new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false }),
+        requirements: StepDemand = new StepDemand({ capabilities: [], estimatedRamBytes: 0 }),
     ) {
         this.requirements = requirements;
     }

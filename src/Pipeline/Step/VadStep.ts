@@ -49,7 +49,6 @@ export class VadStep implements Step {
     public readonly requirements: StepDemand = new StepDemand({
         capabilities: [Vad.CAPABILITY],
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
-        canUseAccelerator: false,
     });
 
     private recordingCut: ResumableRecordingCutter | null = null;

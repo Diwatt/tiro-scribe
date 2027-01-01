@@ -32,7 +32,7 @@ class FakeLoader implements ModelLoader {
 }
 
 const requirementsOf = (capabilities: readonly string[], estimatedRamBytes: number): StepDemand =>
-    new StepDemand({ capabilities, estimatedRamBytes, canUseAccelerator: false });
+    new StepDemand({ capabilities, estimatedRamBytes });
 
 const quietMemory = (): DeviceMemory => new DeviceMemory(3_000_000_000, 8_000_000_000, false, false);
 

@@ -73,7 +73,6 @@ export class EmbeddingIndexPreparer {
         return new StepDemand({
             capabilities: [EmbeddingModel.CAPABILITY],
             estimatedRamBytes: EmbeddingIndexPreparer.ESTIMATED_RAM_BYTES,
-            canUseAccelerator: false,
         });
     }
 

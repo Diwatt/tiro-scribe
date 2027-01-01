@@ -11,21 +11,16 @@ import { Shortage } from './Value/Shortage';
 
 /**
  * Reserver - readies what an admitted job needs: loads the demanded models
- * within the known memory reading, reserves them right after the load and picks
- * the compute target. A shortage answers Shortage; any other failure propagates.
+ * within the known memory reading and reserves them right after the load. A
+ * shortage answers Shortage; any other failure propagates.
  */
 export class Reserver {
     /** The reservation owner of every job grant: its release never touches
      * the reservations of the other owners (the live vad pass, notably). */
     public static readonly RESERVATION_OWNER = 'pipeline-worker';
 
-    public constructor(
-        private readonly models: ModelCache,
-        private readonly isAcceleratorAvailable: () => Promise<boolean>,
-    ) {}
+    public constructor(private readonly models: ModelCache) {}
 
-    /** @throws {Error} When the compute-target probe fails - the reservation
-     * it would leave locked is released first. */
     public async reserve(requirements: StepDemand, deviceState: DeviceState): Promise<ReservationAttempt> {
         try {
             await this.models.freeExcept(requirements.capabilities);
@@ -43,9 +38,8 @@ export class Reserver {
         // the reservation follows the load at once: nothing frees the models
         // between their load and the grant
         const models = this.models.reserve(Reserver.RESERVATION_OWNER, requirements.capabilities);
-        const target = await this.getTargetOfReserved(requirements);
 
-        return new Reservation(target, models);
+        return new Reservation(new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS), models);
     }
 
     /** Ends the worker reservation of a finished job: the other owners (the
@@ -66,29 +60,6 @@ export class Reserver {
         await this.models.unloadCapabilities(capabilities);
     }
 
-    /** The compute target of a job whose models are already reserved: a
-     * failing probe releases the reservation before the error propagates. */
-    private async getTargetOfReserved(requirements: StepDemand): Promise<ComputeTarget> {
-        try {
-            return await this.getTarget(requirements);
-        } catch (error) {
-            this.release();
-
-            throw error;
-        }
-    }
-
-    private async getTarget(requirements: StepDemand): Promise<ComputeTarget> {
-        if (!requirements.canUseAccelerator || !(await this.isAcceleratorAvailable())) {
-            return new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THREADS);
-        }
-
-        return new ComputeTarget(ExecutionBackend.Accelerator, ComputeTarget.DEFAULT_THREADS);
-    }
 }
 
-// TODO(gpu backend): no accelerator probe exists yet - every job grants on cpu until then
-Container.register(
-    Reserver,
-    () => new Reserver(Container.get(ModelCache), async () => false),
-);
+Container.register(Reserver, () => new Reserver(Container.get(ModelCache)));

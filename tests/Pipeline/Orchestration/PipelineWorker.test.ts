@@ -246,7 +246,7 @@ describe('PipelineWorker', () => {
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(deviceState),
                     new Policy(new Preference(false), new StrainSlowdown()),
                     clock,
-                    new Reserver(new ModelCache(new TestModelLoader()), async () => false),
+                    new Reserver(new ModelCache(new TestModelLoader())),
                     makeLogger(),);
         return {
             worker: new PipelineWorker(
@@ -445,7 +445,7 @@ describe('PipelineWorker', () => {
             'stale@1',
             undefined,
             undefined,
-            new StepDemand({ capabilities: [InstalledWhisperEngine.CAPABILITY], estimatedRamBytes: 0, canUseAccelerator: false }),
+            new StepDemand({ capabilities: [InstalledWhisperEngine.CAPABILITY], estimatedRamBytes: 0 }),
         );
         await new StepQueue(
             new StepGraph([...buildRealSteps(), staleStep]),
@@ -462,7 +462,7 @@ describe('PipelineWorker', () => {
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
                 new Policy(new Preference(false), new StrainSlowdown()),
                 clock,
-                new Reserver(new ModelCache(loader), async () => false),
+                new Reserver(new ModelCache(loader)),
                 makeLogger(),);
         const worker = new PipelineWorker(
             new StepGraph([...buildRealSteps(), staleStep]),
@@ -548,7 +548,7 @@ describe('PipelineWorker', () => {
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
                 new Policy(new Preference(false), new StrainSlowdown()),
                 clock,
-                new Reserver(new ModelCache(loader), async () => false),
+                new Reserver(new ModelCache(loader)),
                 makeLogger(),);
         const worker = new PipelineWorker(
             registry,
@@ -584,7 +584,7 @@ describe('PipelineWorker', () => {
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
                 new Policy(new Preference(false), new StrainSlowdown()),
                 clock,
-                new Reserver(new ModelCache(loader), async () => false),
+                new Reserver(new ModelCache(loader)),
                 makeLogger(),);
         const worker = new PipelineWorker(
             registry,
@@ -697,7 +697,7 @@ describe('PipelineWorker', () => {
         const throttleParts = makeStepJobThrottlerParts(new FakeDeviceStateReader(nominalState()),
                 new Policy(new Preference(false), new StrainSlowdown()),
                 new ManualClock(),
-                new Reserver(new ModelCache(new TestModelLoader()), async () => false),
+                new Reserver(new ModelCache(new TestModelLoader())),
                 makeLogger(),);
         const worker = new PipelineWorker(
             new StepGraph(buildRealSteps()),
@@ -772,7 +772,7 @@ describe('PipelineWorker', () => {
                 signals,
                 new Policy(new Preference(false), new StrainSlowdown()),
                 new Scheduler(signals, clock),
-                new Reserver(new ModelCache(new TestModelLoader()), async () => false),
+                new Reserver(new ModelCache(new TestModelLoader())),
             ),
             new CooldownLearning(
                 new Calculator(),
@@ -899,7 +899,7 @@ describe('PipelineWorker', () => {
             new FakeDeviceStateReader(nominalState()),
             new Policy(new Preference(false), new StrainSlowdown()),
             new ManualClock(),
-            new Reserver(new ModelCache(new TestModelLoader()), async () => false),
+            new Reserver(new ModelCache(new TestModelLoader())),
             makeLogger(),
         );
         const worker = new PipelineWorker(
@@ -1002,7 +1002,7 @@ describe('PipelineWorker', () => {
             new FakeDeviceStateReader(nominalState()),
             new Policy(new Preference(false), new StrainSlowdown()),
             new ManualClock(),
-            new Reserver(new ModelCache(new TestModelLoader()), async () => false),
+            new Reserver(new ModelCache(new TestModelLoader())),
             makeLogger(),
         );
         const killed = new PipelineWorker(

@@ -62,7 +62,6 @@ export class AnswerWriter {
         return new StepDemand({
             capabilities: [LlmRunner.CAPABILITY],
             estimatedRamBytes: LlmRunner.ESTIMATED_RAM_BYTES,
-            canUseAccelerator: false,
         });
     }
 

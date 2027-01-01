@@ -67,7 +67,6 @@ export class EncounterSummaryStep implements Step {
     public readonly requirements: StepDemand = new StepDemand({
         capabilities: [LlmRunner.CAPABILITY],
         estimatedRamBytes: EncounterSummaryStep.LLM_ESTIMATED_RAM_BYTES,
-        canUseAccelerator: false,
     });
 
     public constructor(

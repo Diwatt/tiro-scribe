@@ -279,7 +279,7 @@ describe('PipelineLifecycle', () => {
         const throttleParts = makeStepJobThrottlerParts(deviceStateReader,
                 new Policy(new Preference(false), new StrainSlowdown()),
                 clock,
-                new Reserver(new ModelCache(modelLoader), async () => false),
+                new Reserver(new ModelCache(modelLoader)),
                 makeLogger(),);
         worker = new CountingWorker(
             registry,

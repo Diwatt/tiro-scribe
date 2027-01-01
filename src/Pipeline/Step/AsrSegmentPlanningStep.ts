@@ -44,7 +44,6 @@ export class AsrSegmentPlanningStep implements Step {
     public readonly requirements: StepDemand = new StepDemand({
         capabilities: [],
         estimatedRamBytes: 0,
-        canUseAccelerator: false,
     });
 
     public constructor(

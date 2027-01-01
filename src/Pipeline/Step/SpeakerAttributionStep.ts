@@ -51,7 +51,6 @@ export class SpeakerAttributionStep implements Step {
     public readonly requirements: StepDemand = new StepDemand({
         capabilities: [Vad.CAPABILITY, SpeakerId.CAPABILITY],
         estimatedRamBytes: SpeakerAttributionStep.ESTIMATED_RAM_BYTES,
-        canUseAccelerator: false,
     });
 
     public constructor(

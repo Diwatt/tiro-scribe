@@ -107,7 +107,6 @@ export class PseudonymSuggester {
         return new StepDemand({
             capabilities: [LlmRunner.CAPABILITY],
             estimatedRamBytes: PseudonymSuggester.LLM_ESTIMATED_RAM_BYTES,
-            canUseAccelerator: false,
         });
     }
 

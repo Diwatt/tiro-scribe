@@ -55,7 +55,7 @@ describe('PassSummaryProfile', () => {
             new FakeDeviceStateReader(chargingState()),
             new Policy(new Preference(false), new StrainSlowdown()),
             clock,
-            new Reserver(new ModelCache({ load: jest.fn(), unload: jest.fn() } as never), async () => false),
+            new Reserver(new ModelCache({ load: jest.fn(), unload: jest.fn() } as never)),
             makeLogger(),
             undefined,
             repository,
@@ -63,7 +63,7 @@ describe('PassSummaryProfile', () => {
         const passSummaryBuilder = new AsrPassSummaryBuilder();
         passSummaryBuilder.add(new StepJobTiming('enc-1', new SegmentPlace(0, 1, true, false), 20_000, 16_000, 0.8));
         passSummaryBuilder.markEncounterCompleted('enc-1');
-        const requirements = new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
+        const requirements = new StepDemand({ capabilities: [], estimatedRamBytes: 0 });
 
         await stepJobThrottler.askPermission(requirements, ExecutionMode.Background);
         await stepJobThrottler.reportFinished(new FinishedStepJob(StepKey.Asr, 16_000, true, null));

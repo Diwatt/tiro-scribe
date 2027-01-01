@@ -37,7 +37,6 @@ export class EmbeddingIndexStep implements Step {
     public readonly requirements: StepDemand = new StepDemand({
         capabilities: [EmbeddingModel.CAPABILITY],
         estimatedRamBytes: EmbeddingIndexStep.ESTIMATED_RAM_BYTES,
-        canUseAccelerator: false,
     });
 
     public constructor(

@@ -58,7 +58,6 @@ export class ProsodyStep implements Step {
     public readonly requirements: StepDemand = new StepDemand({
         capabilities: [Pitch.CAPABILITY, Vad.CAPABILITY],
         estimatedRamBytes: ProsodyStep.ESTIMATED_RAM_BYTES,
-        canUseAccelerator: false,
     });
 
     private cachedEncounterId: string | null = null;

@@ -2,8 +2,8 @@
  * The throttle admission desk (docs/plan-compute-budget.md § 2 and § 5): the
  * cooldown debt surfaces as a waiting answer at the next request (its
  * remaining part only), a memory-pressured reading waits without loading the
- * model (a tight but quiet device loads), the accelerator is only taken when
- * possible AND available, threads stay 'default', and a reserved model is
+ * model (a tight but quiet device loads), every job is granted on the cpu
+ * backend, threads stay 'default', and a reserved model is
  * never unloaded before the report. The state machine keeps one job in
  * flight at most and a wait, a failure or an interrupted worker never leaves
  * a phantom job behind. One manual clock, one counting loader: no real model,
@@ -26,7 +26,6 @@ import { Reserver } from '@/Pipeline/Throttle/Resource/Reserver';
 import { Scheduler } from '@/Pipeline/Throttle/Postponement/Scheduler';
 import { WaitReason } from '@/Pipeline/Throttle/Postponement/Value/WaitReason';
 import { RefusedReason } from '@/Pipeline/Throttle/Value/RefusedReason';
-import { ExecutionBackend } from '@/Pipeline/Throttle/Value/ComputeTarget';
 import { StepDemand } from '@/Pipeline/Throttle/Value/StepDemand';
 import { Policy } from '@/Pipeline/Throttle/Pace/Policy';
 import { Preference } from '@/Pipeline/Throttle/Pace/Value/Preference';
@@ -57,11 +56,11 @@ const makeLogger = (): AppLogger => ({ debug: jest.fn(), error: jest.fn(), info:
 const pendingDurations = (clock: ManualClock): readonly number[] =>
     clock.getPendingSleeps().map((sleep) => sleep.durationMs);
 
-const noModelRequirements = (): StepDemand => new StepDemand({ capabilities: [], estimatedRamBytes: 0, canUseAccelerator: false });
-const asrRequirements = (): StepDemand => new StepDemand({ capabilities: ['asr-model'], estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
-const heavyRequirements = (): StepDemand => new StepDemand({ capabilities: ['model-b'], estimatedRamBytes: 2_500_000_000, canUseAccelerator: false });
+const noModelRequirements = (): StepDemand => new StepDemand({ capabilities: [], estimatedRamBytes: 0 });
+const asrRequirements = (): StepDemand => new StepDemand({ capabilities: ['asr-model'], estimatedRamBytes: 2_000_000_000 });
+const heavyRequirements = (): StepDemand => new StepDemand({ capabilities: ['model-b'], estimatedRamBytes: 2_500_000_000 });
 const modelARequirements = (): StepDemand =>
-    new StepDemand({ capabilities: ['model-a'], estimatedRamBytes: 2_000_000_000, canUseAccelerator: false });
+    new StepDemand({ capabilities: ['model-a'], estimatedRamBytes: 2_000_000_000 });
 
 class CountingLoader implements ModelLoader {
     public readonly nbLoadsPerCapability = new Map<string, number>();
@@ -162,7 +161,7 @@ const stepJobThrottlerWith = (
         signals,
         pacePolicyOf(true),
         clock,
-        new Reserver(new ModelCache(loader), async () => false),
+        new Reserver(new ModelCache(loader)),
         makeLogger(),
         activity,
     );
@@ -176,7 +175,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -198,7 +197,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -218,7 +217,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -238,7 +237,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -258,7 +257,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -289,7 +288,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -346,7 +345,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -388,7 +387,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 logger,
             );
 
@@ -511,7 +510,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -534,7 +533,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 makeLogger(),
             );
 
@@ -553,7 +552,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(loader), async () => false),
+                new Reserver(new ModelCache(loader)),
                 makeLogger(),
             );
 
@@ -583,7 +582,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(loader), async () => false),
+                new Reserver(new ModelCache(loader)),
                 makeLogger(),
             );
 
@@ -608,7 +607,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(loader), async () => false),
+                new Reserver(new ModelCache(loader)),
                 logger,
             );
 
@@ -634,7 +633,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new UnavailableForAsrLoader()), async () => false),
+                new Reserver(new ModelCache(new UnavailableForAsrLoader())),
                 makeLogger(),
             );
 
@@ -659,7 +658,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(loader), async () => false),
+                new Reserver(new ModelCache(loader)),
                 makeLogger(),
             );
 
@@ -683,7 +682,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(loader), async () => false),
+                new Reserver(new ModelCache(loader)),
                 makeLogger(),
             );
 
@@ -932,7 +931,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 logger,
             );
 
@@ -1020,7 +1019,7 @@ describe('StepJobThrottler', () => {
                 signals,
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 logger,
             );
 
@@ -1250,7 +1249,7 @@ describe('StepJobThrottler', () => {
                 new FakeDeviceStateReader(nominalState()),
                 pacePolicyOf(true),
                 clock,
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 logger,
                 undefined,
                 repository,
@@ -1282,7 +1281,7 @@ describe('StepJobThrottler', () => {
                 new FakeDeviceStateReader(nominalState()),
                 pacePolicyOf(true),
                 new ManualClock(),
-                new Reserver(new ModelCache(new CountingLoader()), async () => false),
+                new Reserver(new ModelCache(new CountingLoader())),
                 logger,
                 undefined,
                 repository,

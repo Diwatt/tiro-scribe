@@ -34,7 +34,6 @@ export class LivePhraseCutter {
     public static readonly VAD_REQUIREMENTS: StepDemand = new StepDemand({
         capabilities: [Vad.CAPABILITY],
         estimatedRamBytes: VadStep.ESTIMATED_RAM_BYTES,
-        canUseAccelerator: false,
     });
 
     private isLive = false;

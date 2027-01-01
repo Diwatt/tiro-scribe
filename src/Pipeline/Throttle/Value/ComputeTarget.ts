@@ -5,7 +5,6 @@
  */
 export enum ExecutionBackend {
     Cpu = 'cpu',
-    Accelerator = 'accelerator',
 }
 
 export class ComputeTarget {

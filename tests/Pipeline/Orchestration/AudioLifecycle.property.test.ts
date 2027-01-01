@@ -196,7 +196,6 @@ class WorldStep extends FakeStep {
     private static readonly DEMAND = new StepDemand({
         capabilities: [],
         estimatedRamBytes: 0,
-        canUseAccelerator: false,
     });
 
     public constructor(
@@ -531,7 +530,7 @@ class LifecycleWorld {
             new FakeDeviceStateReader(nominalState()),
             new Policy(new Preference(false), new StrainSlowdown()),
             this.clock,
-            new Reserver(new ModelCache(new NoModelLoader()), async () => false),
+            new Reserver(new ModelCache(new NoModelLoader())),
             this.logger,
         );
         const audioDestroyer = new AudioDestroyer(this.queueItemRepository, this.encounterRepository, this.graph, this.logger);

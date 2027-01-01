@@ -506,7 +506,6 @@ describe('AsrStep', () => {
         const step = makeStep();
 
         expect(step.requirements.capabilities).toEqual([InstalledWhisperEngine.CAPABILITY]);
-        expect(step.requirements.canUseAccelerator).toBe(false);
     });
 
     it('follows the active engine profile for its model version and RAM floor', () => {
