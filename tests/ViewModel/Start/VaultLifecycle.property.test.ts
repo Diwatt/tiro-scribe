@@ -264,6 +264,7 @@ class VaultWorld {
             { databaseName: DATABASE_NAME } as AppConfig,
             this.logger,
             this.biometricDouble as unknown as BiometricKeyVault,
+            { excludeVaultFiles: async (): Promise<void> => undefined } as never,
         );
     }
 

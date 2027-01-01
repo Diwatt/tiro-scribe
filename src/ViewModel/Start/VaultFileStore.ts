@@ -4,9 +4,8 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { ENTITY_CLASSES } from '@/Entity';
-import { VaultAlreadyPresentException } from '@/Exception';
-import { BiometricKeyVault, Cryptography, DatabaseKeyfileStore } from '@/Security';
-import { ErrorMessage } from '@/Exception';
+import { ErrorMessage, VaultAlreadyPresentException } from '@/Exception';
+import { BiometricKeyVault, Cryptography, DatabaseKeyfileStore, VaultBackupExclusion } from '@/Security';
 
 /** What the vault files look like on disk at classification time. */
 export enum VaultFileState {
@@ -31,7 +30,22 @@ export class VaultFileStore {
         private readonly appConfig: AppConfig,
         private readonly logger: AppLogger,
         private readonly biometricKeyVault: BiometricKeyVault,
+        private readonly backupExclusion: VaultBackupExclusion,
     ) {}
+
+    /** First install: a RAM-held key and a fresh database; refuses to run over existing vault files. */
+    public async createVault(): Promise<void> {
+        await this.refuseExistingVaultFiles();
+        const dbKey = Container.get(Cryptography).randomKey(32);
+        await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
+        await this.backupExclusion.excludeVaultFiles();
+    }
+
+    /** Keeps the vault out of the device backups: the database and its keyfile
+     * share one folder, excluded from iCloud on iOS (best effort, never blocking). */
+    public async excludeVaultFiles(): Promise<void> {
+        await this.backupExclusion.excludeVaultFiles();
+    }
 
     /** Reads the vault file state from disk: the keyfile and the database
         file must coexist for the vault to be usable — either alone is an
@@ -47,13 +61,6 @@ export class VaultFileStore {
         }
 
         return hasKeyfile ? VaultFileState.Present : VaultFileState.Absent;
-    }
-
-    /** First install: a RAM-held key and a fresh database; refuses to run over existing vault files. */
-    public async createVault(): Promise<void> {
-        await this.refuseExistingVaultFiles();
-        const dbKey = Container.get(Cryptography).randomKey(32);
-        await Database.initialize({ entities: ENTITY_CLASSES, dbKey });
     }
 
     /** Recovery: removes the database files, the biometric key and the
@@ -108,5 +115,6 @@ Container.register(
             Container.get(AppConfig),
             Container.get(AppLogger),
             Container.get(BiometricKeyVault),
+            Container.get(VaultBackupExclusion),
         ),
 );

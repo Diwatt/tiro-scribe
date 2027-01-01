@@ -28,6 +28,7 @@ const mockVaultLifecycle = {
     getFileState: jest.fn(),
     createVault: jest.fn(),
     resetVaultFiles: jest.fn(),
+    excludeVaultFiles: jest.fn(),
 };
 
 const makeDownloadStub = () => ({
@@ -86,6 +87,7 @@ describe('AppStartup', () => {
         mockVaultLifecycle.getFileState.mockReset().mockResolvedValue(VaultFileState.Present);
         mockVaultLifecycle.createVault.mockReset().mockResolvedValue(undefined);
         mockVaultLifecycle.resetVaultFiles.mockReset().mockResolvedValue(undefined);
+        mockVaultLifecycle.excludeVaultFiles.mockReset().mockResolvedValue(undefined);
         mockDocumentExporter.sweepCache.mockReset();
         orchestrator = makeOrchestrator();
     });
@@ -253,6 +255,7 @@ describe('AppStartup', () => {
             await orchestrator.start();
 
             expect(orchestrator.state$.get()).toBe(StartupState.Unlock);
+            expect(mockVaultLifecycle.excludeVaultFiles).toHaveBeenCalledTimes(1);
             expect(mockRecoveryState.markOrphanState).not.toHaveBeenCalled();
             expect(mockVaultLifecycle.createVault).not.toHaveBeenCalled();
         });
@@ -277,6 +280,7 @@ describe('AppStartup', () => {
 
             expect(orchestrator.state$.get()).toBe(StartupState.Recovery);
             expect(mockRecoveryState.markOrphanState).toHaveBeenCalledWith(VaultFileState.KeyfileOrphan);
+            expect(mockVaultLifecycle.excludeVaultFiles).not.toHaveBeenCalled();
             expect(mockVaultLifecycle.createVault).not.toHaveBeenCalled();
         });
 

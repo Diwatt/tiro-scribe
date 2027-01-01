@@ -4,7 +4,7 @@ import { Container } from '@/Core/Container';
 import { Database } from '@/Database/Database';
 import { SqlCipherConnection } from '@/Database/SqlCipherConnection';
 import { VaultAlreadyPresentException } from '@/Exception';
-import { BiometricKeyVault, DatabaseKeyfileStore } from '@/Security';
+import { BiometricKeyVault, DatabaseKeyfileStore, type VaultBackupExclusion } from '@/Security';
 import { VaultFileState, VaultFileStore } from '@/ViewModel/Start/VaultFileStore';
 
 jest.mock('@/Core/Container', () => ({
@@ -30,9 +30,12 @@ describe(VaultFileStore, () => {
     const mockKeyfile = { exists: jest.fn(), read: jest.fn(), delete: jest.fn() } as unknown as DatabaseKeyfileStore;
     const mockAppConfig = { databaseName: 'tiro-scribe.sqlite' } as AppConfig;
     const mockBiometricVault = { delete: jest.fn(async () => undefined) } as unknown as BiometricKeyVault;
+    const mockBackupExclusion = {
+        excludeVaultFiles: jest.fn(async (): Promise<void> => undefined),
+    } as unknown as VaultBackupExclusion;
 
     const createLifecycle = (): VaultFileStore =>
-        new VaultFileStore(mockKeyfile, mockAppConfig, mockLogger, mockBiometricVault);
+        new VaultFileStore(mockKeyfile, mockAppConfig, mockLogger, mockBiometricVault, mockBackupExclusion);
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -77,6 +80,7 @@ describe(VaultFileStore, () => {
             expect(Database.initialize).toHaveBeenCalledWith(
                 expect.objectContaining({ dbKey: 'fresh-ram-key' }),
             );
+            expect(mockBackupExclusion.excludeVaultFiles).toHaveBeenCalledTimes(1);
         });
 
         it('refuses to create a vault when a keyfile already exists', async () => {
@@ -84,6 +88,7 @@ describe(VaultFileStore, () => {
 
             await expect(createLifecycle().createVault()).rejects.toBeInstanceOf(VaultAlreadyPresentException);
             expect(Database.initialize).not.toHaveBeenCalled();
+            expect(mockBackupExclusion.excludeVaultFiles).not.toHaveBeenCalled();
             expect(mockLogger.error).toHaveBeenCalled();
         });
 
@@ -110,6 +115,14 @@ describe(VaultFileStore, () => {
             await lifecycle.createVault();
 
             expect(Database.initialize).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('excludeVaultFiles', () => {
+        it('keeps an existing vault out of the device backups', async () => {
+            await createLifecycle().excludeVaultFiles();
+
+            expect(mockBackupExclusion.excludeVaultFiles).toHaveBeenCalledTimes(1);
         });
     });
 

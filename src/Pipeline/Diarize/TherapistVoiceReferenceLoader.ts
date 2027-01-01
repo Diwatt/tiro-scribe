@@ -79,7 +79,6 @@ export class TherapistVoiceReferenceLoader {
         this.logger.debug('[TherapistVoiceReferenceLoader] voice reference resolved', {
             therapistUuid: reference.therapistUuid,
             hasFarVector: reference.hasFarVector(),
-            keyFingerprint: TherapistVoiceReferenceLoader.keyFingerprint(projectionKey),
         });
 
         return reference;
@@ -103,17 +102,6 @@ export class TherapistVoiceReferenceLoader {
         }
 
         return farVector;
-    }
-
-    /** Diagnostic-only deterministic fingerprint (length + rolling hash), logged at
-     * debug level only: no secret material, and silent in release builds. */
-    private static keyFingerprint(secret: string): string {
-        let hash = 0;
-        for (let index = 0; index < secret.length; index += 1) {
-            hash = (hash * 31 + secret.charCodeAt(index)) % 1000000007;
-        }
-
-        return `len=${secret.length} hash=${hash}`;
     }
 }
 

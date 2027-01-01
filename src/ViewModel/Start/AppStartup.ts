@@ -108,6 +108,7 @@ export class AppStartup {
                     this.state.set(StartupState.Recovery);
                     return;
                 case VaultFileState.Present:
+                    await this.coldBoot.vaultLifecycle.excludeVaultFiles();
                     this.state.set(StartupState.Unlock);
                     return;
                 case VaultFileState.Absent:

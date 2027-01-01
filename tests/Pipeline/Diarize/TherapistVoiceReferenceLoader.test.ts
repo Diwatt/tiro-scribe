@@ -94,7 +94,7 @@ describe('TherapistVoiceReferenceLoader', () => {
         expect(await enrollment.load()).toBeNull();
     });
 
-    it('should log only a debug fingerprint of the projection key, never the key itself', async () => {
+    it('should log the resolved reference without any projection key material', async () => {
         const debug = jest.fn();
         const info = jest.fn();
         const enrollment = new TherapistVoiceReferenceLoader(
@@ -114,7 +114,6 @@ describe('TherapistVoiceReferenceLoader', () => {
         expect(debug).toHaveBeenCalledWith('[TherapistVoiceReferenceLoader] voice reference resolved', {
             therapistUuid: 'therapist-uuid-7',
             hasFarVector: false,
-            keyFingerprint: expect.stringMatching(/^len=\d+ hash=\d+$/),
         });
     });
 

@@ -109,7 +109,10 @@ jest.mock('react-native-device-info', () => ({
  */
 jest.mock('react-native-blob-util', () => ({
   __esModule: true,
-  default: { fs: { dirs: { SDCardDir: '', DocumentDir: '/documents' } } },
+  default: {
+    fs: { dirs: { SDCardDir: '', DocumentDir: '/documents' } },
+    ios: { excludeFromBackupKey: jest.fn(async () => undefined) },
+  },
 }));
 
 /**

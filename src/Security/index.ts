@@ -18,3 +18,4 @@ export { RecoveryCode } from './RecoveryCode';
 export { RecoveryKitExporter } from './RecoveryKitExporter';
 export type { CreateTherapistInput, CreateTherapistResult } from './TherapistAccountCreator';
 export { TherapistAccountCreator } from './TherapistAccountCreator';
+export { VaultBackupExclusion } from './VaultBackupExclusion';
