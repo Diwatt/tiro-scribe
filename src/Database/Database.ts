@@ -82,6 +82,11 @@ export class Database {
         return Database.instance;
     }
 
+    /** True once the ORM opened: a route may render and read repositories. */
+    public static isInitialized(): boolean {
+        return Database.instance != null;
+    }
+
     /** EntityManager: `getRepository(Therapist)` infers TherapistRepository automatically. */
     public static getEntityManager() {
         return Database.getInstance().orm.em;

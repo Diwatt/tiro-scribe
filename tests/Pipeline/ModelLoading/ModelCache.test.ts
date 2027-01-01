@@ -333,4 +333,23 @@ describe('ModelCache', () => {
         expect(ModelCache.isStaleSessionError(new Error('disk full'))).toBe(false);
         expect(ModelCache.isStaleSessionError('timeout')).toBe(false);
     });
+
+    it('reports a reservation held by another owner, never the asking one', () => {
+        const cache = new ModelCache(new FakeLoader());
+
+        expect(cache.hasForeignReservation('pseudonym-suggester')).toBe(false);
+        cache.reserve('pipeline-worker', ['asr']);
+
+        expect(cache.hasForeignReservation('pseudonym-suggester')).toBe(true);
+        expect(cache.hasForeignReservation('pipeline-worker')).toBe(false);
+    });
+
+    it('a released or empty reservation never reads as foreign', () => {
+        const cache = new ModelCache(new FakeLoader());
+        cache.reserve('pipeline-worker', ['asr']);
+        cache.releaseReservations('pipeline-worker');
+        cache.reserve('live-vad', []);
+
+        expect(cache.hasForeignReservation('pseudonym-suggester')).toBe(false);
+    });
 });

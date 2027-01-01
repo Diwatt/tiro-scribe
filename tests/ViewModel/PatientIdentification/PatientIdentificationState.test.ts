@@ -87,7 +87,7 @@ const makeState = (options: StateOptions = {}) => {
         patients$: { get: (): readonly PatientPreviewView[] => SUMMARY_PATIENT_SUMMARIES },
     };
     const suggest = jest.fn(
-        async (): Promise<readonly string[]> =>
+        async (_summary: string, _languageTag: string, _signal?: AbortSignal): Promise<readonly string[]> =>
             options.proposedNames ?? ['The open door', 'The long winter', 'The wolf man'],
     );
     const loaded = 'loaded' in options ? options.loaded : loadedOf();
@@ -189,7 +189,7 @@ describe('PatientIdentificationState', () => {
             await state.load('enc-1');
             await tick();
 
-            expect(suggest).toHaveBeenCalledWith('First paragraph.\n\nSecond paragraph.', 'fr');
+            expect(suggest).toHaveBeenCalledWith('First paragraph.\n\nSecond paragraph.', 'fr', expect.any(AbortSignal));
             expect(state.proposals$.get()).toEqual(['The open door', 'The long winter', 'The wolf man']);
             expect(state.view$.get().verdict).toBe(ScreenLoadVerdict.Ready);
         });
@@ -475,6 +475,76 @@ describe('PatientIdentificationState', () => {
             expect(state.isGenerating$.get()).toBe(false);
         });
 
+        it('aborts the suggestion in flight when the screen is disposed', async () => {
+            const { state, suggest } = makeState();
+            await state.load('enc-1');
+            const abortedSignals: (AbortSignal | undefined)[] = [];
+            let resolveSuggest: (names: readonly string[]) => void = () => {};
+            suggest.mockImplementationOnce((_summary, _languageTag, signal) => {
+                abortedSignals.push(signal);
+
+                return new Promise<readonly string[]>((resolve) => {
+                    resolveSuggest = resolve;
+                });
+            });
+
+            const suggestion = state.suggestNames();
+            state.dispose();
+
+            expect(abortedSignals[0]?.aborted).toBe(true);
+            expect(state.isGenerating$.get()).toBe(false);
+            resolveSuggest(['The quiet shore']);
+            await suggestion;
+            expect(state.proposals$.get()).toEqual([]);
+        });
+
+        it('aborts the suggestion in flight as soon as a free name is typed', async () => {
+            const { state, suggest } = makeState();
+            await state.load('enc-1');
+            const abortedSignals: (AbortSignal | undefined)[] = [];
+            let resolveSuggest: (names: readonly string[]) => void = () => {};
+            suggest.mockImplementationOnce((_summary, _languageTag, signal) => {
+                abortedSignals.push(signal);
+
+                return new Promise<readonly string[]>((resolve) => {
+                    resolveSuggest = resolve;
+                });
+            });
+            const suggestion = state.suggestNames();
+
+            state.setFreeName('The quiet shore');
+
+            expect(abortedSignals[0]?.aborted).toBe(true);
+            expect(state.isGenerating$.get()).toBe(false);
+            expect(state.freeName$.get()).toBe('The quiet shore');
+            resolveSuggest(['The quiet shore']);
+            await suggestion;
+            expect(state.proposals$.get()).toEqual(['The open door', 'The long winter', 'The quiet shore']);
+        });
+
+        it('keeps the suggestion running while the free field holds no name', async () => {
+            const { state, suggest } = makeState();
+            await state.load('enc-1');
+            const signals: (AbortSignal | undefined)[] = [];
+            let resolveSuggest: (names: readonly string[]) => void = () => {};
+            suggest.mockImplementationOnce((_summary, _languageTag, signal) => {
+                signals.push(signal);
+
+                return new Promise<readonly string[]>((resolve) => {
+                    resolveSuggest = resolve;
+                });
+            });
+            const suggestion = state.suggestNames();
+
+            state.setFreeName('   ');
+
+            expect(signals[0]?.aborted).toBe(false);
+            expect(state.isGenerating$.get()).toBe(true);
+            resolveSuggest(['The open door']);
+            await suggestion;
+            expect(state.proposals$.get()).toEqual(['The open door']);
+        });
+
         it('replaces the proposals with the regenerated names', async () => {
             const { state, suggest } = makeState({
                 proposedNames: ['The quiet shore', 'The open door', 'The long winter'],
@@ -483,7 +553,7 @@ describe('PatientIdentificationState', () => {
 
             await state.suggestNames();
 
-            expect(suggest).toHaveBeenCalledWith('First paragraph.\n\nSecond paragraph.', 'fr');
+            expect(suggest).toHaveBeenCalledWith('First paragraph.\n\nSecond paragraph.', 'fr', expect.any(AbortSignal));
             expect(state.proposals$.get()).toEqual(['The quiet shore', 'The open door', 'The long winter']);
         });
 

@@ -41,6 +41,7 @@ export class PatientIdentificationState {
     private loaded: LoadedPatientIdentification | null = null;
     private encounterUuid: string | null = null;
     private isProvisionalConfirmed = false;
+    private suggestionController: AbortController | null = null;
     private suggestionRun = 0;
 
     public constructor(
@@ -117,14 +118,13 @@ export class PatientIdentificationState {
     }
 
     public dispose(): void {
-        this.suggestionRun += 1;
+        this.stopSuggestion();
         this.encounterUuid = null;
         this.loaded = null;
         this.isProvisionalConfirmed = false;
         this.closeSelector();
         this.isNameZoneOpen$.set(false);
         this.proposals$.set([]);
-        this.isGenerating$.set(false);
         this.selectedProposal$.set(null);
         this.freeName$.set('');
         this.isBusy$.set(false);
@@ -213,9 +213,13 @@ export class PatientIdentificationState {
         this.freeName$.set('');
     }
 
+    /** Typing a name of one's own drops the suggestion in flight: the model is released at once. */
     public setFreeName(value: string): void {
         this.freeName$.set(value);
         this.selectedProposal$.set(null);
+        if (value.trim() !== '' && this.isGenerating$.get()) {
+            this.stopSuggestion();
+        }
     }
 
     public setQuery(query: string): void {
@@ -235,26 +239,7 @@ export class PatientIdentificationState {
 
             return;
         }
-        const run = this.suggestionRun + 1;
-        this.suggestionRun = run;
-        this.isGenerating$.set(true);
-        try {
-            const names = await this.suggester.suggest(summaryText, loaded.encounter.getLanguageTag());
-            if (run === this.suggestionRun) {
-                this.proposals$.set([...names]);
-            }
-        } catch (error: unknown) {
-            this.logger.warn('[PatientIdentificationState] name suggestion failed', {
-                message: ErrorMessage.describe(error),
-            });
-            if (run === this.suggestionRun) {
-                this.proposals$.set([]);
-            }
-        } finally {
-            if (run === this.suggestionRun) {
-                this.isGenerating$.set(false);
-            }
-        }
+        await this.runSuggestion(loaded, summaryText);
     }
 
     /** Persists the chosen name — nothing is written before this explicit action. */
@@ -316,6 +301,15 @@ export class PatientIdentificationState {
         }
     }
 
+    /** Closes a still-current run: its controller and its generating flag go. */
+    private finishSuggestion(run: number): void {
+        if (run !== this.suggestionRun) {
+            return;
+        }
+        this.suggestionController = null;
+        this.isGenerating$.set(false);
+    }
+
     private publishError(label: string, encounterUuid: string, error: unknown, message: string): void {
         this.logger.error(label, { encounterUuid, message: ErrorMessage.describe(error) });
         this.error$.set(message);
@@ -324,6 +318,46 @@ export class PatientIdentificationState {
     private publishFailure(label: string, encounterUuid: string, error: unknown): void {
         this.logger.error(label, { encounterUuid, message: ErrorMessage.describe(error) });
         this.loadState.showFailed(this.presenter.getFailureMessage());
+    }
+
+    /** Publishes what a still-current run answered: a stop or a newer run wins. */
+    private publishProposals(run: number, names: readonly string[]): void {
+        if (run === this.suggestionRun) {
+            this.proposals$.set([...names]);
+        }
+    }
+
+    /** One suggestion pass, with its own abort controller and run number: a
+     * stop or a newer pass wins over its late answer. */
+    private async runSuggestion(loaded: LoadedPatientIdentification, summaryText: string): Promise<void> {
+        const run = this.suggestionRun + 1;
+        this.suggestionRun = run;
+        const controller = new AbortController();
+        this.suggestionController = controller;
+        this.isGenerating$.set(true);
+        try {
+            const names = await this.suggester.suggest(
+                summaryText,
+                loaded.encounter.getLanguageTag(),
+                controller.signal,
+            );
+            this.publishProposals(run, names);
+        } catch (error: unknown) {
+            this.logger.warn('[PatientIdentificationState] name suggestion failed', {
+                message: ErrorMessage.describe(error),
+            });
+            this.publishProposals(run, []);
+        } finally {
+            this.finishSuggestion(run);
+        }
+    }
+
+    /** Drops the suggestion in flight: its late answer is ignored and the model is released. */
+    private stopSuggestion(): void {
+        this.suggestionRun += 1;
+        this.suggestionController?.abort();
+        this.suggestionController = null;
+        this.isGenerating$.set(false);
     }
 }
 

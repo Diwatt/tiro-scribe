@@ -2,10 +2,18 @@
  * Main app layout – stack with tabs and modal screens (recording).
  */
 
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import type React from 'react';
+import { Database } from '@/Database';
+import { RoutePath } from '@/Navigation';
 
 export default function MainLayout(): React.JSX.Element {
+    // A cold deep link renders a main route before the boot gate opened SQLite:
+    // back to the gate, which lands here once the database answers.
+    if (!Database.isInitialized()) {
+        return <Redirect href={RoutePath.ROOT.getPath()} />;
+    }
+
     return (
         <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />

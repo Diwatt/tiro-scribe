@@ -45,6 +45,21 @@ describe('Database (v2)', () => {
         expect(second).toBe(first);
     });
 
+    it('isInitialized answers whether the ORM is open', async () => {
+        const engine = await initSqlJs();
+        expect(Database.isInitialized()).toBe(false);
+
+        await Database.initialize({
+            dialect: new SqlJsDialect(engine),
+            entities: [ProbeSchema],
+            dbKey: 'e'.repeat(64),
+        });
+        expect(Database.isInitialized()).toBe(true);
+
+        await Database.close();
+        expect(Database.isInitialized()).toBe(false);
+    });
+
     it('holds the RAM dbKey after initialize', async () => {
         const engine = await initSqlJs();
         await Database.initialize({ dialect: new SqlJsDialect(engine), entities: [ProbeSchema], dbKey: 'a'.repeat(64) });

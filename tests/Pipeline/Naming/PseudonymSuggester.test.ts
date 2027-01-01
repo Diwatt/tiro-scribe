@@ -8,6 +8,9 @@ import type { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/Rese
 import { PseudonymPrompt } from '@/Pipeline/Naming/PseudonymPrompt';
 import { PseudonymSuggester } from '@/Pipeline/Naming/PseudonymSuggester';
 import { SymbolicNameChecker } from '@/Pipeline/Naming/SymbolicNameChecker';
+import { PseudonymModelAccess } from '@/Pipeline/Naming/Value/PseudonymModelAccess';
+import { PipelineActivity } from '@/Pipeline/Orchestration/PipelineActivity';
+import { ActivityPhase } from '@/Pipeline/Orchestration/Value/PipelineActivityReading';
 import { PromptLanguage } from '@/Pipeline/PromptLanguage';
 
 const makeLogger = (): AppLogger =>
@@ -30,7 +33,9 @@ interface SuggesterMocks {
         reserve: jest.Mock;
         releaseReservations: jest.Mock;
         freeUnreserved: jest.Mock;
+        hasForeignReservation: jest.Mock;
     };
+    pipelineActivity: PipelineActivity;
     logger: AppLogger;
     generatePrompt: jest.Mock;
     runner: { generatePrompt: jest.Mock; stop: jest.Mock };
@@ -53,20 +58,25 @@ const makeSuggester = (reply = REPLY): SuggesterMocks => {
         reserve: jest.fn(() => reservedModels),
         releaseReservations: jest.fn(),
         freeUnreserved: jest.fn(async () => {}),
+        hasForeignReservation: jest.fn(() => false),
     };
     const deviceStateReader = { read: jest.fn(async () => ({ memory: null })) };
+    const pipelineActivity = new PipelineActivity();
     const logger = makeLogger();
     const suggester = new PseudonymSuggester(
-        modelConfigResolver as unknown as ModelConfigResolver,
-        modelCache as unknown as ModelCache,
-        deviceStateReader as unknown as SystemDeviceStateReader,
+        new PseudonymModelAccess(
+            modelConfigResolver as unknown as ModelConfigResolver,
+            modelCache as unknown as ModelCache,
+            deviceStateReader as unknown as SystemDeviceStateReader,
+            pipelineActivity,
+        ),
         new PseudonymPrompt(new PromptLanguage()),
         new SymbolicNameChecker(new PromptLanguage()),
         new LlmProbe(logger),
         logger,
     );
 
-    return { suggester, modelConfigResolver, modelCache, logger, generatePrompt, runner };
+    return { suggester, modelConfigResolver, modelCache, pipelineActivity, logger, generatePrompt, runner };
 };
 
 describe('PseudonymSuggester', () => {
@@ -298,5 +308,96 @@ describe('PseudonymSuggester', () => {
 
         expect(await suggester.suggest('The patient sleeps badly.', 'en')).toEqual([]);
         expect(modelCache.releaseReservations).toHaveBeenCalledWith(PseudonymSuggester.RESERVATION_OWNER);
+    });
+
+    it('suggests nothing while the pipeline works, without loading any model', async () => {
+        const { suggester, modelCache, pipelineActivity, logger } = makeSuggester();
+        pipelineActivity.setPhase(ActivityPhase.Processing);
+
+        expect(await suggester.suggest('The patient sleeps badly.', 'en')).toEqual([]);
+        expect(modelCache.freeExcept).not.toHaveBeenCalled();
+        expect(modelCache.load).not.toHaveBeenCalled();
+        expect(modelCache.reserve).not.toHaveBeenCalled();
+        expect(logger.debug).toHaveBeenCalledWith(
+            '[PseudonymSuggester] suggestion skipped, the pipeline or another owner holds the models',
+        );
+    });
+
+    it('suggests nothing while another owner keeps a model reserved', async () => {
+        const { suggester, modelCache } = makeSuggester();
+        modelCache.hasForeignReservation.mockReturnValue(true);
+
+        expect(await suggester.suggest('The patient sleeps badly.', 'en')).toEqual([]);
+        expect(modelCache.freeExcept).not.toHaveBeenCalled();
+        expect(modelCache.load).not.toHaveBeenCalled();
+    });
+
+    it('asks the cache whether an owner other than itself keeps a model reserved', async () => {
+        const { suggester, modelCache } = makeSuggester();
+
+        await suggester.suggest('The patient sleeps badly.', 'en');
+
+        expect(modelCache.hasForeignReservation).toHaveBeenCalledWith(PseudonymSuggester.RESERVATION_OWNER);
+        expect(modelCache.load).toHaveBeenCalledTimes(1);
+    });
+
+    it('suggests nothing when the pipeline starts while the room is being cleared', async () => {
+        const { suggester, modelCache, pipelineActivity } = makeSuggester();
+        modelCache.freeExcept.mockImplementation(async () => {
+            pipelineActivity.setPhase(ActivityPhase.Processing);
+        });
+
+        expect(await suggester.suggest('The patient sleeps badly.', 'en')).toEqual([]);
+        expect(modelCache.load).not.toHaveBeenCalled();
+    });
+
+    it('touches no model when the signal is already aborted', async () => {
+        const { suggester, modelConfigResolver, modelCache } = makeSuggester();
+        const controller = new AbortController();
+        controller.abort();
+
+        expect(await suggester.suggest('The patient sleeps badly.', 'en', controller.signal)).toEqual([]);
+        expect(modelConfigResolver.isInstalled).not.toHaveBeenCalled();
+        expect(modelCache.load).not.toHaveBeenCalled();
+    });
+
+    it('leaves the loaded model untouched when the signal aborts before the load', async () => {
+        const { suggester, modelCache } = makeSuggester();
+        const controller = new AbortController();
+        modelCache.freeExcept.mockImplementation(async () => {
+            controller.abort();
+        });
+
+        expect(await suggester.suggest('The patient sleeps badly.', 'en', controller.signal)).toEqual([]);
+        expect(modelCache.load).not.toHaveBeenCalled();
+    });
+
+    it('releases the reservation and stops the runner when aborted mid-generation', async () => {
+        const { suggester, modelCache, generatePrompt, runner } = makeSuggester();
+        const controller = new AbortController();
+        generatePrompt.mockImplementationOnce(async (_system: string, _user: string, _config: unknown, onToken?: (token: string) => void) => {
+            controller.abort();
+            onToken?.(REPLY);
+
+            return GENERATION_STATS;
+        });
+
+        expect(await suggester.suggest('The patient sleeps badly.', 'en', controller.signal)).toEqual([]);
+        expect(runner.stop).toHaveBeenCalledTimes(1);
+        expect(modelCache.releaseReservations).toHaveBeenCalledWith(PseudonymSuggester.RESERVATION_OWNER);
+        expect(modelCache.freeUnreserved).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases the loaded model without generating when the signal aborts during the load', async () => {
+        const { suggester, modelCache, generatePrompt } = makeSuggester();
+        const controller = new AbortController();
+        modelCache.load.mockImplementationOnce(async () => {
+            controller.abort();
+        });
+
+        expect(await suggester.suggest('The patient sleeps badly.', 'en', controller.signal)).toEqual([]);
+        expect(generatePrompt).not.toHaveBeenCalled();
+        expect(modelCache.releaseReservations).toHaveBeenCalledWith(PseudonymSuggester.RESERVATION_OWNER);
+        expect(modelCache.freeUnreserved).toHaveBeenCalledTimes(1);
     });
 });

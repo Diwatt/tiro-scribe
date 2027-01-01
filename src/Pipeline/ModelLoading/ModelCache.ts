@@ -108,6 +108,18 @@ export class ModelCache {
         );
     }
 
+    /** True while an owner other than the given one keeps a model reserved:
+     * no second heavy model loads on top of a reserved one. */
+    public hasForeignReservation(owner: string): boolean {
+        for (const [reservingOwner, capabilities] of this.reservationsByOwner) {
+            if (reservingOwner !== owner && capabilities.size > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** The frozen reservation of one owner: nothing it lists can be freed
      * until this owner's releaseReservations. A fresh demand from the same
      * owner replaces its previous reservation. */
