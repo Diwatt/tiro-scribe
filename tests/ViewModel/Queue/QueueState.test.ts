@@ -11,6 +11,7 @@ import {
     type Clock,
     EncounterDurationEstimate,
     EncounterSummaryPlanner,
+    SpeakerLineAssembler,
     PipelineActivity,
     type PipelineLifecycle,
     type StepDurationEstimator,
@@ -60,7 +61,7 @@ describe('QueueState', () => {
                 asrSegmentRepository as unknown as AsrSegmentRepository,
             ),
             { now: () => 0, sleep: () => new Promise<void>(() => {}) } as unknown as Clock,
-            new EncounterSummaryPlanner(),
+            new EncounterSummaryPlanner(new SpeakerLineAssembler()),
             { estimate: jest.fn(async () => new EncounterDurationEstimate(new Map())) } as unknown as StepDurationEstimator,
             activity,
             {

@@ -4,11 +4,18 @@ import { SummaryBlock } from '@/Entity/Value/SummaryBlock';
 import { PromptLanguage } from '@/Pipeline/PromptLanguage';
 import { EncounterSummaryPrompt } from '@/Pipeline/Summary/EncounterSummaryPrompt';
 import { SummaryBlockPlan } from '@/Pipeline/Summary/Value/SummaryBlockPlan';
+import { SpeakerTurnLine } from '@/Pipeline/Summary/Value/SpeakerTurnLine';
+
+const THERAPIST_TURN = (text: string): SpeechTurn =>
+    new SpeechTurn('turn-a', 0, 1_200, text, 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL));
+
+const PATIENT_TURN = (text: string): SpeechTurn =>
+    new SpeechTurn('turn-b', 1_200, 3_400, text, 0.8, new SpeakerAttribution('patient'));
 
 const planOf = (): SummaryBlockPlan =>
     new SummaryBlockPlan(0, [
-        new SpeechTurn('turn-a', 0, 1_200, 'comment ça va ?', 0.9, new SpeakerAttribution(SpeechTurn.THERAPIST_SPEAKER_LABEL)),
-        new SpeechTurn('turn-b', 1_200, 3_400, 'je dors mal', 0.8, new SpeakerAttribution('patient')),
+        new SpeakerTurnLine(SpeechTurn.THERAPIST_SPEAKER_LABEL, [THERAPIST_TURN('comment ça va ?')]),
+        new SpeakerTurnLine('patient', [PATIENT_TURN('je dors mal')]),
     ]);
 
 describe(EncounterSummaryPrompt, () => {
@@ -143,7 +150,7 @@ describe(EncounterSummaryPrompt, () => {
     });
 
     it('bumps the prompt version when the wording changes', () => {
-        expect(EncounterSummaryPrompt.VERSION).toBe('9');
+        expect(EncounterSummaryPrompt.VERSION).toBe('10');
     });
 
     it('labels the speakers without numbering the turns', () => {
@@ -154,6 +161,24 @@ describe(EncounterSummaryPrompt, () => {
         expect(user).toContain('P: je dors mal');
         expect(user).not.toContain('turn-a');
         expect(user).not.toContain('[1]');
+    });
+
+    it('writes one merged line per speaker change, without repeating the prefix', () => {
+        const plan = new SummaryBlockPlan(0, [
+            new SpeakerTurnLine(SpeechTurn.THERAPIST_SPEAKER_LABEL, [
+                THERAPIST_TURN('comment ça va ?'),
+                THERAPIST_TURN('et la nuit ?'),
+            ]),
+            new SpeakerTurnLine('patient', [PATIENT_TURN('je dors mal'), PATIENT_TURN('surtout le dimanche')]),
+        ]);
+
+        const user = prompt.formatBlockUser(plan);
+
+        expect(user).toBe(
+            'Speakers: T = therapist, P = patient.\n\nTranscript:\n' +
+                'T: comment ça va ? et la nuit ?\n' +
+                'P: je dors mal surtout le dimanche',
+        );
     });
 
     it('lists the block summaries for the merge call', () => {

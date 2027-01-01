@@ -1,5 +1,6 @@
 import type { AppLogger } from '@/Core/AppLogger';
 import { Encounter } from '@/Entity/Encounter';
+import { Patient } from '@/Entity/Patient';
 import { EncounterSummary } from '@/Entity/EncounterSummary';
 import { SpeechTurn } from '@/Entity/SpeechTurn';
 import { SpeakerAttribution } from '@/Entity/Value/SpeakerAttribution';
@@ -12,7 +13,10 @@ import type { ModelConfigResolver } from '@/InferenceModel';
 import { ReservedModelCollection } from '@/Pipeline/ModelLoading/Value/ReservedModelCollection';
 import { LlmProbe, LlmProbePhase } from '@/Pipeline/ModelLoading/LlmProbe';
 import type { EncounterRepository } from '@/Repository/EncounterRepository';
+import type { PatientRepository } from '@/Repository/PatientRepository';
 import { EncounterSummaryPlanner } from '@/Pipeline/Summary/EncounterSummaryPlanner';
+import { PseudonymProposalWriter } from '@/Pipeline/Summary/PseudonymProposalWriter';
+import { SpeakerLineAssembler } from '@/Pipeline/Summary/SpeakerLineAssembler';
 import { PromptLanguage } from '@/Pipeline/PromptLanguage';
 import { EncounterSummaryPrompt } from '@/Pipeline/Summary/EncounterSummaryPrompt';
 import { EncounterSummaryStep } from '@/Pipeline/Step/EncounterSummaryStep';
@@ -24,7 +28,8 @@ const TARGET = new ComputeTarget(ExecutionBackend.Cpu, ComputeTarget.DEFAULT_THR
 const makeLogger = (): AppLogger =>
     ({ debug: jest.fn(), error: jest.fn(), info: jest.fn(), warn: jest.fn() }) as unknown as AppLogger;
 
-const makeEncounter = (): Encounter => new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1' });
+const makeEncounter = (): Encounter =>
+    new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', patientId: 'patient-1' });
 
 const makeTranscription = (turns: readonly SpeechTurn[]): Transcription =>
     new Transcription({ encounterId: 'encounter-1', speechTurns: [...turns] });
@@ -124,6 +129,14 @@ class FakeRepository {
     });
 }
 
+class FakePatientRepository {
+    public patient: Patient | null = new Patient({ uuid: 'patient-1', isConfirmed: false });
+    public readonly findOne = jest.fn(
+        async ({ uuid }: { uuid: string }): Promise<Patient | null> =>
+            this.patient?.getUuid() === uuid ? this.patient : null,
+    );
+}
+
 class FakePseudonymSuggester {
     public readonly calls: Array<{ summaryText: string; languageTag: string; signal?: AbortSignal }> = [];
     public proposals: readonly string[] = ['The open door', 'The long winter', 'The quiet shore'];
@@ -155,13 +168,19 @@ const makeStep = (
     resolver: ModelConfigResolver,
     logger: AppLogger = makeLogger(),
     suggester: FakePseudonymSuggester = new FakePseudonymSuggester(),
+    patients: FakePatientRepository = new FakePatientRepository(),
 ): EncounterSummaryStep =>
     new EncounterSummaryStep(
-        new EncounterSummaryPlanner(),
+        new EncounterSummaryPlanner(new SpeakerLineAssembler()),
         new EncounterSummaryPrompt(new PromptLanguage()),
         repository as unknown as EncounterRepository,
         resolver,
-        suggester as unknown as PseudonymSuggester,
+        new PseudonymProposalWriter(
+            repository as unknown as EncounterRepository,
+            patients as unknown as PatientRepository,
+            suggester as unknown as PseudonymSuggester,
+            logger,
+        ),
         new LlmProbe(logger),
         logger,
     );
@@ -299,7 +318,12 @@ describe(EncounterSummaryStep, () => {
 
     it('asks the subject-name proposals in the encounter language', async () => {
         const repository = new FakeRepository();
-        repository.encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1', languageTag: 'en' });
+        repository.encounter = new Encounter({
+            therapistId: 'therapist-1',
+            uuid: 'encounter-1',
+            patientId: 'patient-1',
+            languageTag: 'en',
+        });
         const suggester = new FakePseudonymSuggester();
 
         await makeStep(repository, makeResolver(true), makeLogger(), suggester).runJob(
@@ -330,6 +354,45 @@ describe(EncounterSummaryStep, () => {
         );
 
         expect(repository.persistSummaryPseudonymProposals).toHaveBeenCalledWith('encounter-1', suggester.proposals);
+    });
+
+    it('skips the subject-name proposals for a known subject', async () => {
+        const repository = new FakeRepository();
+        const patients = new FakePatientRepository();
+        patients.patient = new Patient({ uuid: 'patient-1', isConfirmed: true });
+        const logger = makeLogger();
+        const suggester = new FakePseudonymSuggester();
+
+        await makeStep(repository, makeResolver(true), logger, suggester, patients).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(new FakeLlmRunner([VALID_REPLY])),
+            new AbortController().signal,
+        );
+
+        expect(suggester.suggestOnRunner).not.toHaveBeenCalled();
+        expect(repository.persistSummaryPseudonymProposals).not.toHaveBeenCalled();
+        expect(logger.debug).toHaveBeenCalledWith('[PseudonymProposalWriter] proposals skipped, known subject', {
+            encounterUuid: 'encounter-1',
+        });
+    });
+
+    it('skips the subject-name proposals for an encounter without a subject', async () => {
+        const repository = new FakeRepository();
+        repository.encounter = new Encounter({ therapistId: 'therapist-1', uuid: 'encounter-1' });
+        const suggester = new FakePseudonymSuggester();
+
+        await makeStep(repository, makeResolver(true), makeLogger(), suggester).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(new FakeLlmRunner([VALID_REPLY])),
+            new AbortController().signal,
+        );
+
+        expect(suggester.suggestOnRunner).not.toHaveBeenCalled();
+        expect(repository.persistSummaryPseudonymProposals).not.toHaveBeenCalled();
     });
 
     it('skips the subject-name proposals when the suggester returns none', async () => {
@@ -363,6 +426,33 @@ describe(EncounterSummaryStep, () => {
 
         expect(cursor).toBe(1);
         expect(repository.completeEncounterSummary).toHaveBeenCalledWith('encounter-1', VALID_REPLY);
+    });
+
+    it('sends one merged line per speaker change to the summary model', async () => {
+        const repository = new FakeRepository();
+        repository.transcription = makeTranscription([
+            turnOf('turn-a', 0, 1_000, 'patient', 'je dors mal'),
+            turnOf('turn-b', 1_000, 2_000, 'patient', 'et je travaille trop'),
+            turnOf('turn-c', 2_000, 3_000, SpeechTurn.THERAPIST_SPEAKER_LABEL, 'et la nuit ?'),
+            turnOf('turn-d', 3_000, 4_000, 'patient', 'je me réveille'),
+            turnOf('turn-e', 4_000, 5_000, 'patient', 'presque chaque nuit'),
+        ]);
+        const runner = new FakeLlmRunner([VALID_REPLY]);
+
+        await makeStep(repository, makeResolver(true)).runJob(
+            'encounter-1',
+            0,
+            TARGET,
+            makeModels(runner),
+            new AbortController().signal,
+        );
+
+        expect(runner.calls[0].user).toBe(
+            'Speakers: T = therapist, P = patient.\n\nTranscript:\n' +
+                'P: je dors mal et je travaille trop\n' +
+                'T: et la nuit ?\n' +
+                'P: je me réveille presque chaque nuit',
+        );
     });
 
     it('sends the single-pass prose contract and the unlabeled block to the model', async () => {
@@ -478,11 +568,12 @@ describe(EncounterSummaryStep, () => {
         });
     });
 
-    it('stamps the prompt-v9 summary contract for invalidation without touching upstream steps', () => {
+    it('stamps the prompt-v10 summary contract for invalidation without touching upstream steps', () => {
         const step = makeStep(new FakeRepository(), makeResolver(true));
 
-        expect(EncounterSummaryStep.CONTRACT_VERSION).toBe('encounter-summary@2.3.0');
-        expect(step.modelVersion).toBe('encounter-summary@2.3.0');
+        expect(EncounterSummaryStep.CONTRACT_VERSION).toBe('encounter-summary@2.4.0');
+        expect(step.modelVersion).toBe('encounter-summary@2.4.0');
+        expect(step.supersededVersions).toContain('encounter-summary@2.3.0');
         expect(step.supersededVersions).toContain('encounter-summary@2.2.0');
         expect(step.supersededVersions).toContain('encounter-summary@2.1.0');
         expect(step.supersededVersions).toContain('encounter-summary@2.0.0');

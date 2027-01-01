@@ -13,9 +13,9 @@ import { type LlmModel, LlmRunner, ModelConfigResolver } from '@/InferenceModel'
 import { EncounterRepository } from '@/Repository/EncounterRepository';
 import { LlmProbe, LlmProbePhase } from '../ModelLoading/LlmProbe';
 import type { ReservedModelCollection } from '../ModelLoading/Value/ReservedModelCollection';
-import { PseudonymSuggester } from '../Naming/PseudonymSuggester';
 import { EncounterSummaryPlanner } from '../Summary/EncounterSummaryPlanner';
 import { EncounterSummaryPrompt } from '../Summary/EncounterSummaryPrompt';
+import { PseudonymProposalWriter } from '../Summary/PseudonymProposalWriter';
 import type { SummaryBlockPlan } from '../Summary/Value/SummaryBlockPlan';
 import type { ComputeTarget } from '../Throttle/Value/ComputeTarget';
 import { StepDemand } from '../Throttle/Value/StepDemand';
@@ -30,7 +30,7 @@ export class EncounterSummaryStep implements Step {
     /** The artifact identity of the summary: its prompt contract. The LLM is a
      * runtime choice (Gemma 4 E2B on 6-8 Go), so its own identity is persisted
      * per summary, never stamped here. */
-    public static readonly CONTRACT_VERSION = 'encounter-summary@2.3.0';
+    public static readonly CONTRACT_VERSION = 'encounter-summary@2.4.0';
 
     /** The bench peak of Gemma 4 E2B on the Pixel (2,69 GiB PSS) with headroom
      * for the tokenizer and the prompt buffers. */
@@ -39,7 +39,7 @@ export class EncounterSummaryStep implements Step {
      * headroom so the cap stays a loop guard, never a sentence cutter. */
     public static readonly MAP_MAX_NEW_TOKENS = 180;
     /** The single-pass summary and the merge target 60-100 words: 280 tokens
-     * let prompt v9 carry the concision while the cap stays an anti-loop guard. */
+     * let prompt v10 carry the concision while the cap stays an anti-loop guard. */
     public static readonly MAX_NEW_TOKENS = 280;
     /** The measured winner of the free-text bench: a grounded summary where 1.0
      * drifted into invention. */
@@ -56,13 +56,15 @@ export class EncounterSummaryStep implements Step {
     public readonly isCoveredByExistingTranscription = false;
     public readonly isAudioRequired = false;
     /** The summary contracts this one replaces: the cited-facts schema, the
-     * first free-text cuts, the bullet-map contracts and the verbose v8 prompt. */
+     * first free-text cuts, the bullet-map contracts, the verbose v8 prompt
+     * and the unmerged-turn v9 prompt. */
     public readonly supersededVersions: readonly string[] = [
         'encounter-summary@1.0.0',
         'encounter-summary@1.1.0',
         'encounter-summary@2.0.0',
         'encounter-summary@2.1.0',
         'encounter-summary@2.2.0',
+        'encounter-summary@2.3.0',
     ];
     public readonly requirements: StepDemand = new StepDemand({
         capabilities: [LlmRunner.CAPABILITY],
@@ -74,7 +76,7 @@ export class EncounterSummaryStep implements Step {
         private readonly prompt: EncounterSummaryPrompt,
         private readonly encounterRepository: EncounterRepository,
         private readonly modelConfigResolver: ModelConfigResolver,
-        private readonly pseudonymSuggester: PseudonymSuggester,
+        private readonly proposalWriter: PseudonymProposalWriter,
         private readonly probe: LlmProbe,
         private readonly logger: AppLogger,
     ) {}
@@ -312,16 +314,7 @@ export class EncounterSummaryStep implements Step {
             return;
         }
         const runner = models.get<LlmModel>(LlmRunner.CAPABILITY).getRunner();
-        const proposals = await this.pseudonymSuggester.suggestOnRunner(
-            runner,
-            summaryText,
-            encounter.getLanguageTag(),
-            signal,
-        );
-        if (signal.aborted || proposals.length === 0) {
-            return;
-        }
-        await this.encounterRepository.persistSummaryPseudonymProposals(encounter.getUuid(), proposals);
+        await this.proposalWriter.write(encounter, summaryText, runner, signal);
     }
 
     private getFallbackText(summary: EncounterSummary): string {
@@ -409,7 +402,7 @@ Container.register(
             Container.get(EncounterSummaryPrompt),
             Container.get(EncounterRepository),
             Container.get(ModelConfigResolver),
-            Container.get(PseudonymSuggester),
+            Container.get(PseudonymProposalWriter),
             Container.get(LlmProbe),
             Container.get(AppLogger),
         ),

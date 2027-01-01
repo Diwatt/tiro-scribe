@@ -30,6 +30,7 @@ import {
     EncounterProgressInput,
     EncounterReadiness,
     EncounterSummaryPlanner,
+    SpeakerLineAssembler,
     PipelineActivity,
     type PipelineLifecycle,
     VoiceLabel,
@@ -230,7 +231,7 @@ const makeState = (options: {
         encryptedAudioPresence as unknown as EncryptedAudioPresence,
         confirmationReader,
         identityReader,
-        new EncounterSummaryPlanner(),
+        new EncounterSummaryPlanner(new SpeakerLineAssembler()),
         { estimate: jest.fn(async () => new EncounterDurationEstimate(new Map())) } as unknown as StepDurationEstimator,
     );
     const presenter = new AnalysisPresenter(

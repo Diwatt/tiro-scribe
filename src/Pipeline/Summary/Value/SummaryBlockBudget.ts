@@ -1,9 +1,10 @@
-import type { SpeechTurn } from '@/Entity/SpeechTurn';
+import type { SpeakerTurnLine } from './SpeakerTurnLine';
 
 /**
  * SummaryBlockBudget - what one summary block may carry: a character budget
  * and a duration cap on the transcript lines the prompt holds. The line cost
- * approximates the `T: ` prefix and the newline, so only the ratio matters.
+ * approximates the `T: ` prefix and the newline, counted once per merged line,
+ * so only the ratio matters.
  */
 export class SummaryBlockBudget {
     public constructor(
@@ -12,34 +13,34 @@ export class SummaryBlockBudget {
         public readonly lineOverheadChars: number,
     ) {}
 
-    /** The line cost of one turn: its text plus the speaker prefix and newline. */
-    public getLineCost(turn: SpeechTurn): number {
-        return turn.text.length + this.lineOverheadChars;
+    /** The line cost of one prompt line: its merged text plus the speaker prefix and newline. */
+    public getLineCost(line: SpeakerTurnLine): number {
+        return line.getText().length + this.lineOverheadChars;
     }
 
     /** Prefix sums of the line costs: the range [from, to) costs prefixCosts[to] - prefixCosts[from]. */
-    public getPrefixCosts(turns: readonly SpeechTurn[]): number[] {
+    public getPrefixCosts(lines: readonly SpeakerTurnLine[]): number[] {
         const prefixCosts: number[] = [0];
-        for (const turn of turns) {
-            prefixCosts.push(prefixCosts[prefixCosts.length - 1] + this.getLineCost(turn));
+        for (const line of lines) {
+            prefixCosts.push(prefixCosts[prefixCosts.length - 1] + this.getLineCost(line));
         }
 
         return prefixCosts;
     }
 
-    /** The line cost of the turns [from, to). */
+    /** The line cost of the lines [from, to). */
     public getRangeCost(prefixCosts: readonly number[], from: number, to: number): number {
         return prefixCosts[to] - prefixCosts[from];
     }
 
-    /** Whether the turns [from, to) fit one block: character budget and duration cap. */
+    /** Whether the lines [from, to) fit one block: character budget and duration cap. */
     public isRangeWithinLimits(
-        turns: readonly SpeechTurn[],
+        lines: readonly SpeakerTurnLine[],
         prefixCosts: readonly number[],
         from: number,
         to: number,
     ): boolean {
-        const durationMs = turns[to - 1].endTime - turns[from].startTime;
+        const durationMs = lines[to - 1].getEndTime() - lines[from].getStartTime();
 
         return this.getRangeCost(prefixCosts, from, to) <= this.maxChars && durationMs <= this.maxDurationMs;
     }

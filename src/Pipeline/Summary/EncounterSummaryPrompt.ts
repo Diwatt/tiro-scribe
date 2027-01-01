@@ -11,7 +11,7 @@ import type { SummaryBlockPlan } from './Value/SummaryBlockPlan';
  * persisted block; re-running old summaries is the step's contract version.
  */
 export class EncounterSummaryPrompt {
-    public static readonly VERSION = '9';
+    public static readonly VERSION = '10';
     public static readonly MAP_INSTRUCTION =
         'Summarize this therapy session excerpt in {language} in one short paragraph (2 to 3 sentences, 40 to 60 words). ' +
         'Open with the concrete thread of the excerpt, then keep only its main factual themes. Focus strictly on what P says ' +
@@ -47,8 +47,8 @@ export class EncounterSummaryPrompt {
 
     public formatBlockUser(plan: SummaryBlockPlan): string {
         const lines = [EncounterSummaryPrompt.SPEAKER_HEADER, '', 'Transcript:'];
-        for (const turn of plan.turns) {
-            lines.push(`${EncounterSummaryPrompt.getSpeaker(turn)}: ${turn.text}`);
+        for (const line of plan.lines) {
+            lines.push(`${EncounterSummaryPrompt.getSpeaker(line.speakerLabel)}: ${line.getText()}`);
         }
 
         return lines.join('\n');
@@ -78,8 +78,8 @@ export class EncounterSummaryPrompt {
         return EncounterSummaryPrompt.SINGLE_PASS_INSTRUCTION.replace('{language}', this.language.getLanguageName(languageTag));
     }
 
-    private static getSpeaker(turn: SpeechTurn): string {
-        return turn.speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL ? 'T' : 'P';
+    private static getSpeaker(speakerLabel: string): string {
+        return speakerLabel === SpeechTurn.THERAPIST_SPEAKER_LABEL ? 'T' : 'P';
     }
 }
 

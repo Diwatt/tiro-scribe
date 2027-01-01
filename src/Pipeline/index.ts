@@ -252,6 +252,8 @@ export { SegmentPlace } from './Step/Value/SegmentPlace';
 export { StepJobTiming } from './Step/Value/StepJobTiming';
 export { EncounterSummaryPlanner } from './Summary/EncounterSummaryPlanner';
 export { EncounterSummaryPrompt } from './Summary/EncounterSummaryPrompt';
+export { SpeakerLineAssembler } from './Summary/SpeakerLineAssembler';
+export { SpeakerTurnLine } from './Summary/Value/SpeakerTurnLine';
 export { SummaryBlockPlan } from './Summary/Value/SummaryBlockPlan';
 export { AnswerPrompt } from './Synthesis/AnswerPrompt';
 export { SystemClock } from './SystemClock';

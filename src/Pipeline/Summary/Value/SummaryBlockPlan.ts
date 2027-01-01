@@ -1,20 +1,20 @@
-import type { SpeechTurn } from '@/Entity/SpeechTurn';
+import type { SpeakerTurnLine } from './SpeakerTurnLine';
 
 /**
- * SummaryBlockPlan - one block of an encounter, as the summary step plans it: the
- * turns it covers, in reading order, and the bounds it spans.
+ * SummaryBlockPlan - one block of an encounter, as the summary step plans it:
+ * the prompt lines it covers, in reading order, and the bounds it spans.
  */
 export class SummaryBlockPlan {
     public constructor(
         public readonly index: number,
-        public readonly turns: readonly SpeechTurn[],
+        public readonly lines: readonly SpeakerTurnLine[],
     ) {}
 
     public getEndTime(): number {
-        return this.turns[this.turns.length - 1]?.endTime ?? 0;
+        return this.lines[this.lines.length - 1]?.getEndTime() ?? 0;
     }
 
     public getStartTime(): number {
-        return this.turns[0]?.startTime ?? 0;
+        return this.lines[0]?.getStartTime() ?? 0;
     }
 }

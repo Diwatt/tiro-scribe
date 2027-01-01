@@ -1,13 +1,16 @@
 import { Container } from '@/Core/Container';
 import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import { EvenBlockSplitter } from './EvenBlockSplitter';
+import { SpeakerLineAssembler } from './SpeakerLineAssembler';
 import { SummaryBlockBudget } from './Value/SummaryBlockBudget';
 import { SummaryBlockPlan } from './Value/SummaryBlockPlan';
+import type { SpeakerTurnLine } from './Value/SpeakerTurnLine';
 
 /**
  * EncounterSummaryPlanner - splits a transcript into the blocks the summary step
- * sends, within the block budget: multi-block transcripts get near-equal blocks.
- * Pure and deterministic, so the block-index cursor resumes on the same block.
+ * sends, within the block budget: the turns of one speaker are merged into one
+ * prompt line first, then multi-block transcripts get near-equal blocks. Pure
+ * and deterministic, so the block-index cursor resumes on the same block.
  */
 export class EncounterSummaryPlanner {
     /** Measured on the French Run A2/ep02 transcripts with the Gemma 4 tokenizer. */
@@ -23,39 +26,40 @@ export class EncounterSummaryPlanner {
     );
     /** Fifteen minutes: the cap checked after the budget. */
     public static readonly BLOCK_MAX_DURATION_MS = 900_000;
-    /** The `T: ` speaker label and the newline, approximated: only the ratio
-     * matters. */
+    /** The `T: ` speaker label and the newline of one merged line,
+     * approximated: only the ratio matters. */
     private static readonly LINE_OVERHEAD_CHARS = 8;
+
+    public constructor(private readonly lineAssembler: SpeakerLineAssembler) {}
 
     public plan(turns: readonly SpeechTurn[]): readonly SummaryBlockPlan[] {
         const budget = this.getBudget();
-        const prefixCosts = budget.getPrefixCosts(turns);
-        const packedBlocks = this.packBlocks(turns, budget, prefixCosts);
+        const lines = this.lineAssembler.assemble(turns, budget);
+        const prefixCosts = budget.getPrefixCosts(lines);
+        const packedBlocks = this.packBlocks(lines, budget, prefixCosts);
         const blocks =
             packedBlocks.length <= 1
                 ? packedBlocks
-                : (this.balanceBlocks(turns, budget, prefixCosts, packedBlocks.length) ?? packedBlocks);
+                : (this.balanceBlocks(lines, budget, prefixCosts, packedBlocks.length) ?? packedBlocks);
 
-        return blocks.map((blockTurns, index) => new SummaryBlockPlan(index, blockTurns));
+        return blocks.map((blockLines, index) => new SummaryBlockPlan(index, blockLines));
     }
 
-    /** The packed block count with near-equal block costs, or null when no such
-     * split fits the budget. */
     /** The packed block count again, with blocks of near-equal cost: every
      * block fits the budget and lands as close as possible to the mean cost.
      * Null when no split of that count fits (the packed split then stands). */
     private balanceBlocks(
-        turns: readonly SpeechTurn[],
+        lines: readonly SpeakerTurnLine[],
         budget: SummaryBlockBudget,
         prefixCosts: readonly number[],
         nbBlocks: number,
-    ): SpeechTurn[][] | null {
-        const cutIndices = new EvenBlockSplitter(turns, budget, prefixCosts, nbBlocks).getCutIndices();
+    ): SpeakerTurnLine[][] | null {
+        const cutIndices = new EvenBlockSplitter(lines, budget, prefixCosts, nbBlocks).getCutIndices();
         if (cutIndices === null) {
             return null;
         }
 
-        return Array.from({ length: nbBlocks }, (_, index) => turns.slice(cutIndices[index], cutIndices[index + 1]));
+        return Array.from({ length: nbBlocks }, (_, index) => lines.slice(cutIndices[index], cutIndices[index + 1]));
     }
 
     private getBudget(): SummaryBlockBudget {
@@ -66,27 +70,27 @@ export class EncounterSummaryPlanner {
         );
     }
 
-    /** The fewest blocks the budget allows: each block grows until the next turn
-     * would break the character budget or the duration cap. */
+    /** The fewest blocks the budget allows: each block grows until the next
+     * line would break the character budget or the duration cap. */
     private packBlocks(
-        turns: readonly SpeechTurn[],
+        lines: readonly SpeakerTurnLine[],
         budget: SummaryBlockBudget,
         prefixCosts: readonly number[],
-    ): SpeechTurn[][] {
-        const blocks: SpeechTurn[][] = [];
+    ): SpeakerTurnLine[][] {
+        const blocks: SpeakerTurnLine[][] = [];
         let blockStart = 0;
-        for (let turnIndex = 1; turnIndex < turns.length; turnIndex += 1) {
-            if (!budget.isRangeWithinLimits(turns, prefixCosts, blockStart, turnIndex + 1)) {
-                blocks.push(turns.slice(blockStart, turnIndex));
-                blockStart = turnIndex;
+        for (let lineIndex = 1; lineIndex < lines.length; lineIndex += 1) {
+            if (!budget.isRangeWithinLimits(lines, prefixCosts, blockStart, lineIndex + 1)) {
+                blocks.push(lines.slice(blockStart, lineIndex));
+                blockStart = lineIndex;
             }
         }
-        if (blockStart < turns.length) {
-            blocks.push(turns.slice(blockStart));
+        if (blockStart < lines.length) {
+            blocks.push(lines.slice(blockStart));
         }
 
         return blocks;
     }
 }
 
-Container.register(EncounterSummaryPlanner, () => new EncounterSummaryPlanner());
+Container.register(EncounterSummaryPlanner, () => new EncounterSummaryPlanner(Container.get(SpeakerLineAssembler)));

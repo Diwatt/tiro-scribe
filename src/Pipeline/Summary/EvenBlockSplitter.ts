@@ -1,41 +1,41 @@
-import type { SpeechTurn } from '@/Entity/SpeechTurn';
 import type { SummaryBlockBudget } from './Value/SummaryBlockBudget';
+import type { SpeakerTurnLine } from './Value/SpeakerTurnLine';
 
 /**
  * EvenBlockSplitter - splits a transcript into `nbBlocks` blocks of near-equal
- * cost: a dynamic programme over (block count, end turn) keeps every block
+ * cost: a dynamic programme over (block count, end line) keeps every block
  * within the budget and places block costs as close as possible to the mean.
  */
 export class EvenBlockSplitter {
     private readonly bestPenalty: number[][];
     private readonly cutStart: number[][];
     private readonly meanBlockCost: number;
-    private readonly nbTurns: number;
+    private readonly nbLines: number;
 
     public constructor(
-        private readonly turns: readonly SpeechTurn[],
+        private readonly lines: readonly SpeakerTurnLine[],
         private readonly budget: SummaryBlockBudget,
         private readonly prefixCosts: readonly number[],
         private readonly nbBlocks: number,
     ) {
-        this.nbTurns = turns.length;
-        this.meanBlockCost = Math.ceil(prefixCosts[this.nbTurns] / nbBlocks);
+        this.nbLines = lines.length;
+        this.meanBlockCost = Math.ceil(prefixCosts[this.nbLines] / nbBlocks);
         // bestPenalty[block][end]: smallest squared-gap sum for the first `end`
-        // turns cut into `block` blocks; cutStart holds that last block's start.
+        // lines cut into `block` blocks; cutStart holds that last block's start.
         this.bestPenalty = Array.from({ length: nbBlocks + 1 }, () =>
-            new Array<number>(this.nbTurns + 1).fill(Number.POSITIVE_INFINITY),
+            new Array<number>(this.nbLines + 1).fill(Number.POSITIVE_INFINITY),
         );
-        this.cutStart = Array.from({ length: nbBlocks + 1 }, () => new Array<number>(this.nbTurns + 1).fill(-1));
+        this.cutStart = Array.from({ length: nbBlocks + 1 }, () => new Array<number>(this.nbLines + 1).fill(-1));
     }
 
-    /** The `nbBlocks + 1` turn indices where the blocks start (first 0, last the
-     * turn count), null when no split of that count fits the budget. */
+    /** The `nbBlocks + 1` line indices where the blocks start (first 0, last the
+     * line count), null when no split of that count fits the budget. */
     public getCutIndices(): number[] | null {
         this.bestPenalty[0][0] = 0;
         for (let block = 1; block <= this.nbBlocks; block += 1) {
             this.fillBlockRow(block);
         }
-        if (!Number.isFinite(this.bestPenalty[this.nbBlocks][this.nbTurns])) {
+        if (!Number.isFinite(this.bestPenalty[this.nbBlocks][this.nbLines])) {
             return null;
         }
 
@@ -43,10 +43,10 @@ export class EvenBlockSplitter {
     }
 
     /** Walks the block starts backwards: the range only grows, so the first
-     * start out of budget ends the walk over this end turn. */
+     * start out of budget ends the walk over this end line. */
     private considerBlockEndingAt(block: number, end: number): void {
         for (let start = end - 1; start >= block - 1; start -= 1) {
-            if (!this.budget.isRangeWithinLimits(this.turns, this.prefixCosts, start, end)) {
+            if (!this.budget.isRangeWithinLimits(this.lines, this.prefixCosts, start, end)) {
                 break;
             }
             this.keepCandidateCut(block, end, start);
@@ -54,7 +54,7 @@ export class EvenBlockSplitter {
     }
 
     private fillBlockRow(block: number): void {
-        for (let end = block; end <= this.nbTurns; end += 1) {
+        for (let end = block; end <= this.nbLines; end += 1) {
             this.considerBlockEndingAt(block, end);
         }
     }
@@ -73,8 +73,8 @@ export class EvenBlockSplitter {
     }
 
     private readCutIndices(): number[] {
-        const cutIndices: number[] = [this.nbTurns];
-        let end = this.nbTurns;
+        const cutIndices: number[] = [this.nbLines];
+        let end = this.nbLines;
         for (let block = this.nbBlocks; block > 0; block -= 1) {
             end = this.cutStart[block][end];
             cutIndices.push(end);
