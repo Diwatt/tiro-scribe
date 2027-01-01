@@ -26,7 +26,8 @@ import { EventLoop } from '@/Core/EventLoop';
 import { InstalledWhisperEngine } from '@/InferenceModel/Asr';
 import { Vad } from '@/InferenceModel/Vad';
 import { PcmSampleConverter } from '@/Math';
-import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, AsrSegmentPlanningStep, Preference, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity, EncryptedAudioPresence } from '@/Pipeline';
+import { AsrDecodeJournal, AsrStep, AudioDestroyer, RecordingReaderCache, StepQueue, StepGraph, StepInvalidator, PipelineWorker, StepJobRunResult, VadStep, AsrSegmentPlanningStep, Preference, Policy, StrainSlowdown, ProcessingProfile, Scheduler, BrakeDetector, Calculator, RatioAdjuster, PassAccumulator, Telemetry, PipelineActivity, EncryptedAudioPresence, StepCompletionAnnouncer } from '@/Pipeline';
+import type { StepCompletion } from '@/Pipeline';
 import type { ModelLoader } from '@/Pipeline';
 import type { Permission } from '@/Pipeline/Throttle/Value/Permission';
 import { RefusedReason } from '@/Pipeline/Throttle/Value/RefusedReason';
@@ -224,6 +225,7 @@ describe('PipelineWorker', () => {
         clock: Clock = new ManualClock(),
         deviceState: DeviceState = nominalState(),
         logger: AppLogger = makeLogger(),
+        stepCompletionAnnouncer: StepCompletionAnnouncer = new StepCompletionAnnouncer(),
     ): { worker: PipelineWorker; asrStep: AsrStep; destroyer: AudioDestroyerSpy } => {
         const steps = buildRealSteps();
         const registry = new StepGraph([...steps, ...extraSteps]);
@@ -243,6 +245,8 @@ describe('PipelineWorker', () => {
                 clock,
                 logger,
                 destroyer,
+                new PipelineActivity(),
+                stepCompletionAnnouncer,
             ),
             asrStep: steps[2] as AsrStep,
             destroyer,
@@ -324,6 +328,51 @@ describe('PipelineWorker', () => {
 
         const reloaded = await encounterRepository.findOne({ uuid: encounter.getUuid() });
         expect(reloaded?.getStatus()).toBe(EncounterStatus.Completed);
+    });
+
+    it('announces every completed step once and never the intermediate jobs', async () => {
+        const multiJobStep = new FakeStep(
+            StepKey.Prosody,
+            [StepKey.Asr],
+            CursorUnit.ClipIndex,
+            'multi-job@1',
+            async (_encounterId, cursor) => cursor < 3,
+        );
+        await new StepQueue(
+            new StepGraph([...buildRealSteps(), multiJobStep]),
+            queueItemRepository,
+            encounterRepository,
+            therapistRepository,
+            ProcessingProfile.default(),
+        ).ensureQueueForEncounter(encounter);
+        await orm.em.flush();
+        const announcer = new StepCompletionAnnouncer();
+        const announced: StepCompletion[] = [];
+        announcer.onStepCompleted((completion) => announced.push(completion));
+        const { worker } = buildWorker([multiJobStep], new ManualClock(), nominalState(), makeLogger(), announcer);
+
+        await worker.processPending();
+
+        expect(multiJobStep.nbRunCalls).toBe(3);
+        const steps = announced.map((completion) => completion.step);
+        expect(steps.filter((step) => step === StepKey.Prosody)).toHaveLength(1);
+        expect(steps.filter((step) => step === StepKey.Asr)).toHaveLength(1);
+        expect(steps.filter((step) => step === StepKey.Vad)).toHaveLength(1);
+        expect(announced.every((completion) => completion.encounterUuid === encounter.getUuid())).toBe(true);
+    });
+
+    it('announces a step that completes without any job', async () => {
+        encounter.setLiveVadCoveredMs(STREAM_DURATION_MS);
+        await orm.em.persist(SpokenPhrase.create(encounter.getUuid(), 0, STREAM_DURATION_MS, VadStep.MODEL_VERSION));
+        await orm.em.flush();
+        const announcer = new StepCompletionAnnouncer();
+        const announced: StepCompletion[] = [];
+        announcer.onStepCompleted((completion) => announced.push(completion));
+        const { worker } = buildWorker([], new ManualClock(), nominalState(), makeLogger(), announcer);
+
+        await worker.processPending();
+
+        expect(announced.filter((completion) => completion.step === StepKey.Vad)).toHaveLength(1);
     });
 
     it('journals the pass_summary at pass end with the folded calibration', async () => {

@@ -15,9 +15,11 @@ import { Verdict } from '../Throttle/Value/Verdict';
 import type { AsrPassSummaryBuilder } from './AsrPassSummaryBuilder';
 import type { EncounterFinalizer } from './EncounterFinalizer';
 import type { PipelineActivity } from './PipelineActivity';
+import type { StepCompletionAnnouncer } from './StepCompletionAnnouncer';
 import { FinishedStepJob } from './Value/FinishedStepJob';
 import { ActivityPhase } from './Value/PipelineActivityReading';
 import type { ReservedStepJob } from './Value/ReservedStepJob';
+import { StepCompletion } from './Value/StepCompletion';
 import { StepJobRunResult } from './Value/StepJobRunResult';
 
 /**
@@ -38,6 +40,7 @@ export class StepJobRunner {
         private readonly activity: PipelineActivity,
         private readonly encounterFinalizer: EncounterFinalizer,
         private readonly passSummaryBuilder: AsrPassSummaryBuilder,
+        private readonly stepCompletionAnnouncer: StepCompletionAnnouncer,
     ) {}
 
     /** Executes one reserved job: throttle admission first, then the granted
@@ -87,6 +90,7 @@ export class StepJobRunner {
         if (item.getStatus() === QueueItemStatus.Completed) {
             await this.encounterFinalizer.destroyAudioIfReleased(encounter.getUuid());
             await this.encounterFinalizer.finalizeEncounterIfAllStepsCompleted(encounter.getUuid());
+            this.stepCompletionAnnouncer.announce(new StepCompletion(encounter.getUuid(), step.key));
         }
     }
 

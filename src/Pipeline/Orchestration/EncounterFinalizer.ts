@@ -5,7 +5,9 @@ import type { QueueItemRepository } from '@/Repository/QueueItemRepository';
 import type { AudioDestroyer } from '../Recording/AudioDestroyer';
 import type { Step } from '../Step/Step';
 import type { AsrPassSummaryBuilder } from './AsrPassSummaryBuilder';
+import type { StepCompletionAnnouncer } from './StepCompletionAnnouncer';
 import { EncounterProcessingStatus } from './Value/EncounterProcessingStatus';
+import { StepCompletion } from './Value/StepCompletion';
 
 /**
  * EncounterFinalizer - closes what a pass finished: items completed
@@ -20,6 +22,7 @@ export class EncounterFinalizer {
         private readonly audioDestroyer: AudioDestroyer,
         private readonly logger: AppLogger,
         private readonly passSummaryBuilder: AsrPassSummaryBuilder,
+        private readonly stepCompletionAnnouncer: StepCompletionAnnouncer,
     ) {}
 
     /** A step whose every dependency completed and whose job is still not ready
@@ -39,6 +42,7 @@ export class EncounterFinalizer {
         await this.queueItemRepository.persist(item);
         await this.audioDestroyer.destroyIfReleased(item.getEncounterId());
         await this.finalizeEncounterIfAllStepsCompleted(item.getEncounterId());
+        this.stepCompletionAnnouncer.announce(new StepCompletion(item.getEncounterId(), step.key));
         this.logger.info('[PipelineWorker] step completed without upstream work', {
             step: step.key,
             encounterUuid: item.getEncounterId(),

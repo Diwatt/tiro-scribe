@@ -11,6 +11,7 @@ import type { PassReport } from '../Throttle/Value/PassReport';
 import { AsrPassSummaryBuilder } from './AsrPassSummaryBuilder';
 import { EncounterFinalizer } from './EncounterFinalizer';
 import { PipelineActivity } from './PipelineActivity';
+import { StepCompletionAnnouncer } from './StepCompletionAnnouncer';
 import { StepGraph } from './StepGraph';
 import { StepJobReserver } from './StepJobReserver';
 import { StepJobRunner } from './StepJobRunner';
@@ -45,6 +46,9 @@ export class PipelineWorker {
         // SAFETY: default is a fresh unobserved activity; production resolves
         // the container singleton so the dev overlay sees the real processing.
         private readonly activity: PipelineActivity = new PipelineActivity(),
+        // SAFETY: default is a fresh silent announcer; production resolves the
+        // container singleton so the screens hear every finished step.
+        stepCompletionAnnouncer: StepCompletionAnnouncer = new StepCompletionAnnouncer(),
     ) {
         this.encounterFinalizer = new EncounterFinalizer(
             queueItemRepository,
@@ -52,6 +56,7 @@ export class PipelineWorker {
             audioDestroyer,
             logger,
             this.passSummaryBuilder,
+            stepCompletionAnnouncer,
         );
         this.jobReserver = new StepJobReserver(
             graph,
@@ -69,6 +74,7 @@ export class PipelineWorker {
             activity,
             this.encounterFinalizer,
             this.passSummaryBuilder,
+            stepCompletionAnnouncer,
         );
     }
 
@@ -206,5 +212,6 @@ Container.register(
             Container.get(AppLogger),
             Container.get(AudioDestroyer),
             Container.get(PipelineActivity),
+            Container.get(StepCompletionAnnouncer),
         ),
 );

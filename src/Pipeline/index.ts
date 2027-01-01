@@ -86,6 +86,7 @@ export { InterruptedRecordingRecoverer } from './Orchestration/InterruptedRecord
 export { PipelineActivity } from './Orchestration/PipelineActivity';
 export { PipelineLifecycle } from './Orchestration/PipelineLifecycle';
 export { PipelineWorker } from './Orchestration/PipelineWorker';
+export { StepCompletionAnnouncer } from './Orchestration/StepCompletionAnnouncer';
 export { StepDurationEstimator } from './Orchestration/StepDurationEstimator';
 export { StepGraph } from './Orchestration/StepGraph';
 export { StepInvalidator } from './Orchestration/StepInvalidator';
@@ -107,6 +108,7 @@ export { EncounterReadiness } from './Orchestration/Value/EncounterReadiness';
 export { FinishedStepJob } from './Orchestration/Value/FinishedStepJob';
 export { ActivityPhase, PipelineActivityReading } from './Orchestration/Value/PipelineActivityReading';
 export { ProcessingProfile } from './Orchestration/Value/ProcessingProfile';
+export { StepCompletion } from './Orchestration/Value/StepCompletion';
 export { StepJobRunResult } from './Orchestration/Value/StepJobRunResult';
 export { EncounterComparability } from './Prosody/Habit/EncounterComparability';
 export { EncounterProsodyComparator } from './Prosody/Habit/EncounterProsodyComparator';
